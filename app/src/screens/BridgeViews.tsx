@@ -2,7 +2,7 @@ import React from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { BridgeTrustStatement } from '@shiba-wallet/chains-evm';
 import type { Theme } from '../theme';
-import { typeScale } from '../theme-tokens';
+import { layout, radius, typeScale } from '../theme-tokens';
 import { WarningBox } from '../components';
 import { withShortAddresses } from '../a11y';
 import { localize, t, tx } from '../i18n/index';
@@ -20,6 +20,8 @@ import {
   type BridgeProviderRow,
   type BridgeTransferRecord,
 } from '../wallet/bridge';
+import { Card } from '../ui/Card';
+import type { CardLayout } from '../ui/card-style';
 
 /**
  * Presentational pieces of the Bridge screen (feature 35, phase 21 item 1):
@@ -45,7 +47,7 @@ export function TrustStatementCard({ trust, theme, title }: { trust: BridgeTrust
   // its table entry (check-i18n proves each entry equals the constant).
   useI18n();
   return (
-    <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+    <Card layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
       <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}>{title}</Text>
       <Text style={[styles.body, { color: theme.text }]}>
         <Text style={styles.strong}>{tx('Who verifies:')} </Text>
@@ -59,7 +61,7 @@ export function TrustStatementCard({ trust, theme, title }: { trust: BridgeTrust
         <Text style={styles.strong}>{tx('If it does not arrive:')} </Text>
         {localize(trust.refundRule)}
       </Text>
-    </View>
+    </Card>
   );
 }
 
@@ -147,16 +149,14 @@ export function ProviderRadioRow({
 }) {
   useI18n();
   return (
-    <View
-      style={[
-        styles.card,
-        {
-          backgroundColor: theme.card,
-          borderColor: selected ? theme.accent : theme.border,
-          borderWidth: selected ? 2 : 1,
-          opacity: row.selectable ? 1 : 0.6,
-        },
-      ]}
+    <Card
+      layout={CARD}
+      style={{
+        backgroundColor: theme.card,
+        borderColor: selected ? theme.accent : theme.border,
+        borderWidth: selected ? 2 : 1,
+        opacity: row.selectable ? 1 : 0.6,
+      }}
     >
       <Pressable
         accessibilityRole="radio"
@@ -207,7 +207,7 @@ export function ProviderRadioRow({
         {row.measured ? <Text accessible style={[styles.body, { color: theme.text }]}>{row.measured}</Text> : null}
         {row.timeSource ? <Text accessible style={[styles.body, { color: theme.textMuted }]}>{row.timeSource}</Text> : null}
       </View>
-    </View>
+    </Card>
   );
 }
 
@@ -243,7 +243,7 @@ export function TransferStatusCard({
   const lastCheckFailed = record.status && record.checkError ? t('bridge.record.lastCheckFailed', { error: localize(record.checkError) }) : null;
   const sendingText = record.sourceTxHash ?? (record.userOpHash ? t('bridge.record.notKnownUserOp', { hash: record.userOpHash }) : tx('not known yet'));
   return (
-    <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+    <Card layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
       <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}>
         {exactAsset(record.amountIn, asset)} {assetName} · {record.sourceLabel} → {record.destinationLabel}
       </Text>
@@ -277,7 +277,7 @@ export function TransferStatusCard({
         </React.Fragment>
       ))}
       {children}
-    </View>
+    </Card>
   );
 }
 
@@ -286,8 +286,9 @@ export function BridgeWarning({ text, announce = false }: { text: string; announ
   return <WarningBox announce={announce}>{text}</WarningBox>;
 }
 
+const CARD: CardLayout = { borderRadius: radius.lg, padding: 14, gap: layout.cardGap };
+
 const styles = StyleSheet.create({
-  card: { borderRadius: 12, borderWidth: 1, padding: 14, gap: 8 },
   cardTitle: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight },
   providerLabel: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight, flexShrink: 1 },
   radioHead: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },

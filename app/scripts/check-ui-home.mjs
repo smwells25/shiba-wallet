@@ -26,7 +26,14 @@
 //      step's value as loaded is compared,
 //      and only the places that scripts/fixtures/type-scale.json records as
 //      moved may differ, each from its recorded size to its recorded size
-//      (check-type-scale.mjs holds that list);
+//      (check-type-scale.mjs holds that list); two styles left their
+//      stylesheet for the shared Screen and Card pieces (the confirm
+//      screens' `content`, now the layout `confirmContent` of
+//      confirm-styles.ts, and StakingViews' `card`, now its layout `CARD`):
+//      each layout, read with its tokens as loaded and drawn by the piece's
+//      own style function, is the style it replaced, key for key, and the
+//      stylesheet no longer has that style (check-ui-containers.mjs holds
+//      every screen that draws them);
 //   4. the screens that borrowed the stylesheet take it from src/ui;
 //   5. the tokens hold their values and the module imports nothing;
 //   6. the two moved functions that Node can load behave as written.
@@ -41,6 +48,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import ts from 'typescript';
 import { check, failed, mutantLoader, passed } from './harness.mjs';
 import { APP_ROOT, appSource } from './source-query.mjs';
 import * as realHelper from './moved-code.mjs';
@@ -49,7 +57,10 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const BEFORE = JSON.parse(readFileSync(join(HERE, 'fixtures', 'ui-home-before.json'), 'utf8'));
 /** The places whose font size names a step of the type scale, with the size each had before and has now. */
 const TYPE_SCALE_LIST = JSON.parse(readFileSync(join(HERE, 'fixtures', 'type-scale.json'), 'utf8'));
-const { typeScale: SCALE } = await import('../src/theme-tokens.ts');
+const TOKENS_MODULE = await import('../src/theme-tokens.ts');
+const { typeScale: SCALE } = TOKENS_MODULE;
+const { screenContentStyle } = await import('../src/ui/screen-style.ts');
+const { cardStyle } = await import('../src/ui/card-style.ts');
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const json = (v) => JSON.stringify(v);
 
@@ -110,6 +121,73 @@ function bindingProblems(q, h = realHelper) {
   return out;
 }
 
+/**
+ * The styles that left a stylesheet for a layout of the shared Screen and
+ * Card pieces: the file and stylesheet, the style's name, the const that
+ * holds the layout now, and the piece's style function that draws it.
+ */
+const LEFT_FOR_LAYOUTS = [
+  { rel: 'src/ui/confirm-styles.ts', sheet: 'confirmStyles', style: 'content', layout: 'confirmContent', draw: (l) => screenContentStyle(l) },
+  { rel: 'src/screens/StakingViews.tsx', sheet: 'styles', style: 'card', layout: 'CARD', draw: (l) => cardStyle(l) },
+];
+
+/**
+ * The value of a layout const of `rel` (`const name: Type = { … }`, exported
+ * or not): numbers and strings as written, and each `<group>.<name>` of a
+ * group imported from src/theme-tokens.ts read from `tokens`. Anything else
+ * is refused with an error, so a value that cannot be read is never compared
+ * as nothing.
+ */
+function layoutValue(q, rel, name, tokens = TOKENS_MODULE) {
+  const decls = [];
+  const visit = (n) => {
+    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.name.text === name && n.initializer) decls.push(n);
+    ts.forEachChild(n, visit);
+  };
+  visit(q.parse(rel));
+  if (decls.length !== 1) throw new Error(`${rel}: ${decls.length} declarations of ${name}`);
+  let init = decls[0].initializer;
+  while (ts.isAsExpression(init) || ts.isSatisfiesExpression(init) || ts.isParenthesizedExpression(init)) init = init.expression;
+  if (!ts.isObjectLiteralExpression(init)) throw new Error(`${rel}: ${name} is not an object literal`);
+  const fromTokens = new Set(q.imports(rel).filter((i) => !i.typeOnly && q.resolveModule(rel, i.module) === TOKENS_REL).map((i) => i.local));
+  const out = {};
+  for (const p of init.properties) {
+    if (!ts.isPropertyAssignment(p) || !ts.isIdentifier(p.name)) throw new Error(`${rel}: ${name} has a property that cannot be read`);
+    const v = p.initializer;
+    if (ts.isNumericLiteral(v)) out[p.name.text] = Number(v.text);
+    else if (ts.isStringLiteral(v)) out[p.name.text] = v.text;
+    else if (ts.isPropertyAccessExpression(v) && ts.isIdentifier(v.expression) && fromTokens.has(v.expression.text) &&
+      Object.hasOwn(tokens[v.expression.text] ?? {}, v.name.text)) out[p.name.text] = tokens[v.expression.text][v.name.text];
+    else throw new Error(`${rel}: ${name}.${p.name.text} is ${v.getText()}, which this rule cannot read`);
+  }
+  return out;
+}
+
+/** The styles of LEFT_FOR_LAYOUTS: each drawn now from its layout, against its value before; and none left in its stylesheet. */
+function layoutProblems(q, sheetNow, rel, sheet, wasValue, tokens = TOKENS_MODULE) {
+  const out = [];
+  for (const m of LEFT_FOR_LAYOUTS.filter((x) => x.rel === rel && x.sheet === sheet)) {
+    if (Object.hasOwn(sheetNow, m.style)) out.push(`${rel} ${sheet}.${m.style} is still in the stylesheet; it is drawn from ${m.layout} now`);
+    let drawn;
+    try {
+      drawn = m.draw(layoutValue(q, rel, m.layout, tokens));
+    } catch (e) {
+      out.push(String(e.message));
+      continue;
+    }
+    const sorted = (o) => JSON.stringify(Object.fromEntries(Object.entries(o ?? {}).sort(([a], [b]) => (a < b ? -1 : 1))));
+    if (sorted(drawn) !== sorted(wasValue[m.style])) out.push(`${rel} ${m.layout} draws ${sorted(drawn)}; ${sheet}.${m.style} was ${sorted(wasValue[m.style])}`);
+  }
+  return out;
+}
+
+/** A stylesheet's value before without the styles that left it for a layout. */
+function withoutLayouts(value, rel, sheet) {
+  const out = { ...value };
+  for (const m of LEFT_FOR_LAYOUTS.filter((x) => x.rel === rel && x.sheet === sheet)) delete out[m.style];
+  return out;
+}
+
 /** Rule 2a: every declaration has the text it had before the move. */
 function textProblems(q, h = realHelper) {
   const out = [];
@@ -124,9 +202,15 @@ function textProblems(q, h = realHelper) {
     }
     if (now !== text) out.push(`${name} in ${rel} differs from its text before the move`);
   }
-  const oldStyles = BEFORE.declarations[STAKING_VIEWS].stakingStyles.replace('export const stakingStyles =', 'export const confirmStyles =');
+  // The confirm screens' content style left the stylesheet for the layout
+  // confirmContent (rule 3 compares its values), so the text before is read
+  // without it; the entry must be found there.
+  const CONTENT_BEFORE = 'content: { padding: 16, gap: 14, paddingBottom: 48 }, ';
+  const beforeText = BEFORE.declarations[STAKING_VIEWS].stakingStyles;
+  if (!beforeText.includes(CONTENT_BEFORE)) out.push('the record of stakingStyles before has no content style to leave out');
+  const oldStyles = beforeText.replace(CONTENT_BEFORE, '').replace('export const stakingStyles =', 'export const confirmStyles =');
   const nowStyles = withTokensAsBefore(h.declarationText(q, CONFIRM_STYLES, 'confirmStyles'), CONFIRM_STYLES, 'confirmStyles');
-  if (nowStyles !== oldStyles) out.push(`confirmStyles differs from stakingStyles before the move (its type-scale steps read as the literals they replaced): ${nowStyles}`);
+  if (nowStyles !== oldStyles) out.push(`confirmStyles differs from stakingStyles before the move (its type-scale steps read as the literals they replaced, its content style left for confirmContent): ${nowStyles}`);
   for (const rel of [STAKING_VIEWS, CONFIRM_STYLES]) {
     if (h.declarationText(q, rel, 'mono') !== BEFORE.declarations[STAKING_VIEWS].mono) out.push(`mono in ${rel} differs from mono before the move`);
   }
@@ -151,8 +235,10 @@ function importProblems(q, h = realHelper) {
     }
   };
   for (const rel of new Set(Object.values(MOVED))) compare(rel, COMPONENTS, false);
-  // The confirm stylesheet names the steps of the type scale for its font sizes.
-  compare(CONFIRM_STYLES, STAKING_VIEWS, false, { typeScale: `${TOKENS_REL}#typeScale` });
+  // The confirm stylesheet names the steps of the type scale for its font
+  // sizes, and its content layout names spacing tokens and its type.
+  compare(CONFIRM_STYLES, STAKING_VIEWS, false, { typeScale: `${TOKENS_REL}#typeScale`, layout: `${TOKENS_REL}#layout`, space: `${TOKENS_REL}#space`,
+    ScreenLayout: 'src/ui/screen-style.ts#ScreenLayout' });
   // components.tsx names the steps of the type scale for its own font sizes.
   compare(COMPONENTS, COMPONENTS, true, { typeScale: `${TOKENS_REL}#typeScale` });
   return out;
@@ -169,7 +255,7 @@ function stylesNow(q, h = realHelper) {
 }
 
 /** Rule 3: every stylesheet has its value from before the move, key for key and in the same order. */
-function styleProblems(q, h = realHelper, scale = SCALE) {
+function styleProblems(q, h = realHelper, scale = SCALE, tokens = TOKENS_MODULE) {
   const out = [];
   const now = stylesNow(q, h);
   const keys = now.components.flatMap((s) => Object.keys(s));
@@ -182,10 +268,12 @@ function styleProblems(q, h = realHelper, scale = SCALE) {
   if (!same(joined, joinedWas)) out.push(`the styles of Button, WarningBox and components.tsx differ from components.tsx's styles before (with the type-scale list's moves): ${json(joined)}`);
   const confirmNow = resolvedSteps(now.confirm, CONFIRM_STYLES, 'confirmStyles', scale, out);
   const confirmWas = withListedMoves(BEFORE.styles['src/screens/StakingViews.tsx#stakingStyles'], CONFIRM_STYLES, 'confirmStyles', out);
-  if (!same(confirmNow, confirmWas)) out.push(`confirmStyles differs from stakingStyles before (with the type-scale list's moves): ${json(confirmNow)}`);
+  out.push(...layoutProblems(q, confirmNow, CONFIRM_STYLES, 'confirmStyles', confirmWas, tokens));
+  if (!same(confirmNow, withoutLayouts(confirmWas, CONFIRM_STYLES, 'confirmStyles'))) out.push(`confirmStyles differs from stakingStyles before (with the type-scale list's moves, without the content style that left for confirmContent): ${json(confirmNow)}`);
   const ownNow = resolvedSteps(now.stakingOwn, STAKING_VIEWS, 'styles', scale, out);
   const ownWas = withListedMoves(BEFORE.styles['src/screens/StakingViews.tsx#styles'], STAKING_VIEWS, 'styles', out);
-  if (!same(ownNow, ownWas)) out.push(`StakingViews.tsx's own styles changed (with the type-scale list's moves): ${json(ownNow)}`);
+  out.push(...layoutProblems(q, ownNow, STAKING_VIEWS, 'styles', ownWas, tokens));
+  if (!same(ownNow, withoutLayouts(ownWas, STAKING_VIEWS, 'styles'))) out.push(`StakingViews.tsx's own styles changed (with the type-scale list's moves, without the card style that left for CARD): ${json(ownNow)}`);
   return out;
 }
 
@@ -322,35 +410,46 @@ console.log('check-ui-home: the shared pieces moved to src/ui and the shared con
   check(`the ${BORROWERS.length} screens that borrowed Staking's stylesheet take it from src/ui/confirm-styles.ts; no file imports stakingStyles`,
     w.length === 0, w.join('; '));
 
-  // The mutants: each is an overlay of one file.
+  // The mutants: each is an overlay of one file. A mutant whose anchor is
+  // gone, or whose rule throws, is a failed check that says so.
   const edit = (rel, from, to) => {
     const text = q.text(rel);
-    if (!text.includes(from)) throw new Error(`mutation anchor not found in ${rel}: ${from}`);
+    if (!text.includes(from)) throw new Error(`the mutant could not be built: mutation anchor not found in ${rel}: ${from}`);
     return q.withOverlay({ [rel]: text.replace(from, to) });
   };
-  check('…mutant caught: components.tsx declaring its own copy of Button instead of exporting the one in src/ui',
-    bindingProblems(edit(COMPONENTS, "export { Button } from './ui/Button';", `${BEFORE.declarations[COMPONENTS].Button}`)).length > 0);
-  check('…mutant caught: components.tsx no longer exporting useFieldLabels',
-    bindingProblems(edit(COMPONENTS, 'fieldA11y, HiddenFieldLabel, useFieldLabels }', 'fieldA11y, HiddenFieldLabel }')).length > 0);
-  check('…mutant caught: StakingViews declaring its own copy of the stylesheet instead of exporting the shared one',
-    bindingProblems(edit(STAKING_VIEWS, "export { confirmStyles as stakingStyles } from '../ui/confirm-styles';", BEFORE.declarations[STAKING_VIEWS].stakingStyles)).length > 0);
-  check('…mutant caught: Button pressed at another opacity (its text differs from before)',
-    textProblems(edit('src/ui/Button.tsx', 'pressed ? 0.75 : 1', 'pressed ? 0.8 : 1')).length > 0);
-  check('…mutant caught: WarningBox no longer speaking its sentence as a warning (its text differs from before)',
-    textProblems(edit('src/ui/WarningBox.tsx', '<Text {...spokenProps} style', '<Text style')).length > 0);
-  check('…mutant caught: TestNetworksOnlyCard, which stayed in components.tsx, changed on the way',
-    textProblems(edit(COMPONENTS, "style ?? styles.readinessCard", "styles.readinessCard")).length > 0);
-  check('…mutant caught: WarningBox taking spokenWarningText from another module',
-    importProblems(edit('src/ui/WarningBox.tsx', "import { createAnnounceFocus, spokenWarningText, type AnnounceFocus } from '../a11y';",
-      "import { createAnnounceFocus, type AnnounceFocus } from '../a11y';\nimport { spokenWarningText } from '../i18n/index.ts';")).length > 0);
-  check('…mutant caught: a wrapped button label no longer centred (Button\'s stylesheet differs)',
-    styleProblems(edit('src/ui/Button.tsx', "    textAlign: 'center',\n", '')).length > 0);
-  check('…mutant caught: one value of the confirm stylesheet changed (content gap 14 to 16)',
-    styleProblems(edit(CONFIRM_STYLES, 'content: { padding: 16, gap: 14, paddingBottom: 48 }', 'content: { padding: 16, gap: 16, paddingBottom: 48 }')).length > 0);
-  check('…mutant caught: the monospace font of the confirm stylesheet changed',
-    styleProblems(edit(CONFIRM_STYLES, "default: 'monospace'", "default: 'serif'")).length > 0);
-  check('…mutant caught: the warning style defined in both WarningBox.tsx and components.tsx',
-    styleProblems(edit(COMPONENTS, '  readinessCard: {', '  warning: {\n    borderRadius: 12,\n    borderWidth: 1,\n    padding: 14,\n  },\n  readinessCard: {')).length > 0);
+  const mutantCheck = (label, found) => {
+    let problems;
+    try {
+      problems = found();
+    } catch (e) {
+      check(label, false, String(e && e.message));
+      return;
+    }
+    check(label, problems.length > 0, 'no problem found');
+  };
+  mutantCheck('…mutant caught: components.tsx declaring its own copy of Button instead of exporting the one in src/ui',
+    () => bindingProblems(edit(COMPONENTS, "export { Button } from './ui/Button';", `${BEFORE.declarations[COMPONENTS].Button}`)));
+  mutantCheck('…mutant caught: components.tsx no longer exporting useFieldLabels',
+    () => bindingProblems(edit(COMPONENTS, 'fieldA11y, HiddenFieldLabel, useFieldLabels }', 'fieldA11y, HiddenFieldLabel }')));
+  mutantCheck('…mutant caught: StakingViews declaring its own copy of the stylesheet instead of exporting the shared one',
+    () => bindingProblems(edit(STAKING_VIEWS, "export { confirmStyles as stakingStyles } from '../ui/confirm-styles';", BEFORE.declarations[STAKING_VIEWS].stakingStyles)));
+  mutantCheck('…mutant caught: Button pressed at another opacity (its text differs from before)',
+    () => textProblems(edit('src/ui/Button.tsx', 'pressed ? 0.75 : 1', 'pressed ? 0.8 : 1')));
+  mutantCheck('…mutant caught: WarningBox no longer speaking its sentence as a warning (its text differs from before)',
+    () => textProblems(edit('src/ui/WarningBox.tsx', '<Text {...spokenProps} style', '<Text style')));
+  mutantCheck('…mutant caught: TestNetworksOnlyCard, which stayed in components.tsx, changed on the way',
+    () => textProblems(edit(COMPONENTS, "style ?? styles.readinessCard", "styles.readinessCard")));
+  mutantCheck('…mutant caught: WarningBox taking spokenWarningText from another module',
+    () => importProblems(edit('src/ui/WarningBox.tsx', "import { createAnnounceFocus, spokenWarningText, type AnnounceFocus } from '../a11y';",
+      "import { createAnnounceFocus, type AnnounceFocus } from '../a11y';\nimport { spokenWarningText } from '../i18n/index.ts';")));
+  mutantCheck('…mutant caught: a wrapped button label no longer centred (Button\'s stylesheet differs)',
+    () => styleProblems(edit('src/ui/Button.tsx', "    textAlign: 'center',\n", '')));
+  mutantCheck('…mutant caught: one value of the confirm stylesheet changed (the center\'s gap 10 to 12)',
+    () => styleProblems(edit(CONFIRM_STYLES, "center: { alignItems: 'center', justifyContent: 'center', gap: 10, padding: 12 }", "center: { alignItems: 'center', justifyContent: 'center', gap: 12, padding: 12 }")));
+  mutantCheck('…mutant caught: the monospace font of the confirm stylesheet changed',
+    () => styleProblems(edit(CONFIRM_STYLES, "default: 'monospace'", "default: 'serif'")));
+  mutantCheck('…mutant caught: the warning style defined in both WarningBox.tsx and components.tsx',
+    () => styleProblems(edit(COMPONENTS, '  readinessCard: {', '  warning: {\n    borderRadius: 12,\n    borderWidth: 1,\n    padding: 14,\n  },\n  readinessCard: {')));
   // The font sizes and weights named by steps of the type scale: the rules
   // compare the steps' values, and only the moves the type-scale list records.
   const caught = (label, rule, rel, from, to) => {
@@ -380,8 +479,28 @@ console.log('check-ui-home: the shared pieces moved to src/ui and the shared con
     STAKING_VIEWS, '  rowSub: { fontSize: typeScale.footnote.fontSize,', '  rowSub: { fontSize: typeScale.caption.fontSize,');
   caught('StakingViews\' card title put back at 15 bold (the type-scale list moves it to 16)', styleProblems,
     STAKING_VIEWS, '  cardTitle: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight },', "  cardTitle: { fontSize: typeScale.body.fontSize, fontWeight: '700' },");
+  // The two styles that left their stylesheet for a layout of Screen or Card.
+  caught('the confirm screens\' content layout changed (gap 14 to 16)', styleProblems,
+    CONFIRM_STYLES, 'export const confirmContent: ScreenLayout = { padding: space.lg, gap: 14,', 'export const confirmContent: ScreenLayout = { padding: space.lg, gap: 16,');
+  caught('the confirm screens\' content layout naming another token (padding space.lg 16 as space.xl 24)', styleProblems,
+    CONFIRM_STYLES, 'export const confirmContent: ScreenLayout = { padding: space.lg,', 'export const confirmContent: ScreenLayout = { padding: space.xl,');
+  caught('the content style put back into the confirm stylesheet beside its layout', styleProblems,
+    CONFIRM_STYLES, 'export const confirmStyles = StyleSheet.create({\n', 'export const confirmStyles = StyleSheet.create({\n  content: { padding: 16, gap: 14, paddingBottom: 48 },\n');
+  caught('StakingViews\' card layout changed (padding 14 to 12)', styleProblems,
+    STAKING_VIEWS, 'const CARD: CardLayout = { borderRadius: radius.lg, padding: 14,', 'const CARD: CardLayout = { borderRadius: radius.lg, padding: 12,');
+  caught('StakingViews\' card layout naming a value the rule cannot read (a padding computed at run time)', styleProblems,
+    STAKING_VIEWS, 'const CARD: CardLayout = { borderRadius: radius.lg, padding: 14,', 'const CARD: CardLayout = { borderRadius: radius.lg, padding: Math.max(14, 0),');
+  {
+    let changedTokens;
+    try {
+      changedTokens = styleProblems(q, realHelper, SCALE, { ...TOKENS_MODULE, layout: { ...TOKENS_MODULE.layout, bottomInset: 40 } });
+    } catch (e) {
+      changedTokens = [];
+    }
+    check('…mutant caught: a token under the confirm screens\' content layout changed (layout.bottomInset 48 to 40)', changedTokens.length > 0, 'no problem found, or the rule threw');
+  }
   caught('the confirm stylesheet taking typeScale from another module', importProblems,
-    CONFIRM_STYLES, "import { typeScale } from '../theme-tokens';", "import { typeScale } from '../theme';");
+    CONFIRM_STYLES, "import { layout, space, typeScale } from '../theme-tokens';", "import { layout, space } from '../theme-tokens';\nimport { typeScale } from '../theme';");
   caught('a size of components.tsx moved to another step (the readiness card\'s hint from footnote 13 to caption 12)', styleProblems,
     COMPONENTS, '  readinessHint: {\n    fontSize: typeScale.footnote.fontSize,', '  readinessHint: {\n    fontSize: typeScale.caption.fontSize,');
   caught('a size of components.tsx written as a number again but not the one before (the readiness card\'s title 16)', styleProblems,
@@ -399,9 +518,9 @@ console.log('check-ui-home: the shared pieces moved to src/ui and the shared con
     changedScale = [];
   }
   check('…mutant caught: a step of the scale changed under the stylesheets (footnote 13 to 14)', changedScale.length > 0, 'no problem found, or the rule threw');
-  check('…mutant caught: Bridge borrowing the stylesheet through StakingViews again',
-    borrowerProblems(edit('src/screens/BridgeScreen.tsx', "import { NetworkBadge, Row, exact18 } from './StakingViews';\nimport { confirmStyles as styles } from '../ui/confirm-styles';",
-      "import { NetworkBadge, Row, exact18, stakingStyles as styles } from './StakingViews';")).length > 0);
+  mutantCheck('…mutant caught: Bridge borrowing the stylesheet through StakingViews again',
+    () => borrowerProblems(edit('src/screens/BridgeScreen.tsx', "import { NetworkBadge, Row, exact18 } from './StakingViews';\nimport { confirmStyles as styles, confirmContent } from '../ui/confirm-styles';",
+      "import { NetworkBadge, Row, exact18, stakingStyles as styles } from './StakingViews';\nimport { confirmContent } from '../ui/confirm-styles';")));
 }
 
 // ---------------------------------------------------------------------------

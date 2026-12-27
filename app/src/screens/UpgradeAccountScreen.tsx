@@ -8,8 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { typeScale } from '../theme-tokens';
-import { ScrollView } from '../components/ScrollView';
+import { layout, typeScale } from '../theme-tokens';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation';
 import { Button, ImportedKeyNotice, screenStyle, TestNetworksOnlyCard, WarningBox } from '../components';
@@ -54,6 +53,8 @@ import { readinessGate } from '../config/readiness';
 import { localize, t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
+import { Screen } from '../ui/Screen';
+import type { ScreenLayout } from '../ui/screen-style';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'UpgradeAccount'>;
 
@@ -280,7 +281,7 @@ export function UpgradeAccountScreen({ navigation }: Props) {
   // ------------------------------------------------------------- success
   if (phase === 'success' && result) {
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={CONTENT}>
         <Text accessibilityRole="header" style={[styles.successTitle, { color: theme.success }]}><T>Sent ✓</T></Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>
           {result.action === 'upgrade'
@@ -331,7 +332,7 @@ export function UpgradeAccountScreen({ navigation }: Props) {
             delegation.refresh();
           }}
         />
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -339,7 +340,7 @@ export function UpgradeAccountScreen({ navigation }: Props) {
   if ((phase === 'confirm' || phase === 'sending') && quote) {
     const upgrade = quote.action === 'upgrade';
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={CONTENT}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>
           {upgrade ? tx('Upgrade now with a transaction') : tx('Revoke upgrade')}
@@ -415,13 +416,13 @@ export function UpgradeAccountScreen({ navigation }: Props) {
             <Button title="Back" variant="secondary" onPress={() => setPhase('overview')} />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
   // ------------------------------------------------------------- overview
   return (
-    <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+    <Screen style={screenStyle(theme)} layout={CONTENT}>
       <Text style={[styles.networkLine, { color: theme.textMuted }]}>
         {evmChain.label}
         {evmChain.testnet ? tx(' · TESTNET') : ''}
@@ -534,7 +535,7 @@ export function UpgradeAccountScreen({ navigation }: Props) {
           />
         </View>
       ) : null}
-    </ScrollView>
+    </Screen>
   );
 }
 
@@ -584,8 +585,9 @@ function Row({
   );
 }
 
+const CONTENT: ScreenLayout = { padding: layout.gutterForm, gap: 14 };
+
 const styles = StyleSheet.create({
-  content: { padding: 24, gap: 14 },
   center: { alignItems: 'center', justifyContent: 'center', gap: 10, padding: 12 },
   block: { gap: 8 },
   title: { fontSize: typeScale.title3.fontSize, fontWeight: typeScale.title3.fontWeight },

@@ -11,8 +11,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { typeScale } from '../theme-tokens';
-import { ScrollView } from '../components/ScrollView';
+import { layout, typeScale } from '../theme-tokens';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { formatAssetId } from '@shiba-wallet/core';
 import type { FungibleAsset } from '@shiba-wallet/core';
@@ -104,6 +103,8 @@ import { GasStandInNote, PrePromptCheckNote, usePrePromptGuard } from '../compon
 import { afterDeviceApproval, type PrePromptStep } from '../wallet/pre-prompt-guard';
 import { usePrices } from '../wallet/usePrices';
 import { fiatLine, formatFiat, nativePriceAssetId, tokenPriceAssetId } from '../wallet/prices';
+import { Screen } from '../ui/Screen';
+import type { ScreenLayout } from '../ui/screen-style';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Swap'>;
 
@@ -469,7 +470,7 @@ export function SwapScreen({ navigation }: Props) {
   // ------------------------------------------------- feature off (no key)
   if (!config?.apiKey) {
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={CONTENT}>
         <Text style={[styles.hint, { color: theme.textMuted }]}>
           <T>Swapping trades one asset for another directly from this wallet,
           priced by the 0x aggregator. It is off because no 0x API key is
@@ -479,7 +480,7 @@ export function SwapScreen({ navigation }: Props) {
           only to api.0x.org.</T>
         </Text>
         <Button title="Open Settings" onPress={() => navigation.navigate('Settings')} />
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -1014,7 +1015,7 @@ export function SwapScreen({ navigation }: Props) {
   // ------------------------------------------- success (smart account)
   if (phase === 'success' && aaResult) {
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} {...NOTE_VIEW_SCROLL_PROPS}>
+      <Screen style={screenStyle(theme)} layout={CONTENT} {...NOTE_VIEW_SCROLL_PROPS}>
         <Text accessibilityRole="header" style={[styles.successTitle, { color: theme.success }]}><T>Swap sent to bundler ✓</T></Text>
         {quote ? (
           <Text style={[styles.hint, { color: theme.textMuted }]}>
@@ -1072,7 +1073,7 @@ export function SwapScreen({ navigation }: Props) {
           <TransactionNoteField network={sentNetwork} txid={aaResult.txHash} userOpHash={aaResult.userOpHash} />
         ) : null}
         <Button title="Done" onPress={() => dismissKeyboardThenClose(() => navigation.popToTop())} />
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -1080,7 +1081,7 @@ export function SwapScreen({ navigation }: Props) {
   if ((phase === 'aa-confirm' || phase === 'aa-sending') && aaQuote && quote) {
     const batch = aaQuote.calls.length > 1;
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={CONTENT}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.stepTitle, { color: theme.text }]}>
           {t('swap.aa.title', { type: localize(aaAccountTypeLabel(aaQuote.accountType)) })}
@@ -1219,14 +1220,14 @@ export function SwapScreen({ navigation }: Props) {
             <Button title="Back" variant="secondary" onPress={() => setPhase('review')} disabled={prePrompt.stage !== 'idle'} />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
   // -------------------------------------------------------------- success
   if (phase === 'success' && result) {
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} {...NOTE_VIEW_SCROLL_PROPS}>
+      <Screen style={screenStyle(theme)} layout={CONTENT} {...NOTE_VIEW_SCROLL_PROPS}>
         <Text accessibilityRole="header" style={[styles.successTitle, { color: theme.success }]}><T>Swap sent ✓</T></Text>
         {quote ? (
           <Text style={[styles.hint, { color: theme.textMuted }]}>
@@ -1258,7 +1259,7 @@ export function SwapScreen({ navigation }: Props) {
         ) : null}
         {sentNetwork ? <TransactionNoteField network={sentNetwork} txid={result.txid} userOpHash={null} /> : null}
         <Button title="Done" onPress={() => dismissKeyboardThenClose(() => navigation.popToTop())} />
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -1267,7 +1268,7 @@ export function SwapScreen({ navigation }: Props) {
     const simulationFailed = !approveQuote.simulation.ok;
     const blocked = simulationFailed && !overrideSimulation;
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={CONTENT}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.stepTitle, { color: theme.text }]}><T>Step 1 of 2 — Approve</T></Text>
         <Row
@@ -1348,7 +1349,7 @@ export function SwapScreen({ navigation }: Props) {
             <Button title="Back" variant="secondary" onPress={() => setPhase('review')} />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -1357,7 +1358,7 @@ export function SwapScreen({ navigation }: Props) {
     const simulationFailed = !sendQuote.simulation.ok;
     const blocked = simulationFailed && !overrideSimulation;
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={CONTENT}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         {sellAsset !== 'native' ? (
           <Text accessibilityRole="header" style={[styles.stepTitle, { color: theme.text }]}><T>Step 2 of 2 — Swap</T></Text>
@@ -1466,14 +1467,14 @@ export function SwapScreen({ navigation }: Props) {
             <Button title="Back" variant="secondary" onPress={() => setPhase('review')} />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
   // ------------------------------------------------------ review (quote)
   if ((phase === 'review' || phase === 'preparing') && quoteView && quote && buyAsset) {
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={CONTENT}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         {notice ? (
           <Text style={[styles.notice, { color: theme.accent }]}>{notice}</Text>
@@ -1570,7 +1571,7 @@ export function SwapScreen({ navigation }: Props) {
             <Button title="Back" variant="secondary" onPress={() => setPhase('form')} />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -1579,9 +1580,9 @@ export function SwapScreen({ navigation }: Props) {
   const buyChoices = pickable.filter((a) => assetKey(a) !== assetKey(sellAsset));
 
   return (
-    <ScrollView
+    <Screen
       style={screenStyle(theme)}
-      contentContainerStyle={styles.content}
+      layout={CONTENT}
       keyboardShouldPersistTaps="handled"
     >
       <Text style={[styles.networkLine, { color: evmChain.testnet ? theme.testnetFill : theme.textMuted }]}>
@@ -1792,7 +1793,7 @@ export function SwapScreen({ navigation }: Props) {
         screens; a quote older than a minute is refreshed before anything
         executes.</T>
       </Text>
-    </ScrollView>
+    </Screen>
   );
 }
 
@@ -1832,11 +1833,9 @@ function Row({
   );
 }
 
+const CONTENT: ScreenLayout = { padding: layout.gutterForm, gap: 14 };
+
 const styles = StyleSheet.create({
-  content: {
-    padding: 24,
-    gap: 14,
-  },
   center: {
     alignItems: 'center',
     justifyContent: 'center',

@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Switch, Text, TextInput, View } from 'react-native';
-import { ScrollView } from '../components/ScrollView';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { httpTransport as evmHttpTransport, readLendingPosition, type JsonRpcTransport, type LendingPosition, type ReserveState } from '@shiba-wallet/chains-evm';
 import type { RootStackParamList } from '../navigation';
@@ -67,7 +66,8 @@ import {
 } from '../wallet/lending';
 import { LendIntro, LendPositionCard, LendReserveCard } from './LendViews';
 import { NetworkBadge, Row } from './StakingViews';
-import { confirmStyles as styles } from '../ui/confirm-styles';
+import { confirmStyles as styles, confirmContent } from '../ui/confirm-styles';
+import { Screen } from '../ui/Screen';
 
 /**
  * The route is registered in navigation.ts (`Lend: undefined`) and App.tsx;
@@ -244,16 +244,16 @@ export function LendScreen({ navigation }: Props) {
   // ------------------------------------------------------------ guards
   if (gate) {
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={confirmContent}>
         <TestNetworksOnlyCard feature={gate.feature} hint={gate.hint} />
-      </ScrollView>
+      </Screen>
     );
   }
   if (!offer.ok || accountRefusal || !account) {
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={confirmContent}>
         <Text style={[styles.hint, { color: theme.text }]}>{!offer.ok ? offer.text : accountRefusal ?? t('lend.refusal.noAccount')}</Text>
-      </ScrollView>
+      </Screen>
     );
   }
   const deployment = offer.deployment;
@@ -579,7 +579,7 @@ export function LendScreen({ navigation }: Props) {
   // ------------------------------------------------------------ success
   if (phase === 'success' && (result || aaResult) && plan) {
     return (
-      <ScrollView key="lend-success" style={screenStyle(theme)} contentContainerStyle={styles.content} {...NOTE_VIEW_SCROLL_PROPS}>
+      <Screen key="lend-success" style={screenStyle(theme)} layout={confirmContent} {...NOTE_VIEW_SCROLL_PROPS}>
         <Text accessibilityRole="header" style={[styles.successTitle, { color: theme.success }]}>{aaResult ? tx('Sent to the bundler ✓') : tx('Sent ✓')}</Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>{lendingActionLabel(plan)}.</Text>
         {approveTxid ? <Text style={[styles.hint, { color: theme.textMuted }]}>{t('staking.success.approvalTx', { hash: approveTxid })}</Text> : null}
@@ -637,14 +637,14 @@ export function LendScreen({ navigation }: Props) {
             })
           }
         />
-      </ScrollView>
+      </Screen>
     );
   }
 
   // ------------------------------------------------- approve (EOA, step 1)
   if ((phase === 'approve' || phase === 'approving') && plan?.approval && eoaQuote) {
     return (
-      <ScrollView key="lend-approve" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen key="lend-approve" style={screenStyle(theme)} layout={confirmContent}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.stepTitle, { color: theme.text }]}><T>Step 1 of 2 — Approve</T></Text>
         <Row label="From account" value={activeAccount?.name ?? '—'} sub={account.address} spoken={`${t('send.row.from')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`} theme={theme} />
@@ -674,14 +674,14 @@ export function LendScreen({ navigation }: Props) {
             <Button title="Back" variant="secondary" onPress={() => backToForm('')} />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
   // ------------------------------------------------------- confirm (EOA)
   if ((phase === 'confirm' || phase === 'sending') && plan && eoaQuote) {
     return (
-      <ScrollView key="lend-confirm" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen key="lend-confirm" style={screenStyle(theme)} layout={confirmContent}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         {plan.approval ? <Text accessibilityRole="header" style={[styles.stepTitle, { color: theme.text }]}><T>Step 2 of 2</T></Text> : null}
         {notice ? <Text style={[styles.notice, { color: theme.accent }]}>{notice}</Text> : null}
@@ -719,7 +719,7 @@ export function LendScreen({ navigation }: Props) {
             <Button title="Back" variant="secondary" onPress={() => backToForm('')} />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -727,7 +727,7 @@ export function LendScreen({ navigation }: Props) {
   if ((phase === 'aa-confirm' || phase === 'aa-sending') && plan && aaQuote) {
     const batch = aaQuote.calls.length > 1;
     return (
-      <ScrollView key="lend-aa-confirm" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen key="lend-aa-confirm" style={screenStyle(theme)} layout={confirmContent}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.stepTitle, { color: theme.text }]}>{t('staking.aa.title', { type: localize(aaAccountTypeLabel(aaQuote.accountType)) })}</Text>
         <Row label="Owner account (signs)" value={activeAccount?.name ?? '—'} sub={account.address} spoken={`${t('send.aa.row.owner')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`} theme={theme} />
@@ -778,7 +778,7 @@ export function LendScreen({ navigation }: Props) {
             <Button title="Back" variant="secondary" onPress={() => backToForm('')} disabled={prePrompt.stage !== 'idle'} />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -791,7 +791,7 @@ export function LendScreen({ navigation }: Props) {
   // the keyboard and Max and Review one drag away (see ImportKeyScreen.tsx;
   // seen in the iOS Simulator, pass p29-B). Android ignores the prop.
   return (
-    <ScrollView key="lend-form" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+    <Screen key="lend-form" style={screenStyle(theme)} layout={confirmContent} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
       <LendIntro deployment={deployment} theme={theme} />
 
@@ -871,6 +871,6 @@ export function LendScreen({ navigation }: Props) {
         </Text>
       ) : null}
       {phase === 'preparing' ? sendingView(t('lend.preparing')) : <Button title="Review" onPress={() => void onReview()} disabled={loading} />}
-    </ScrollView>
+    </Screen>
   );
 }

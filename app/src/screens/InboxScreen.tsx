@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Platform, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { ScrollView } from '../components/ScrollView';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation';
@@ -36,7 +35,10 @@ import {
   type InboxEntry,
   type InboxState,
 } from '../wallet/inbox';
-import { typeScale } from '../theme-tokens';
+import { layout, radius, space, typeScale } from '../theme-tokens';
+import { Screen } from '../ui/Screen';
+import type { ScreenLayout } from '../ui/screen-style';
+import { cardStyle, type CardLayout } from '../ui/card-style';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Inbox'>;
 
@@ -125,9 +127,9 @@ export function InboxScreen({ navigation }: Props) {
     ]);
 
   return (
-    <ScrollView
+    <Screen
       style={screenStyle(theme)}
-      contentContainerStyle={styles.content}
+      layout={CONTENT}
       refreshControl={<RefreshControl refreshing={false} onRefresh={reload} tintColor={theme.textMuted} colors={[theme.accent]} />}
     >
       <Text style={[styles.body, { color: theme.text }]}><T>{INBOX_INTRO}</T></Text>
@@ -181,7 +183,7 @@ export function InboxScreen({ navigation }: Props) {
               accessibilityLabel={label}
               accessibilityHint={inboxTargetHint(INBOX_TARGET_BY_KIND[entry.kind])}
               onPress={() => open(entry)}
-              style={[styles.card, { borderColor: entry.read ? theme.border : theme.accent, backgroundColor: theme.card }]}
+              style={[cardStyle(CARD), { borderColor: entry.read ? theme.border : theme.accent, backgroundColor: theme.card }]}
             >
               <Text style={[styles.meta, { color: theme.textMuted }]}>
                 {entry.read ? '' : '● '}
@@ -194,17 +196,18 @@ export function InboxScreen({ navigation }: Props) {
         })}
       </View>
       <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(inboxScheduledNote(Platform.OS))}</Text>
-    </ScrollView>
+    </Screen>
   );
 }
 
+const CONTENT: ScreenLayout = { padding: layout.gutterForm, gap: space.xl };
+const CARD: CardLayout = { borderRadius: radius.lg, padding: 14, gap: 6 };
+
 const styles = StyleSheet.create({
-  content: { padding: 24, gap: 24 },
   section: { gap: 12 },
   sectionTitle: { fontSize: typeScale.title3.fontSize, fontWeight: typeScale.title3.fontWeight },
   body: { fontSize: typeScale.body.fontSize, lineHeight: 22 },
   hint: { fontSize: typeScale.footnote.fontSize, lineHeight: 19 },
-  card: { borderRadius: 12, borderWidth: 1, padding: 14, gap: 6 },
   meta: { fontSize: typeScale.footnote.fontSize },
   entryTitle: { fontSize: typeScale.bodyStrong.fontSize, fontWeight: typeScale.bodyStrong.fontWeight },
   entryText: { fontSize: typeScale.callout.fontSize, lineHeight: 20 },

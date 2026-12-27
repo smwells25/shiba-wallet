@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Platform, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { ScrollView } from '../components/ScrollView';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { FungibleAsset } from '@shiba-wallet/core';
 import type { RootStackParamList } from '../navigation';
@@ -51,7 +50,11 @@ import {
   type SpendingScope,
   type WindowUnit,
 } from '../wallet/spending-policy';
-import { typeScale } from '../theme-tokens';
+import { layout, radius, space, typeScale } from '../theme-tokens';
+import { Screen } from '../ui/Screen';
+import { Card } from '../ui/Card';
+import type { ScreenLayout } from '../ui/screen-style';
+import type { CardLayout } from '../ui/card-style';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SpendingLimits'>;
 
@@ -330,16 +333,16 @@ export function SpendingLimitsScreen({ navigation }: Props) {
 
   if (!scope) {
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={CONTENT}>
         <Text style={[styles.body, { color: theme.text }]}><T>No Ethereum account is loaded.</T></Text>
-      </ScrollView>
+      </Screen>
     );
   }
 
   return (
-    <ScrollView
+    <Screen
       style={screenStyle(theme)}
-      contentContainerStyle={styles.content}
+      layout={CONTENT}
       keyboardShouldPersistTaps="handled"
     >
       <Text style={[styles.networkLine, { color: theme.textMuted }]}>
@@ -365,9 +368,10 @@ export function SpendingLimitsScreen({ navigation }: Props) {
         </Text>
       ) : null}
       {readouts.map((r) => (
-        <View
+        <Card
           key={r.policy.id}
-          style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}
+          layout={CARD}
+          style={{ backgroundColor: theme.card, borderColor: theme.border }}
         >
           <Text accessibilityRole="header" {...maskedSpokenProps(policySummary(r.policy, hideAmounts))} style={[styles.cardTitle, { color: theme.text }]}>{policySummary(r.policy, hideAmounts)}</Text>
           <Text {...maskedSpokenProps(spentReadoutText(r, hideAmounts))} style={[styles.body, { color: theme.text }]}>{spentReadoutText(r, hideAmounts)}</Text>
@@ -392,12 +396,12 @@ export function SpendingLimitsScreen({ navigation }: Props) {
               style={styles.choiceButton}
             />
           </View>
-        </View>
+        </Card>
       ))}
       <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(SPENDING_NOT_COUNTED_BEFORE_NOTE)}</Text>
 
       {formOpen ? (
-        <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        <Card layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
           <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}>
             {editingId ? tx('Edit limit') : tx('New limit')}
           </Text>
@@ -522,7 +526,7 @@ export function SpendingLimitsScreen({ navigation }: Props) {
             disabled={busy || damaged}
           />
           <Button title="Cancel" variant="secondary" onPress={resetForm} />
-        </View>
+        </Card>
       ) : (
         <Button
           title="Add a spending limit"
@@ -553,7 +557,7 @@ export function SpendingLimitsScreen({ navigation }: Props) {
           </Text>
         </>
       ) : null}
-    </ScrollView>
+    </Screen>
   );
 }
 
@@ -698,7 +702,7 @@ function SolanaLimitsSection({
         <Text style={[styles.body, { color: theme.textMuted }]}>{t('spendingSol.none', { network })}</Text>
       ) : null}
       {readouts.map((r) => (
-        <View key={r.policy.id} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        <Card key={r.policy.id} layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
           <Text accessibilityRole="header" {...maskedSpokenProps(policySummary(r.policy, hideAmounts))} style={[styles.cardTitle, { color: theme.text }]}>
             {policySummary(r.policy, hideAmounts)}
           </Text>
@@ -716,10 +720,10 @@ function SolanaLimitsSection({
               style={styles.choiceButton}
             />
           </View>
-        </View>
+        </Card>
       ))}
       {formOpen && chosen ? (
-        <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        <Card layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
           <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}>{t('spendingSol.newTitle')}</Text>
           <Text style={[styles.label, { color: theme.textMuted }]}>{tx('Token')}</Text>
           <View style={styles.choiceRow}>
@@ -770,7 +774,7 @@ function SolanaLimitsSection({
           <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(SPENDING_HONESTY_SENTENCE)}</Text>
           <Button title={busy ? tx('Saving…') : t('spendingSol.save')} onPress={() => void onSave()} disabled={busy || damaged} />
           <Button title={tx('Cancel')} variant="secondary" onPress={() => setFormOpen(false)} />
-        </View>
+        </Card>
       ) : options.length === 0 ? (
         loaded ? <Text style={[styles.hint, { color: theme.textMuted }]}>{t('spendingSol.noTokens', { network })}</Text> : null
       ) : (
@@ -790,11 +794,10 @@ function SolanaLimitsSection({
   );
 }
 
+const CONTENT: ScreenLayout = { padding: layout.gutterForm, gap: 14 };
+const CARD: CardLayout = { borderRadius: radius.md, padding: space.md, gap: layout.cardGap };
+
 const styles = StyleSheet.create({
-  content: {
-    padding: 24,
-    gap: 14,
-  },
   networkLine: {
     fontSize: typeScale.footnote.fontSize,
   },
@@ -805,12 +808,6 @@ const styles = StyleSheet.create({
   },
   block: {
     gap: 10,
-  },
-  card: {
-    borderWidth: 1,
-    borderRadius: 10,
-    padding: 12,
-    gap: 8,
   },
   cardTitle: {
     fontSize: typeScale.bodyStrong.fontSize,

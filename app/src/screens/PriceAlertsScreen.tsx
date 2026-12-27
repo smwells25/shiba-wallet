@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Platform, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
-import { ScrollView } from '../components/ScrollView';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { PriceQuote } from '@shiba-wallet/prices';
@@ -48,7 +47,11 @@ import {
 import { t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
-import { typeScale } from '../theme-tokens';
+import { layout, radius, space, typeScale } from '../theme-tokens';
+import { Screen } from '../ui/Screen';
+import { Card } from '../ui/Card';
+import type { ScreenLayout } from '../ui/screen-style';
+import type { CardLayout } from '../ui/card-style';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PriceAlerts'>;
 
@@ -137,9 +140,9 @@ export function PriceAlertsScreen(_props: Props) {
   const unwatched = WATCHABLE_ASSETS.filter((a) => !book.watchlist.includes(a.id));
 
   return (
-    <ScrollView
+    <Screen
       style={screenStyle(theme)}
-      contentContainerStyle={styles.content}
+      layout={CONTENT}
       keyboardShouldPersistTaps="handled"
       refreshControl={
         <RefreshControl
@@ -256,7 +259,7 @@ export function PriceAlertsScreen(_props: Props) {
         {badStatus ? <Text style={[styles.hint, { color: theme.danger }]}>{describeNotificationsStatus(badStatus)}</Text> : null}
         <Text style={[styles.hint, { color: theme.textMuted }]}><T>{PRICE_ALERTS_STORAGE_NOTE}</T></Text>
       </View>
-    </ScrollView>
+    </Screen>
   );
 }
 
@@ -289,7 +292,7 @@ function WatchRow({
   const stale = quote ? staleNoteFor(quote, now) : null;
   const price = quote ? priceText(quote.price) : null;
   return (
-    <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+    <Card layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
       <View
         accessible
         accessibilityLabel={
@@ -368,17 +371,18 @@ function WatchRow({
         }}
       />
       <Button title={t('priceAlerts.unfollow', { symbol: asset.symbol })} variant="secondary" disabled={disabled} onPress={onUnwatch} />
-    </View>
+    </Card>
   );
 }
 
+const CONTENT: ScreenLayout = { padding: layout.gutterForm, gap: space.xl };
+const CARD: CardLayout = { borderRadius: radius.lg, padding: 14, gap: 10 };
+
 const styles = StyleSheet.create({
-  content: { padding: 24, gap: 24 },
   section: { gap: 12 },
   sectionTitle: { fontSize: typeScale.title3.fontSize, fontWeight: typeScale.title3.fontWeight },
   body: { fontSize: typeScale.body.fontSize, lineHeight: 22 },
   hint: { fontSize: typeScale.footnote.fontSize, lineHeight: 19 },
-  card: { borderRadius: 12, borderWidth: 1, padding: 14, gap: 10 },
   symbol: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight },
   price: { fontSize: typeScale.title2.fontSize, fontWeight: typeScale.title2.fontWeight, fontVariant: ['tabular-nums'] },
   alertRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },

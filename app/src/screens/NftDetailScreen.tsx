@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
-import { ScrollView } from '../components/ScrollView';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { parseAssetId } from '@shiba-wallet/core';
 import type { RootStackParamList } from '../navigation';
@@ -27,6 +26,9 @@ import type { NftSendParams } from '../wallet/send-nft';
 import { t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
+import { Screen } from '../ui/Screen';
+import type { ScreenLayout } from '../ui/screen-style';
+import { layout } from '../theme-tokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'NftDetail'>;
 
@@ -111,7 +113,7 @@ export function NftDetailScreen({ route, navigation }: Props) {
   };
 
   return (
-    <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+    <Screen style={screenStyle(theme)} layout={CONTENT}>
       <NftImage
         chainId={evmChain.caip2}
         nft={nft}
@@ -189,7 +191,7 @@ export function NftDetailScreen({ route, navigation }: Props) {
         <T>Names, descriptions and images are set by the NFT&apos;s creator and
         are shown as plain text; nothing in them is opened or run.</T>
       </Text>
-    </ScrollView>
+    </Screen>
   );
 }
 
@@ -219,9 +221,10 @@ function Row({
   );
 }
 
+const CONTENT: ScreenLayout = { padding: layout.gutterForm, gap: 14 };
+
 const styles = StyleSheet.create({
   padded: { padding: 24 },
-  content: { padding: 24, gap: 14 },
   hero: { width: '100%', aspectRatio: 1, borderRadius: 14 },
   name: { fontSize: 22, fontWeight: '700' },
   body: { fontSize: 15, lineHeight: 22 },

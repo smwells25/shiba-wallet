@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { httpTransport as evmHttpTransport, type StakeOutcomePreview } from '@shiba-wallet/chains-evm';
 import type { Theme } from '../theme';
-import { typeScale } from '../theme-tokens';
+import { layout, radius, typeScale } from '../theme-tokens';
 import { WarningBox } from '../components';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
@@ -19,6 +19,8 @@ import {
   type StakingBalances,
   type StakingPlan,
 } from '../wallet/staking';
+import { Card } from '../ui/Card';
+import type { CardLayout } from '../ui/card-style';
 
 /**
  * Presentational pieces of the Staking screen (phase 18 item 2): the
@@ -101,7 +103,7 @@ export function Row({
 export function QuotedStatementCard({ statement, theme }: { statement: QuotedStatement; theme: Theme }) {
   useI18n();
   return (
-    <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+    <Card layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
       {/* The wallet's own framing line through the string table (slice p29-P). The quoted sentences and the source's
           title are the protocol's own words and stay verbatim in English. */}
       <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}>{localize(statement.intro)}</Text>
@@ -121,7 +123,7 @@ export function QuotedStatementCard({ statement, theme }: { statement: QuotedSta
           {t('staking.source', { source: statement.source, read: statement.read })} {statement.url}
         </Text>
       </Pressable>
-    </View>
+    </Card>
   );
 }
 
@@ -162,7 +164,7 @@ export function StakingBalancesCard({
     lines.push({ label: 'rETH', value: show(balances.rETH, 'rETH'), sub: rSub, spoken: say(balances.rETH, 'rETH', rSub) });
   }
   return (
-    <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+    <Card layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
       <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}><T>Your staking balances</T></Text>
       <Text selectable accessibilityLabel={withShortAddresses(holderLine)} style={[styles.hint, { color: theme.textMuted }]}>
         {holderLine}
@@ -189,7 +191,7 @@ export function StakingBalancesCard({
           ))}
         </>
       ) : null}
-    </View>
+    </Card>
   );
 }
 
@@ -224,7 +226,7 @@ export function StakeOutcomeCard({ url, plan, theme, nativeSymbol }: { url: stri
     };
   }, [url, plan]);
   return (
-    <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+    <Card layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
       {stakingSummaryLines(plan).map((line) => (
         <Text key={line} style={[styles.summary, { color: theme.text }]}>
           {line}
@@ -253,7 +255,7 @@ export function StakeOutcomeCard({ url, plan, theme, nativeSymbol }: { url: stri
         )
       ) : null}
       {plan.rebasing ? <Text style={[styles.hint, { color: theme.textMuted }]}>{STETH_REBASING_NOTE}</Text> : null}
-    </View>
+    </Card>
   );
 }
 
@@ -262,6 +264,8 @@ export function StakeOutcomeCard({ url, plan, theme, nativeSymbol }: { url: stri
 // under the name it had when it was this screen's own.
 export { confirmStyles as stakingStyles } from '../ui/confirm-styles';
 
+const CARD: CardLayout = { borderRadius: radius.lg, padding: 14, gap: layout.cardGap };
+
 const styles = StyleSheet.create({
   badge: { borderRadius: 12, borderWidth: 1.5, padding: 12, alignItems: 'center' },
   badgeText: { fontSize: typeScale.body.fontSize, fontWeight: '700' },
@@ -269,7 +273,6 @@ const styles = StyleSheet.create({
   rowLabel: { fontSize: typeScale.caption.fontSize, textTransform: 'uppercase', letterSpacing: 0.5 },
   rowValue: { fontSize: typeScale.bodyStrong.fontSize, fontWeight: typeScale.bodyStrong.fontWeight, fontVariant: ['tabular-nums'] },
   rowSub: { fontSize: typeScale.footnote.fontSize, fontVariant: ['tabular-nums'] },
-  card: { borderRadius: 12, borderWidth: 1, padding: 14, gap: 8 },
   cardTitle: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight },
   quote: { fontSize: typeScale.callout.fontSize, lineHeight: 20, fontStyle: 'italic', borderLeftWidth: 3, paddingLeft: 10 },
   hint: { fontSize: typeScale.footnote.fontSize, lineHeight: 19 },

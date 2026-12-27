@@ -1115,7 +1115,7 @@ console.log('check-multisig: deployment refresh, deposit, own addresses (finding
       collect.indexOf('{errorBox}') < collect.indexOf('Add an approval from a file') &&
       collect.indexOf('{errorBox}') < collect.indexOf('3. Submit'));
   check('screen: the shell scroll view keeps keyboardShouldPersistTaps="handled" (one tap on the approval buttons with the keyboard open, as the note views do — finding 6)',
-    /<ScrollView style=\{screenStyle\(theme\)\}[^>]*keyboardShouldPersistTaps="handled"/.test(screenSrc));
+    /<Screen style=\{screenStyle\(theme\)\}[^>]*keyboardShouldPersistTaps="handled"/.test(screenSrc));
   check('screen: the file-pick catch routes through multisigFileRefusal, never raw fail(e) (finding 1)',
     /picked = await pickRecordFile\(\);\s*\}\s*catch \(e\) \{[\s\S]*?setError\(multisigFileRefusal\(e\)\);/.test(screenSrc));
   check('screen: the collect phase uses the co-signer bar (no "✓ This wallet’s signer … signs last" line)',
@@ -2330,7 +2330,7 @@ console.log('check-multisig: phase 23 item 8 — the co-signer card captions');
   const cardProblems = (src, rv = recoverySrc) => {
     const out = [];
     const start = src.indexOf('{cosigners.map((c, i) => (');
-    const end = start < 0 ? -1 : src.indexOf('</View>\n        ))}', start);
+    const end = start < 0 ? -1 : src.indexOf('</Card>\n        ))}', start);
     if (start < 0 || end < 0) return ['the co-signer card was not found'];
     const card = src.slice(start, end);
     const heading = card.indexOf("<Text accessibilityRole=\"header\" style={[styles.cardTitle, { color: theme.text }]}>{t('multisig.cosigner.heading', { n: i + 1 })}</Text>");
@@ -2367,7 +2367,7 @@ console.log('check-multisig: phase 23 item 8 — the co-signer card captions');
   const scanProblems = (src, rv = recoverySrc) => {
     const out = [];
     const start = src.indexOf('{cosigners.map((c, i) => (');
-    const end = start < 0 ? -1 : src.indexOf('</View>\n        ))}', start);
+    const end = start < 0 ? -1 : src.indexOf('</Card>\n        ))}', start);
     const card = start < 0 || end < 0 ? '' : src.slice(start, end);
     if (!card.includes("scanLabel={t('multisig.cosigner.scanLabel', { n: i + 1 })}")) out.push('the card does not pass the numbered scanLabel');
     if (!rv.includes('scanLabel?: string;') || !rv.includes("accessibilityLabel={`${localize('Scan QR code')}: ${localize(scanLabel ?? label)}`}")) {

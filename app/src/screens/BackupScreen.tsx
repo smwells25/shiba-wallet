@@ -1,6 +1,5 @@
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
-import { ScrollView } from '../components/ScrollView';
 import { usePreventScreenCapture } from 'expo-screen-capture';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation';
@@ -9,7 +8,9 @@ import { useTheme } from '../theme';
 import { useWallet } from '../wallet/WalletContext';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
-import { typeScale } from '../theme-tokens';
+import { layout, typeScale } from '../theme-tokens';
+import { Screen } from '../ui/Screen';
+import type { ScreenLayout } from '../ui/screen-style';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Backup'>;
 
@@ -31,9 +32,9 @@ export function BackupScreen({ navigation }: Props) {
   const words = pendingMnemonic ? pendingMnemonic.split(' ') : [];
 
   return (
-    <ScrollView
+    <Screen
       style={screenStyle(theme)}
-      contentContainerStyle={styles.content}
+      layout={CONTENT}
     >
       <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>
         <T>Your recovery phrase</T>
@@ -58,15 +59,13 @@ export function BackupScreen({ navigation }: Props) {
         disabled={words.length === 0}
         onPress={() => navigation.navigate('ConfirmBackup')}
       />
-    </ScrollView>
+    </Screen>
   );
 }
 
+const CONTENT: ScreenLayout = { padding: layout.gutterForm, gap: 20 };
+
 const styles = StyleSheet.create({
-  content: {
-    padding: 24,
-    gap: 20,
-  },
   heading: {
     fontSize: typeScale.title1.fontSize,
     fontWeight: typeScale.title1.fontWeight,

@@ -9,7 +9,6 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { ScrollView } from './ScrollView';
 import { Button, WarningBox, useFieldLabels } from '../components';
 import { contactRowSpokenLabel } from '../a11y';
 import { useTheme } from '../theme';
@@ -25,6 +24,8 @@ import {
 import { tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { typeScale } from '../theme-tokens';
+import { Screen } from '../ui/Screen';
+import type { ScreenLayout } from '../ui/screen-style';
 
 /**
  * Shared contact UI for the send flow (phase 6 item 4). The anti-poisoning
@@ -88,7 +89,7 @@ export function ContactPicker({
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <View style={[styles.modal, { backgroundColor: theme.background }]}>
         <Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>{t('contacts.picker.title', { network: networkLabel })}</Text>
-        <ScrollView contentContainerStyle={styles.list}>
+        <Screen layout={LIST}>
           {contacts.length === 0 ? (
             <Text style={[styles.hint, { color: theme.textMuted }]}>
               {t('contacts.picker.none', { network: networkLabel })}
@@ -120,7 +121,7 @@ export function ContactPicker({
               </Pressable>
             ))
           )}
-        </ScrollView>
+        </Screen>
         <Text style={[styles.hint, { color: theme.textMuted }]}>
           <T>The picked address is checked exactly like a typed one. Compare the
           full address on the next screens before you send.</T>
@@ -230,6 +231,8 @@ export function SaveContactInline({
   );
 }
 
+const LIST: ScreenLayout = { gap: 10 };
+
 const styles = StyleSheet.create({
   contactBox: {
     borderRadius: 12,
@@ -260,9 +263,6 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: typeScale.title2.fontSize,
     fontWeight: typeScale.title2.fontWeight,
-  },
-  list: {
-    gap: 10,
   },
   hint: {
     fontSize: typeScale.footnote.fontSize,

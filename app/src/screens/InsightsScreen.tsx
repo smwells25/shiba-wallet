@@ -1,7 +1,6 @@
 import React, { useCallback, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { typeScale } from '../theme-tokens';
-import { ScrollView } from '../components/ScrollView';
+import { layout, space, typeScale } from '../theme-tokens';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation';
@@ -32,6 +31,8 @@ import {
   type InsightReads,
   type InsightSection,
 } from '../wallet/insights';
+import { Screen } from '../ui/Screen';
+import type { ScreenLayout } from '../ui/screen-style';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Insights'>;
 
@@ -194,9 +195,9 @@ export function InsightsScreen({ navigation }: Props) {
   };
 
   return (
-    <ScrollView
+    <Screen
       style={screenStyle(theme)}
-      contentContainerStyle={styles.content}
+      layout={CONTENT}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.textMuted} colors={[theme.accent]} />}
     >
       {activeAccount?.watchOnly ? <WatchOnlyNotice /> : null}
@@ -225,12 +226,13 @@ export function InsightsScreen({ navigation }: Props) {
           ) : null}
         </View>
       ))}
-    </ScrollView>
+    </Screen>
   );
 }
 
+const CONTENT: ScreenLayout = { padding: layout.gutterForm, gap: space.xl };
+
 const styles = StyleSheet.create({
-  content: { padding: 24, gap: 24 },
   section: { gap: 10 },
   sectionTitle: { fontSize: typeScale.title3.fontSize, fontWeight: typeScale.title3.fontWeight },
   line: { fontSize: typeScale.body.fontSize, lineHeight: 21 },

@@ -1,6 +1,5 @@
 import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Text, TextInput, View } from 'react-native';
-import { ScrollView } from '../components/ScrollView';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation';
 import { Button, WarningBox, screenStyle, useFieldLabels } from '../components';
@@ -15,7 +14,11 @@ import { isBrowserTopic } from '../wallet/browser-bridge';
 import { localize, t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
-import { typeScale } from '../theme-tokens';
+import { layout, radius, typeScale } from '../theme-tokens';
+import { Screen } from '../ui/Screen';
+import { Card } from '../ui/Card';
+import type { ScreenLayout } from '../ui/screen-style';
+import type { CardLayout } from '../ui/card-style';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Connections'>;
 
@@ -132,7 +135,7 @@ export function ConnectionsScreen({ navigation }: Props) {
 
   if (wc.projectId === null) {
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={CONTENT}>
         {browserSection}
         <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>WalletConnect is off</Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>
@@ -143,14 +146,14 @@ export function ConnectionsScreen({ navigation }: Props) {
           &quot;WalletConnect&quot;.</T>
         </Text>
         <Button title="Open Settings" onPress={() => navigation.navigate('Settings')} />
-      </ScrollView>
+      </Screen>
     );
   }
 
   return (
-    <ScrollView
+    <Screen
       style={screenStyle(theme)}
-      contentContainerStyle={styles.content}
+      layout={CONTENT}
       keyboardShouldPersistTaps="handled"
     >
       {wc.initBusy ? (
@@ -259,7 +262,7 @@ export function ConnectionsScreen({ navigation }: Props) {
         }}
         onClose={() => setScannerOpen(false)}
       />
-    </ScrollView>
+    </Screen>
   );
 }
 
@@ -273,7 +276,7 @@ function SessionCard({
 }) {
   const theme = useTheme();
   return (
-    <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+    <Card layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
       <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}>{session.name}</Text>
       {session.url ? (
         <Text style={[styles.cardLine, { color: theme.textMuted }]} numberOfLines={1}>
@@ -301,15 +304,14 @@ function SessionCard({
         variant="secondary"
         onPress={() => onDisconnect(session)}
       />
-    </View>
+    </Card>
   );
 }
 
+const CONTENT: ScreenLayout = { padding: layout.gutterForm, gap: 20 };
+const CARD: CardLayout = { borderRadius: radius.lg, padding: 14, gap: layout.cardGap };
+
 const styles = StyleSheet.create({
-  content: {
-    padding: 24,
-    gap: 20,
-  },
   center: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -333,12 +335,6 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 14,
     fontSize: typeScale.body.fontSize,
-  },
-  card: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 14,
-    gap: 8,
   },
   cardTitle: {
     fontSize: typeScale.headline.fontSize,

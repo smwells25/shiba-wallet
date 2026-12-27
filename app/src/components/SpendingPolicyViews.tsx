@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text } from 'react-native';
 import { useTheme } from '../theme';
-import { typeScale } from '../theme-tokens';
+import { radius, space, typeScale } from '../theme-tokens';
 import { maskedSpokenProps, spokenMaskedText } from '../a11y';
 import { usePrefs } from '../wallet/PrefsContext';
 import { requireLocalAuth } from '../wallet/biometric';
@@ -30,6 +30,8 @@ import { splSpendingFeeNote, splSpendingUncoveredNote } from '../wallet/spl-toke
 import { useI18n } from '../i18n/useI18n';
 import { localize, t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
+import { Card } from '../ui/Card';
+import type { CardLayout } from '../ui/card-style';
 
 /**
  * Screen side of the app-enforced spending policy (wallet/spending-policy.ts).
@@ -201,7 +203,7 @@ export function SpendingPolicyNotice({
 
   if (!owner || (!damaged && (!readouts || readouts.length === 0))) return null;
   return (
-    <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+    <Card layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
       <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{localize(SPENDING_SECTION_TITLE)}</Text>
       {damaged ? (
         <Text style={[styles.line, { color: theme.danger }]}>
@@ -232,7 +234,7 @@ export function SpendingPolicyNotice({
       <Text style={[styles.muted, { color: theme.textMuted }]}>
         {localize(SPENDING_REVIEW_CHECKED_NOTE)} {localize(SPENDING_HONESTY_SENTENCE)}
       </Text>
-    </View>
+    </Card>
   );
 }
 
@@ -291,7 +293,7 @@ export function SolanaSpendingPolicyNotice({
     return <Text style={[styles.muted, { color: theme.textMuted }]}>{splSpendingUncoveredNote(symbol, chain)}</Text>;
   }
   return (
-    <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+    <Card layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
       <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{localize(SPENDING_SECTION_TITLE)}</Text>
       {damaged ? (
         <Text style={[styles.line, { color: theme.danger }]}>{t('spendingSol.confirm.unreadable')}</Text>
@@ -321,17 +323,13 @@ export function SolanaSpendingPolicyNotice({
       <Text style={[styles.muted, { color: theme.textMuted }]}>
         {localize(SPENDING_REVIEW_CHECKED_NOTE)} {localize(SPENDING_HONESTY_SENTENCE)}
       </Text>
-    </View>
+    </Card>
   );
 }
 
+const CARD: CardLayout = { borderRadius: radius.md, padding: space.md, gap: 6 };
+
 const styles = StyleSheet.create({
-  card: {
-    borderWidth: 1,
-    borderRadius: 10,
-    padding: 12,
-    gap: 6,
-  },
   title: {
     fontSize: typeScale.body.fontSize,
     fontWeight: '600',

@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Linking, Platform, StyleSheet, Text, View } from 'react-native';
-import { ScrollView } from '../components/ScrollView';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useFocusEffect } from '@react-navigation/native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
@@ -35,7 +34,11 @@ import { browserBarConnection, browserTopicFor } from '../wallet/browser-bridge'
 import { localize, t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
-import { typeScale } from '../theme-tokens';
+import { layout, radius, space, typeScale } from '../theme-tokens';
+import { Screen } from '../ui/Screen';
+import { Card } from '../ui/Card';
+import { screenContentStyle, type ScreenLayout } from '../ui/screen-style';
+import type { CardLayout } from '../ui/card-style';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Apps'>;
 
@@ -129,9 +132,9 @@ export function BrowserScreen({ navigation, route }: Props) {
 
   if (gate) {
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={CONTENT}>
         <TestNetworksOnlyCard feature={gate.feature} hint={gate.hint} />
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -143,7 +146,7 @@ export function BrowserScreen({ navigation, route }: Props) {
   }
 
   return (
-    <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+    <Screen style={screenStyle(theme)} layout={CONTENT}>
       <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{t('browser.title.appsOnNetwork', { network: describeChain(evmChain.caip2) })}</Text>
       <Text style={[styles.hint, { color: theme.textMuted }]}>
         <T>A short, fixed list of apps that work on test networks. They open inside the wallet and connect through the
@@ -161,7 +164,7 @@ export function BrowserScreen({ navigation, route }: Props) {
         const owner = served ? (browser.records.get(s.origin)?.owner ?? served) : null;
         const label = owner ? (accountForEvmAddress(owner)?.name ?? null) : null;
         return (
-          <View key={s.origin} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <Card key={s.origin} layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
             <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}>{s.name}</Text>
             {/* Spoken as the host, not "https: 2 Slashapp.uniswap.org" (pass p20c finding 10). */}
             <Text accessibilityLabel={spokenSiteName(s.origin)} style={[styles.cardLine, { color: theme.textMuted }]}>
@@ -176,11 +179,11 @@ export function BrowserScreen({ navigation, route }: Props) {
               </Text>
             ) : null}
             <Button title={t('browser.site.openSite', { name: s.name })} accessibilityHint={appSiteCardSpokenLabel(s.origin)} onPress={() => setSite(s)} />
-          </View>
+          </Card>
         );
       })}
       <Button title="Manage connections" variant="secondary" onPress={() => navigation.navigate('Connections')} />
-    </ScrollView>
+    </Screen>
   );
 }
 
@@ -552,7 +555,7 @@ function SiteView({
           {firstDecision.kind === 'refuse' ? firstDecision.reason : 'This site is not on the list.'}
         </WarningBox>
       ) : blocked ? (
-        <View style={styles.content}>
+        <View style={screenContentStyle(CONTENT)}>
           <WarningBox>{blocked}</WarningBox>
           <Button title="Close" onPress={onClose} />
         </View>
@@ -599,14 +602,15 @@ function SiteView({
   );
 }
 
+const CONTENT: ScreenLayout = { padding: layout.gutterForm, gap: space.lg };
+const CARD: CardLayout = { borderRadius: radius.lg, padding: 14, gap: layout.cardGap };
+
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   hiddenWhileLocked: { flex: 1, display: 'none' },
   panel: { borderBottomWidth: 1, paddingHorizontal: 12, paddingVertical: 8, gap: 8 },
-  content: { padding: 24, gap: 16 },
   title: { fontSize: typeScale.title3.fontSize, fontWeight: typeScale.title3.fontWeight },
   hint: { fontSize: typeScale.footnote.fontSize, lineHeight: 19 },
-  card: { borderRadius: 12, borderWidth: 1, padding: 14, gap: 8 },
   cardTitle: { fontSize: typeScale.headline.fontSize, fontWeight: '600' },
   cardLine: { fontSize: typeScale.footnote.fontSize, lineHeight: 18 },
   bar: { borderBottomWidth: 1, paddingHorizontal: 12, paddingVertical: 8, gap: 6 },

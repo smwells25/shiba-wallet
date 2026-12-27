@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Platform, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { ScrollView } from '../components/ScrollView';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { formatAssetId, type FungibleAsset } from '@shiba-wallet/core';
 import { randomBytes } from '@noble/hashes/utils.js';
@@ -19,7 +18,7 @@ import { NOTE_VIEW_SCROLL_PROPS, TransactionNoteField, dismissKeyboardThenClose 
 import { ColdSignCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
 import { getEndpoint, withEndpoint } from '../config/networks';
 import { useTheme, type Theme } from '../theme';
-import { typeScale } from '../theme-tokens';
+import { layout, space, typeScale } from '../theme-tokens';
 import { useWallet } from '../wallet/WalletContext';
 import { usePrefs } from '../wallet/PrefsContext';
 import { formatUnits, parseUnits } from '../wallet/balances';
@@ -127,6 +126,8 @@ import {
 } from '../wallet/cold-signing';
 import { COLD_AA_QR_KIND, ColdAaAccountCard, ColdAaConfirm, ColdSignPayloadQr, ColdSignScanButton } from './ColdSignViews';
 import { T } from '../i18n/T';
+import { Screen } from '../ui/Screen';
+import type { ScreenLayout } from '../ui/screen-style';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ColdSign'>;
 
@@ -392,9 +393,9 @@ export function ColdSignScreen({ route, navigation }: Props) {
 
   if (refusal || !from) {
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={CONTENT}>
         <WarningBox>{refusal ?? 'This account has no Ethereum address.'}</WarningBox>
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -863,7 +864,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
   // ---------------------------------------------------------------- success
   if (phase === 'success' && result) {
     return (
-      <ScrollView key="cold-success" style={screenStyle(theme)} contentContainerStyle={styles.content} {...NOTE_VIEW_SCROLL_PROPS}>
+      <Screen key="cold-success" style={screenStyle(theme)} layout={CONTENT} {...NOTE_VIEW_SCROLL_PROPS}>
         <Text accessibilityRole="header" style={[styles.heading, { color: theme.success }]}><T>Sent ✓</T></Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>
           <T>The signed transaction was accepted by the network endpoint.</T>
@@ -878,7 +879,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
         <TransactionNoteField network={evmChain.caip2} txid={result.txid} userOpHash={null} />
         <PendingTransactionsSection from={from} onlyHash={result.txid} />
         <Button title="Done" onPress={() => dismissKeyboardThenClose(() => navigation.popToTop())} />
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -887,7 +888,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
   // receipt wait, the bundle transaction and the note field.
   if (phase === 'aa-success' && aaResult) {
     return (
-      <ScrollView key="cold-aa-success" style={screenStyle(theme)} contentContainerStyle={styles.content} {...NOTE_VIEW_SCROLL_PROPS}>
+      <Screen key="cold-aa-success" style={screenStyle(theme)} layout={CONTENT} {...NOTE_VIEW_SCROLL_PROPS}>
         <Text accessibilityRole="header" style={[styles.heading, { color: theme.success }]}><T>Sent to bundler ✓</T></Text>
         <Text style={[styles.label, { color: theme.textMuted }]}><T>UserOperation hash</T></Text>
         <View style={[styles.box, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -937,7 +938,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
         ) : null}
         <TransactionNoteField network={evmChain.caip2} txid={aaResult.txHash} userOpHash={aaResult.userOpHash} />
         <Button title="Done" onPress={() => dismissKeyboardThenClose(() => navigation.popToTop())} />
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -946,7 +947,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
     const payload = serializeColdUserOpRequest(aaRequest);
     const details = coldUserOpDetails(aaRequest);
     return (
-      <ScrollView key="cold-aa-show" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <Screen key="cold-aa-show" style={screenStyle(theme)} layout={CONTENT} keyboardShouldPersistTaps="handled">
         <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}><T>For the off-line signer</T></Text>
         <Text style={[styles.body, { color: theme.text }]}>{aaRequest.summary}</Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(COLD_AA_QR_CONTENTS)}</Text>
@@ -1017,14 +1018,14 @@ export function ColdSignScreen({ route, navigation }: Props) {
         {/* Phase 28 item 1: what runs while Submit holds the guard (no device prompt follows on this screen). */}
         <ColdSignCheckNote stage={prePrompt.stage} kind="submit" />
         <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(COLD_AA_REVIEW_AGAIN_NOTE)}</Text>
-      </ScrollView>
+      </Screen>
     );
   }
 
   // ------------------------------------------------- review (smart account)
   if ((phase === 'aa-review' || phase === 'aa-preparing') && aaQuote) {
     return (
-      <ScrollView key="cold-aa-review" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen key="cold-aa-review" style={screenStyle(theme)} layout={CONTENT}>
         <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}><T>Review</T></Text>
         <ColdAaConfirm
           quote={aaQuote}
@@ -1050,7 +1051,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
         )}
         {/* Phase 28 item 1: what runs while Show holds the guard (no device prompt follows on this screen). */}
         <ColdSignCheckNote stage={prePrompt.stage} kind="show" />
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -1058,7 +1059,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
   if ((phase === 'show' || phase === 'sending') && request && quote) {
     const payload = serializeColdSignRequest(request);
     return (
-      <ScrollView key="cold-show" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <Screen key="cold-show" style={screenStyle(theme)} layout={CONTENT} keyboardShouldPersistTaps="handled">
         <WatchOnlyNotice />
         <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}><T>For the off-line signer</T></Text>
         <Text style={[styles.body, { color: theme.text }]}>{request.summary}</Text>
@@ -1135,7 +1136,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
           </>
         )}
         <Text style={[styles.hint, { color: theme.textMuted }]}><T>{COLD_SIGN_REVIEW_AGAIN_NOTE}</T></Text>
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -1146,7 +1147,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
     const unsignedTx = coldSignTxFromQuote(quote);
     const simulationFailed = !quote.simulation.ok || (quote.kind === 'erc20' && quote.returnedFalse);
     return (
-      <ScrollView key="cold-review" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen key="cold-review" style={screenStyle(theme)} layout={CONTENT}>
         <WatchOnlyNotice />
         <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>
           {replacement ? (cancel ? tx('Cancel the transaction') : tx('Speed up')) : tx('Review')}
@@ -1242,7 +1243,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
           variant="secondary"
           onPress={() => (replacement ? navigation.goBack() : setPhase('form'))}
         />
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -1255,7 +1256,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
     );
   }
   return (
-    <ScrollView key="cold-form" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <Screen key="cold-form" style={screenStyle(theme)} layout={CONTENT} keyboardShouldPersistTaps="handled">
       <WatchOnlyNotice />
       <Text style={[styles.body, { color: theme.text }]}>{COLD_SIGN_INTRO}</Text>
       {requestPrefill && !replace ? <PaymentRequestNotice lines={requestPrefill.lines} /> : null}
@@ -1378,7 +1379,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
       ) : (
         <Button title="Review" onPress={() => void (aaActive ? onAaReview() : onReview())} />
       )}
-    </ScrollView>
+    </Screen>
   );
 
 }
@@ -1388,12 +1389,9 @@ function assetChipTitle(label: string, chosen: boolean): string {
   return chosen ? `✓ ${label}` : label;
 }
 
+const CONTENT: ScreenLayout = { padding: space.lg, gap: space.md, paddingBottom: layout.bottomInset };
+
 const styles = StyleSheet.create({
-  content: {
-    padding: 16,
-    gap: 12,
-    paddingBottom: 48,
-  },
   center: {
     alignItems: 'center',
     justifyContent: 'center',

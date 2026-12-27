@@ -1304,7 +1304,7 @@ console.log('check-bridge: the screen, the route gates, Home and the navigator (
   const nav = source('src/navigation.ts');
   const home = source('src/screens/HomeScreen.tsx');
   check('the gate first: readinessGate("bridge", caip2) renders the test-networks-only card before anything else',
-    /const gate = readinessGate\('bridge', caip2\);/.test(screen) && /if \(gate\) \{\s*return \(\s*<ScrollView[^]*?<TestNetworksOnlyCard feature=\{gate\.feature\} hint=\{gate\.hint\} \/>/.test(screen));
+    /const gate = readinessGate\('bridge', caip2\);/.test(screen) && /if \(gate\) \{\s*return \(\s*<Screen[^]*?<TestNetworksOnlyCard feature=\{gate\.feature\} hint=\{gate\.hint\} \/>/.test(screen));
   check('watch-only and multisig accounts are refused by name on the screen too',
     screen.includes("activeAccount?.watchOnly === true ? watchOnlyRouteRefusal('Bridge') : activeAccount?.multisig === true ? multisigRouteRefusal('Bridge') : null"));
   check('the route gates name the feature (exact)',
@@ -1498,12 +1498,13 @@ console.log('check-bridge: the emulator pass p21b findings (provider choice, spo
   check('p21e finding B2b: no provider-row sentence has a doubled period or ends without one',
     [...spoken(cctpRow), ...spoken(lzRow)].every((t) => !/\.\./.test(t) && /[.)]$/.test(t.trim())), [...spoken(cctpRow), ...spoken(lzRow)].filter((t) => /\.\./.test(t) || !/[.)]$/.test(t.trim())).join(' | '));
 
-  // (4) Each phase opens at the top: one ScrollView key per view.
-  const keys = [...screen.matchAll(/<ScrollView key="(bridge-[a-z-]+)"/g)].map((m) => m[1]);
+  // (4) Each phase opens at the top: one key per view on its scroll view
+  // (the shared Screen piece, which draws the app's ScrollView).
+  const keys = [...screen.matchAll(/<Screen key="(bridge-[a-z-]+)"/g)].map((m) => m[1]);
   check('finding 4: the form, both confirms and the success view each have their own ScrollView key, so a new view never inherits the form’s scroll position (React reuses a native view only for the same key and type)',
     JSON.stringify(keys.sort()) === JSON.stringify(['bridge-aa-confirm', 'bridge-approve', 'bridge-confirm', 'bridge-form', 'bridge-success']), keys.join());
-  const keyless = screen.replace('<ScrollView key="bridge-confirm" ', '<ScrollView ');
-  check('MUTANT (the confirm without its key) is caught', [...keyless.matchAll(/<ScrollView key="(bridge-[a-z-]+)"/g)].length !== 5);
+  const keyless = screen.replace('<Screen key="bridge-confirm" ', '<Screen ');
+  check('MUTANT (the confirm without its key) is caught', [...keyless.matchAll(/<Screen key="(bridge-[a-z-]+)"/g)].length !== 5);
 
   // (6) The gas limit follows Send's rule: prepareEvmSend uses the node's estimate as the limit, with no padding, for Send and the bridge alike.
   const planA = await quoteBridge(quoteRequest());
@@ -3049,7 +3050,7 @@ console.log('check-bridge: pass p23-cctp-recheck — usedNonces decides the mint
   // Source pins on the screen.
   const scr = source('src/screens/BridgeScreen.tsx');
   // Pass p29-B added automaticallyAdjustKeyboardInsets (iOS; checked in check-notes.mjs).
-  const FORM_SCROLL = '<ScrollView key="bridge-form" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>';
+  const FORM_SCROLL = '<Screen key="bridge-form" style={screenStyle(theme)} layout={confirmContent} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>';
   const AA_BOUND = 'const prepared = await withBridgeQuoteDeadline(\n          (async () => {\n            const p = await quotePlan(amount, chosenProvider, aaUrl);\n            return { p, q: await prepareBridgeAa(bundle, account.address, p) };\n          })(),\n        );';
   const EOA_BOUND = 'const outcome = await withBridgeQuoteDeadline(callWithFailover(start, async (ep) => {';
   const ROW_BOUND = 'const { value } = await withBridgeQuoteDeadline(callWithFailover(start, (ep) => quotePlan(amount, row.id, ep.url)));';

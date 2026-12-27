@@ -1,6 +1,6 @@
 import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
-import { typeScale } from '../theme-tokens';
+import { layout, radius, space, typeScale } from '../theme-tokens';
 import { type DcaTerms, type SessionKeyGrant } from '@shiba-wallet/chains-evm';
 import { Button, WarningBox, useFieldLabels } from '../components';
 import { GrantReview } from '../components/SessionGrantViews';
@@ -63,6 +63,8 @@ import {
 } from '../wallet/dca';
 import { dcaTermsOf } from '../wallet/sessions';
 import { useI18n } from '../i18n/useI18n';
+import { Card } from '../ui/Card';
+import type { CardLayout } from '../ui/card-style';
 
 /**
  * The recurring-swap (dollar-cost averaging) views of the Sessions screen
@@ -514,7 +516,7 @@ export function DcaCard(props: {
   const review = dcaReview(dcaTermsOf(r), { nativeSymbol: symbol, stage: 'set-up' });
   const live = cardShowsBatchingWarning(r, status, due?.kind === 'completed');
   return (
-    <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+    <Card layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
       <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}>{r.label}</Text>
       <Text style={[styles.hint, { color: theme.text }]}>{dcaSummary(r)}</Text>
       <Text style={[styles.status, { color: settled && status.kind === 'active' ? theme.success : theme.text }]}>{statusLine}</Text>
@@ -563,9 +565,11 @@ export function DcaCard(props: {
       {settled && (status.kind === 'revoked' || status.kind === 'not-installed') ? (
         <Button title="Forget" variant="secondary" onPress={props.onForget} />
       ) : null}
-    </View>
+    </Card>
   );
 }
+
+const CARD: CardLayout = { borderRadius: radius.lg, padding: space.md, gap: layout.cardGap };
 
 const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center', gap: 10, padding: 12 },
@@ -575,7 +579,6 @@ const styles = StyleSheet.create({
   hint: { fontSize: typeScale.footnote.fontSize, lineHeight: 19 },
   ok: { fontSize: typeScale.body.fontSize, fontWeight: '600' },
   status: { fontSize: typeScale.body.fontSize, fontWeight: '600' },
-  card: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 8 },
   cardTitle: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight },
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: typeScale.body.fontSize },
   rowButtons: { gap: 8 },

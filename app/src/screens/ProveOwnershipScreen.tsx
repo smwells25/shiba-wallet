@@ -8,7 +8,6 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { ScrollView } from '../components/ScrollView';
 import * as Clipboard from 'expo-clipboard';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation';
@@ -41,7 +40,9 @@ import {
 import { localize, t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
-import { typeScale } from '../theme-tokens';
+import { layout, typeScale } from '../theme-tokens';
+import { Screen } from '../ui/Screen';
+import type { ScreenLayout } from '../ui/screen-style';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProveOwnership'>;
 
@@ -170,7 +171,7 @@ export function ProveOwnershipScreen({ navigation }: Props) {
   if (proof) {
     const text = formatProofText(proof);
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={CONTENT}>
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Your proof</T></Text>
         <Row label="Address" value={proof.address} mono theme={theme} />
         <Row label="Network" value={t('proof.networkValue', { network: proof.network.name, chainId: proof.network.chainId })} theme={theme} />
@@ -215,12 +216,12 @@ export function ProveOwnershipScreen({ navigation }: Props) {
             setSite('');
           }}
         />
-      </ScrollView>
+      </Screen>
     );
   }
 
   return (
-    <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <Screen style={screenStyle(theme)} layout={CONTENT} keyboardShouldPersistTaps="handled">
       <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Prove you own an address</T></Text>
       <Text style={[styles.note, { color: theme.text }]}>
         <T>Sign a challenge that someone gave you — a code from a support desk, an exchange or a
@@ -324,7 +325,7 @@ export function ProveOwnershipScreen({ navigation }: Props) {
         <T>What is signed is exactly the text above (EIP-191 personal message). You confirm with your
         fingerprint, face or device passcode first.</T>
       </Text>
-    </ScrollView>
+    </Screen>
   );
 }
 
@@ -360,11 +361,9 @@ function Row({
   );
 }
 
+const CONTENT: ScreenLayout = { padding: layout.gutterForm, gap: 14 };
+
 const styles = StyleSheet.create({
-  content: {
-    padding: 24,
-    gap: 14,
-  },
   center: {
     alignItems: 'center',
     justifyContent: 'center',

@@ -10,8 +10,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { typeScale } from '../theme-tokens';
-import { ScrollView } from '../components/ScrollView';
+import { layout, radius, space, typeScale } from '../theme-tokens';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation';
 import { Button, ImportedKeyNotice, WarningBox, screenStyle, switchColors } from '../components';
@@ -74,6 +73,10 @@ import {
 import { localize, t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
+import { Screen } from '../ui/Screen';
+import { Card } from '../ui/Card';
+import type { ScreenLayout } from '../ui/screen-style';
+import type { CardLayout } from '../ui/card-style';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Approvals'>;
 
@@ -468,7 +471,7 @@ export function ApprovalsScreen({ navigation }: Props) {
   // ------------------------------------------------------------- success
   if (phase === 'success' && result) {
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={CONTENT}>
         <Text accessibilityRole="header" style={[styles.successTitle, { color: theme.success }]}><T>Revoke sent ✓</T></Text>
         <Text style={[styles.label, { color: theme.textMuted }]}><T>Transaction id</T></Text>
         <View style={[styles.box, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -496,7 +499,7 @@ export function ApprovalsScreen({ navigation }: Props) {
             void load();
           }}
         />
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -508,7 +511,7 @@ export function ApprovalsScreen({ navigation }: Props) {
     const who = display(approvedAddress(item));
     const zeroFirst = zeroFirstNoteFor(item);
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={CONTENT}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Row label="From account" value={activeAccount?.name ?? '—'} sub={quotedFrom} theme={theme} />
         <ImportedKeyNotice show={activeAccount?.imported === true} />
@@ -589,7 +592,7 @@ export function ApprovalsScreen({ navigation }: Props) {
             <Button title="Back" variant="secondary" onPress={() => setPhase('list')} />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -628,9 +631,9 @@ export function ApprovalsScreen({ navigation }: Props) {
 
   if (state.status !== 'ok') {
     return (
-      <ScrollView
+      <Screen
         style={screenStyle(theme)}
-        contentContainerStyle={styles.content}
+        layout={CONTENT}
         refreshControl={refreshControl}
       >
         {header}
@@ -666,7 +669,7 @@ export function ApprovalsScreen({ navigation }: Props) {
             <Button title="Try again" onPress={() => void onRefresh()} />
           </>
         ) : null}
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -684,7 +687,7 @@ export function ApprovalsScreen({ navigation }: Props) {
     const zeroFirst = zeroFirstNoteFor(item);
     const unlimited = isUnlimitedNow(item);
     return (
-      <View key={item.key} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+      <Card key={item.key} layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
         <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}>
           {item.kind === 'erc20' ? item.symbol : item.title}
           <Text style={[styles.kind, { color: theme.textMuted }]}>
@@ -724,12 +727,12 @@ export function ApprovalsScreen({ navigation }: Props) {
         {withRevoke && !activeAccount?.watchOnly && !activeAccount?.multisig ? (
           <Button title="Revoke" variant="secondary" onPress={() => void onRevokePress(item)} />
         ) : null}
-      </View>
+      </Card>
     );
   };
 
   return (
-    <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} refreshControl={refreshControl}>
+    <Screen style={screenStyle(theme)} layout={CONTENT} refreshControl={refreshControl}>
       {header}
       {state.notes.map((n) => (
         <Text key={n} style={[styles.hint, { color: theme.textMuted }]}>
@@ -798,7 +801,7 @@ export function ApprovalsScreen({ navigation }: Props) {
         </View>
       ) : null}
       {showRevoked ? revoked.map((item) => renderItem(item, false)) : null}
-    </ScrollView>
+    </Screen>
   );
 }
 
@@ -875,12 +878,10 @@ function SpenderRow({
   );
 }
 
+const CONTENT: ScreenLayout = { padding: space.lg, gap: space.md, paddingBottom: layout.bottomInset };
+const CARD: CardLayout = { borderRadius: radius.lg, padding: space.md, gap: 6 };
+
 const styles = StyleSheet.create({
-  content: {
-    padding: 16,
-    gap: 12,
-    paddingBottom: 48,
-  },
   centerFill: {
     flex: 1,
     alignItems: 'center',
@@ -911,12 +912,6 @@ const styles = StyleSheet.create({
     fontSize: typeScale.title3.fontSize,
     fontWeight: typeScale.title3.fontWeight,
     marginTop: 8,
-  },
-  card: {
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
-    gap: 6,
   },
   cardTitle: {
     fontSize: typeScale.headline.fontSize,

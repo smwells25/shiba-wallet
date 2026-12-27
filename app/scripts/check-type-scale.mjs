@@ -631,7 +631,7 @@ treeMutant('a size through a local constant (HandleViews\' note)', 'src/screens/
 treeMutant('a step that is not in the scale (typeScale.small)', 'src/screens/StakingViews.tsx',
   '  rowLabel: { fontSize: typeScale.caption.fontSize,', '  rowLabel: { fontSize: typeScale.small.fontSize,', (q) => literalProblems(q, scale), /typeScale\.small is not a step of the scale/);
 treeMutant('typeScale taken from another module', 'src/screens/BridgeViews.tsx',
-  "import { typeScale } from '../theme-tokens';", "import { typeScale } from '../theme';", (q) => literalProblems(q, scale), /typeScale is not imported from src\/theme-tokens\.ts/);
+  "import { layout, radius, typeScale } from '../theme-tokens';", "import { layout, radius, typeScale } from '../theme';", (q) => literalProblems(q, scale), /typeScale is not imported from src\/theme-tokens\.ts/);
 treeMutant('a place moved to another step (the success title from title1 to title2)', CONFIRM,
   'successTitle: { fontSize: typeScale.title1.fontSize, fontWeight: typeScale.title1.fontWeight,',
   'successTitle: { fontSize: typeScale.title2.fontSize, fontWeight: typeScale.title2.fontWeight,', (q) => placeProblems(q, LIST), /confirmStyles\.successTitle names title2; the list says title1/);
@@ -715,9 +715,12 @@ treeMutant('the DCA form\'s TextInputs given the hint style through their const'
 treeMutant('a place handed into a component whose function draws a TextInput (Swap\'s hint given to the note field)', SWAP,
   '<TransactionNoteField network={sentNetwork} txid={aaResult.txHash}', '<TransactionNoteField labelStyle={styles.hint} network={sentNetwork} txid={aaResult.txHash}',
   (q) => inputProblems(q, LIST, scale), /SwapScreen\.tsx styles\.hint is handed to <TransactionNoteField labelStyle> at src\/screens\/SwapScreen\.tsx:\d+, whose function draws a TextInput at src\/components\/TransactionNoteField\.tsx:\d+/);
-treeMutant('a place handed into a component this rule cannot follow (Swap\'s hint given to the app\'s ScrollView)', SWAP,
-  'contentContainerStyle={styles.content}>', 'contentContainerStyle={[styles.content, styles.hint]}>',
-  (q) => inputProblems(q, LIST, scale), /SwapScreen\.tsx styles\.hint is handed to <ScrollView contentContainerStyle> at .*: <ScrollView> could not be followed/);
+// The app's ScrollView is a forwardRef the rule cannot read as a function;
+// the watch-only gate still draws it directly (the screens draw it through
+// the shared Screen piece, a plain function the rule follows).
+treeMutant('a place handed into a component this rule cannot follow (the watch-only gate\'s hint given to the app\'s ScrollView)', 'src/components/WatchOnlyGate.tsx',
+  '<ScrollView contentContainerStyle={styles.body}>', '<ScrollView contentContainerStyle={[styles.body, styles.hint]}>',
+  (q) => inputProblems(q, LIST, scale), /WatchOnlyGate\.tsx styles\.hint is handed to <ScrollView contentContainerStyle> at .*: <ScrollView> could not be followed/);
 
 // The lists.
 const ACTIVITY = 'src/screens/ActivityScreen.tsx';

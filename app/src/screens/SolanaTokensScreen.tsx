@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Text, TextInput, View } from 'react-native';
-import { typeScale } from '../theme-tokens';
-import { ScrollView } from '../components/ScrollView';
+import { layout, typeScale } from '../theme-tokens';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useFocusEffect } from '@react-navigation/native';
 import { formatAssetId } from '@shiba-wallet/core';
@@ -37,6 +36,8 @@ import {
 import { localize, t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
+import { Screen } from '../ui/Screen';
+import type { ScreenLayout } from '../ui/screen-style';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SolanaTokens'>;
 
@@ -201,7 +202,7 @@ export function SolanaTokensScreen({ navigation }: Props) {
   // ImportKeyScreen.tsx; seen in the iOS Simulator, pass p29-B). Android
   // ignores the prop.
   return (
-    <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+    <Screen style={screenStyle(theme)} layout={CONTENT} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <SolanaDevnetBanner chainId={SOLANA_SLOT_CHAIN_ID} />
       <View style={styles.section}>
         <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>
@@ -389,12 +390,13 @@ export function SolanaTokensScreen({ navigation }: Props) {
           </View>
         ) : null}
       </View>
-    </ScrollView>
+    </Screen>
   );
 }
 
+const CONTENT: ScreenLayout = { padding: layout.gutterForm, gap: 28 };
+
 const styles = StyleSheet.create({
-  content: { padding: 24, gap: 28 },
   section: { gap: 12 },
   sectionTitle: { fontSize: typeScale.title3.fontSize, fontWeight: typeScale.title3.fontWeight },
   hint: { fontSize: typeScale.footnote.fontSize, lineHeight: 19 },

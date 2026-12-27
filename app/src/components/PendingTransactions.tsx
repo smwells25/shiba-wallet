@@ -7,7 +7,7 @@ import type { SendRequestPrefill } from '../wallet/payment-request';
 import { Button } from '../components';
 import { withShortAddresses } from '../a11y';
 import { useTheme } from '../theme';
-import { typeScale } from '../theme-tokens';
+import { layout, radius, space, typeScale } from '../theme-tokens';
 import { httpTransport } from '@shiba-wallet/chains-evm';
 import { getEndpoint } from '../config/networks';
 import { requireLocalAuth } from '../wallet/biometric';
@@ -83,6 +83,7 @@ import { SOLANA_SLOT_CHAIN_ID, solanaClient } from '../wallet/spl-tokens';
 import { t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
+import { cardStyle, type CardLayout } from '../ui/card-style';
 
 /**
  * Pending transactions on this phone (feature 95, wallet/pending-transactions.ts):
@@ -439,7 +440,7 @@ export function PendingTransactionsSection({
   if (!registry) return null;
   if (!registry.readOnly && shownGroups.length === 0 && shownNotices.length === 0 && shownOps.length === 0) return null;
 
-  const card = [styles.card, { backgroundColor: theme.card, borderColor: theme.border }];
+  const card = [cardStyle(CARD), { backgroundColor: theme.card, borderColor: theme.border }];
   return (
     <View style={styles.section}>
       {onlyHash ? null : (
@@ -646,7 +647,7 @@ export function SolanaPendingTransactionsSection({
   ];
   const shown = onlySignature ? all.filter((x) => x.record.signature === onlySignature) : all;
   if (shown.length === 0 && !(view.registry.readOnly && !onlySignature)) return null;
-  const card = [styles.card, { backgroundColor: theme.card, borderColor: theme.border }];
+  const card = [cardStyle(CARD), { backgroundColor: theme.card, borderColor: theme.border }];
   return (
     <View style={styles.section}>
       {onlySignature ? null : (
@@ -796,10 +797,11 @@ export function resendPrefill(record: PendingUserOpRecord): {
   };
 }
 
+const CARD: CardLayout = { borderRadius: radius.lg, padding: space.md, gap: layout.cardGap };
+
 const styles = StyleSheet.create({
   section: { gap: 10, marginBottom: 12 },
   heading: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight },
-  card: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 8 },
   text: { fontSize: typeScale.callout.fontSize, lineHeight: 20 },
   muted: { fontSize: typeScale.footnote.fontSize, lineHeight: 18 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },

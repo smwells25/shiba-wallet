@@ -10,8 +10,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { typeScale } from '../theme-tokens';
-import { ScrollView } from '../components/ScrollView';
+import { layout, radius, space, typeScale } from '../theme-tokens';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { allowScreenCaptureAsync, preventScreenCaptureAsync } from 'expo-screen-capture';
@@ -243,6 +242,10 @@ import {
   runDcaSwap,
   type DcaSwapPlan,
 } from '../wallet/dca';
+import { Screen } from '../ui/Screen';
+import { Card } from '../ui/Card';
+import type { ScreenLayout } from '../ui/screen-style';
+import type { CardLayout } from '../ui/card-style';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Sessions'>;
 
@@ -2282,7 +2285,7 @@ export function SessionsScreen({ navigation }: Props) {
   // scrolled to the middle in the rehearsal (finding 2).
   if (phase === 'progress' && progress) {
     return (
-      <ScrollView key="progress" style={screenStyle(theme)} contentContainerStyle={styles.content} {...NOTE_VIEW_SCROLL_PROPS}>
+      <Screen key="progress" style={screenStyle(theme)} layout={CONTENT} {...NOTE_VIEW_SCROLL_PROPS}>
         <Text accessibilityRole="header" style={[styles.title, { color: theme.success }]}>{sessionProgressTitle(progress.kind)}</Text>
         <Text style={[styles.label, { color: theme.textMuted }]}><T>UserOperation hash</T></Text>
         <Text selectable style={[styles.monoText, { color: theme.text }]}>
@@ -2352,14 +2355,14 @@ export function SessionsScreen({ navigation }: Props) {
             })
           }
         />
-      </ScrollView>
+      </Screen>
     );
   }
 
   if ((phase === 'confirm' || phase === 'sending') && pendingView && account) {
     const q = pendingView.quote;
     return (
-      <ScrollView key="confirm" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen key="confirm" style={screenStyle(theme)} layout={CONTENT}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Grant this session?</T></Text>
         {header}
@@ -2409,14 +2412,14 @@ export function SessionsScreen({ navigation }: Props) {
             />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
   if (phase === 'key-export' && keyExport) {
     const terms = termsOf(keyExport.record);
     return (
-      <ScrollView key="key-export" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen key="key-export" style={screenStyle(theme)} layout={CONTENT}>
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Hand the key to the merchant</T></Text>
         <WarningBox>{SUBSCRIPTION_KEY_WARNING}</WarningBox>
         <Row label="Subscription" value={subscriptionSummary(keyExport.record, nameFor(terms.merchant))} theme={theme} />
@@ -2434,13 +2437,13 @@ export function SessionsScreen({ navigation }: Props) {
             setPhase('list');
           }}
         />
-      </ScrollView>
+      </Screen>
     );
   }
 
   if ((phase === 'sub-confirm' || phase === 'sub-sending') && subMode === 'dca' && dcaPendingView && account) {
     return (
-      <ScrollView key="dca-confirm" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen key="dca-confirm" style={screenStyle(theme)} layout={CONTENT}>
         <DcaReviewView
           badge={<NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />}
           header={header}
@@ -2472,7 +2475,7 @@ export function SessionsScreen({ navigation }: Props) {
             <Row label={label} value={value} sub={sub} mono={monoFont} theme={theme} />
           )}
         />
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -2504,7 +2507,7 @@ export function SessionsScreen({ navigation }: Props) {
     const funding = subscriptionInstallFunding(shown, sub, symbol, recurring ? 'recurring' : 'subscription');
     const lowered = subPendingView.feeBudgetLowered;
     return (
-      <ScrollView key="sub-confirm" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen key="sub-confirm" style={screenStyle(theme)} layout={CONTENT}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>
           {recurring ? tx('Start this recurring payment?') : tx('Start this subscription?')}
@@ -2642,13 +2645,13 @@ export function SessionsScreen({ navigation }: Props) {
             />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
   if ((phase === 'sub-form' || phase === 'sub-quoting') && subMode === 'dca' && account) {
     return (
-      <ScrollView key="dca-form" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <Screen key="dca-form" style={screenStyle(theme)} layout={CONTENT} keyboardShouldPersistTaps="handled">
         <DcaFormView
           header={header}
           form={dcaForm}
@@ -2670,7 +2673,7 @@ export function SessionsScreen({ navigation }: Props) {
           onReview={() => void onDcaReview()}
           onCancel={() => setPhase('list')}
         />
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -2687,7 +2690,7 @@ export function SessionsScreen({ navigation }: Props) {
     const choice = tokenChoices[subForm.choiceIndex];
     const recurringForm = subMode === 'recurring';
     return (
-      <ScrollView key="sub-form" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <Screen key="sub-form" style={screenStyle(theme)} layout={CONTENT} keyboardShouldPersistTaps="handled">
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{recurringForm ? tx('New recurring payment') : tx('New subscription')}</Text>
         {header}
         {recurringForm ? (
@@ -2874,7 +2877,7 @@ export function SessionsScreen({ navigation }: Props) {
           }}
           onClose={() => setSubPickerOpen(false)}
         />
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -2884,7 +2887,7 @@ export function SessionsScreen({ navigation }: Props) {
     const directCopy = revokeConfirmCopy(d.record, d.record.label);
     const earlier = directRevokeEarlierNotice(d.facts);
     return (
-      <ScrollView key="direct-revoke-confirm" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen key="direct-revoke-confirm" style={screenStyle(theme)} layout={CONTENT}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{directCopy.heading}</Text>
         <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>{t('sessions.direct.offer')}</Text>
@@ -2946,7 +2949,7 @@ export function SessionsScreen({ navigation }: Props) {
             />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -2966,7 +2969,7 @@ export function SessionsScreen({ navigation }: Props) {
     const alongsideNotice = followsNotice ? null : aaQuoteAlongsideNotice(q);
     const droppedNotice = revokeDroppedNotice(q);
     return (
-      <ScrollView key="revoke-confirm" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen key="revoke-confirm" style={screenStyle(theme)} layout={CONTENT}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{revokeCopy.heading}</Text>
         {header}
@@ -3011,13 +3014,13 @@ export function SessionsScreen({ navigation }: Props) {
             />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
   if ((phase === 'form' || phase === 'quoting') && account) {
     return (
-      <ScrollView key="form" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <Screen key="form" style={screenStyle(theme)} layout={CONTENT} keyboardShouldPersistTaps="handled">
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Grant a session</T></Text>
         {header}
         <Text style={[styles.hint, { color: theme.textMuted }]}>
@@ -3025,7 +3028,7 @@ export function SessionsScreen({ navigation }: Props) {
           expires. Your account enforces the limits on-chain. Each value cap is per call, not a total.</T>
         </Text>
         {drafts.map((d, i) => (
-          <View key={i} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <Card key={i} layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
             <Text {...fieldLabel(`call-${i}`, t('sessions.call.targetLabel', { n: i + 1 })).label} style={[styles.label, { color: theme.textMuted }]}>{t('sessions.call.heading', { n: i + 1 })}</Text>
             <TextInput
               {...fieldLabel(`call-${i}`, t('sessions.call.targetLabel', { n: i + 1 })).input}
@@ -3069,7 +3072,7 @@ export function SessionsScreen({ navigation }: Props) {
                 onPress={() => setDrafts((prev) => prev.filter((_, j) => j !== i))}
               />
             ) : null}
-          </View>
+          </Card>
         ))}
         <Button title="Add another allowed call" variant="secondary" onPress={() => setDrafts((p) => [...p, { ...EMPTY_DRAFT }])} />
         <Text style={[styles.label, { color: theme.textMuted }]}><T>Expires after (required)</T></Text>
@@ -3116,7 +3119,7 @@ export function SessionsScreen({ navigation }: Props) {
           }}
           onClose={() => setPickerFor(null)}
         />
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -3158,7 +3161,7 @@ export function SessionsScreen({ navigation }: Props) {
   const dcaReadiness = readinessGate('dca', evmChain.caip2);
   const dcaNetworkNote = dcaNetworkRefusal(evmChain.caip2);
   return (
-    <ScrollView key="list" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+    <Screen key="list" style={screenStyle(theme)} layout={CONTENT}>
       {readiness ? <TestNetworksOnlyCard feature={readiness.feature} hint={readiness.hint} /> : null}
       {header}
       <WarningBox>{SESSIONS_WIPE_WARNING}</WarningBox>
@@ -3175,7 +3178,7 @@ export function SessionsScreen({ navigation }: Props) {
             const key = sessionRecordKey(r.chain, r.account, r.permissionId);
             const status = statuses[key];
             return (
-              <View key={key} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              <Card key={key} layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
                 <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}>{r.label}</Text>
                 <Text style={[styles.status, { color: theme.text }]}>
                   {status === undefined || status === 'loading' ? tx('Reading status…') : localize(sessionStatusText(status))}
@@ -3184,7 +3187,7 @@ export function SessionsScreen({ navigation }: Props) {
                 <Row label="Permission id" value={r.permissionId} mono theme={theme} />
                 {r.revokeTxHash ? <Row label={t('sessions.direct.row.txHash')} value={r.revokeTxHash} mono theme={theme} /> : null}
                 {directOffer(r, status)}
-              </View>
+              </Card>
             );
           })}
           <Button title="Refresh status" variant="secondary" onPress={() => reloadNoBundler()} />
@@ -3259,7 +3262,7 @@ export function SessionsScreen({ navigation }: Props) {
             const busy = payingKey !== null;
             const statusLine = settled ? sessionStatusText(status) : 'Reading status…';
             return (
-              <View key={key} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              <Card key={key} layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
                 <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}>{r.label}</Text>
                 <Text style={[styles.hint, { color: theme.text }]}>{recurringSummary(r, nameFor(terms.merchant))}</Text>
                 <Text style={[styles.status, { color: settled && status.kind === 'active' ? theme.success : theme.text }]}>
@@ -3324,7 +3327,7 @@ export function SessionsScreen({ navigation }: Props) {
                 {settled && (status.kind === 'revoked' || status.kind === 'not-installed') ? (
                   <Button title="Forget" variant="secondary" onPress={() => onForget(r)} />
                 ) : null}
-              </View>
+              </Card>
             );
           })}
           <DcaListHeading count={dcaList.length} />
@@ -3370,7 +3373,7 @@ export function SessionsScreen({ navigation }: Props) {
               const title = subscriptionDisplayTitle(r, nameFor(terms.merchant));
               const handover = subscriptionHandoverOffer(r, status);
               return (
-                <View key={key} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                <Card key={key} layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
                   <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}>{title}</Text>
                   <Text style={[styles.hint, { color: theme.text }]}>{subscriptionSummary(r, nameFor(terms.merchant))}</Text>
                   <Text style={[styles.status, { color: settled && status.kind === 'active' ? theme.success : theme.text }]}>
@@ -3423,7 +3426,7 @@ export function SessionsScreen({ navigation }: Props) {
                   {settled && (status.kind === 'revoked' || status.kind === 'not-installed') ? (
                     <Button title="Forget" variant="secondary" onPress={() => onForget(r)} />
                   ) : null}
-                </View>
+                </Card>
               );
             },
           )}
@@ -3438,7 +3441,7 @@ export function SessionsScreen({ navigation }: Props) {
             const active = status !== undefined && status !== 'loading' && status.kind === 'active';
             const usable = active && !(status as { expired: boolean }).expired;
             return (
-              <View key={key} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              <Card key={key} layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
                 <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}>
                   {r.label}
                   {r.source === 'erc7715' ? ` · ${tx('requested over WalletConnect (ERC-7715)')}` : ''}
@@ -3492,13 +3495,13 @@ export function SessionsScreen({ navigation }: Props) {
                 {status !== undefined && status !== 'loading' && (status.kind === 'revoked' || status.kind === 'not-installed') ? (
                   <Button title="Forget" variant="secondary" onPress={() => onForget(r)} />
                 ) : null}
-              </View>
+              </Card>
             );
           })}
           <Button title="Refresh status" variant="secondary" onPress={() => reloadList()} />
         </>
       ) : null}
-    </ScrollView>
+    </Screen>
   );
 }
 
@@ -3587,8 +3590,10 @@ function Row({
   );
 }
 
+const CONTENT: ScreenLayout = { padding: layout.gutterForm, gap: 14 };
+const CARD: CardLayout = { borderRadius: radius.lg, padding: space.md, gap: layout.cardGap };
+
 const styles = StyleSheet.create({
-  content: { padding: 24, gap: 14 },
   center: { alignItems: 'center', justifyContent: 'center', gap: 10, padding: 12 },
   title: { fontSize: typeScale.title3.fontSize, fontWeight: typeScale.title3.fontWeight },
   sectionTitle: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight, marginTop: 8 },
@@ -3599,7 +3604,6 @@ const styles = StyleSheet.create({
   status: { fontSize: typeScale.body.fontSize, fontWeight: '600' },
   error: { fontSize: typeScale.callout.fontSize, lineHeight: 20 },
   monoText: { fontFamily: mono, fontSize: typeScale.footnote.fontSize },
-  card: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 8 },
   cardTitle: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight },
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: typeScale.body.fontSize },
   rowButtons: { gap: 8 },

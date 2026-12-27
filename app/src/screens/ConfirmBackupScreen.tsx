@@ -1,7 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { usePreventScreenCapture } from 'expo-screen-capture';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import { ScrollView } from '../components/ScrollView';
 import { wordlist } from '@scure/bip39/wordlists/english.js';
 import { Button, screenStyle } from '../components';
 import { useTheme } from '../theme';
@@ -9,7 +8,9 @@ import { useWallet } from '../wallet/WalletContext';
 import { t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
-import { typeScale } from '../theme-tokens';
+import { layout, typeScale } from '../theme-tokens';
+import { Screen } from '../ui/Screen';
+import type { ScreenLayout } from '../ui/screen-style';
 
 interface Question {
   /** Zero-based position of the word being asked about. */
@@ -86,7 +87,7 @@ export function ConfirmBackupScreen() {
   }, [quiz, selected, words, confirmCreate]);
 
   return (
-    <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+    <Screen style={screenStyle(theme)} layout={CONTENT}>
       <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}><T>Confirm your backup</T></Text>
       <Text style={[styles.subtitle, { color: theme.textMuted }]}>
         <T>Pick the correct word for each position to prove the backup was
@@ -131,15 +132,13 @@ export function ConfirmBackupScreen() {
         disabled={saving || selected.some((s) => s === null)}
         onPress={verify}
       />
-    </ScrollView>
+    </Screen>
   );
 }
 
+const CONTENT: ScreenLayout = { padding: layout.gutterForm, gap: 20 };
+
 const styles = StyleSheet.create({
-  content: {
-    padding: 24,
-    gap: 20,
-  },
   heading: {
     fontSize: typeScale.title1.fontSize,
     fontWeight: typeScale.title1.fontWeight,

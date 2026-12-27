@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
-import { typeScale } from '../theme-tokens';
+import { layout, radius, typeScale } from '../theme-tokens';
 import { Button } from '../components';
 import { shareTextFile } from '../components/RecordFileActions';
 import { useI18n } from '../i18n/useI18n';
@@ -34,6 +34,8 @@ import {
 import type { PortfolioSlot } from '../wallet/portfolio';
 import { ACTIVITY_CSV_MIME_TYPE, ACTIVITY_CSV_UTI, GAINS_EXPORT_DIRECTORY, gainsCsv, gainsExportFileName } from '../wallet/notes';
 import { T } from '../i18n/T';
+import { Card } from '../ui/Card';
+import type { CardLayout } from '../ui/card-style';
 
 /** The intro of the profit-and-loss section. */
 export const PNL_INTRO =
@@ -334,7 +336,7 @@ function PnlPanel({
   };
 
   return (
-    <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+    <Card layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
       {activeAccount.watchOnly ? <Text style={[styles.hint, { color: theme.warningText }]}>{PNL_WATCHED_NOTE}</Text> : null}
       <Text style={[styles.hint, { color: theme.textMuted }]}>
         {pnlHistoryLoadedLine(entries.length, hasMore)}
@@ -384,9 +386,11 @@ function PnlPanel({
           <Text style={[styles.hint, { color: theme.textMuted }]}>{t('pnl.export.note')}</Text>
         </View>
       ) : null}
-    </View>
+    </Card>
   );
 }
+
+const CARD: CardLayout = { borderRadius: radius.lg, padding: 14, gap: layout.cardGap };
 
 const styles = StyleSheet.create({
   section: { gap: 10 },
@@ -394,7 +398,6 @@ const styles = StyleSheet.create({
   hint: { fontSize: typeScale.footnote.fontSize, lineHeight: 19 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   chip: { flexGrow: 1, flexBasis: '40%', minWidth: 140, paddingVertical: 10 },
-  card: { borderRadius: 12, borderWidth: 1, padding: 14, gap: 8 },
   figure: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
   figureLabel: { fontSize: typeScale.callout.fontSize },
   figureText: { fontSize: typeScale.callout.fontSize, fontWeight: '600', fontVariant: ['tabular-nums'] },

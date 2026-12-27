@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Text, TextInput, View } from 'react-native';
-import { ScrollView } from '../components/ScrollView';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { httpTransport, type JsonRpcTransport } from '@shiba-wallet/chains-evm';
 import { spokenShortAddress } from '../a11y';
@@ -12,6 +11,8 @@ import {
   RecoveryNetworkBadge,
   ShareActions,
   recoveryLayout as styles,
+  recoveryContent,
+  recoveryCard,
 } from '../components/RecoveryViews';
 import { pickRecordFile } from '../components/RecordFileActions';
 import { useTheme } from '../theme';
@@ -121,6 +122,9 @@ import {
   MultisigScanButton,
   MultisigWeightBar,
 } from './MultisigViews';
+import { Screen } from '../ui/Screen';
+import { Card } from '../ui/Card';
+import { cardStyle } from '../ui/card-style';
 
 type Phase =
   | 'list'
@@ -302,7 +306,7 @@ export function MultisigScreen() {
 
   const symbolFor = (assetKey: string) => (assetKey === NATIVE ? nativeSymbol : tokens.find((t) => t.assetId === assetKey)?.symbol ?? '');
   const readinessCard = readiness ? (
-    <TestNetworksOnlyCard feature={readiness.feature} hint={readiness.hint} style={styles.card} titleStyle={styles.ok} bodyStyle={styles.hint} hintStyle={styles.hint} />
+    <TestNetworksOnlyCard feature={readiness.feature} hint={readiness.hint} style={cardStyle(recoveryCard)} titleStyle={styles.ok} bodyStyle={styles.hint} hintStyle={styles.hint} />
   ) : null;
   const badge = <RecoveryNetworkBadge label={evmChain.label} testnet={evmChain.testnet} />;
   // Rendered by each phase ABOVE its actions (never below Back, where it was
@@ -674,13 +678,13 @@ export function MultisigScreen() {
     config: ReturnType<typeof multisigConfigOf> | null = null,
     localSigner: string | null = null,
   ) => (
-    <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <Screen style={screenStyle(theme)} layout={recoveryContent} keyboardShouldPersistTaps="handled">
       {badge}
       {readinessCard}
       {setupError ? <WarningBox>{setupError}</WarningBox> : null}
       {children}
       <MultisigHonesty config={config} localSigner={localSigner} />
-    </ScrollView>
+    </Screen>
   );
 
   // ---------------------------------------------------------------------
@@ -711,7 +715,7 @@ export function MultisigScreen() {
           style={[styles.input, { color: theme.text, borderColor: theme.controlBorder }]}
         />
         {cosigners.map((c, i) => (
-          <View key={i} style={[styles.card, { borderColor: theme.border }]}>
+          <Card key={i} layout={recoveryCard} style={{ borderColor: theme.border }}>
             {/* The card's heading names the co-signer; the captions under it say only
                 which field (phase 23 item 8): "Co-signer 1. Heading", then "Ethereum
                 address", then "0x…. Edit box for Ethereum address", then "Weight".
@@ -739,7 +743,7 @@ export function MultisigScreen() {
             {cosigners.length > 1 ? (
               <Button title={t('multisig.cosigner.remove', { n: i + 1 })} variant="secondary" onPress={() => setCosigners((prev) => prev.filter((_, j) => j !== i))} />
             ) : null}
-          </View>
+          </Card>
         ))}
         {cosigners.length < MAX_MULTISIG_COSIGNERS ? (
           <Button title="Add a co-signer" variant="secondary" onPress={() => setCosigners((prev) => [...prev, { address: '', weight: '1' }])} />
@@ -897,7 +901,7 @@ export function MultisigScreen() {
         <ShareActions text={exported.shareText} shareTitle="Multisig account record" />
         <MultisigFileExportButton text={exported.json} fileName={multisigExportFileName('account', selected.chain, selected.address)} dialogTitle={tx('Save the multisig record')} />
         {finished.length > 0 || cosignedHere.length > 0 ? (
-          <View style={[styles.card, { borderColor: theme.border }]}>
+          <Card layout={recoveryCard} style={{ borderColor: theme.border }}>
             <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}><T>History</T></Text>
             <MultisigCosignedHistory entries={cosignedHere} />
             {finished.map((o, i) => (
@@ -914,7 +918,7 @@ export function MultisigScreen() {
                 {`\n${o.summary}`}
               </Text>
             ))}
-          </View>
+          </Card>
         ) : null}
         <MultisigRefusedFeatures />
         <Button
@@ -1350,7 +1354,7 @@ export function MultisigScreen() {
         <Text style={[styles.hint, { color: theme.textMuted }]}>{t('multisig.list.none', { network: evmChain.label })}</Text>
       ) : (
         records.map((r) => (
-          <View key={r.id} style={[styles.card, { borderColor: theme.border, backgroundColor: theme.card }]}>
+          <Card key={r.id} layout={recoveryCard} style={{ borderColor: theme.border, backgroundColor: theme.card }}>
             <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}>{multisigDisplayName(r)}</Text>
             <Text selectable accessibilityLabel={spokenShortAddress(r.address)} style={[styles.mono, { color: theme.textMuted }]}>
               {r.address}
@@ -1362,15 +1366,15 @@ export function MultisigScreen() {
             {/* A warning, so never in the muted hint grey (pass p20c finding 17). */}
             <Text style={[styles.hint, { color: theme.warningText }]}>{multisigExposureLine(multisigConfigOf(r), r.localSigner)}</Text>
             <Button title={t('multisig.list.open', { name: r.name })} variant="secondary" onPress={() => openDetail(r)} />
-          </View>
+          </Card>
         ))
       )}
       {cosignedElsewhere.length > 0 ? (
-        <View style={[styles.card, { borderColor: theme.border }]}>
+        <Card layout={recoveryCard} style={{ borderColor: theme.border }}>
           <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}><T>Approved as a co-signer (accounts not in this wallet)</T></Text>
 
           <MultisigCosignedHistory entries={cosignedElsewhere} />
-        </View>
+        </Card>
       ) : null}
       {errorBox}
       {!networkVerified && readiness === null ? (

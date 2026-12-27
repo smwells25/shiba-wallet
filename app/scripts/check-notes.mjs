@@ -458,6 +458,16 @@ const WC = readSrc('src/components/WcApprovalSheet.tsx');
 const IMPORT_RE = (from) => new RegExp(`import \\{[^}]*\\bTransactionNoteField\\b[^}]*\\} from '${from.replace(/[./]/g, (c) => `\\${c}`)}';`);
 const importsField = (src, from) => IMPORT_RE(from).test(src);
 /** The text between `start` and the first `end` after it, or ''. */
+/**
+ * The opening tags of the scroll views `src` draws, in source order, as
+ * { at, name }: the app's ScrollView drawn directly, or the shared Screen
+ * piece (src/ui/Screen.tsx), which draws the app's ScrollView and passes
+ * every property but its layout on to it, unchanged (check-ui-containers
+ * shows that with mutants). The sweeps below read both.
+ */
+function scrollOpens(src) {
+  return [...src.matchAll(/<(ScrollView|Screen)(?=[\s>/])/g)].map((m) => ({ at: m.index, name: m[1] }));
+}
 function between(src, start, end) {
   const a = src.indexOf(start);
   if (a < 0) return '';
@@ -491,8 +501,8 @@ function sendOk(src) {
   );
 }
 function swapOk(src) {
-  const aaView = between(src, "if (phase === 'success' && aaResult) {", '</ScrollView>');
-  const eoaView = between(src, "if (phase === 'success' && result) {", '</ScrollView>');
+  const aaView = between(src, "if (phase === 'success' && aaResult) {", '</Screen>');
+  const eoaView = between(src, "if (phase === 'success' && result) {", '</Screen>');
   return (
     importsField(src, '../components/TransactionNoteField') &&
     rendersBeforeDone(aaView, '<TransactionNoteField network={sentNetwork} txid={aaResult.txHash} userOpHash={aaResult.userOpHash} />') &&
@@ -503,7 +513,7 @@ function swapOk(src) {
   );
 }
 function sessionsOk(src) {
-  const view = between(src, "if (phase === 'progress' && progress) {", '</ScrollView>');
+  const view = between(src, "if (phase === 'progress' && progress) {", '</Screen>');
   const creations = src.match(/setProgress\(\{\s*kind:/g) ?? [];
   const withNetwork = src.match(/setProgress\(\{\s*kind:[^}]*?network: record\.chain,/g) ?? [];
   return (
@@ -542,8 +552,8 @@ console.log('One tap on Done saves the note and closes (emulator pass of 2026-10
   check('…a field file whose scroll props keep the default is caught', !fieldViewProps(FIELD.replace("keyboardShouldPersistTaps: 'handled'", "keyboardShouldPersistTaps: 'never'")));
   const STAKING = readSrc('src/screens/StakingScreen.tsx');
   /**
-   * Every view of `src` that renders <TransactionNoteField: the ScrollView
-   * that opens it carries {...NOTE_VIEW_SCROLL_PROPS} and the Done button
+   * Every view of `src` that renders <TransactionNoteField: the scroll view
+   * (the app's ScrollView or the Screen piece) that opens it carries {...NOTE_VIEW_SCROLL_PROPS} and the Done button
    * after it calls dismissKeyboardThenClose. Returns the problems.
    */
   const oneTapProblems = (src, label) => {
@@ -551,7 +561,8 @@ console.log('One tap on Done saves the note and closes (emulator pass of 2026-10
     let at = src.indexOf('<TransactionNoteField');
     if (at < 0) problems.push(`${label}: no field`);
     while (at >= 0) {
-      const open = src.lastIndexOf('<ScrollView', at);
+      const before = scrollOpens(src).filter((o) => o.at <= at);
+      const open = before.length === 0 ? -1 : before[before.length - 1].at;
       const openTag = open < 0 ? '' : src.slice(open, src.indexOf('>', open) + 1);
       if (!openTag.includes('{...NOTE_VIEW_SCROLL_PROPS}')) problems.push(`${label}: the ScrollView at ${open} keeps the default taps`);
       const done = src.indexOf('title="Done"', at);
@@ -595,16 +606,14 @@ console.log('One tap on Done saves the note and closes (emulator pass of 2026-10
     return '';
   };
   const persistsTaps = (tag) => tag.includes('keyboardShouldPersistTaps="handled"') || tag.includes('{...NOTE_VIEW_SCROLL_PROPS}');
-  /** The ScrollViews of `src` that hold a <TextInput and keep the default tap handling. */
+  /** The scroll views of `src` (ScrollView or Screen) that hold a <TextInput and keep the default tap handling. */
   const swallowingScrollViews = (src, label) => {
     const problems = [];
-    let open = src.indexOf('<ScrollView');
-    while (open >= 0) {
+    for (const { at: open, name } of scrollOpens(src)) {
       const tag = openingTag(src, open);
-      const close = src.indexOf('</ScrollView>', open);
+      const close = src.indexOf(`</${name}>`, open);
       const body = tag.endsWith('/>') || close < 0 ? '' : src.slice(open + tag.length, close);
       if (body.includes('<TextInput') && !persistsTaps(tag)) problems.push(`${label}: line ${src.slice(0, open).split('\n').length}`);
-      open = src.indexOf('<ScrollView', open + 1);
     }
     return problems;
   };
@@ -612,7 +621,7 @@ console.log('One tap on Done saves the note and closes (emulator pass of 2026-10
     // Folders too: a screen split into parts keeps them in src/screens/<name>/.
     readdirSync(join(HERE, '..', dir), { recursive: true }).filter((name) => name.endsWith('.tsx')).sort().map((name) => `${dir}/${name}`));
   const uiSources = uiFiles.map((rel) => [rel, readSrc(rel)]);
-  const withInput = uiSources.filter(([, src]) => src.includes('<ScrollView') && src.includes('<TextInput'));
+  const withInput = uiSources.filter(([, src]) => scrollOpens(src).length > 0 && src.includes('<TextInput'));
   const swallowing = uiSources.flatMap(([rel, src]) => swallowingScrollViews(src, rel));
   check('every ScrollView that holds a text field passes taps through, so one tap reaches a button while the keyboard is open (the sweep reads at least 20 such files)',
     withInput.length >= 20 && swallowing.length === 0, { files: withInput.length, swallowing });
@@ -620,11 +629,11 @@ console.log('One tap on Done saves the note and closes (emulator pass of 2026-10
   const settingsScroll = (src) => persistsTaps(openingTag(src, src.indexOf('<ScrollView\n      ref={scrollRef}')));
   check('Settings: the screen\'s scroll view passes taps through (its fields are inside child components)', settingsScroll(SETTINGS));
   const FORM_TAGS = [
-    ['src/screens/LendScreen.tsx', '<ScrollView key="lend-form" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>'],
-    ['src/screens/StakingScreen.tsx', '<ScrollView key="staking-form" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">'],
-    ['src/screens/SolanaTokenSendScreen.tsx', '<ScrollView key="spl-send-form" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">'],
-    ['src/screens/TokensScreen.tsx', '<ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>'],
-    ['src/screens/SolanaTokensScreen.tsx', '<ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>'],
+    ['src/screens/LendScreen.tsx', '<Screen key="lend-form" style={screenStyle(theme)} layout={confirmContent} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>'],
+    ['src/screens/StakingScreen.tsx', '<Screen key="staking-form" style={screenStyle(theme)} layout={confirmContent} keyboardShouldPersistTaps="handled">'],
+    ['src/screens/SolanaTokenSendScreen.tsx', '<Screen key="spl-send-form" style={screenStyle(theme)} layout={CONTENT} keyboardShouldPersistTaps="handled">'],
+    ['src/screens/TokensScreen.tsx', '<Screen style={screenStyle(theme)} layout={CONTENT} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>'],
+    ['src/screens/SolanaTokensScreen.tsx', '<Screen style={screenStyle(theme)} layout={CONTENT} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>'],
   ];
   for (const [rel, tag] of FORM_TAGS) {
     const src = readSrc(rel);
@@ -643,16 +652,16 @@ console.log('One tap on Done saves the note and closes (emulator pass of 2026-10
     ['src/screens/ImportKeyScreen.tsx', null],
     ['src/screens/TokensScreen.tsx', null],
     ['src/screens/SolanaTokensScreen.tsx', null],
-    ['src/screens/LendScreen.tsx', '<ScrollView key="lend-form"'],
-    ['src/screens/BridgeScreen.tsx', '<ScrollView key="bridge-form"'],
+    ['src/screens/LendScreen.tsx', '<Screen key="lend-form"'],
+    ['src/screens/BridgeScreen.tsx', '<Screen key="bridge-form"'],
     ['src/screens/ContactsScreen.tsx', null],
     ['src/screens/SettingsScreen.tsx', '<ScrollView\n      ref={scrollRef}'],
   ];
-  /** The opening tag of the form's scroll view: the one named, or the file's only ScrollView. */
+  /** The opening tag of the form's scroll view: the one named, or the file's only scroll view (ScrollView or Screen). */
   const formScrollTag = (src, marker) => {
     if (marker === null) {
-      const opens = src.split('<ScrollView').length - 1;
-      return opens === 1 ? openingTag(src, src.indexOf('<ScrollView')) : '';
+      const opens = scrollOpens(src);
+      return opens.length === 1 ? openingTag(src, opens[0].at) : '';
     }
     return src.includes(marker) ? openingTag(src, src.indexOf(marker)) : '';
   };
@@ -667,7 +676,7 @@ console.log('One tap on Done saves the note and closes (emulator pass of 2026-10
     check(`MUTANT (${rel} without automaticallyAdjustKeyboardInsets) is caught`, tag !== '' && mutated !== src && !insetsOn(formScrollTag(mutated, marker)));
   }
   check('the sweep reads a tag whose props hold an arrow function to its real end (the Name screen\'s scroll view)',
-    persistsTaps(openingTag(readSrc('src/screens/HandleScreen.tsx'), readSrc('src/screens/HandleScreen.tsx').indexOf('<ScrollView\n      key="handle-main"'))));
+    persistsTaps(openingTag(readSrc('src/screens/HandleScreen.tsx'), readSrc('src/screens/HandleScreen.tsx').indexOf('<Screen\n      key="handle-main"'))));
 }
 
 check('the moved field: saves through notes.ts, links a UserOperation note, saves on unmount, shows the privacy line', fieldOk(FIELD));
@@ -974,11 +983,16 @@ console.log('The focused field stays visible when the Android keyboard opens (sl
 
   // The sweep: nothing in the app takes ScrollView from react-native directly.
   // The screens' and components' folders too (a screen split into parts keeps them in src/screens/<name>/); src itself
-  // only at its top level, as before.
-  const appSources = ['App.tsx', ...[['src/screens', true], ['src/components', true], ['src', false]].flatMap(([dir, recursive]) =>
+  // only at its top level, as before. The shared pieces' folder (src/ui) is
+  // read too: most screens draw their scroll view through its Screen piece.
+  const appSources = ['App.tsx', ...[['src/screens', true], ['src/components', true], ['src/ui', true], ['src', false]].flatMap(([dir, recursive]) =>
     readdirSync(join(HERE, '..', dir), { recursive }).filter((name) => /\.tsx?$/.test(name)).sort().map((name) => `${dir}/${name}`))];
   const RN_IMPORT = /import\s+(type\s+)?\{([^}]*)\}\s+from\s+'react-native';/g;
-  /** Files that take ScrollView from react-native, or render <ScrollView without the app's import. */
+  /**
+   * Files that take ScrollView from react-native, render <ScrollView without
+   * the app's import, or render <Screen without importing the shared piece
+   * (src/ui/Screen.tsx, which draws the app's ScrollView).
+   */
   const directScrollViews = (sources) => sources.flatMap(([rel, src]) => {
     if (rel === 'src/components/ScrollView.tsx') return [];
     const problems = [];
@@ -987,10 +1001,12 @@ console.log('The focused field stays visible when the Android keyboard opens (sl
     }
     const ownImport = /import \{ ScrollView \} from '(\.\/|\.\.\/)(components\/)?ScrollView';/.test(src);
     if (src.includes('<ScrollView') && !ownImport) problems.push(`${rel}: renders <ScrollView without importing the app's ScrollView`);
+    const pieceImport = /import \{ Screen \} from '(\.\/|(\.\.\/)+ui\/)Screen';/.test(src);
+    if (scrollOpens(src).some((o) => o.name === 'Screen') && !pieceImport) problems.push(`${rel}: renders <Screen without importing the shared Screen piece`);
     return problems;
   });
   const sources = appSources.map((rel) => [rel, readSrc(rel)]);
-  const users = sources.filter(([, src]) => src.includes('<ScrollView'));
+  const users = sources.filter(([, src]) => scrollOpens(src).length > 0);
   const direct = directScrollViews(sources);
   check('every screen and component renders the app\'s ScrollView, none React Native\'s directly (the sweep reads at least 40 such files)',
     users.length >= 40 && direct.length === 0, JSON.stringify({ files: users.length, direct }));
@@ -1003,6 +1019,12 @@ console.log('The focused field stays visible when the Android keyboard opens (sl
     directScrollViews([['src/screens/PriceAlertsScreen.tsx', PRICE_SRC.replace("RefreshControl, StyleSheet", "RefreshControl, ScrollView as RNScroll, StyleSheet")]]).length === 1);
   check('mutant (a new screen with a scroll view and no import of the app\'s one) is caught',
     directScrollViews([['src/screens/NewScreen.tsx', "import { Text } from 'react-native';\nexport const X = () => <ScrollView><Text>hi</Text></ScrollView>;\n"]]).length === 1);
+  const TOKENS_SRC = readSrc('src/screens/TokensScreen.tsx');
+  check('mutant (Tokens drawing a Screen of its own instead of the shared piece) is caught',
+    directScrollViews([['src/screens/TokensScreen.tsx', TOKENS_SRC.replace("import { Screen } from '../ui/Screen';\n", "import { ScrollView as Screen } from 'react-native';\n")]]).length === 2);
+  const PIECE_SRC = readSrc('src/ui/Screen.tsx');
+  check('mutant (the shared Screen piece drawing React Native\'s ScrollView) is caught',
+    directScrollViews([['src/ui/Screen.tsx', PIECE_SRC.replace("import { ScrollView } from '../components/ScrollView';", "import { ScrollView } from 'react-native';")]]).length === 2);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

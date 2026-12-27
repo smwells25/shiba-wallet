@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AsyncStorage } from '../wallet/store-keys';
 import { ActivityIndicator, Alert, Linking, Switch, Text, View } from 'react-native';
-import { ScrollView } from '../components/ScrollView';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { KernelRecoveryMetadata } from '@shiba-wallet/chains-evm';
 import type { RootStackParamList } from '../navigation';
@@ -13,6 +12,8 @@ import {
   RecoveryNetworkBadge,
   ShareActions,
   recoveryLayout as styles,
+  recoveryContent,
+  recoveryCard,
 } from '../components/RecoveryViews';
 import { RecordFileExportButton } from '../components/RecordFileActions';
 import { useTheme } from '../theme';
@@ -60,6 +61,9 @@ import {
 import { localize, t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
+import { Screen } from '../ui/Screen';
+import { Card } from '../ui/Card';
+import { cardStyle } from '../ui/card-style';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'OwnerRotation'>;
 
@@ -339,7 +343,7 @@ export function OwnerRotationScreen({ navigation }: Props) {
   if (backupMeta) {
     const exp = recordExport(backupMeta);
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={recoveryContent}>
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Back up the updated recovery record</T></Text>
         <Text style={[styles.hint, { color: theme.text }]}><T>{RECOVERY_RECORD_NOTE}</T></Text>
         <PayloadQr value={exp.qrValue} caption={t('guardians.recordCaptionFor', { account: backupMeta.account, bytes: exp.bytes })} />
@@ -355,7 +359,7 @@ export function OwnerRotationScreen({ navigation }: Props) {
           }}
         />
         <Button title="Later" variant="secondary" onPress={() => setBackupMeta(null)} />
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -363,7 +367,7 @@ export function OwnerRotationScreen({ navigation }: Props) {
     const o = progress.outcome;
     const newName = progress.rotation.newOwner.name;
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={recoveryContent}>
         <Text accessibilityRole="header" style={[styles.title, { color: theme.success }]}><T>Owner change sent to the bundler</T></Text>
         <InfoRow label="UserOperation hash" value={progress.userOpHash} monoValue />
         {/* Pass p28-emu2: one sentence, only when the gas limits came from the estimate checked before approval. */}
@@ -441,7 +445,7 @@ export function OwnerRotationScreen({ navigation }: Props) {
             setup();
           }}
         />
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -449,7 +453,7 @@ export function OwnerRotationScreen({ navigation }: Props) {
     const q = rotation.quote;
     const callCount = rotation.calls.length;
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={recoveryContent}>
         <RecoveryNetworkBadge label={evmChain.label} testnet={evmChain.testnet} />
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Change the owner key?</T></Text>
         {header}
@@ -523,14 +527,14 @@ export function OwnerRotationScreen({ navigation }: Props) {
             />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
   // ------------------------------------------------------------ overview
   return (
-    <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      {readiness ? <TestNetworksOnlyCard feature={readiness.feature} hint={readiness.hint} style={styles.card} titleStyle={styles.ok} bodyStyle={styles.hint} hintStyle={styles.hint} /> : null}
+    <Screen style={screenStyle(theme)} layout={recoveryContent} keyboardShouldPersistTaps="handled">
+      {readiness ? <TestNetworksOnlyCard feature={readiness.feature} hint={readiness.hint} style={cardStyle(recoveryCard)} titleStyle={styles.ok} bodyStyle={styles.hint} hintStyle={styles.hint} /> : null}
       <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Change the owner key</T></Text>
       {header}
       {OWNER_ROTATION_EXPLANATION.map((line) => (
@@ -551,7 +555,7 @@ export function OwnerRotationScreen({ navigation }: Props) {
             tells you it is still pending).</T>
           </Text>
           {pending.map((p) => (
-            <View key={p.account} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <Card key={p.account} layout={recoveryCard} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
               <InfoRow label="Account" value={p.account} monoValue />
               <InfoRow label="From" value={p.previousOwner} sub={nameOf(p.previousOwner)} monoValue />
               <InfoRow label="To" value={p.newOwner.address} sub={p.newOwner.name} monoValue />
@@ -576,7 +580,7 @@ export function OwnerRotationScreen({ navigation }: Props) {
                   )
                 }
               />
-            </View>
+            </Card>
           ))}
           {pendingNote ? <Text style={[styles.hint, { color: theme.text }]}>{pendingNote}</Text> : null}
         </>
@@ -593,7 +597,7 @@ export function OwnerRotationScreen({ navigation }: Props) {
             const chosen = target?.index === w.index;
             const isCurrent = owner !== null && w.address.toLowerCase() === owner.toLowerCase();
             return (
-              <View key={w.index} style={[styles.card, { backgroundColor: theme.card, borderColor: chosen ? theme.accent : theme.border }]}>
+              <Card key={w.index} layout={recoveryCard} style={{ backgroundColor: theme.card, borderColor: chosen ? theme.accent : theme.border }}>
                 <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}>
                   {chosen ? '✓ ' : ''}
                   {w.name}
@@ -613,7 +617,7 @@ export function OwnerRotationScreen({ navigation }: Props) {
                     disabled={readiness !== null}
                   />
                 ) : null}
-              </View>
+              </Card>
             );
           })}
           {walletOwners.length < 2 ? (
@@ -646,7 +650,7 @@ export function OwnerRotationScreen({ navigation }: Props) {
         </>
       ) : null}
       <Button title="Refresh" variant="secondary" onPress={setup} />
-    </ScrollView>
+    </Screen>
   );
 }
 

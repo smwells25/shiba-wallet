@@ -252,6 +252,17 @@ export const APP_SCRIPTS = {
   // reaches the native Text unchanged, nothing is added; with planted
   // mutants of the piece (no network).
   'check-ui-text.mjs': { kind: 'offline', summary: 'counts' },
+  // The shared Screen and Card pieces (src/ui/Screen.tsx, Card.tsx and their
+  // style functions in screen-style.ts and card-style.ts): the functions
+  // loaded under Node and the components compiled with React Native replaced
+  // by stand-ins (each layout property drawn as given and nothing else, the
+  // caller's style last, every other prop passed on), and every content
+  // container and card of the app held to a record taken before the pieces
+  // existed (scripts/fixtures/ui-containers-before.json): the same kind of
+  // element, attributes, spreads, children and a style that resolves to the
+  // same values, tokens read as loaded; with mutants of the functions, the
+  // components, the screens and the tokens (no network).
+  'check-ui-containers.mjs': { kind: 'offline', summary: 'counts' },
   // The screens whose font sizes are named by the type scale, batch by batch
   // (scripts/fixtures/type-scale.json): no font size written another way in
   // a finished file, every place with the step, size and weight the list

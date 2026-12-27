@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { toHex } from '@shiba-wallet/chains-evm';
 import { useTheme, type Theme } from '../theme';
-import { typeScale } from '../theme-tokens';
+import { radius, space, typeScale } from '../theme-tokens';
 import { maskedSpokenProps } from '../a11y';
 import { localize, tx } from '../i18n/index';
 import { T } from '../i18n/T';
@@ -23,6 +23,8 @@ import {
   type PreviewState,
   type PreviewTone,
 } from '../wallet/simulation';
+import { Card } from '../ui/Card';
+import type { CardLayout } from '../ui/card-style';
 
 export interface PreviewRequest {
   /** The simulated sender: the wallet EOA, or the smart account on the AA path. */
@@ -147,7 +149,7 @@ export function BalanceChangePreview({
   }
 
   return (
-    <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+    <Card layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
       <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{localize(PREVIEW_TITLE)}</Text>
       {state === null ? (
         <View style={styles.loading}>
@@ -187,7 +189,7 @@ export function BalanceChangePreview({
       ) : null}
       {note ? <Text style={[styles.muted, { color: theme.textMuted }]}>{localize(note)}</Text> : null}
       <Text style={[styles.muted, { color: theme.textMuted }]}>{localize(PREVIEW_FOOTNOTE)}</Text>
-    </View>
+    </Card>
   );
 }
 
@@ -209,13 +211,9 @@ function PreviewLineView({ text, tone, theme }: { text: string; tone: PreviewTon
   return <Text {...maskedSpokenProps(text)} style={[styles.line, { color }]}>{text}</Text>;
 }
 
+const CARD: CardLayout = { borderRadius: radius.md, padding: space.md, gap: 6 };
+
 const styles = StyleSheet.create({
-  card: {
-    borderWidth: 1,
-    borderRadius: 10,
-    padding: 12,
-    gap: 6,
-  },
   title: {
     fontSize: typeScale.body.fontSize,
     fontWeight: '600',

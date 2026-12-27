@@ -1,0 +1,4650 @@
+{
+ "about": "Every element of the app whose content container or style was a stylesheet entry named content, list or card, file by file in source order, before the shared Screen and Card pieces existed: its tag, the functions it sits in, its other attributes and spreads as source text, its children as source text, and its style as check-ui-containers.mjs reads it. Recorded with `node scripts/check-ui-containers.mjs --record <app folder of that tree>`.",
+ "sites": {
+  "src/components/AccountSwitcher.tsx": [
+   {
+    "kind": "container",
+    "tag": "FlatList",
+    "within": "AccountSwitcher",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "data": "{visible}",
+     "keyExtractor": "{(a) => String(a.index)}",
+     "style": "{styles.listArea}",
+     "persistentScrollbar": "true",
+     "indicatorStyle": "{theme.dark ? 'white' : 'black'}",
+     "onLayout": "{(e) => setListHeight(e.nativeEvent.layout.height)}",
+     "onContentSizeChange": "{(_w, h) => setContentHeight(h)}",
+     "onScroll": "{(e) => setScrollY(e.nativeEvent.contentOffset.y)}",
+     "scrollEventThrottle": "{100}",
+     "onScrollEndDrag": "{(e) => setScrollY(e.nativeEvent.contentOffset.y)}",
+     "onMomentumScrollEnd": "{(e) => setScrollY(e.nativeEvent.contentOffset.y)}",
+     "ListHeaderComponent": "{<View style={styles.introBlock}> <Pressable accessibilityRole=\"button\" accessibilityLabel={localize(SWITCHER_INTRO_TOGGLE)} accessibilityState={{ expanded: introOpen }} accessibilityHint={tx('Shows which accounts your recovery phrase backs up')} onPress={() => setIntroOpen((v) => !v)} hitSlop={8}> <Text style={[styles.introToggle, { color: theme.accent }]} numberOfLines={1}> {introOpen ? `${localize(SWITCHER_INTRO_TOGGLE)} ▾` : `${localize(SWITCHER_INTRO_TOGGLE)} ▸`} </Text> </Pressable> {introOpen ? (<Text style={[styles.hint, { color: theme.textMuted }]}> {accountsBackupHint(anyImported, { watchOnly: anyWatched, multisig: anyMultisig })} {anyWatched ? ` ${localize(WATCH_ONLY_LIST_HINT)}` : ''} {anyMultisig ? ` ${localize(MULTISIG_LIST_HINT)}` : ''} <T>To watch an address, use Manage accounts.</T> </Text>) : null} </View>}",
+     "renderItem": "{({ item }) => { const active = item.index === activeAccount.index; return (<Pressable accessibilityRole=\"button\" accessibilityState={{ selected: active }} {...(item.watchOnly ? { accessibilityLabel: t('switcher.spoken.watchOnlyRow', { name: item.name, address: item.evmAddress ? spokenShortAddress(item.evmAddress) : tx('unknown address') }) } : item.multisig ? { accessibilityLabel: multisigSwitcherA11yLabel(item) } : { accessibilityLabel: switcherRowSpokenLabel(item) })} onPress={() => void choose(item)} style={({ pressed }) => [ styles.row, { backgroundColor: theme.card, borderColor: active ? theme.accent : theme.border, opacity: pressed ? 0.8 : 1, }, ]}> <View style={styles.headerBody}> <View style={styles.nameRow}> <Text style={[styles.rowName, styles.nameText, { color: theme.text }]} numberOfLines={1}> {item.name} </Text> {item.multisig ? (<Text style={[styles.chip, { color: theme.accent, borderColor: theme.accent }]}>Multisig</Text>) : null} </View> {item.evmAddress ? (<Text style={[styles.headerAddress, { color: theme.textMuted }]}> {shortAccountAddress(item.evmAddress)} </Text>) : null} {item.imported ? (<Text style={[styles.headerAddress, { color: theme.warningText }]}><T>{SWITCHER_IMPORTED_LINE}</T></Text>) : null} {item.watchOnly ? (<Text style={[styles.headerAddress, { color: theme.warningText }]}><T>{WATCH_ONLY_SWITCHER_LINE}</T></Text>) : null} {item.multisig ? (<Text style={[styles.headerAddress, { color: theme.warningText }]}><T>{MULTISIG_SWITCHER_LINE}</T></Text>) : null} {item.multisig ? (<Text style={[styles.headerAddress, { color: theme.textMuted }]}> {multisigSwitcherNetworkLine(item.multisigInfo)} </Text>) : null} </View> {active ? (<Text importantForAccessibility=\"no\" accessibilityElementsHidden style={[styles.check, { color: theme.accent }]}> ✓ </Text>) : null} </Pressable>); }}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 10,
+       "paddingVertical": 8
+      }
+     }
+    ],
+    "children": ""
+   }
+  ],
+  "src/components/BalanceChangePreview.tsx": [
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "BalanceChangePreview",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 10,
+       "borderWidth": 1,
+       "gap": 6,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "1685 chars, sha256 0f1f51a8d18532f20aa7b7486bb505aa6c36cad712f2ec56b8c3e228b7145a7b"
+   }
+  ],
+  "src/components/Contacts.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "ContactPicker",
+    "styled": "contentContainerStyle",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 10
+      }
+     }
+    ],
+    "children": "1007 chars, sha256 da42bd5893dfc716f16d77df237bd1df65cffe154f4159cd4d5efaffb4539010"
+   }
+  ],
+  "src/components/ImportedKeyReveal.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "ImportedKeyReveal",
+    "styled": "contentContainerStyle",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.background"
+       },
+       "flexGrow": 1,
+       "gap": 14,
+       "padding": 24,
+       "paddingTop": 48
+      }
+     }
+    ],
+    "children": "1063 chars, sha256 61769ce75bc73a354ae3640431918ac12ecf59de3d8c70608503eda5bb96b6ff"
+   }
+  ],
+  "src/components/PendingTransactions.tsx": [
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "PendingTransactionsSection",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "525 chars, sha256 e80cf75e2be52be57d609ef3ba11ca7eedc31fe14babf805fdc0b47b7909d755"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "PendingTransactionsSection",
+    "styled": "style",
+    "attributes": {
+     "key": "{`${group.chain}:${group.nonce}`}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "2619 chars, sha256 68084a86f24d6b35dad22f9cd21b2e67b769064eae6e05c31b7180439ae7e3f3"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "PendingTransactionsSection",
+    "styled": "style",
+    "attributes": {
+     "key": "{`resolved:${n.nonce}:${n.minedHash}`}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "195 chars, sha256 9195ae643ddf6cc157f4f5999ea6bf093ab4e59497549c44170fe1d162514b51"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "PendingTransactionsSection",
+    "styled": "style",
+    "attributes": {
+     "key": "{record.userOpHash}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "1271 chars, sha256 b5c0ea36970ce69e4ce5583731e281b38d6f44f25f193924b1d499a98b1d7ed5"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "SolanaPendingTransactionsSection",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "90 chars, sha256 b5a20adb962a7b24f930545039448c2b960b4fc126c7ca69eb167bb8515c358c"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "SolanaPendingTransactionsSection",
+    "styled": "style",
+    "attributes": {
+     "key": "{record.signature}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "802 chars, sha256 5f7c507da959abc2b2336d9bc650d58dc13a9a7856105b4361a1b2c668e9ad15"
+   }
+  ],
+  "src/components/RecoveryViews.tsx": [
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "GuardianSetView",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "774 chars, sha256 c050f3e75dbdbb29aef5d78fc24fe597829eabfa72342870001b8fd00af43b7e"
+   }
+  ],
+  "src/components/SpendingPolicyViews.tsx": [
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "SpendingPolicyNotice",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 10,
+       "borderWidth": 1,
+       "gap": 6,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "1067 chars, sha256 6b75be8d8176cc7360edd83aba982c3006dc831081439867b816628953c387cc"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "SolanaSpendingPolicyNotice",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 10,
+       "borderWidth": 1,
+       "gap": 6,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "1085 chars, sha256 44a4a24de04eaf138853f170db7403e3812728626c7be72a13cc0c60eb64362f"
+   }
+  ],
+  "src/components/WcApprovalSheet.tsx": [
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "WcApprovalSheet",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.background"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderTopLeftRadius": 18,
+       "borderTopRightRadius": 18,
+       "borderWidth": 1,
+       "maxHeight": "88%"
+      }
+     }
+    ],
+    "children": "951 chars, sha256 cb5cffa84ea21d4c00fa825d9e3e2269bbb848fa27727633116b8073ac6113a4"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "ApprovalFrame",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "{frame.itemKey}",
+     "scrollEventThrottle": "{16}",
+     "onLayout": "{(e) => observe({ kind: 'viewport', height: e.nativeEvent.layout.height })}",
+     "onContentSizeChange": "{(_width, height) => observe({ kind: 'content', height })}",
+     "onScroll": "{(e) => observe({ kind: 'scroll', offset: e.nativeEvent.contentOffset.y })}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "120 chars, sha256 c662b0f24a292ee9feb2e43a795f0b82d1281b07f20e4a50cff64bc3a5c4ce38"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "WcSentView",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.background"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderTopLeftRadius": 18,
+       "borderTopRightRadius": 18,
+       "borderWidth": 1,
+       "maxHeight": "88%"
+      }
+     }
+    ],
+    "children": "2096 chars, sha256 6553d73375a24d13e1c8fc3215612e7db28bf6cac1dfec86d2e94f44942456b7"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "WcSentView",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "{result.key}"
+    },
+    "spreads": [
+     "NOTE_VIEW_SCROLL_PROPS"
+    ],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "2069 chars, sha256 74761b7e6e0b58bd5098b003f67069b8313d3f54d8d1f07daddc152f437f4a69"
+   }
+  ],
+  "src/screens/ActivityScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "FlatList",
+    "within": "ActivityScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "data": "{state.entries}",
+     "keyExtractor": "{(entry) => entry.uid ?? entry.id}",
+     "renderItem": "{({ item: listed, index }) => { const item = shownEntry(listed); const rowText = rowTextFor(item); const sameAsAbove = index > 0 && state.entries[index - 1]?.id === listed.id; const sentenceAbove = sameAsAbove ? rowTextFor(shownEntry(state.entries[index - 1]!)).sentence : undefined; return (<EntryRow entry={item} chainId={explorerChainId} decimals={network.decimals} symbol={symbol} hidden={hideAmounts} evmExplorerTxBase={evmChain.explorerTxBase} sentence={rowText.sentence} loading={rowText.loading} unavailable={rowText.unavailable} replacementLine={isEvmSlot && account ? replacementRowLine(pendingRecords, evmChain.caip2, item.id, account.address) : null} sameAsAbove={sameAsAbove} sentenceAbove={sentenceAbove} assetFallback={isSolanaSlot ? solanaRowAsset(item) : null} noAmount={hidesZeroNativeAmount(item, tokenTxIds, sentences.lookup(item.id)?.description)} note={noteFor(item.id)} onEditNote={noteBook && !noteBook.readOnly && normalizeTxId(noteNetwork, item.id) ? () => { const current = noteFor(item.id); setNoteTarget({ network: noteNetwork, txid: item.id, userOpHash: current?.userOpHash ?? null, current, }); } : null}/>); }}",
+     "onViewableItemsChanged": "{isEvmSlot ? sentences.onViewableItemsChanged : undefined}",
+     "extraData": "{`${sentences.version}|${hideAmounts}|${sentences.contacts.length}|${notesVersion}|${pendingRecords.length}`}",
+     "onEndReached": "{() => void loadMore()}",
+     "onEndReachedThreshold": "{0.4}",
+     "refreshControl": "{<RefreshControl refreshing={refreshing} onRefresh={() => void reload()} tintColor={theme.textMuted} colors={[theme.accent]}/>}",
+     "ListHeaderComponent": "{<View style={styles.listHeader}> {networkHeader} {pendingSection} {state.note ? (<Text style={[styles.note, { color: theme.textMuted }]}>{state.note}</Text>) : null} <TechnicalDetail text={state.noteDetail}/> {smartHistoryNote ? (<Text style={[styles.note, { color: theme.textMuted }]}>{smartHistoryNote}</Text>) : null} {noteBook?.readOnly ? (<View style={[styles.notesDamaged, { borderColor: theme.warningBorder, backgroundColor: theme.warningSurface }]}> <Text style={[styles.notesDamagedText, { color: theme.warningText }]}> <T> Some of your transaction notes could not be read. The notes that could be read are shown; adding or changing notes is off until the notes are reset. </T> </Text> <Button title=\"Reset notes\" variant=\"secondary\" onPress={confirmResetNotes}/> </View>) : null} {state.entries.length > 0 ? (<View style={styles.exportBlock}> <Button title={exporting ? 'Preparing the file…' : 'Export activity (.csv)'} variant=\"secondary\" disabled={exporting} onPress={exportActivity}/> <Text style={[styles.exportNote, { color: theme.textMuted }]}> {activityExportNote(state.entries.length)} </Text> </View>) : null} </View>}",
+     "ListEmptyComponent": "{<Text style={[styles.note, { color: theme.textMuted }]}> {nothingAnswered ? tx('No blocks could be searched with the current endpoint.') : coverage ? tx('No tracked-token transfers found in the searched blocks.') : tx('No transactions found for this address.')} </Text>}",
+     "ListFooterComponent": "{footer}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "flexGrow": 1,
+       "gap": 10,
+       "padding": 16
+      }
+     }
+    ],
+    "children": ""
+   }
+  ],
+  "src/screens/ApprovalsScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "ApprovalsScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 12,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "847 chars, sha256 b4e6d5952abc6e0853d1fe99603008780565b4aa441e06d10cbf9903fde82b6c"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "ApprovalsScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 12,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "2988 chars, sha256 31cae06ccbc26a7dcb089126b0103c4c1976473e26d6f2070e880fe4e46a2f9e"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "ApprovalsScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}",
+     "refreshControl": "{refreshControl}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 12,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "999 chars, sha256 d06a3e473894932b78172ad85bacbc8bc5fc72af09fafe3f6e3437ae79e56149"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "ApprovalsScreen/renderItem",
+    "styled": "style",
+    "attributes": {
+     "key": "{item.key}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 6,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "1481 chars, sha256 47d6174db0e51b2a79e7a40dd789ae6c3584064e3d2847c4dc1749000e4289dc"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "ApprovalsScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}",
+     "refreshControl": "{refreshControl}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 12,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "2358 chars, sha256 e85108d0072d2b7b02e0213697ec504e4daf41ec94b4eca002b300b3cc7df623"
+   }
+  ],
+  "src/screens/ApproveRecoveryScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "ApproveRecoveryScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "1562 chars, sha256 7d31565b3a14dc934f759887ea64b40a82b3224d609cd75fcb2303147f706d2a"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "ApproveRecoveryScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "1729 chars, sha256 0fa7011197e0b4e3fc1c1de9d1fd3ba721062753a8cf5ab3dccd4f096b85ea42"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "ApproveRecoveryScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "589 chars, sha256 ebed24d02430fe20a34233baada72c94a0b671ff981faeb8f939f2ad0c99f268"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "ApproveRecoveryScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "3433 chars, sha256 931d4917b682e8ef618f8217d71542b51fd676214c555ecc24e5e3fd2a3c45b6"
+   },
+   {
+    "kind": "card",
+    "tag": "TestNetworksOnlyCard",
+    "within": "ApproveRecoveryScreen",
+    "styled": "style",
+    "attributes": {
+     "feature": "{readiness.feature}",
+     "hint": "{readiness.hint}",
+     "titleStyle": "{styles.ok}",
+     "bodyStyle": "{styles.hint}",
+     "hintStyle": "{styles.hint}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": ""
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "ApproveRecoveryScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\""
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "1481 chars, sha256 47d61d98a9d1f8d8de35ee41e93b472c6e516ad233354dd6404f26921f70bc8f"
+   },
+   {
+    "kind": "card",
+    "tag": "TestNetworksOnlyCard",
+    "within": "ApproveRecoveryScreen",
+    "styled": "style",
+    "attributes": {
+     "feature": "{readiness.feature}",
+     "hint": "{readiness.hint}",
+     "titleStyle": "{styles.ok}",
+     "bodyStyle": "{styles.hint}",
+     "hintStyle": "{styles.hint}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": ""
+   }
+  ],
+  "src/screens/BackupScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "BackupScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 20,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "1034 chars, sha256 393e1983ef4d039f6cfc756df8bd4da383965ff440184a3e80acbb0d4834f2a5"
+   }
+  ],
+  "src/screens/BridgeScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "BridgeScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "64 chars, sha256 2a31e1ee375bce668d93a17c498a59262d2f7c943d1c483a2e4ead11c3f43b80"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "BridgeScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "34 chars, sha256 c8a96bb030459919d95942a452a7191c4f6102340e318202c526dec52891fbb2"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "BridgeScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "110 chars, sha256 1d3259439d7ab0f2d49875a4e709d0277e3248044059d4cf0bf667586590cac4"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "BridgeScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"bridge-success\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [
+     "NOTE_VIEW_SCROLL_PROPS"
+    ],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "2644 chars, sha256 c5d71d9b92c467c71aea0f91adda4a36d2f467e97d06870b48349ea475c17595"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "BridgeScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"bridge-approve\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "2215 chars, sha256 61fbb1249faeecf54dde933dc586a085e0a63d5a95f619e76909628bbe48c9c1"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "BridgeScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"bridge-confirm\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "2159 chars, sha256 711256093ddea43a568a2a25717f1a2d4cba4d6578c6cdd944b3ccc6eb79c8a2"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "BridgeScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"bridge-aa-confirm\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "3132 chars, sha256 8ce09472459a7e3cf98bcb38d7550a1e15baf1363b80ac605e169ac59c0c577b"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "BridgeScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"bridge-form\"",
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\"",
+     "automaticallyAdjustKeyboardInsets": "true"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "6207 chars, sha256 744a7de1da614815741e7e58d845fe30df00257ae3f70f2664ddf5cb225dd748"
+   },
+   {
+    "kind": "container",
+    "tag": "View",
+    "within": "BridgeScreen",
+    "styled": "style",
+    "attributes": {
+     "accessibilityRole": "\"radiogroup\""
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "322 chars, sha256 63c59a3e31e8aa20a4cb04fbafd45bb834c20a0d2c1ad3f8819db46f5f782b99"
+   },
+   {
+    "kind": "container",
+    "tag": "View",
+    "within": "RetryPanel",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "681 chars, sha256 56edaeae71f3927202c70edaa67d487f4be8b27f19f370998e3521e6b9679a16"
+   },
+   {
+    "kind": "container",
+    "tag": "View",
+    "within": "MintPanel",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "2524 chars, sha256 56649a126247e693fbb5e8c1e7602c507aed52772cc0751046f8e9e73b9648c9"
+   },
+   {
+    "kind": "container",
+    "tag": "View",
+    "within": "BlockerWithSwitch",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "351 chars, sha256 2dbbd022bca6c3549fc71ee102535ea39348d11fe9a86fe3fcd19532cd67de41"
+   }
+  ],
+  "src/screens/BridgeViews.tsx": [
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "TrustStatementCard",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 14
+      }
+     }
+    ],
+    "children": "546 chars, sha256 918668587acb76a25b2bd37c9f04196424693ff6619704658e547e2459dc8d12"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "ProviderRadioRow",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "selected ? theme.accent : theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": {
+        "@expr": "selected ? 2 : 1"
+       },
+       "gap": 8,
+       "opacity": {
+        "@expr": "row.selectable ? 1 : 0.6"
+       },
+       "padding": 14
+      }
+     }
+    ],
+    "children": "2052 chars, sha256 eaa6f38d133fb2a3cbccb4e200be88a190da5a0cfdd40570d997d54ab6bbfcf6"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "TransferStatusCard",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 14
+      }
+     }
+    ],
+    "children": "1707 chars, sha256 d3c314e4ad913cae300f18e53c68d7e81042752059a660a7775a34e5f3e7ad6f"
+   }
+  ],
+  "src/screens/BrowserScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "BrowserScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 16,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "64 chars, sha256 2a31e1ee375bce668d93a17c498a59262d2f7c943d1c483a2e4ead11c3f43b80"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "BrowserScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 16,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "2196 chars, sha256 12f012f49d7afb6e6addf9af5ffbb2f6534f864b98f095db2e19b7fcba12d90b"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "BrowserScreen",
+    "styled": "style",
+    "attributes": {
+     "key": "{s.origin}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 14
+      }
+     }
+    ],
+    "children": "958 chars, sha256 02618f08d7b7ccc7f0fff91c52b1b1d6c671309a5bc2eb2eba3bbe334670391a"
+   },
+   {
+    "kind": "container",
+    "tag": "View",
+    "within": "SiteView",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 16,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "77 chars, sha256 2352916578342b60636eea6d821542d7c8ca9f7fa8fba6f8370168c07b7ec4f1"
+   }
+  ],
+  "src/screens/ColdSignScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "ColdSignScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 12,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "77 chars, sha256 245239939d9a3d4d8899c8aece7d05f2cf7540bf30c63d459d38d61c3d8157c5"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "ColdSignScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"cold-success\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [
+     "NOTE_VIEW_SCROLL_PROPS"
+    ],
+    "style": [
+     {
+      "known": {
+       "gap": 12,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "907 chars, sha256 7decfc93d52c13d3d98407639e227035096b7d5e94a616a801bb074ac3072df0"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "ColdSignScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"cold-aa-success\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [
+     "NOTE_VIEW_SCROLL_PROPS"
+    ],
+    "style": [
+     {
+      "known": {
+       "gap": 12,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "2187 chars, sha256 4a6e93635068f5bd0c9cc87a731d5cf76ed866ac1ff0eb71b3cae6cbfc7c4d72"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "ColdSignScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"cold-aa-show\"",
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\""
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 12,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "3446 chars, sha256 aae7de9c08ed1f9744087603c9f7e6bf363baac4e0fda0adc4199b74cd78391b"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "ColdSignScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"cold-aa-review\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 12,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "1030 chars, sha256 a07ddfde48af5f34857a36b93d8af66f050eba4aee23418ad68ea47c08e2c217"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "ColdSignScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"cold-show\"",
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\""
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 12,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "2939 chars, sha256 6877400d1d206f36759334ea939c29a6f737fe98713af4af682460f30f9558f0"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "ColdSignScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"cold-review\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 12,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "4056 chars, sha256 011f10e3fea49ecf87dbd1c9c30847d71a198e140ef2f76122969b8aeee24253"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "ColdSignScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"cold-form\"",
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\""
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 12,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "3979 chars, sha256 4ee14b8783b1ed965028b5b92ea7eec92e29b2142c7595dde21e7df32c58cbcb"
+   }
+  ],
+  "src/screens/ConfirmBackupScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "ConfirmBackupScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 20,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "1095 chars, sha256 5ff360b761047609900fe15752dca200f60f3bc44e510c0057227b8c3715817a"
+   }
+  ],
+  "src/screens/ConnectionsScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "ConnectionsScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 20,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "566 chars, sha256 1e29712c433c33ad76570cea5206d096a628fb012df06d823fece71df8297cf1"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "ConnectionsScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\""
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 20,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "3124 chars, sha256 7a4e0c0bc7880d63457e5a144a307ec717ee88c1fc5c7dbc14241443af09a83d"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "SessionCard",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 14
+      }
+     }
+    ],
+    "children": "1116 chars, sha256 9c31ecf9fde34b74e1cd229d9d4e67197310bb0cb34099eb1d6149917935c5a2"
+   }
+  ],
+  "src/screens/ContactsScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "ContactsScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\"",
+     "automaticallyAdjustKeyboardInsets": "true"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 24,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "6240 chars, sha256 b75dab92ec1ace6ce30ee1068c1dc529a8b0621ec2b58eaa876d9ecbf8a361f9"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "ContactsScreen",
+    "styled": "style",
+    "attributes": {
+     "key": "{contact.address}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 14
+      }
+     }
+    ],
+    "children": "1934 chars, sha256 9188f0f618d85fef3b952122b1ed6b771aaef2d7967b89988810d1bed1cf5ea5"
+   }
+  ],
+  "src/screens/DcaViews.tsx": [
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "DcaCard",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "2686 chars, sha256 e29742f78db9a3ed16d1e9140c5abef48df3559dc49f460a9971e1454acdbd99"
+   }
+  ],
+  "src/screens/GuardiansScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "GuardiansScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "844 chars, sha256 757f113e055ca036c2996ebb42a8295d74900201fc67b09dcd08254260c88a46"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "GuardiansScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "2066 chars, sha256 a5abc00826c4027950450931dce8ae6625a2145aef1a82e7e66d534ebb9171bc"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "GuardiansScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "2679 chars, sha256 114909e0a7def09b60cc600c13b925118ce49643f53dbb002ec5f152d2361c4f"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "GuardiansScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\""
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "5791 chars, sha256 7c37bc5dab57242aea5722011586914ca3058e1ce9dc32dcbc90e19747528e6e"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "GuardiansScreen",
+    "styled": "style",
+    "attributes": {
+     "key": "{i}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "2274 chars, sha256 bc2faf5c580f744415c0c7577d4d7a5d2419606ecb64ef7e3b8030e5a7383d64"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "GuardiansScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\""
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "7083 chars, sha256 dc7973024eead4bfc0035b0db6d7cf409bf2dfd5ebccca907685e51f7d1e8456"
+   },
+   {
+    "kind": "card",
+    "tag": "TestNetworksOnlyCard",
+    "within": "GuardiansScreen",
+    "styled": "style",
+    "attributes": {
+     "feature": "{readiness.feature}",
+     "hint": "{readiness.hint}",
+     "titleStyle": "{styles.ok}",
+     "bodyStyle": "{styles.hint}",
+     "hintStyle": "{styles.hint}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": ""
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "GuardiansScreen",
+    "styled": "style",
+    "attributes": {
+     "key": "{p.hash}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "808 chars, sha256 11f9f07f4eb7a8693a9f0a54d29a490a676be19b1ccae3be1a0e87cee872986c"
+   }
+  ],
+  "src/screens/HandleScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "HandleScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"handle-gate\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "64 chars, sha256 2a31e1ee375bce668d93a17c498a59262d2f7c943d1c483a2e4ead11c3f43b80"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "HandleScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"handle-refused\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "101 chars, sha256 a6948744d85ba6d39705f414f6cf4955266702038e281fe0cd8febb816a74556"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "HandleScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"handle-success\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [
+     "NOTE_VIEW_SCROLL_PROPS"
+    ],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "2340 chars, sha256 10f61346b2c5cb4774da5d966f17daf96fef185f0c123225d5a5339651682957"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "HandleScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"handle-tx-confirm\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "2541 chars, sha256 96317177535a1f37ae25a657b6b6a4bb5dbe122373b862098b3871786240ed62"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "HandleScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"handle-aa-confirm\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "3107 chars, sha256 0001debce63ec652a0ea9f384edeaa1bde2312f1890183012c3e0591782704f4"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "HandleScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"handle-renew-review\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "3409 chars, sha256 556ecc2aff1f8e52aa5ec2273455f21e8c970b93a4bb4a30b0b7923d35390e05"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "HandleScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"handle-review\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "1695 chars, sha256 c4e905a8e6f2ebb87ea9c26da6062271110b5294bcdb6d7b5ba55bb1da6f8e27"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "HandleScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"handle-main\"",
+     "ref": "{mainScroll}",
+     "onScrollBeginDrag": "{() => { pendingAnchor.current = null; }}",
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\""
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "9314 chars, sha256 7a36ade027993712dcbf65fed7009c0807dc8ca88a46de67ba50900a751f193e"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "HandleScreen",
+    "styled": "style",
+    "attributes": {
+     "onLayout": "{(e) => onAnchorLayout('card', e.nativeEvent.layout.y)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 10,
+       "padding": 14
+      }
+     }
+    ],
+    "children": "2849 chars, sha256 3f6666f831ea545bf94a895517948768c4ceff9894bb9837b7c7e385684e6236"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "HandleScreen",
+    "styled": "style",
+    "attributes": {
+     "onLayout": "{(e) => onAnchorLayout('names', e.nativeEvent.layout.y)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 10,
+       "padding": 14
+      }
+     }
+    ],
+    "children": "1547 chars, sha256 4f5b93c38ff57f8b385852812206ada7992750ed23dcca300579ce14b5063e1e"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "HandleScreen",
+    "styled": "style",
+    "attributes": {
+     "onLayout": "{(e) => onAnchorLayout('sub', e.nativeEvent.layout.y)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 10,
+       "padding": 14
+      }
+     }
+    ],
+    "children": "2055 chars, sha256 a132d344dc6489bf9ac862f868e2335953d63ed90b632701b97618d5d212a05e"
+   }
+  ],
+  "src/screens/HomeScreen.tsx": [
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "UnavailableChains",
+    "styled": "style",
+    "attributes": {
+     "key": "{c.provider.chainId}",
+     "accessible": "true",
+     "accessibilityLabel": "{`${c.provider.name}: ${sentence}`}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 14,
+       "borderWidth": 1,
+       "gap": 10,
+       "padding": 16
+      }
+     }
+    ],
+    "children": "401 chars, sha256 ababc9f1d35dceded4b1f2bd2adbd0bce09b6d5ca3ae346501bc01694fcff062"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "BitcoinSignetPendingCard",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 14,
+       "borderWidth": 1,
+       "gap": 10,
+       "padding": 16
+      }
+     }
+    ],
+    "children": "869 chars, sha256 fe19f052b0e00afb5311c1a899a2f2446a2d093152b55644fd2d4fffc41b5a91"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "HomeScreen/renderChainCard",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 14,
+       "borderWidth": 1,
+       "gap": 10,
+       "padding": 16
+      }
+     }
+    ],
+    "children": "6759 chars, sha256 358f1877826c0b2e6e02eb8eb6452b5ae902653e1c964d73914f745c515ecf2c"
+   },
+   {
+    "kind": "container",
+    "tag": "FlatList",
+    "within": "HomeScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "data": "{accounts}",
+     "keyExtractor": "{(item) => item.chainId}",
+     "renderItem": "{renderItem}",
+     "ListHeaderComponent": "{<View style={styles.headerStack}> <AccountSwitcher onManage={() => navigation.navigate('Settings')} onImportKey={() => navigation.navigate('ImportKey')}/> <ImportedKeyNotice show={activeAccount?.imported === true}/> <WatchOnlyNotice show={watchOnly}/> {multisig ? <WarningBox>{MULTISIG_ACCOUNT_NOTICE}</WarningBox> : null} {multisigNetworkNote ? <WarningBox>{multisigNetworkNote}</WarningBox> : null} <OfflineNotice /> {activeAccount && delegation.status?.kind === 'kernel-v3.3' ? (<Pressable accessibilityRole=\"button\" accessibilityHint={tx('Opens the account upgrade screen')} onPress={() => navigation.navigate('UpgradeAccount')} hitSlop={8}> <Text style={[styles.delegationLine, { color: theme.success }]}> {t('home.delegation.line', { name: activeAccount.name, suffix: delegationLabelSuffix(delegation.status), network: evmChain.label })} </Text> </Pressable>) : null} {activeAccount && (delegation.status?.kind === 'other' || delegation.status?.kind === 'contract') ? (<Pressable accessibilityRole=\"button\" accessibilityLabel={`${tx('Warning:')} ${t('home.delegation.line', { name: activeAccount.name, suffix: delegationLabelSuffix(delegation.status), network: evmChain.label })}. ` + (delegation.status.kind === 'other' ? `${localize(FOREIGN_DELEGATE_WARNING)} ` : '') + tx('Tap to review.')} accessibilityHint={tx('Opens the account upgrade screen to review this')} onPress={() => navigation.navigate('UpgradeAccount')} hitSlop={8} style={[ styles.delegationWarning, { backgroundColor: theme.warningSurface, borderColor: theme.warningBorder }, ]}> <Text style={[styles.delegationLine, { color: theme.warningText }]}> ⚠ {t('home.delegation.line', { name: activeAccount.name, suffix: delegationLabelSuffix(delegation.status), network: evmChain.label })}.{' '} {delegation.status.kind === 'other' ? localize(FOREIGN_DELEGATE_WARNING) : ''} {tx('Tap to review.')} </Text> </Pressable>) : null} {activeAccount && recovery.recoveredAccount ? (<Pressable accessibilityRole=\"button\" accessibilityHint={tx('Opens the guardians screen')} onPress={() => navigation.navigate('Guardians')} hitSlop={8}> <Text style={[styles.delegationLine, { color: theme.text }]}> {t('home.recovered.line', { name: activeAccount.name, address: shortAccountAddress(recovery.recoveredAccount), network: evmChain.label })} </Text> </Pressable>) : null} {activeAccount && recovery.recoveryInProgress ? (<Pressable accessibilityRole=\"button\" accessibilityHint={tx('Continues the recovery in progress')} onPress={() => navigation.navigate('RecoverAccount')} hitSlop={8}> <Text style={[styles.delegationLine, { color: theme.accent }]}> <T>Recovering an account with guardians — tap to continue</T> </Text> </Pressable>) : null} <View style={styles.privacyRow}> <Pressable accessibilityRole=\"switch\" accessibilityLabel={tx('Hide amounts')} accessibilityState={{ checked: hideAmounts }} accessibilityHint={tx('Masks or reveals every amount on this screen and on Activity')} onPress={() => void setHideAmounts(!hideAmounts)} hitSlop={8}> <Text style={[styles.privacyToggle, { color: theme.accent }]}> {hideAmounts ? tx('👁 Show amounts') : tx('👁 Hide amounts')} </Text> </Pressable> </View> </View>}",
+     "refreshControl": "{<RefreshControl refreshing={refreshing} onRefresh={() => { void refreshAll(); void reloadTokens(); void refreshPrices(); setToolsRefresh((value) => value + 1); }} tintColor={theme.textMuted} colors={[theme.accent]}/>}",
+     "ListFooterComponent": "{<View> <View style={styles.linkRow}> {cardLink('portfolio', 'Portfolio', () => navigation.navigate('Portfolio'), 'Net worth and profit and loss')} {cardLink('price-alerts', 'Price alerts', () => navigation.navigate('PriceAlerts'), 'Price alerts and watchlist')} {cardLink('inbox', inboxLinkText(inboxUnread), () => navigation.navigate('Inbox'), 'Reminders, alerts, requests from connected apps that the wallet sent, speed-ups and cancellations')} {cardLink('insights', 'Risk overview', () => navigation.navigate('Insights'), 'Lists what the wallet already knows about where your value sits and what could put it at risk; makes no network request')} </View> {bitcoinSignetPending ? (<BitcoinSignetPendingCard onDerive={deriveBitcoinSignetAddresses}/>) : null} {activeAccount?.imported ? (<UnavailableChains accounts={accounts} sentence={IMPORTED_KEY_NO_CHAIN}/>) : watchOnly ? (<UnavailableChains accounts={accounts} sentence={WATCH_ONLY_NO_CHAIN}/>) : multisig ? (<UnavailableChains accounts={accounts} sentence={MULTISIG_NO_CHAIN}/>) : null} {!evmChain.kernelV33Verified ? null : (<> {noKey ? null : (<> {activeAccount?.imported ? null : (<Pressable accessibilityRole=\"button\" accessibilityLabel={tx('Recover an account with guardians')} onPress={() => navigation.navigate('RecoverAccount')} hitSlop={8}> <Text style={[styles.manageTokens, styles.recoverLink, { color: theme.accent }]}> <T>Lost a recovery phrase? Recover an account with guardians</T> </Text> </Pressable>)} </>)} </>)} {watchOnly && activeAccount ? (<Text style={[styles.footer, { color: theme.textMuted }]}> {watchOnlyFooterText(activeAccount.name)} {showFiat ? ` ${t('home.footer.usd')}` : ''} </Text>) : multisig && activeAccount ? (<Text style={[styles.footer, { color: theme.textMuted }]}> {multisigFooterText(activeAccount.name)} {showFiat ? ` ${t('home.footer.usd')}` : ''} </Text>) : (<Text style={[styles.footer, { color: theme.textMuted }]}> {activeAccount?.imported ? t('home.footer.imported', { name: activeAccount.name }) : activeAccount ? t('home.footer.derived', { name: activeAccount.name }) : t('home.footer.derivedYours')}{' '} {t('home.footer.balances')} {tokenSendFeeSentence(evmChain.caip2)} {showFiat ? ` ${t('home.footer.usd')}` : ''} </Text>)} </View>}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 12,
+       "padding": 16
+      }
+     }
+    ],
+    "children": ""
+   }
+  ],
+  "src/screens/ImportKeyScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "ImportKeyScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "keyboardShouldPersistTaps": "\"handled\"",
+     "automaticallyAdjustKeyboardInsets": "true"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "5114 chars, sha256 343f7585d616a32a96ec9c40f24a442c351aceba410fdab36d9ae1b61b85d6c9"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "ImportKeyScreen",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 6,
+       "padding": 14
+      }
+     }
+    ],
+    "children": "327 chars, sha256 c23e690568f1f72853c93e1ade984a58e794bfc82785ca55f426e20d95411175"
+   }
+  ],
+  "src/screens/ImportScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "ImportScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "keyboardShouldPersistTaps": "\"handled\""
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 16,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "1697 chars, sha256 1c9c185a78f5475fa07f5e03838f8a81b866c9d812797d03b1794d61a03c4c9a"
+   }
+  ],
+  "src/screens/InboxScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "InboxScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}",
+     "refreshControl": "{<RefreshControl refreshing={false} onRefresh={reload} tintColor={theme.textMuted} colors={[theme.accent]}/>}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 24,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "2328 chars, sha256 8c469f8f2a485f4a10161da40f9c041a5a1552164b45871106f312de446e29b4"
+   },
+   {
+    "kind": "card",
+    "tag": "Pressable",
+    "within": "InboxScreen",
+    "styled": "style",
+    "attributes": {
+     "key": "{entry.id}",
+     "accessibilityRole": "\"button\"",
+     "accessibilityLabel": "{label}",
+     "accessibilityHint": "{inboxTargetHint(INBOX_TARGET_BY_KIND[entry.kind])}",
+     "onPress": "{() => open(entry)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "entry.read ? theme.border : theme.accent"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 6,
+       "padding": 14
+      }
+     }
+    ],
+    "children": "317 chars, sha256 23ba3275f90f04720b14b2109bb375073d261d2840a085b2332ebe19bdc73025"
+   }
+  ],
+  "src/screens/InheritanceScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "InheritanceScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "1594 chars, sha256 f0b20d3b239cbaad203974751ad5fa3e78b0814d21f3750ae3809148bddb7048"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "InheritanceScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "2482 chars, sha256 edac3847d5ec535a9245c526babf3aab38efee802c734a94db13c44c52060cc8"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "InheritanceScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\""
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "5436 chars, sha256 21d6effe0496abb5df4544141f44abf6ca14853a16c203e7da18ce50a9406843"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "InheritanceScreen",
+    "styled": "style",
+    "attributes": {
+     "key": "{i}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "2191 chars, sha256 ba8432ba79d34eb4604ca6167a5eab19e29ffdf24dcc065b96023f6ace0bde79"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "InheritanceScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\""
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "5172 chars, sha256 4af8c86eddf2e3d41d4dab9dec966887b913c9fcc2cf8b33252495a1bae72a2f"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "InheritanceScreen",
+    "styled": "style",
+    "attributes": {
+     "key": "{p.hash}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "731 chars, sha256 72f3bc584abb087c723d82a6f9b706c5a62f7a671d314ee98a5a2f3a28c33b9a"
+   }
+  ],
+  "src/screens/InsightsScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "InsightsScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}",
+     "refreshControl": "{<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.textMuted} colors={[theme.accent]}/>}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 24,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "1017 chars, sha256 2065fc48ae7041b6363882a65feef849c952866354b24d4819233a6548246ccf"
+   }
+  ],
+  "src/screens/LendScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "LendScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "64 chars, sha256 2a31e1ee375bce668d93a17c498a59262d2f7c943d1c483a2e4ead11c3f43b80"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "LendScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "130 chars, sha256 cf216d4f176cd10ea5c7149c0c440bd07ee8e6a27f6195dbb09bbff2dedf7951"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "LendScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"lend-success\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [
+     "NOTE_VIEW_SCROLL_PROPS"
+    ],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "2810 chars, sha256 80a3711697d20140250d98ac31db79337a08fb098b38541a3d644fc599689a00"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "LendScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"lend-approve\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "1979 chars, sha256 3c5a51d683ef9b60ef678c0143f760588fa5def9675b211cdad2256eae5a8352"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "LendScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"lend-confirm\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "2263 chars, sha256 605811d4f11ef0652dfcd0c7e93a5ea14a3807830dbd40f09f668e8f3032da48"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "LendScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"lend-aa-confirm\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "2932 chars, sha256 52df4ba70190c1f2d190271155295037181d7a06b73a7e1f898fd166216618ee"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "LendScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"lend-form\"",
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\"",
+     "automaticallyAdjustKeyboardInsets": "true"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "2936 chars, sha256 d632da3243ae0770a5d0630bd2db38a9b1bdc635cbb46e6e01e7983adc90501d"
+   }
+  ],
+  "src/screens/MultisigScreen.tsx": [
+   {
+    "kind": "card",
+    "tag": "TestNetworksOnlyCard",
+    "within": "MultisigScreen",
+    "styled": "style",
+    "attributes": {
+     "feature": "{readiness.feature}",
+     "hint": "{readiness.hint}",
+     "titleStyle": "{styles.ok}",
+     "bodyStyle": "{styles.hint}",
+     "hintStyle": "{styles.hint}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": ""
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "MultisigScreen/shell",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\""
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "156 chars, sha256 8837db2db6f66c93f2b60750eccfb4275cafc9d73adf35f32827aef01a378b3b"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "MultisigScreen",
+    "styled": "style",
+    "attributes": {
+     "key": "{i}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "1615 chars, sha256 a3ac5349f339312dc39207de3b171a39fbc0db7bb0d2ce4165fcc2bb85a5365a"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "MultisigScreen",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "877 chars, sha256 645e9f0de63ce8609d15e3ad2abd59514b94c2107b6f2eca712f52faff9e4d25"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "MultisigScreen",
+    "styled": "style",
+    "attributes": {
+     "key": "{r.id}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "853 chars, sha256 9fb048845cdc5d8b92b6f6e7c2d08beec6c4eb1ca6304ab4d26011ea46d1f9ac"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "MultisigScreen",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "206 chars, sha256 9beda73998223bcda521f38c4957ab70bc5970595c80ad4589e55135fcaf431a"
+   }
+  ],
+  "src/screens/MultisigViews.tsx": [
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "MultisigHonesty",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "338 chars, sha256 d5bd9fe00bca6b8016d5f76375cc9a36d22c97ddc6410fac93da2f022883a433"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "MultisigWeightBar",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "407 chars, sha256 23245241b466931b8f19856ef93396b090db7c0df24bb8e7c21f8b43cb1252ed"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "MultisigRefusedFeatures",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "389 chars, sha256 64832eb221fb374ba34cd82b9b3ba9e79575aac57e38bdffe0a346cf3f73323e"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "MultisigCallsView",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "753 chars, sha256 967fafc8a9a8503a6b8e2eec20ba7cb7b8cd49262e8d36fae8f6eab671f10b1b"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "MultisigCallsView",
+    "styled": "style",
+    "attributes": {
+     "key": "{`${c.to}-${i}`}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "527 chars, sha256 9af5550b2fd22ef1d5d569aa74a1c4d8b010a50aff1e8fd061690f1b4654ea56"
+   }
+  ],
+  "src/screens/NftDetailScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "NftDetailScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "2730 chars, sha256 e30c901039343724277499f5178ae622df814768166a77566c3e2af6fdc0ef27"
+   }
+  ],
+  "src/screens/NftsScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "FlatList",
+    "within": "NftsScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}",
+     "data": "{rows}",
+     "keyExtractor": "{(row) => row.key}",
+     "renderItem": "{renderRow}",
+     "ListHeaderComponent": "{header}",
+     "ListEmptyComponent": "{<Text style={[styles.body, { color: theme.textMuted }]}> {groups.length > 0 ? tx('Only spam-flagged items were found; use the switch above to show them.') : t('nfts.none', { network: evmChain.label })} </Text>}",
+     "ListFooterComponent": "{<View style={styles.footer}> {loadMoreError ? (<> <Text style={[styles.hint, { color: theme.text }]}> <T>More NFTs could not be loaded. The items above are unchanged.</T> </Text> <Text style={[styles.hint, { color: theme.textMuted }]}>{loadMoreError.detail}</Text> <TechnicalDetail text={loadMoreError.technical}/> </>) : null} {state.nextCursor ? (loadingMore ? (<ActivityIndicator color={theme.accent}/>) : (<Button title={loadMoreError ? 'Try again' : 'Load more'} variant=\"secondary\" onPress={() => void onLoadMore()}/>)) : null} <Text style={[styles.hint, { color: theme.textMuted }]}> <T>Ownership comes from your NFT indexer and can lag the chain by a few blocks; sends re-check ownership on-chain. Images load from the indexer&apos;s image cache when possible, otherwise from the NFT&apos;s own host or an IPFS gateway, which can see your IP address. SVG images are never rendered.</T> </Text> </View>}",
+     "refreshControl": "{<RefreshControl refreshing={refreshing} onRefresh={() => { setLoadMoreError(null); void load(true); }} tintColor={theme.textMuted} colors={[theme.accent]}/>}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 8,
+       "padding": 16
+      }
+     }
+    ],
+    "children": ""
+   }
+  ],
+  "src/screens/OwnerRotationScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "OwnerRotationScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "815 chars, sha256 42149bc00fa3137edcbd551576c67432957a651197046e3dfc8b7ca291604453"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "OwnerRotationScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "2588 chars, sha256 a8390e28a4d11da97e588014565e0e0e500caecf8197d9c715a1f060c2de40c5"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "OwnerRotationScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "2830 chars, sha256 64e28bbe24c2db7d54ae86c8fb9d9d72609609e5f60257ba132387cf2e9ab185"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "OwnerRotationScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\""
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "4266 chars, sha256 e73ae9eeb482e4182535e0a2c0fdcf22500e9f75c32aecf845b50a3d432680e5"
+   },
+   {
+    "kind": "card",
+    "tag": "TestNetworksOnlyCard",
+    "within": "OwnerRotationScreen",
+    "styled": "style",
+    "attributes": {
+     "feature": "{readiness.feature}",
+     "hint": "{readiness.hint}",
+     "titleStyle": "{styles.ok}",
+     "bodyStyle": "{styles.hint}",
+     "hintStyle": "{styles.hint}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": ""
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "OwnerRotationScreen",
+    "styled": "style",
+    "attributes": {
+     "key": "{p.account}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "796 chars, sha256 53833736e48184397498a1eda473d7e76a56767245372c3350be6619efbd6530"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "OwnerRotationScreen",
+    "styled": "style",
+    "attributes": {
+     "key": "{w.index}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "chosen ? theme.accent : theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "628 chars, sha256 04c116ffcb3223c4a6840cbc650b41bfa2c68bb5c0dd6d15fd29a01cdaa9a980"
+   }
+  ],
+  "src/screens/PasskeyScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "PasskeyScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "1830 chars, sha256 2079725603997076cecb392706e6de5f385aa997b652c403ee88286fc16990a8"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "PasskeyScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "2003 chars, sha256 91977e5e4d349bf3c729f45ba849e7e3fb308ea7b64ef3d80e3cc5d1a5d51f1a"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "PasskeyScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "839 chars, sha256 94725e39e7f63eb40b2634ff1957b244abae0255292dc7bca0c271c99dbff9bb"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "PasskeyScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "856 chars, sha256 9764576335cc0137efb8be24a443b1f988f8ce5670357b95b8e26da6be646ffd"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "PasskeyScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "2834 chars, sha256 3accb4d32d37509311dd37f939528e786bc4462c8dbe42b061999068ca872d3b"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "PasskeyScreen",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "458 chars, sha256 00f0ab7a88fa67f6b0e7cf3d114e60995b76c3b5555c214c1b80b02646c34c0e"
+   }
+  ],
+  "src/screens/PortfolioScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "PortfolioScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}",
+     "refreshControl": "{<RefreshControl refreshing={loading} onRefresh={() => { void load().catch(() => undefined); void refreshPrices(); }} tintColor={theme.textMuted} colors={[theme.accent]}/>}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 24,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "3947 chars, sha256 9c9946327bae9e24346f77c18e544dd1971bcc1faddda544097d4522b31ca0d6"
+   }
+  ],
+  "src/screens/PortfolioViews.tsx": [
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "PnlPanel",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 14
+      }
+     }
+    ],
+    "children": "1769 chars, sha256 8dac4d36a57946bbf66675a28a9225ef8d5cfcbc2f79db7a76cb0c770a010cd5"
+   }
+  ],
+  "src/screens/PriceAlertsScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "PriceAlertsScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\"",
+     "refreshControl": "{<RefreshControl refreshing={false} onRefresh={() => { setNow(Date.now()); void refresh(); }} tintColor={theme.textMuted} colors={[theme.accent]}/>}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 24,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "3779 chars, sha256 ef1f7309e8b586a7507d8ad4f60c937b5cb7549c90b36620e92e6e327f25cdc2"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "WatchRow",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 10,
+       "padding": 14
+      }
+     }
+    ],
+    "children": "2903 chars, sha256 f68d7d22d29a6241dc442e25370f74705c1e4bb11b21da7b967960fa44447647"
+   }
+  ],
+  "src/screens/ProveOwnershipScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "ProveOwnershipScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "1411 chars, sha256 21f189a7a1097b64b903e3edda50f6639b243872dc4c41305c9139e457b04849"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "ProveOwnershipScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\""
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "3528 chars, sha256 7f8aea15dca13411c0264da57e7807715e27e32c9c0cb173100e8b1f3f8ccb44"
+   }
+  ],
+  "src/screens/ReceiveScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "ReceiveScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "alignItems": "center",
+       "gap": 16,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "6695 chars, sha256 e07826e3d7ce5ff36cbde8a9d3e615aa8df289bd0196d1bd1295c59b63f648c2"
+   }
+  ],
+  "src/screens/RecoverAccountScreen.tsx": [
+   {
+    "kind": "card",
+    "tag": "TestNetworksOnlyCard",
+    "within": "RecoverAccountScreen",
+    "styled": "style",
+    "attributes": {
+     "feature": "{readiness.feature}",
+     "hint": "{readiness.hint}",
+     "titleStyle": "{styles.ok}",
+     "bodyStyle": "{styles.hint}",
+     "hintStyle": "{styles.hint}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": ""
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "RecoverAccountScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "1089 chars, sha256 481af254fc7081f055170bd1d3b67ec15475b82c4410dd948d7fb7ba987befe3"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "RecoverAccountScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "1408 chars, sha256 5f3af87c51c0489c988e612864a64fb8aed21d373665660669ba6ffe6b8b0d09"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "RecoverAccountScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\""
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "4857 chars, sha256 afca6d3973198941c2f8bb63aa6814548d118914df0b42a2108b44d1486d16f7"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "RecoverAccountScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "1082 chars, sha256 1ee1da5f6ddf710d8cf95bc941616fbd3d0ec4b3198ab4968be433a19aab21c6"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "RecoverAccountScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "787 chars, sha256 ee7e29c032afe78c700bf48508ea224861eaf17b49ffe64cf10eddbca0c11815"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "RecoverAccountScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "1427 chars, sha256 4084c167fa5b7903ce61d7cd86d56313bba8a9e4de44f772bdf83ac615958806"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "RecoverAccountScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\""
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "3508 chars, sha256 d55770fd28be144025c3fbd6cee776bf546235158b23666f1817e7c18a366506"
+   }
+  ],
+  "src/screens/SendScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SendScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"send-aa-success\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [
+     "NOTE_VIEW_SCROLL_PROPS"
+    ],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "2701 chars, sha256 8a1bfc4acbdb7c4c23e55926e502e4f0ad6efaf081755109c8c0107549cae129"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SendScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"send-success\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [
+     "NOTE_VIEW_SCROLL_PROPS"
+    ],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "1356 chars, sha256 d388210baba10c65435a2cba167a06ba2d4f3a080f3426bfecc3226d17b25dbd"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SendScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"send-aa-confirm\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "7561 chars, sha256 929806725f2c4cfa049ec9988864beacbbfbbc446606934176897a3029a880e8"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SendScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"send-erc20-confirm\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "3469 chars, sha256 aad22dfa954c7d73e8e557cc87cc31cd7363abb3f2d127f9ba8d242fd6f037ef"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SendScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"send-nft-confirm\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "3305 chars, sha256 f3031c2281082b77e2df459c0897d8d8de7f466506e1b8eff2b84d9b48bd3fe7"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SendScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"send-confirm\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "3991 chars, sha256 d3e075e6e1aaa741e5922f294a0ddd379d17cfb98cd2fc7992a186da55054e5e"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SendScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"send-form\"",
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\""
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "12800 chars, sha256 51ca7889e44976029fba9df0524cecd3d308a8f4ae582245818f7496677b0bdd"
+   }
+  ],
+  "src/screens/SessionsScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SessionsScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"progress\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [
+     "NOTE_VIEW_SCROLL_PROPS"
+    ],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "2722 chars, sha256 9a12006316a0b89e6aeb3b5f2d88a51a5b71881c70949dd3cd05dd056415f74c"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SessionsScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"confirm\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "1788 chars, sha256 6264b04a8b108c7b1214df5444a6f0c4280270caf346ead3283da287f30aa274"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SessionsScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"key-export\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "820 chars, sha256 0c02a11fdc378999eebc2a145979a286ff3c4a911c5a8a2bd1a5d61cb9decb57"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SessionsScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"dca-confirm\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "1153 chars, sha256 fb340ad2549303a63446db69bf3c5436ca26379f8129b7047f20922225c7d548"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SessionsScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"sub-confirm\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "5493 chars, sha256 a79af43976b216d19c494c4b7ea381eb3bfb6ae283ec6238845da6885f8d51a8"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SessionsScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"dca-form\"",
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\""
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "551 chars, sha256 76884683e25f7448100e464dee3be12d303308f68c4fb9a70dd72e97c6e3f33c"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SessionsScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"sub-form\"",
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\""
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "8281 chars, sha256 907a183cdf7ecbce7fe5705f668fe714a1546d88eb2881f3496d7d92d2f5020a"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SessionsScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"direct-revoke-confirm\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "2264 chars, sha256 9379b680cf04e9228681c1c6ba0f30c6207c18f672f75b6889952813e2672125"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SessionsScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"revoke-confirm\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "1899 chars, sha256 80214bebd426d84c15007054baa5c448fa091c2cc852b42f629e2fdc30cf31dd"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SessionsScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"form\"",
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\""
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "4436 chars, sha256 410237cab5d94905e19fd23dda1d659a5b01a3a2e5af045bf34cf7267bbc79e2"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "SessionsScreen",
+    "styled": "style",
+    "attributes": {
+     "key": "{i}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "2301 chars, sha256 2a51318d2037e5090c40d9ef0eeaba4741332ef9d889d34942464d19e26b33df"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SessionsScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"list\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "13884 chars, sha256 e4f76d937f0325e9dcf72dd21d6f98ca008fc85f3e26444494057230b39cfaa2"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "SessionsScreen",
+    "styled": "style",
+    "attributes": {
+     "key": "{key}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "574 chars, sha256 e7236458502d13cb5b3328cc686cc36b32ca4e42beeb51b0f3c59788a61bf0df"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "SessionsScreen",
+    "styled": "style",
+    "attributes": {
+     "key": "{key}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "2587 chars, sha256 89a029d2c4e9e2fc1b98febe6a9d99428bd74fffcb3daf01c3dd052de9341286"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "SessionsScreen",
+    "styled": "style",
+    "attributes": {
+     "key": "{key}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "2424 chars, sha256 c79b117507e935c94336f90d0127c4c4a3b5eb0f6009cbc4e7bf4a621f99f704"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "SessionsScreen",
+    "styled": "style",
+    "attributes": {
+     "key": "{key}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "2159 chars, sha256 ddf91da882bc66b7b7ba81c846bf3d491e4b87992917374c47e535a4e9a400b8"
+   }
+  ],
+  "src/screens/SettingsScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SettingsScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "ref": "{scrollRef}",
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\"",
+     "automaticallyAdjustKeyboardInsets": "true",
+     "onScrollBeginDrag": "{() => { pendingSection.current = null; }}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 28,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "2817 chars, sha256 2724d85a18e7af3a5332a8d6cdb98b78319ebd0414fd4d7e01a3b8dca39370a0"
+   }
+  ],
+  "src/screens/SolanaTokenSendScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SolanaTokenSendScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "163 chars, sha256 1ce5abdc0ac7458a3f7fa1e2c5af096b5c6152ef20c2f8b14f5f2b45884e1983"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SolanaTokenSendScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"spl-send-success\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [
+     "NOTE_VIEW_SCROLL_PROPS"
+    ],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "1042 chars, sha256 c84d4e410c40108400156c4661efda4620e0196308c7550d71c3d6d2df51e9a7"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SolanaTokenSendScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"spl-send-confirm\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "1176 chars, sha256 5c3d4246608a44982d8c5d2868aad349be5e17119ba30830f1c077edd6fc2c8a"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SolanaTokenSendScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"spl-send-form\"",
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\""
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "2142 chars, sha256 45f9d28dce86e079eaa1ae882d16a4e7117a00d33c67ff215253b667539dd375"
+   }
+  ],
+  "src/screens/SolanaTokensScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SolanaTokensScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\"",
+     "automaticallyAdjustKeyboardInsets": "true"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 28,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "7588 chars, sha256 159ea7c25b2c715ec9ca4b25c394c331771282bceaa481e6c38dba96d7c63b37"
+   }
+  ],
+  "src/screens/SpendingLimitsScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SpendingLimitsScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "95 chars, sha256 dc49aeb9d4a3c910023e7f39b301c1e9be476e0c10aafe01ad354acf5161b268"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SpendingLimitsScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\""
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "7520 chars, sha256 01c3c5199c7262bfb17e4e3f933ad09f49a6b4dd7ecb8ff33b488b29567938b4"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "SpendingLimitsScreen",
+    "styled": "style",
+    "attributes": {
+     "key": "{r.policy.id}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 10,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "1180 chars, sha256 309b34230575018a32ac52970d583f545ac81cfdc8d3156568527a6d25e694c5"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "SpendingLimitsScreen",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 10,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "4232 chars, sha256 d20df0567737e7ee63a59adee12e8475e62be9815f83aba21e5e2547d821d597"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "SolanaLimitsSection",
+    "styled": "style",
+    "attributes": {
+     "key": "{r.policy.id}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 10,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "848 chars, sha256 c3ce404887df0363af7051930cee027594c76cc26312b8eed413faf410450471"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "SolanaLimitsSection",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 10,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 12
+      }
+     }
+    ],
+    "children": "2079 chars, sha256 e78f51b725fdd6ab59c5c30f2210fcf8f844d6b363c8db40f233586444b70224"
+   }
+  ],
+  "src/screens/StakingScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "StakingScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "64 chars, sha256 2a31e1ee375bce668d93a17c498a59262d2f7c943d1c483a2e4ead11c3f43b80"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "StakingScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "110 chars, sha256 1d3259439d7ab0f2d49875a4e709d0277e3248044059d4cf0bf667586590cac4"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "StakingScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "77 chars, sha256 c80a759f3b1caed534face006db0d9d5afadb1dedb7338d8c32237504d51f294"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "StakingScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"staking-success\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [
+     "NOTE_VIEW_SCROLL_PROPS"
+    ],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "3719 chars, sha256 b3f056131508ec1cc07debfc60da6ff521e5d043be6b235f82f1c92f1d0f3763"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "StakingScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"staking-approve\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "1663 chars, sha256 9b6a8b7010d2d8d6ae9448d99b690132ec31a1777946bf4dd3add3b93109dec0"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "StakingScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"staking-confirm\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "2386 chars, sha256 d5eba118d2cc46beeea21028c3450a2787c2206d2c3e03dc72eef31b4de4f25a"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "StakingScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"staking-aa-confirm\"",
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "3208 chars, sha256 954293ee409d0778d1e86621baf33a3024515899beff75fca92a917e3f34d89c"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "StakingScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "\"staking-form\"",
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\""
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 16,
+       "paddingBottom": 48
+      }
+     }
+    ],
+    "children": "3811 chars, sha256 55b32bcb27b3e2e2545f4835f733bcbb9c178b623f6e95b4e2e689297f25fa1b"
+   }
+  ],
+  "src/screens/StakingViews.tsx": [
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "QuotedStatementCard",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 14
+      }
+     }
+    ],
+    "children": "958 chars, sha256 4d9c5935a3a90c0e05f7e202c158e585d73d982eb6057e674d53edc302dc275c"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "StakingBalancesCard",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 14
+      }
+     }
+    ],
+    "children": "1062 chars, sha256 d75c840937c6d88e3fa7a246ce68361cd01b48db2ede328ab4192e6e9fc205a4"
+   },
+   {
+    "kind": "card",
+    "tag": "View",
+    "within": "StakeOutcomeCard",
+    "styled": "style",
+    "attributes": {},
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "backgroundColor": {
+        "@expr": "theme.card"
+       },
+       "borderColor": {
+        "@expr": "theme.border"
+       },
+       "borderRadius": 12,
+       "borderWidth": 1,
+       "gap": 8,
+       "padding": 14
+      }
+     }
+    ],
+    "children": "1211 chars, sha256 3998f3c08497ee82159e0b392cd4fbf679420e7d07150e76373a444e124eb455"
+   }
+  ],
+  "src/screens/SwapScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SwapScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "490 chars, sha256 6fc9e54243f7a11e1ce5551c1824590dcd3acd01aed290a39f4287c5973b74ee"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SwapScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [
+     "NOTE_VIEW_SCROLL_PROPS"
+    ],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "2159 chars, sha256 90cdf61fb834ee2fee5cb232488017416c75dff0e4b97873efa051fb72352d3a"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SwapScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "4279 chars, sha256 0977c1e011a31f6005d10b3b852d36eb664d7bb2d6685978ee6857ec4d61f0c0"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SwapScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [
+     "NOTE_VIEW_SCROLL_PROPS"
+    ],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "1113 chars, sha256 e76bbd6d8dcd7cce82383914c573e602858a54c25edffc5f0c7d18375ff76db9"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SwapScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "2726 chars, sha256 a8b812cd25b901af83995c860fd3ee780812ea4de751a65e1fa7aeeef005ed9b"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SwapScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "3456 chars, sha256 b0a7fd99495ce9a0199c9fca93fd71bd9573d8ec776a40c011a16a17f96dd0db"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SwapScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "2591 chars, sha256 d3b9a44b4f38fd4345cb002da9206154ffa85e7c8c54d96ddc33b1537cfc7e5a"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SwapScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\""
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "6393 chars, sha256 aae25afa68bb931546d04d04c642ed6067a74d0dc2f57dc7089e54719f02b3e6"
+   }
+  ],
+  "src/screens/TokensScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "TokensScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\"",
+     "automaticallyAdjustKeyboardInsets": "true"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 28,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "8443 chars, sha256 0c164a6fe9329cbe37eedbe497c807fdfcfd5fae28311c74e0dea84426919d59"
+   }
+  ],
+  "src/screens/UpgradeAccountScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "UpgradeAccountScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "1796 chars, sha256 2e3d2a2a44132516905e0e96e9db068d29d0c533496418eb4b512ec7f227cf04"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "UpgradeAccountScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "2900 chars, sha256 493da49d61e8b43f199f18ea7f7bb175d999ef47750f980f35a863272f36d1d2"
+   },
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "UpgradeAccountScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "4410 chars, sha256 8590da49c5591190f5b8c03110eb7dd49379e9a9f57f0e04b46f32002aeae6d0"
+   }
+  ]
+ }
+}

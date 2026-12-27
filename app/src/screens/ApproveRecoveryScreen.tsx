@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Text, View } from 'react-native';
-import { ScrollView } from '../components/ScrollView';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { BundlerClient, ENTRYPOINT_V07, httpTransport, toHex, type JsonRpcTransport } from '@shiba-wallet/chains-evm';
 import type { RootStackParamList } from '../navigation';
@@ -16,6 +15,8 @@ import {
   RecoveryNetworkBadge,
   ShareActions,
   recoveryLayout as styles,
+  recoveryContent,
+  recoveryCard,
 } from '../components/RecoveryViews';
 import { useTheme } from '../theme';
 import { readinessGate } from '../config/readiness';
@@ -48,6 +49,8 @@ import {
 import { t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
+import { Screen } from '../ui/Screen';
+import { cardStyle } from '../ui/card-style';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ApproveRecovery'>;
 
@@ -328,7 +331,7 @@ export function ApproveRecoveryScreen({ navigation, route }: Props) {
 
   if (phase === 'submitted' && submitted) {
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={recoveryContent}>
         <Text accessibilityRole="header" style={[styles.title, { color: theme.success }]}><T>Recovery submitted to the bundler</T></Text>
         <InfoRow label="UserOperation hash (send this to the account holder)" value={submitted.userOpHash} monoValue />
         {/* Pass p28-emu2: one sentence, only when the gas limits came from the estimate checked before approval. */}
@@ -358,13 +361,13 @@ export function ApproveRecoveryScreen({ navigation, route }: Props) {
         ) : null}
         <ShareActions text={`Recovery submitted. UserOperation hash: ${submitted.userOpHash}`} shareTitle="Recovery submitted" />
         <Button title="Done" onPress={() => navigation.goBack()} />
-      </ScrollView>
+      </Screen>
     );
   }
 
   if ((phase === 'submit-confirm' || phase === 'sending') && submission && review) {
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={recoveryContent}>
         <RecoveryNetworkBadge label={evmChain.label} testnet={evmChain.testnet} />
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Submit the recovery?</T></Text>
         <WarningBox>{APPROVER_WARNING}</WarningBox>
@@ -396,14 +399,14 @@ export function ApproveRecoveryScreen({ navigation, route }: Props) {
             <Button title="Back" variant="secondary" onPress={() => setPhase('review')} disabled={prePrompt.stage !== 'idle'} />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
   if (phase === 'signed' && signed && review) {
     const p = localProgressFor(review);
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={recoveryContent}>
         <Text accessibilityRole="header" style={[styles.title, { color: theme.success }]}><T>Approval signed</T></Text>
         <Text style={[styles.hint, { color: theme.text }]}>
           {t('approveRec.giveApproval', { proposal: review.request.callDataAndNonceHash })}
@@ -414,7 +417,7 @@ export function ApproveRecoveryScreen({ navigation, route }: Props) {
           <Button title="Add it to the recovery in progress on this device" variant="secondary" onPress={() => void onAddToLocal()} />
         ) : null}
         <Button title="Done" onPress={() => setPhase('review')} />
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -434,8 +437,8 @@ export function ApproveRecoveryScreen({ navigation, route }: Props) {
             : approvedWeight + g.weight) >= review.set.threshold
         : review.proposal.status === 'approved' && review.proposal.validAfter <= now);
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
-        {readiness ? <TestNetworksOnlyCard feature={readiness.feature} hint={readiness.hint} style={styles.card} titleStyle={styles.ok} bodyStyle={styles.hint} hintStyle={styles.hint} /> : null}
+      <Screen style={screenStyle(theme)} layout={recoveryContent}>
+        {readiness ? <TestNetworksOnlyCard feature={readiness.feature} hint={readiness.hint} style={cardStyle(recoveryCard)} titleStyle={styles.ok} bodyStyle={styles.hint} hintStyle={styles.hint} /> : null}
         {heirNote}
         <RecoveryNetworkBadge label={evmChain.label} testnet={evmChain.testnet} />
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{heir ? tx('Takeover request') : tx('Recovery request')}</Text>
@@ -517,13 +520,13 @@ export function ApproveRecoveryScreen({ navigation, route }: Props) {
           </Text>
         ) : null}
         <Button title="Back" variant="secondary" onPress={() => setPhase('input')} />
-      </ScrollView>
+      </Screen>
     );
   }
 
   return (
-    <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      {readiness ? <TestNetworksOnlyCard feature={readiness.feature} hint={readiness.hint} style={styles.card} titleStyle={styles.ok} bodyStyle={styles.hint} hintStyle={styles.hint} /> : null}
+    <Screen style={screenStyle(theme)} layout={recoveryContent} keyboardShouldPersistTaps="handled">
+      {readiness ? <TestNetworksOnlyCard feature={readiness.feature} hint={readiness.hint} style={cardStyle(recoveryCard)} titleStyle={styles.ok} bodyStyle={styles.hint} hintStyle={styles.hint} /> : null}
       {heirNote}
       <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{heir ? tx('Approve a takeover (as the heir)') : tx('Approve a recovery (as a guardian)')}</Text>
       <Text style={[styles.hint, { color: theme.text }]}>
@@ -567,7 +570,7 @@ export function ApproveRecoveryScreen({ navigation, route }: Props) {
           ))}
         </>
       ) : null}
-    </ScrollView>
+    </Screen>
   );
 }
 

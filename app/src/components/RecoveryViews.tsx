@@ -11,7 +11,7 @@ import type { KernelGuardianSet } from '@shiba-wallet/chains-evm';
 import { Button, WarningBox, useFieldLabels } from '../components';
 import { payloadQrSpokenLabel } from '../a11y';
 import { useTheme } from '../theme';
-import { typeScale } from '../theme-tokens';
+import { layout, radius, space, typeScale } from '../theme-tokens';
 import { localize as localizeText, t } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
@@ -22,6 +22,9 @@ import {
   describeGuardianExposure,
   formatDuration,
 } from '../wallet/recovery';
+import { Card } from '../ui/Card';
+import type { ScreenLayout } from '../ui/screen-style';
+import type { CardLayout } from '../ui/card-style';
 
 const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
 
@@ -140,7 +143,7 @@ export function GuardianSetView({
   const theme = useTheme();
   const total = set.guardians.reduce((s, g) => s + g.weight, 0);
   return (
-    <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+    <Card layout={recoveryCard} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
       <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}>{localizeText(title)}</Text>
       {set.guardians.map((g) => {
         const label = labelFor?.(g.address) ?? null;
@@ -160,7 +163,7 @@ export function GuardianSetView({
           ? t('recovery.set.thresholdDelay', { threshold: set.threshold, total, delay: formatDuration(set.delaySeconds) })
           : t('recovery.set.thresholdNoDelay', { threshold: set.threshold, total })}
       </Text>
-    </View>
+    </Card>
   );
 }
 
@@ -340,8 +343,10 @@ export function WeightProgress({ weight, threshold }: { weight: number; threshol
   );
 }
 
+export const recoveryContent: ScreenLayout = { padding: layout.gutterForm, gap: 14 };
+export const recoveryCard: CardLayout = { borderRadius: radius.lg, padding: space.md, gap: layout.cardGap };
+
 export const recoveryLayout = StyleSheet.create({
-  content: { padding: 24, gap: 14 },
   center: { alignItems: 'center', justifyContent: 'center', gap: 10, padding: 12 },
   title: { fontSize: typeScale.title3.fontSize, fontWeight: typeScale.title3.fontWeight },
   sectionTitle: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight, marginTop: 8 },
@@ -349,7 +354,6 @@ export const recoveryLayout = StyleSheet.create({
   ok: { fontSize: typeScale.body.fontSize, fontWeight: '600' },
   error: { fontSize: typeScale.callout.fontSize, lineHeight: 20 },
   mono: { fontFamily: mono, fontSize: typeScale.footnote.fontSize },
-  card: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 8 },
   cardTitle: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight },
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: typeScale.body.fontSize },
   toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
@@ -366,7 +370,6 @@ const styles = StyleSheet.create({
   rowSub: { fontSize: typeScale.caption.fontSize, lineHeight: 17 },
   mono: { fontFamily: mono, fontSize: typeScale.footnote.fontSize },
   hint: { fontSize: typeScale.footnote.fontSize, lineHeight: 19 },
-  card: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 8 },
   cardTitle: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight },
   guardianRow: { gap: 2 },
   guardianName: { fontSize: typeScale.callout.fontSize, fontWeight: '600' },

@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AsyncStorage } from '../wallet/store-keys';
 import { ActivityIndicator, Alert, Linking, Switch, Text, TextInput, View } from 'react-native';
-import { ScrollView } from '../components/ScrollView';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { KernelGuardianSet } from '@shiba-wallet/chains-evm';
 import type { RootStackParamList } from '../navigation';
@@ -17,6 +16,8 @@ import {
   RecoveryNetworkBadge,
   ShareActions,
   recoveryLayout as styles,
+  recoveryContent,
+  recoveryCard,
 } from '../components/RecoveryViews';
 import { RecordFileExportButton } from '../components/RecordFileActions';
 import { useTheme } from '../theme';
@@ -84,6 +85,9 @@ import { HEIRS_ON_GUARDIANS_NOTE, INHERITANCE_RISK_STATEMENT, isHeirRecord } fro
 import { localize, t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
+import { Screen } from '../ui/Screen';
+import { Card } from '../ui/Card';
+import { cardStyle } from '../ui/card-style';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Guardians'>;
 
@@ -464,7 +468,7 @@ export function GuardiansScreen({ navigation }: Props) {
   if (phase === 'backup' && entry) {
     const exp = recordExport(entry.metadata);
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={recoveryContent}>
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Back up the recovery record</T></Text>
         <Text style={[styles.hint, { color: theme.text }]}><T>{RECOVERY_RECORD_NOTE}</T></Text>
         <PayloadQr value={exp.qrValue} caption={t('guardians.recordCaptionFor', { account: entry.metadata.account, bytes: exp.bytes })} />
@@ -483,7 +487,7 @@ export function GuardiansScreen({ navigation }: Props) {
           }}
         />
         <Button title="Later" variant="secondary" onPress={() => setPhase('overview')} />
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -497,7 +501,7 @@ export function GuardiansScreen({ navigation }: Props) {
             ? tx('Guardian removal sent to the bundler')
             : tx('Veto sent to the bundler');
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={recoveryContent}>
         <Text accessibilityRole="header" style={[styles.title, { color: theme.success }]}>{sentTitle}</Text>
         <InfoRow label="UserOperation hash" value={progress.userOpHash} monoValue />
         {/* Pass p28-emu2: one sentence, only when the gas limits came from the estimate checked before approval. */}
@@ -555,7 +559,7 @@ export function GuardiansScreen({ navigation }: Props) {
             reload();
           }}
         />
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -578,7 +582,7 @@ export function GuardiansScreen({ navigation }: Props) {
             ? tx('3 calls to your own account: uninstallValidation, revoke doRecovery access, uninstallModule (RecoveryAction)')
             : t('guardians.op.veto', { hash: String(operation.proposalHash) });
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={recoveryContent}>
         <RecoveryNetworkBadge label={evmChain.label} testnet={evmChain.testnet} />
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{title}</Text>
         {header}
@@ -646,13 +650,13 @@ export function GuardiansScreen({ navigation }: Props) {
             />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
   if ((phase === 'form' || phase === 'quoting') && account) {
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <Screen style={screenStyle(theme)} layout={recoveryContent} keyboardShouldPersistTaps="handled">
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{renewing ? tx('Change guardians') : tx('Set up guardians')}</Text>
         {header}
         <Text style={[styles.hint, { color: theme.text }]}><T>{GUARDIANS_TRADE_OFF}</T></Text>
@@ -661,7 +665,7 @@ export function GuardiansScreen({ navigation }: Props) {
           weights add up to the threshold.</T>
         </Text>
         {drafts.map((d, i) => (
-          <View key={i} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <Card key={i} layout={recoveryCard} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
             <Text {...fieldLabel(`guardian-${i}`, t('guardians.addressN', { n: i + 1 })).label} style={[styles.hint, { color: theme.textMuted }]}>{t('approveRec.guardianN', { n: i + 1 })}</Text>
             <TextInput
               {...fieldLabel(`guardian-${i}`, t('guardians.addressN', { n: i + 1 })).input}
@@ -709,7 +713,7 @@ export function GuardiansScreen({ navigation }: Props) {
                 onPress={() => setDrafts((p) => p.filter((_, j) => j !== i))}
               />
             ) : null}
-          </View>
+          </Card>
         ))}
         <Button title="Add another guardian" variant="secondary" onPress={() => setDrafts((p) => [...p, { ...EMPTY_GUARDIAN_DRAFT }])} />
         <Text {...fieldLabel('threshold', 'Threshold (total weight needed to recover)').label} style={[styles.hint, { color: theme.textMuted }]}><T>Threshold (total weight needed to recover)</T></Text>
@@ -782,7 +786,7 @@ export function GuardiansScreen({ navigation }: Props) {
           }}
           onClose={() => setPickerFor(null)}
         />
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -790,8 +794,8 @@ export function GuardiansScreen({ navigation }: Props) {
   const set = status?.state.set ?? null;
   const configured = status?.state.validatorInitialized === true;
   return (
-    <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      {readiness ? <TestNetworksOnlyCard feature={readiness.feature} hint={readiness.hint} style={styles.card} titleStyle={styles.ok} bodyStyle={styles.hint} hintStyle={styles.hint} /> : null}
+    <Screen style={screenStyle(theme)} layout={recoveryContent} keyboardShouldPersistTaps="handled">
+      {readiness ? <TestNetworksOnlyCard feature={readiness.feature} hint={readiness.hint} style={cardStyle(recoveryCard)} titleStyle={styles.ok} bodyStyle={styles.hint} hintStyle={styles.hint} /> : null}
       {header}
       {!owner ? <Text style={[styles.error, { color: theme.danger }]}><T>No Ethereum address for this account.</T></Text> : null}
       {setupError ? <Text style={[styles.error, { color: theme.danger }]}>{setupError}</Text> : null}
@@ -864,7 +868,7 @@ export function GuardiansScreen({ navigation }: Props) {
           {proposals.map((p) => {
             const left = p.state?.status === 'approved' ? Math.max(0, p.state.validAfter - now) : null;
             return (
-              <View key={p.hash} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              <Card key={p.hash} layout={recoveryCard} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
                 <InfoRow label="Proposal id" value={p.hash} monoValue />
                 {p.newOwner ? <InfoRow label="Proposed new owner" value={p.newOwner} monoValue /> : null}
                 <Text style={[styles.ok, { color: p.canVeto ? theme.danger : theme.text }]}>{p.text}</Text>
@@ -885,7 +889,7 @@ export function GuardiansScreen({ navigation }: Props) {
                   variant="secondary"
                   onPress={() => void removeWatchedProposal(chain, resolution.account, p.hash).then(reload, reload)}
                 />
-              </View>
+              </Card>
             );
           })}
           <PasteOrScan
@@ -955,7 +959,7 @@ export function GuardiansScreen({ navigation }: Props) {
           <Button title="Change owner…" variant="secondary" onPress={() => navigation.navigate('OwnerRotation')} />
         </>
       ) : null}
-    </ScrollView>
+    </Screen>
   );
 }
 

@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Text, TextInput, View } from 'react-native';
-import { ScrollView } from '../components/ScrollView';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { httpTransport, type JsonRpcTransport, type KernelGuardianSet, type KernelRecoveryMetadata } from '@shiba-wallet/chains-evm';
 import type { RootStackParamList } from '../navigation';
@@ -14,6 +13,8 @@ import {
   ShareActions,
   WeightProgress,
   recoveryLayout as styles,
+  recoveryContent,
+  recoveryCard,
 } from '../components/RecoveryViews';
 import { RecordFileExportButton, pickRecordFile } from '../components/RecordFileActions';
 import { useTheme } from '../theme';
@@ -65,6 +66,8 @@ import { HEIR_NEW_OWNER_NOTE, HEIR_SIDE_NOTE, INHERITANCE_RISK_STATEMENT } from 
 import { t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
+import { Screen } from '../ui/Screen';
+import { cardStyle } from '../ui/card-style';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'RecoverAccount'>;
 
@@ -111,7 +114,7 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
   const heir = route.params?.role === 'heir';
   const readinessCard = (
     <>
-      {readiness ? <TestNetworksOnlyCard feature={readiness.feature} hint={readiness.hint} style={styles.card} titleStyle={styles.ok} bodyStyle={styles.hint} hintStyle={styles.hint} /> : null}
+      {readiness ? <TestNetworksOnlyCard feature={readiness.feature} hint={readiness.hint} style={cardStyle(recoveryCard)} titleStyle={styles.ok} bodyStyle={styles.hint} hintStyle={styles.hint} /> : null}
       {heir ? (
         <>
           <WarningBox>{INHERITANCE_RISK_STATEMENT}</WarningBox>
@@ -487,7 +490,7 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
   if (phase === 'attached') {
     const exp = attachedMeta ? recordExport(attachedMeta) : null;
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={recoveryContent}>
         <Text accessibilityRole="header" style={[styles.title, { color: theme.success }]}><T>Recovered account attached</T></Text>
         <WarningBox>{RECOVERED_NOT_DERIVABLE_NOTE}</WarningBox>
         {exp ? (
@@ -510,13 +513,13 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
         </Text>
         <Button title="Change owner…" variant="secondary" onPress={() => navigation.navigate('OwnerRotation')} />
         <Button title="Done" onPress={() => navigation.navigate('Home')} />
-      </ScrollView>
+      </Screen>
     );
   }
 
   if ((phase === 'approve-confirm' || phase === 'sending') && approveQuote) {
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={recoveryContent}>
         <RecoveryNetworkBadge label={evmChain.label} testnet={evmChain.testnet} />
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Send the guardians’ approvals on-chain?</T></Text>
         <Text style={[styles.hint, { color: theme.text }]}><T>{NEW_WALLET_PAYS_NOTE}</T></Text>
@@ -541,7 +544,7 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
             <Button title="Back" variant="secondary" onPress={() => setPhase('progress')} />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -551,7 +554,7 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
     const labelFor = (a: string) => guardianLabel(progress.metadata, progress.set!, a);
     const secondsLeft = stage?.kind === 'waiting' ? Math.max(0, stage.validAfter - now) : null;
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <Screen style={screenStyle(theme)} layout={recoveryContent} keyboardShouldPersistTaps="handled">
         {readinessCard}
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{t('recover.recovering', { account: progress.account ?? '' })}</Text>
         {ownerRow}
@@ -645,14 +648,14 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
         ) : null}
         <Button title="Refresh status" variant="secondary" onPress={refreshStage} />
         <Button title="Forget this recovery" variant="secondary" onPress={onCancelRecovery} />
-      </ScrollView>
+      </Screen>
     );
   }
 
   if (phase === 'import-review' && importReview) {
     const ownerAccount = accountList.find((a) => a.index === importReview.ownerAccount?.index);
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={recoveryContent}>
         {readinessCard}
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Restore from a recovery record</T></Text>
         <InfoRow label="Account" value={importReview.metadata.account} monoValue />
@@ -670,14 +673,14 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
           disabled={importReview.needsAttach && readiness !== null}
         />
         <Button title="Back" variant="secondary" onPress={() => setPhase('start')} />
-      </ScrollView>
+      </Screen>
     );
   }
 
   if (phase === 'candidate' && candidate) {
     if (candidate.kind === 'already-owner') {
       return (
-        <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+        <Screen style={screenStyle(theme)} layout={recoveryContent}>
           {readinessCard}
           <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>This account is already yours</T></Text>
           <Text style={[styles.hint, { color: theme.text }]}>
@@ -698,11 +701,11 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
             }}
           />
           <Button title="Back" variant="secondary" onPress={() => setPhase('start')} />
-        </ScrollView>
+        </Screen>
       );
     }
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={recoveryContent}>
         {readinessCard}
         <RecoveryNetworkBadge label={evmChain.label} testnet={evmChain.testnet} />
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Recover this account?</T></Text>
@@ -734,13 +737,13 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
         ) : null}
         <Button title="Create the recovery request" onPress={() => void onCreateRequest()} disabled={readiness !== null} />
         <Button title="Back" variant="secondary" onPress={() => setPhase('start')} />
-      </ScrollView>
+      </Screen>
     );
   }
 
   // ------------------------------------------------------------ start
   return (
-    <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <Screen style={screenStyle(theme)} layout={recoveryContent} keyboardShouldPersistTaps="handled">
       {readinessCard}
       <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Recover an account with guardians</T></Text>
       <Text style={[styles.hint, { color: theme.text }]}>
@@ -818,7 +821,7 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
       </Text>
       <Button title="Search recent blocks" variant="secondary" disabled={!node || !owner} onPress={onSearch} />
       {searchResult ? <Text selectable style={[styles.hint, { color: theme.text }]}>{searchResult}</Text> : null}
-    </ScrollView>
+    </Screen>
   );
 }
 

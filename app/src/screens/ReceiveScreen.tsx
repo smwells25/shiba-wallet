@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { ScrollView } from '../components/ScrollView';
 import * as Clipboard from 'expo-clipboard';
 // react-native-qrcode-svg 6.3.26: pure JS (encoder = the `qrcode` npm
 // package 1.5.4), rendered through react-native-svg. react-native-svg is
@@ -50,6 +49,9 @@ import {
 import { RequestAmountCard } from '../components/PaymentRequestViews';
 import { familyForSlot } from '../wallet/payment-request';
 import { usePrimaryNameLine } from './HandleViews';
+import { Screen } from '../ui/Screen';
+import type { ScreenLayout } from '../ui/screen-style';
+import { layout, space } from '../theme-tokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Receive'>;
 
@@ -190,7 +192,7 @@ export function ReceiveScreen({ route, navigation }: Props) {
   }
 
   return (
-    <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+    <Screen style={screenStyle(theme)} layout={CONTENT}>
       <SolanaDevnetBanner chainId={route.params.chainId} />
       <BitcoinSignetBanner chainId={route.params.chainId} />
       <View
@@ -383,20 +385,17 @@ export function ReceiveScreen({ route, navigation }: Props) {
       <Text style={[styles.note, { color: theme.textMuted }]}>
         {t('receive.onlySend', { symbol: coinSymbol, network: networkName })}
       </Text>
-    </ScrollView>
+    </Screen>
   );
 }
+
+const CONTENT: ScreenLayout = { padding: layout.gutterForm, alignItems: 'center', gap: space.lg };
 
 const styles = StyleSheet.create({
   accountName: {
     fontSize: 15,
     fontWeight: '600',
     marginTop: -8,
-  },
-  content: {
-    padding: 24,
-    alignItems: 'center',
-    gap: 16,
   },
   center: {
     alignItems: 'center',

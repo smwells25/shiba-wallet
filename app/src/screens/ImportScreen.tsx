@@ -7,7 +7,6 @@ import {
   Text,
   TextInput,
 } from 'react-native';
-import { ScrollView } from '../components/ScrollView';
 import { isValidMnemonic } from '@shiba-wallet/core';
 import { Button, WarningBox, screenStyle, useFieldLabels } from '../components';
 import { useTheme } from '../theme';
@@ -16,7 +15,9 @@ import { recoveryPhraseWords } from '../wallet/phrase-input';
 import { t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
-import { typeScale } from '../theme-tokens';
+import { layout, space, typeScale } from '../theme-tokens';
+import { Screen } from '../ui/Screen';
+import type { ScreenLayout } from '../ui/screen-style';
 
 const VALID_WORD_COUNTS = [12, 15, 18, 21, 24];
 
@@ -71,7 +72,7 @@ export function ImportScreen() {
       style={screenStyle(theme)}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <Screen layout={CONTENT} keyboardShouldPersistTaps="handled">
         <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}><T>Import a wallet</T></Text>
         <WarningBox>
           Only enter a recovery phrase on a device you trust. Shiba Wallet
@@ -112,16 +113,14 @@ export function ImportScreen() {
           disabled={busy || normalized.length === 0}
           onPress={onImport}
         />
-      </ScrollView>
+      </Screen>
     </KeyboardAvoidingView>
   );
 }
 
+const CONTENT: ScreenLayout = { padding: layout.gutterForm, gap: space.lg };
+
 const styles = StyleSheet.create({
-  content: {
-    padding: 24,
-    gap: 16,
-  },
   heading: {
     fontSize: typeScale.title1.fontSize,
     fontWeight: typeScale.title1.fontWeight,

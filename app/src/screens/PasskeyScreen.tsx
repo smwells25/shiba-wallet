@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AsyncStorage } from '../wallet/store-keys';
 import { ActivityIndicator, Alert, Linking, Platform, StyleSheet, Text, View } from 'react-native';
-import { typeScale } from '../theme-tokens';
-import { ScrollView } from '../components/ScrollView';
+import { layout, radius, space, typeScale } from '../theme-tokens';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { KERNEL_WEBAUTHN_VALIDATOR } from '@shiba-wallet/chains-evm';
 import type { RootStackParamList } from '../navigation';
@@ -69,6 +68,10 @@ import {
 import { localize, t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
+import { Screen } from '../ui/Screen';
+import { Card } from '../ui/Card';
+import type { ScreenLayout } from '../ui/screen-style';
+import type { CardLayout } from '../ui/card-style';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Passkey'>;
 
@@ -510,7 +513,7 @@ export function PasskeyScreen({ navigation }: Props) {
 
   if (phase === 'progress' && progress) {
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={CONTENT}>
         <Text accessibilityRole="header" style={[styles.title, { color: theme.success }]}>{t(progress.kind === 'install' ? 'passkey.sent.install' : progress.kind === 'remove' ? 'passkey.sent.remove' : 'passkey.sent.test')}</Text>
         <Text style={[styles.label, { color: theme.textMuted }]}><T>UserOperation hash</T></Text>
         <Text selectable style={[styles.monoText, { color: theme.text }]}>{progress.userOpHash}</Text>
@@ -554,7 +557,7 @@ export function PasskeyScreen({ navigation }: Props) {
             reloadStatus();
           }}
         />
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -581,7 +584,7 @@ export function PasskeyScreen({ navigation }: Props) {
   if ((phase === 'confirm-install' || (phase === 'sending' && pendingInstall)) && pendingInstall) {
     const { registration, plan } = pendingInstall;
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={CONTENT}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Add this passkey to your smart account?</T></Text>
         {header}
@@ -634,14 +637,14 @@ export function PasskeyScreen({ navigation }: Props) {
             />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
   if ((phase === 'confirm-test' || (phase === 'sending' && pendingTest)) && pendingTest) {
     const q = pendingTest.quote;
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={CONTENT}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Test the passkey</T></Text>
         {header}
@@ -670,13 +673,13 @@ export function PasskeyScreen({ navigation }: Props) {
             />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
   if ((phase === 'confirm-remove' || (phase === 'sending' && pendingRemove)) && pendingRemove) {
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={CONTENT}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Remove the passkey</T></Text>
         {header}
@@ -704,14 +707,14 @@ export function PasskeyScreen({ navigation }: Props) {
             />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
   const installedHere = status?.kind === 'active' && record?.localStatus === 'installed';
   const somethingOnChain = status?.kind === 'active' || status?.kind === 'other' || status?.kind === 'partial';
   return (
-    <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+    <Screen style={screenStyle(theme)} layout={CONTENT}>
       {readiness ? <TestNetworksOnlyCard feature={readiness.feature} hint={readiness.hint} /> : null}
       <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Passkey (device biometrics signer)</T></Text>
       <Text style={[styles.hint, { color: theme.text }]}><T>{PASSKEY_EXPLANATION}</T></Text>
@@ -739,7 +742,7 @@ export function PasskeyScreen({ navigation }: Props) {
             {status ? passkeyStatusText(status) : tx('Reading status…')}
           </Text>
           {record ? (
-            <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <Card layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
               <Row label={tx('Credential id')} value={record.credentialId} mono theme={theme} />
               <Row label={tx('Relying party (rpId)')} value={record.rpId} theme={theme} />
               <Row
@@ -748,7 +751,7 @@ export function PasskeyScreen({ navigation }: Props) {
                 sub={t('passkey.localState', { state: record.localStatus, verifier: record.usePrecompiled ? t('passkey.localState.precompile') : t('passkey.localState.daimo') })}
                 theme={theme}
               />
-            </View>
+            </Card>
           ) : null}
           {status?.kind === 'none' ? (
             <Button title="Add passkey" onPress={() => void onAdd()} disabled={!gate?.ok || !native || readiness !== null} />
@@ -762,7 +765,7 @@ export function PasskeyScreen({ navigation }: Props) {
           <Button title="Reset saved passkey details" variant="secondary" onPress={onResetList} />
         </>
       ) : null}
-    </ScrollView>
+    </Screen>
   );
 }
 
@@ -838,8 +841,10 @@ function Row({
   );
 }
 
+const CONTENT: ScreenLayout = { padding: layout.gutterForm, gap: 14 };
+const CARD: CardLayout = { borderRadius: radius.lg, padding: space.md, gap: layout.cardGap };
+
 const styles = StyleSheet.create({
-  content: { padding: 24, gap: 14 },
   center: { alignItems: 'center', justifyContent: 'center', gap: 10, padding: 12 },
   title: { fontSize: typeScale.title3.fontSize, fontWeight: typeScale.title3.fontWeight },
   sectionTitle: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight, marginTop: 8 },
@@ -850,7 +855,6 @@ const styles = StyleSheet.create({
   status: { fontSize: typeScale.body.fontSize, fontWeight: '600' },
   error: { fontSize: typeScale.callout.fontSize, lineHeight: 20 },
   monoText: { fontFamily: mono, fontSize: typeScale.footnote.fontSize },
-  card: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 8 },
   badge: { borderWidth: 1, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12 },
   badgeText: { fontSize: typeScale.footnote.fontSize, fontWeight: '700', textAlign: 'center' },
   row: { borderBottomWidth: StyleSheet.hairlineWidth, paddingBottom: 8, gap: 2 },

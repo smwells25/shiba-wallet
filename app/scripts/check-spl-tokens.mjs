@@ -1337,7 +1337,7 @@ const aliceSigns = async (_c, _a, fn) => fn(ALICE);
   check('…the network is captured from the quote when the send succeeds',
     screen.includes('      setOutcome(result);\n      setSentNetwork(quote.caip2);\n      setPhase(\'success\');'));
   check('…the Sent view’s ScrollView spreads NOTE_VIEW_SCROLL_PROPS',
-    screen.includes('<ScrollView key="spl-send-success" style={screenStyle(theme)} contentContainerStyle={styles.content} {...NOTE_VIEW_SCROLL_PROPS}>'));
+    screen.includes('<Screen key="spl-send-success" style={screenStyle(theme)} layout={CONTENT} {...NOTE_VIEW_SCROLL_PROPS}>'));
   check('…Done closes through dismissKeyboardThenClose (one tap saves and closes)',
     screen.includes('<Button title="Done" onPress={() => dismissKeyboardThenClose(() => navigation.goBack())} />') &&
       !screen.includes('<Button title="Done" onPress={() => navigation.goBack()} />'));

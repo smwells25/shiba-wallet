@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AsyncStorage } from '../wallet/store-keys';
 import { ActivityIndicator, Alert, Linking, Switch, Text, TextInput, View } from 'react-native';
-import { ScrollView } from '../components/ScrollView';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { KernelGuardianSet } from '@shiba-wallet/chains-evm';
@@ -9,7 +8,7 @@ import type { RootStackParamList } from '../navigation';
 import { Button, WarningBox, screenStyle, switchColors, useFieldLabels } from '../components';
 import { localDateLabel } from '../config/dates';
 import { ContactPicker, RecipientContactNotice } from '../components/Contacts';
-import { GuardianSetView, InfoRow, PasteOrScan, RecoveryNetworkBadge, recoveryLayout as styles } from '../components/RecoveryViews';
+import { GuardianSetView, InfoRow, PasteOrScan, RecoveryNetworkBadge, recoveryLayout as styles, recoveryContent, recoveryCard } from '../components/RecoveryViews';
 import { AaDepositNote } from '../components/AaDepositNote';
 import { GasStandInNote, PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
 import { afterDeviceApproval, type PrePromptStep } from '../wallet/pre-prompt-guard';
@@ -78,6 +77,8 @@ import {
 import { localize, t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
+import { Screen } from '../ui/Screen';
+import { Card } from '../ui/Card';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Inheritance'>;
 
@@ -416,7 +417,7 @@ export function InheritanceScreen({ navigation }: Props) {
           ? tx('Heir removal sent to the bundler')
           : tx('Veto sent to the bundler');
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={recoveryContent}>
         {risk}
         <Text accessibilityRole="header" style={[styles.title, { color: theme.success }]}>{sentTitle}</Text>
         <InfoRow label="UserOperation hash" value={progress.userOpHash} monoValue />
@@ -453,7 +454,7 @@ export function InheritanceScreen({ navigation }: Props) {
             reload();
           }}
         />
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -471,7 +472,7 @@ export function InheritanceScreen({ navigation }: Props) {
             : t(vetoCount === 1 ? 'inherit.op.removeVetoOne' : 'inherit.op.removeVetoMany', { count: vetoCount })
           : t('guardians.op.veto', { hash: String(operation.proposalHash) });
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={recoveryContent}>
         {risk}
         <RecoveryNetworkBadge label={evmChain.label} testnet={evmChain.testnet} />
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{title}</Text>
@@ -529,13 +530,13 @@ export function InheritanceScreen({ navigation }: Props) {
             />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
   if ((phase === 'form' || phase === 'quoting') && account) {
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <Screen style={screenStyle(theme)} layout={recoveryContent} keyboardShouldPersistTaps="handled">
         {risk}
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Add heirs</T></Text>
         {header}
@@ -544,7 +545,7 @@ export function InheritanceScreen({ navigation }: Props) {
           the threshold (one heir with threshold 1 is the usual will).</T>
         </Text>
         {drafts.map((d, i) => (
-          <View key={i} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <Card key={i} layout={recoveryCard} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
             <Text {...fieldLabel(`heir-${i}`, t('inherit.addressN', { n: i + 1 })).label} style={[styles.hint, { color: theme.textMuted }]}>{t('inherit.heirN', { n: i + 1 })}</Text>
             <TextInput
               {...fieldLabel(`heir-${i}`, t('inherit.addressN', { n: i + 1 })).input}
@@ -580,7 +581,7 @@ export function InheritanceScreen({ navigation }: Props) {
             {drafts.length > 1 ? (
               <Button title="Remove this heir" accessibilityLabel={t('inherit.removeN', { n: i + 1 })} variant="secondary" onPress={() => setDrafts((p) => p.filter((_, j) => j !== i))} />
             ) : null}
-          </View>
+          </Card>
         ))}
         {drafts.length < MAX_HEIRS ? (
           <Button title="Add another heir" variant="secondary" onPress={() => setDrafts((p) => [...p, { ...EMPTY_GUARDIAN_DRAFT }])} />
@@ -649,7 +650,7 @@ export function InheritanceScreen({ navigation }: Props) {
           }}
           onClose={() => setPickerFor(null)}
         />
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -657,7 +658,7 @@ export function InheritanceScreen({ navigation }: Props) {
   const set = status?.state.set ?? null;
   const pending: ProposalView[] = check?.pending ?? [];
   return (
-    <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <Screen style={screenStyle(theme)} layout={recoveryContent} keyboardShouldPersistTaps="handled">
       {risk}
       {!evmChain.testnet ? <WarningBox>{INHERITANCE_TESTNET_ONLY}</WarningBox> : null}
       {header}
@@ -714,7 +715,7 @@ export function InheritanceScreen({ navigation }: Props) {
               {checkError ? <WarningBox>{t('inherit.checkFailed', { error: checkError })}</WarningBox> : null}
               {checking ? <ActivityIndicator color={theme.accent} /> : <Button title="Check for takeover attempts" variant="secondary" onPress={onCheckNow} />}
               {(check?.views ?? []).map((p) => (
-                <View key={p.hash} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                <Card key={p.hash} layout={recoveryCard} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
                   <InfoRow label="Takeover id (proposal)" value={p.hash} monoValue />
                   {p.newOwner ? <InfoRow label="Proposed new owner" value={p.newOwner} monoValue /> : null}
                   <Text style={[styles.ok, { color: p.canVeto && p.state?.status === 'approved' ? theme.danger : theme.text }]}>{takeoverStatusText(p, now)}</Text>
@@ -727,7 +728,7 @@ export function InheritanceScreen({ navigation }: Props) {
                     variant="secondary"
                     onPress={() => void removeWatchedProposal(chain, resolution.account, p.hash).then(() => runCheck(), () => runCheck())}
                   />
-                </View>
+                </Card>
               ))}
               <PasteOrScan
                 value={watchInput}
@@ -761,7 +762,7 @@ export function InheritanceScreen({ navigation }: Props) {
       <Button title="Start a takeover (new owner = this account)" variant="secondary" onPress={() => navigation.navigate('RecoverAccount', { role: 'heir' })} />
       <Button title="Approve or submit a takeover (as the heir)" variant="secondary" onPress={() => navigation.navigate('ApproveRecovery', { role: 'heir' })} />
       <Button title="Refresh" variant="secondary" onPress={reload} />
-    </ScrollView>
+    </Screen>
   );
 }
 

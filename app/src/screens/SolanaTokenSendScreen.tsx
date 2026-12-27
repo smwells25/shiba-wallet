@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
-import { typeScale } from '../theme-tokens';
-import { ScrollView } from '../components/ScrollView';
+import { layout, typeScale } from '../theme-tokens';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { formatAssetId } from '@shiba-wallet/core';
 import type { FungibleAsset } from '@shiba-wallet/core';
@@ -43,6 +42,8 @@ import {
   type SplSendOutcome,
   type SplSendQuote,
 } from '../wallet/spl-tokens';
+import { Screen } from '../ui/Screen';
+import type { ScreenLayout } from '../ui/screen-style';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SolanaTokenSend'>;
 
@@ -127,11 +128,11 @@ export function SolanaTokenSendScreen({ navigation, route }: Props) {
               ? tx('This token is not on the tracked list of the Solana network in use now. Track it on the Solana tokens screen first.')
               : t('spl.send.otherNetwork', { tokenNetwork: solanaNetworkLabel(token.assetId.chainId), rowNetwork: solanaNetworkLabel(network ?? '') });
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={CONTENT}>
         <SolanaDevnetBanner chainId={SOLANA_CHAIN_ID} />
         <WarningBox>{message}</WarningBox>
         <Button title="Back" variant="secondary" onPress={() => navigation.goBack()} />
-      </ScrollView>
+      </Screen>
     );
   }
   const url = endpoint.url;
@@ -228,7 +229,7 @@ export function SolanaTokenSendScreen({ navigation, route }: Props) {
 
   if (phase === 'success' && outcome && quote) {
     return (
-      <ScrollView key="spl-send-success" style={screenStyle(theme)} contentContainerStyle={styles.content} {...NOTE_VIEW_SCROLL_PROPS}>
+      <Screen key="spl-send-success" style={screenStyle(theme)} layout={CONTENT} {...NOTE_VIEW_SCROLL_PROPS}>
         <SolanaDevnetBanner chainId={SOLANA_CHAIN_ID} />
         <Text accessibilityRole="header" style={[styles.title, { color: theme.success }]}><T>Sent ✓</T></Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}><T>Transaction signature</T></Text>
@@ -244,13 +245,13 @@ export function SolanaTokenSendScreen({ navigation, route }: Props) {
         <SolanaPendingTransactionsSection owner={quote.owner} onlySignature={outcome.signature} />
         {sentNetwork ? <TransactionNoteField network={sentNetwork} txid={outcome.signature} userOpHash={null} /> : null}
         <Button title="Done" onPress={() => dismissKeyboardThenClose(() => navigation.goBack())} />
-      </ScrollView>
+      </Screen>
     );
   }
 
   if ((phase === 'confirm' || phase === 'sending') && quote) {
     return (
-      <ScrollView key="spl-send-confirm" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen key="spl-send-confirm" style={screenStyle(theme)} layout={CONTENT}>
         <SolanaDevnetBanner chainId={SOLANA_CHAIN_ID} />
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>
           {t('spl.send.confirmTitle', { symbol: quote.symbol, network: label })}
@@ -290,12 +291,12 @@ export function SolanaTokenSendScreen({ navigation, route }: Props) {
             />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
   return (
-    <ScrollView key="spl-send-form" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <Screen key="spl-send-form" style={screenStyle(theme)} layout={CONTENT} keyboardShouldPersistTaps="handled">
       <SolanaDevnetBanner chainId={SOLANA_CHAIN_ID} />
       <Text style={[styles.hint, { color: theme.textMuted }]}>
         {splSendFormIntro(token.symbol, token.assetId.reference, label, endpoint.network.symbol)}
@@ -343,12 +344,13 @@ export function SolanaTokenSendScreen({ navigation, route }: Props) {
       ) : (
         <Button title="Review" onPress={() => void review()} disabled={recipient.trim() === '' || amountText.trim() === ''} />
       )}
-    </ScrollView>
+    </Screen>
   );
 }
 
+const CONTENT: ScreenLayout = { padding: layout.gutterForm, gap: 14 };
+
 const styles = StyleSheet.create({
-  content: { padding: 24, gap: 14 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: typeScale.title3.fontSize, fontWeight: typeScale.title3.fontWeight },
   hint: { fontSize: typeScale.footnote.fontSize, lineHeight: 19 },

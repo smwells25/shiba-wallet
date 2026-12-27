@@ -1,10 +1,11 @@
 import { Platform, StyleSheet } from 'react-native';
-import { typeScale } from '../theme-tokens';
+import { layout, space, typeScale } from '../theme-tokens';
+import type { ScreenLayout } from './screen-style';
 
 /**
  * The stylesheet of the confirm and form screens of Staking, Lend, Bridge
- * and the wallet handle: their content padding, labels, inputs, choice rows,
- * hints, step and success titles, boxes and toggle rows. It was the Staking
+ * and the wallet handle (their labels, inputs, choice rows, hints, step and
+ * success titles, boxes and toggle rows), and the layout of their content. It was the Staking
  * screen's own stylesheet and the other screens borrowed it; it lives here so
  * that it is visibly shared, and a change to it is a change to all of them.
  *
@@ -15,8 +16,13 @@ import { typeScale } from '../theme-tokens';
 
 const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
 
+/**
+ * The layout of these screens' content: their Screen's, and the views inside
+ * a screen that are laid out like it (src/ui/screen-style.ts).
+ */
+export const confirmContent: ScreenLayout = { padding: space.lg, gap: 14, paddingBottom: layout.bottomInset };
+
 export const confirmStyles = StyleSheet.create({
-  content: { padding: 16, gap: 14, paddingBottom: 48 },
   center: { alignItems: 'center', justifyContent: 'center', gap: 10, padding: 12 },
   label: { fontSize: typeScale.footnote.fontSize, fontWeight: '600', marginTop: 4 },
   input: { borderRadius: 10, borderWidth: 1, paddingVertical: 12, paddingHorizontal: 14, fontSize: typeScale.body.fontSize },

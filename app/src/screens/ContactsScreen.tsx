@@ -7,7 +7,6 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { ScrollView } from '../components/ScrollView';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation';
 import { Button, WarningBox, screenStyle, useFieldLabels } from '../components';
@@ -32,7 +31,11 @@ import {
   validateContactAddress,
   type Contact,
 } from '../wallet/contacts';
-import { typeScale } from '../theme-tokens';
+import { layout, radius, space, typeScale } from '../theme-tokens';
+import { Screen } from '../ui/Screen';
+import { Card } from '../ui/Card';
+import type { ScreenLayout } from '../ui/screen-style';
+import type { CardLayout } from '../ui/card-style';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Contacts'>;
 
@@ -205,9 +208,9 @@ export function ContactsScreen(_props: Props) {
   ];
 
   return (
-    <ScrollView
+    <Screen
       style={screenStyle(theme)}
-      contentContainerStyle={styles.content}
+      layout={CONTENT}
       keyboardShouldPersistTaps="handled"
       // iOS: the focused field of the add form is scrolled above the keyboard
       // and Save contact stays one drag away (see ImportKeyScreen.tsx; seen in
@@ -249,9 +252,10 @@ export function ContactsScreen(_props: Props) {
               const isRenaming =
                 renaming?.networkId === contact.networkId && renaming.address === contact.address;
               return (
-                <View
+                <Card
                   key={contact.address}
-                  style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}
+                  layout={CARD}
+                  style={{ backgroundColor: theme.card, borderColor: theme.border }}
                 >
                   {isRenaming ? (
                     <>
@@ -333,7 +337,7 @@ export function ContactsScreen(_props: Props) {
                       </>
                     )}
                   </View>
-                </View>
+                </Card>
               );
             })
           )}
@@ -424,15 +428,14 @@ export function ContactsScreen(_props: Props) {
           disabled={busy || unreadable || name.trim() === '' || !addressCheck?.ok}
         />
       </View>
-    </ScrollView>
+    </Screen>
   );
 }
 
+const CONTENT: ScreenLayout = { padding: layout.gutterForm, gap: space.xl };
+const CARD: CardLayout = { borderRadius: radius.lg, padding: 14, gap: layout.cardGap };
+
 const styles = StyleSheet.create({
-  content: {
-    padding: 24,
-    gap: 24,
-  },
   section: {
     gap: 10,
   },
@@ -447,12 +450,6 @@ const styles = StyleSheet.create({
   error: {
     fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
-  },
-  card: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 14,
-    gap: 8,
   },
   contactName: {
     fontSize: typeScale.headline.fontSize,

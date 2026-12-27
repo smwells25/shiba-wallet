@@ -8,7 +8,6 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { ScrollView } from '../components/ScrollView';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as Clipboard from 'expo-clipboard';
 import { allowScreenCaptureAsync, preventScreenCaptureAsync } from 'expo-screen-capture';
@@ -29,7 +28,11 @@ import {
 import { t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
-import { typeScale } from '../theme-tokens';
+import { layout, radius, typeScale } from '../theme-tokens';
+import { Screen } from '../ui/Screen';
+import { Card } from '../ui/Card';
+import type { ScreenLayout } from '../ui/screen-style';
+import type { CardLayout } from '../ui/card-style';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ImportKey'>;
 
@@ -145,7 +148,7 @@ export function ImportKeyScreen({ navigation }: Props) {
           prop (it is not among the Android view config's attributes,
           ScrollViewNativeComponent.js) and the KeyboardAvoidingView has no
           behavior there, so Android is unchanged. */}
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+      <Screen layout={CONTENT} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}><T>Import a private key</T></Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}><T>{IMPORT_KEY_INTRO}</T></Text>
         <ImportedKeyNotice />
@@ -237,7 +240,7 @@ export function ImportKeyScreen({ navigation }: Props) {
         </View>
 
         {parsed?.ok ? (
-          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <Card layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
             <Text style={[styles.label, { color: theme.text }]}><T>This key controls the Ethereum address</T></Text>
             <Text selectable style={[styles.address, { color: theme.text }]}>
               {parsed.address}
@@ -245,7 +248,7 @@ export function ImportKeyScreen({ navigation }: Props) {
             <Text style={[styles.hint, { color: theme.textMuted }]}>
               <T>Check that this is the address you expect before importing.</T>
             </Text>
-          </View>
+          </Card>
         ) : parsed && !parsed.ok ? (
           <Text style={[styles.error, { color: theme.danger }]}>{parsed.error}</Text>
         ) : null}
@@ -254,7 +257,7 @@ export function ImportKeyScreen({ navigation }: Props) {
         <Button title={busy ? 'Importing…' : 'Import key'} disabled={busy || !parsed?.ok} onPress={onImport} />
         <Text style={[styles.hint, { color: theme.textMuted }]}><T>{IMPORT_KEY_CLIPBOARD_WARNING}</T></Text>
         <Button title="Clear clipboard" variant="secondary" onPress={clearClipboard} />
-      </ScrollView>
+      </Screen>
       <QrScanner
         visible={scanning}
         rationale={tx('Point the camera at a QR code of an Ethereum private key. The camera is only used to read the code, and the key is checked exactly like a pasted one.')}
@@ -269,11 +272,10 @@ export function ImportKeyScreen({ navigation }: Props) {
   );
 }
 
+const CONTENT: ScreenLayout = { padding: layout.gutterForm, gap: 14 };
+const CARD: CardLayout = { borderRadius: radius.lg, padding: 14, gap: 6 };
+
 const styles = StyleSheet.create({
-  content: {
-    padding: 24,
-    gap: 14,
-  },
   heading: {
     fontSize: typeScale.title1.fontSize,
     fontWeight: typeScale.title1.fontWeight,
@@ -299,12 +301,6 @@ const styles = StyleSheet.create({
   },
   flex: {
     flex: 1,
-  },
-  card: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 14,
-    gap: 6,
   },
   address: {
     fontSize: typeScale.callout.fontSize,

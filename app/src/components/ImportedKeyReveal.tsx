@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Modal, StyleSheet, Text, View } from 'react-native';
-import { ScrollView } from './ScrollView';
 import * as Clipboard from 'expo-clipboard';
 import { allowScreenCaptureAsync, preventScreenCaptureAsync } from 'expo-screen-capture';
 import { Button, ImportedKeyNotice, WarningBox } from '../components';
@@ -10,7 +9,9 @@ import { REVEAL_IMPORTED_COPY_NOTE } from '../wallet/imported-keys';
 import { tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
-import { typeScale } from '../theme-tokens';
+import { layout, typeScale } from '../theme-tokens';
+import { Screen } from '../ui/Screen';
+import type { ScreenLayout } from '../ui/screen-style';
 
 /** Screen-capture guard key, distinct from the phrase reveal's ('seed-reveal'). */
 const CAPTURE_KEY = 'imported-key-reveal';
@@ -67,7 +68,7 @@ export function ImportedKeyReveal({
 
   return (
     <Modal visible animationType="slide" onRequestClose={close}>
-      <ScrollView contentContainerStyle={[styles.content, { backgroundColor: theme.background }]}>
+      <Screen layout={CONTENT} contentContainerStyle={{ backgroundColor: theme.background }}>
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{accountName}</Text>
         <Text style={[styles.address, { color: theme.textMuted }]}>{address}</Text>
         <ImportedKeyNotice />
@@ -91,18 +92,14 @@ export function ImportedKeyReveal({
         {copyError ? <Text style={[styles.note, { color: theme.danger }]}>{copyError}</Text> : null}
         <Text style={[styles.note, { color: theme.textMuted }]}><T>{REVEAL_IMPORTED_COPY_NOTE}</T></Text>
         <Button title="Hide private key" onPress={close} />
-      </ScrollView>
+      </Screen>
     </Modal>
   );
 }
 
+const CONTENT: ScreenLayout = { flexGrow: 1, padding: layout.gutterForm, paddingTop: 48, gap: 14 };
+
 const styles = StyleSheet.create({
-  content: {
-    flexGrow: 1,
-    padding: 24,
-    paddingTop: 48,
-    gap: 14,
-  },
   title: {
     fontSize: typeScale.title2.fontSize,
     fontWeight: typeScale.title2.fontWeight,

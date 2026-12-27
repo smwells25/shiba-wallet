@@ -15,7 +15,7 @@ import {
   View,
   type ViewToken,
 } from 'react-native';
-import { typeScale } from '../theme-tokens';
+import { layout, typeScale } from '../theme-tokens';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { HistoryEntry } from '@shiba-wallet/core';
@@ -106,6 +106,7 @@ import {
 import { shareTextFile } from '../components/RecordFileActions';
 import { PendingTransactionsSection, SolanaPendingTransactionsSection, resendPrefill } from '../components/PendingTransactions';
 import { loadPendingRegistry, replacementRowLine, type PendingRecord } from '../wallet/pending-transactions';
+import { screenContentStyle } from '../ui/screen-style';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Activity'>;
 
@@ -1280,7 +1281,7 @@ export function ActivityScreen({ navigation, route }: Props) {
         onViewableItemsChanged={isEvmSlot ? sentences.onViewableItemsChanged : undefined}
         // New decodes, Hide amounts and contact edits re-render the visible rows.
         extraData={`${sentences.version}|${hideAmounts}|${sentences.contacts.length}|${notesVersion}|${pendingRecords.length}`}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={LIST}
         onEndReached={() => void loadMore()}
         onEndReachedThreshold={0.4}
         refreshControl={
@@ -1350,17 +1351,14 @@ export function ActivityScreen({ navigation, route }: Props) {
   );
 }
 
+const LIST = screenContentStyle({ padding: layout.gutterList, gap: 10, flexGrow: 1 });
+
 const styles = StyleSheet.create({
   center: {
     alignItems: 'center',
     justifyContent: 'center',
     padding: 32,
     gap: 12,
-  },
-  list: {
-    padding: 16,
-    gap: 10,
-    flexGrow: 1,
   },
   rowCard: {
     borderRadius: 12,

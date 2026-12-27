@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Switch, Text, TextInput, View } from 'react-native';
-import { ScrollView } from '../components/ScrollView';
 import { addToken, knownStakingTokensForChain, listTokens } from '../wallet/tokens';
 import { formatAssetId } from '@shiba-wallet/core';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -84,7 +83,8 @@ import {
   StakingBalancesCard,
   exact18,
 } from './StakingViews';
-import { confirmStyles as styles } from '../ui/confirm-styles';
+import { confirmStyles as styles, confirmContent } from '../ui/confirm-styles';
+import { Screen } from '../ui/Screen';
 
 /**
  * The route is registered by the CTO (navigation.ts `Staking: undefined`,
@@ -394,9 +394,9 @@ export function StakingScreen({ navigation }: Props) {
   // ------------------------------------------------------------ guards
   if (gate) {
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={confirmContent}>
         <TestNetworksOnlyCard feature={gate.feature} hint={gate.hint} />
-      </ScrollView>
+      </Screen>
     );
   }
   if (!account) {
@@ -408,16 +408,16 @@ export function StakingScreen({ navigation }: Props) {
   }
   if (endpoint === undefined || offer === null) {
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={confirmContent}>
         {offerError ? <WarningBox>{offerError}</WarningBox> : <ActivityIndicator size="large" color={theme.accent} />}
-      </ScrollView>
+      </Screen>
     );
   }
   if (offer.unavailable) {
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={confirmContent}>
         <Text style={[styles.hint, { color: theme.text }]}>{offer.unavailable}</Text>
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -693,7 +693,7 @@ export function StakingScreen({ navigation }: Props) {
   // ------------------------------------------------------------ success
   if (phase === 'success' && (result || aaResult) && plan) {
     return (
-      <ScrollView key="staking-success" style={screenStyle(theme)} contentContainerStyle={styles.content} {...NOTE_VIEW_SCROLL_PROPS}>
+      <Screen key="staking-success" style={screenStyle(theme)} layout={confirmContent} {...NOTE_VIEW_SCROLL_PROPS}>
         <Text accessibilityRole="header" style={[styles.successTitle, { color: theme.success }]}>{aaResult ? tx('Sent to the bundler ✓') : tx('Sent ✓')}</Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>{stakingActionLabel(plan.action, symbol)}.</Text>
         {approveTxid ? <Text style={[styles.hint, { color: theme.textMuted }]}>{t('staking.success.approvalTx', { hash: approveTxid })}</Text> : null}
@@ -786,14 +786,14 @@ export function StakingScreen({ navigation }: Props) {
             })
           }
         />
-      </ScrollView>
+      </Screen>
     );
   }
 
   // ------------------------------------------------- approve (EOA, step 1)
   if ((phase === 'approve' || phase === 'approving') && plan?.approval && eoaQuote) {
     return (
-      <ScrollView key="staking-approve" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen key="staking-approve" style={screenStyle(theme)} layout={confirmContent}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.stepTitle, { color: theme.text }]}><T>Step 1 of 2 — Approve</T></Text>
         <Row label="From account" value={activeAccount?.name ?? '—'} sub={account.address} spoken={`${t('send.row.from')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`} theme={theme} />
@@ -818,14 +818,14 @@ export function StakingScreen({ navigation }: Props) {
             <Button title="Back" variant="secondary" onPress={() => backToForm('')} />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
   // ------------------------------------------------------- confirm (EOA)
   if ((phase === 'confirm' || phase === 'sending') && plan && eoaQuote) {
     return (
-      <ScrollView key="staking-confirm" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen key="staking-confirm" style={screenStyle(theme)} layout={confirmContent}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         {plan.approval ? <Text accessibilityRole="header" style={[styles.stepTitle, { color: theme.text }]}><T>Step 2 of 2</T></Text> : null}
         {notice ? <Text style={[styles.notice, { color: theme.accent }]}>{notice}</Text> : null}
@@ -867,7 +867,7 @@ export function StakingScreen({ navigation }: Props) {
             <Button title="Back" variant="secondary" onPress={() => backToForm('')} />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -875,7 +875,7 @@ export function StakingScreen({ navigation }: Props) {
   if ((phase === 'aa-confirm' || phase === 'aa-sending') && plan && aaQuote) {
     const batch = aaQuote.calls.length > 1;
     return (
-      <ScrollView key="staking-aa-confirm" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen key="staking-aa-confirm" style={screenStyle(theme)} layout={confirmContent}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.stepTitle, { color: theme.text }]}>{t('staking.aa.title', { type: localize(aaAccountTypeLabel(aaQuote.accountType)) })}</Text>
         <Row label="Owner account (signs)" value={activeAccount?.name ?? '—'} sub={account.address} spoken={`${t('send.aa.row.owner')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`} theme={theme} />
@@ -937,7 +937,7 @@ export function StakingScreen({ navigation }: Props) {
             <Button title="Back" variant="secondary" onPress={() => backToForm('')} disabled={prePrompt.stage !== 'idle'} />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -955,7 +955,7 @@ export function StakingScreen({ navigation }: Props) {
   const rocketRefusal = choice === 'rocket' ? rocket?.depositRefusal ?? null : null;
 
   return (
-    <ScrollView key="staking-form" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <Screen key="staking-form" style={screenStyle(theme)} layout={confirmContent} keyboardShouldPersistTaps="handled">
       <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
       <Text style={[styles.hint, { color: theme.text }]}>
         <T>Staking puts test ETH into a liquid-staking protocol and gives you a token for it. These are test networks: the
@@ -1062,6 +1062,6 @@ export function StakingScreen({ navigation }: Props) {
       ) : (
         <Button title="Review" onPress={() => void onReview()} disabled={lidoRefusal !== null || rocketRefusal !== null} />
       )}
-    </ScrollView>
+    </Screen>
   );
 }

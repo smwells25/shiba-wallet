@@ -119,9 +119,11 @@ import {
   type PendingHandles,
   type SubnameState,
 } from '../wallet/handle';
-import { CallLines, Note, handleStyles, primaryNames, usePrimaryName } from './HandleViews';
+import { CallLines, Note, handleCard, handleStyles, primaryNames, usePrimaryName } from './HandleViews';
 import { NetworkBadge, Row, exact18 } from './StakingViews';
-import { confirmStyles as styles } from '../ui/confirm-styles';
+import { confirmStyles as styles, confirmContent } from '../ui/confirm-styles';
+import { Screen } from '../ui/Screen';
+import { Card } from '../ui/Card';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Handle'>;
 
@@ -465,16 +467,16 @@ export function HandleScreen({ navigation }: Props) {
   // ------------------------------------------------------------- guards
   if (gate) {
     return (
-      <ScrollView key="handle-gate" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen key="handle-gate" style={screenStyle(theme)} layout={confirmContent}>
         <TestNetworksOnlyCard feature={gate.feature} hint={gate.hint} />
-      </ScrollView>
+      </Screen>
     );
   }
   if (!offer.ok || accountRefusal || !account || !address) {
     return (
-      <ScrollView key="handle-refused" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen key="handle-refused" style={screenStyle(theme)} layout={confirmContent}>
         <WarningBox>{!offer.ok ? offer.text : (accountRefusal ?? t('handle.refusal.noAccount'))}</WarningBox>
-      </ScrollView>
+      </Screen>
     );
   }
   if (endpoint === undefined || pending === null) {
@@ -1072,7 +1074,7 @@ export function HandleScreen({ navigation }: Props) {
   // ------------------------------------------------------------- success
   if (phase === 'success' && result) {
     return (
-      <ScrollView key="handle-success" style={screenStyle(theme)} contentContainerStyle={styles.content} {...NOTE_VIEW_SCROLL_PROPS}>
+      <Screen key="handle-success" style={screenStyle(theme)} layout={confirmContent} {...NOTE_VIEW_SCROLL_PROPS}>
         <Text accessibilityRole="header" style={[styles.successTitle, { color: theme.success }]}>{result.title}</Text>
         <Text accessibilityLabel={spokenWithShortAddresses(result.body)} style={[styles.hint, { color: theme.text }]}>{result.body}</Text>
         {/* Pass p26-emu2 finding 8: the renewal's approval transaction (regular account, step 1 of 2). */}
@@ -1109,14 +1111,14 @@ export function HandleScreen({ navigation }: Props) {
             })
           }
         />
-      </ScrollView>
+      </Screen>
     );
   }
 
   // ------------------------------------------- confirm (regular account)
   if ((phase === 'tx-confirm' || phase === 'tx-sending') && job && eoaQuote) {
     return (
-      <ScrollView key="handle-tx-confirm" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen key="handle-tx-confirm" style={screenStyle(theme)} layout={confirmContent}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.stepTitle, { color: theme.text }]}>{stepTitle(job)}</Text>
         {job.position ? (
@@ -1160,14 +1162,14 @@ export function HandleScreen({ navigation }: Props) {
             <Button title={t('send.back')} variant="secondary" onPress={() => backToMain(null)} />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
   // --------------------------------------------- confirm (smart account)
   if ((phase === 'aa-confirm' || phase === 'aa-sending') && job && aaQuote) {
     return (
-      <ScrollView key="handle-aa-confirm" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen key="handle-aa-confirm" style={screenStyle(theme)} layout={confirmContent}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.stepTitle, { color: theme.text }]}>{stepTitle(job)}</Text>
         {/* Phase 27 item 2 (pass p27-emu1 finding 4): the smart account's label with its short address, one spoken stop. */}
@@ -1214,7 +1216,7 @@ export function HandleScreen({ navigation }: Props) {
             <Button title={t('send.back')} variant="secondary" onPress={() => backToMain(null)} disabled={prePrompt.stage !== 'idle'} />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -1228,7 +1230,7 @@ export function HandleScreen({ navigation }: Props) {
     const q = rq.quote;
     const payerText = ownerLabelOf(rp.plan.payer, rp.payerKind);
     return (
-      <ScrollView key="handle-renew-review" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen key="handle-renew-review" style={screenStyle(theme)} layout={confirmContent}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.stepTitle, { color: theme.text }]}>{t('handle.renew.title', { name: q.name })}</Text>
         <Text style={[styles.hint, { color: theme.text }]}>{t('handle.renew.price', { amount: formatUsdc(q.total), days: HANDLE_DURATION_DAYS })}</Text>
@@ -1272,7 +1274,7 @@ export function HandleScreen({ navigation }: Props) {
             backToMain(null, 'names');
           }}
         />
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -1280,7 +1282,7 @@ export function HandleScreen({ navigation }: Props) {
   if (phase === 'review' && quoted) {
     const q = quoted.quote;
     return (
-      <ScrollView key="handle-review" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen key="handle-review" style={screenStyle(theme)} layout={confirmContent}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.stepTitle, { color: theme.text }]}>{t('handle.prepare.title')}</Text>
         <Text style={[styles.notice, { color: theme.text }]}>{t('handle.quote.available', { name: q.name })}</Text>
@@ -1309,7 +1311,7 @@ export function HandleScreen({ navigation }: Props) {
             setPhase('main');
           }}
         />
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -1331,14 +1333,14 @@ export function HandleScreen({ navigation }: Props) {
   const liveText = record ? handleCardLiveText(p, record.name) : null;
 
   return (
-    <ScrollView
+    <Screen
       key="handle-main"
       ref={mainScroll}
       onScrollBeginDrag={() => {
         pendingAnchor.current = null;
       }}
       style={screenStyle(theme)}
-      contentContainerStyle={styles.content}
+      layout={confirmContent}
       keyboardShouldPersistTaps="handled"
     >
       <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
@@ -1363,7 +1365,7 @@ export function HandleScreen({ navigation }: Props) {
       ) : null}
 
       {record ? (
-        <View onLayout={(e) => onAnchorLayout('card', e.nativeEvent.layout.y)} style={[handleStyles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        <Card onLayout={(e) => onAnchorLayout('card', e.nativeEvent.layout.y)} layout={handleCard} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
           <Text accessibilityRole="header" style={[handleStyles.cardTitle, { color: theme.text }]}>{t('handle.card.title')}</Text>
           <Row label={t('handle.row.owner')} value={record.owner} mono spoken={`${t('handle.row.owner')}: ${spokenShortAddress(record.owner)}`} theme={theme} />
           {!url ? <WarningBox>{t('handle.refusal.noBlock')}</WarningBox> : null}
@@ -1424,14 +1426,14 @@ export function HandleScreen({ navigation }: Props) {
           ) : (
             <Button title={t('handle.button.forget')} variant="destructive" onPress={onForget} />
           )}
-        </View>
+        </Card>
       ) : null}
 
       {!record || p?.kind === 'expired' || p?.kind === 'taken' ? allowanceRows : null}
 
       {/* "Your names" (phase 26 item 1): when each name this wallet holds expires, and a 28-day renewal. */}
       {ownedRows && ownedRows.length > 0 ? (
-        <View onLayout={(e) => onAnchorLayout('names', e.nativeEvent.layout.y)} style={[handleStyles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        <Card onLayout={(e) => onAnchorLayout('names', e.nativeEvent.layout.y)} layout={handleCard} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
           <Text accessibilityRole="header" style={[handleStyles.cardTitle, { color: theme.text }]}>{t('handle.renew.heading')}</Text>
           <Note text={t('handle.renew.intro', { days: HANDLE_DURATION_DAYS })} theme={theme} />
           {ownedRows.map((row) => (
@@ -1464,7 +1466,7 @@ export function HandleScreen({ navigation }: Props) {
               )}
             </View>
           ))}
-        </View>
+        </Card>
       ) : ownedLabelsKey !== '' && url && !ownedRows ? (
         <Note text={t('handle.renew.reading', { name: ownedLabelsKey.split(',').map((l) => `${l}.eth`).join(', ') })} theme={theme} />
       ) : null}
@@ -1513,7 +1515,7 @@ export function HandleScreen({ navigation }: Props) {
 
       {/* The smart account's record-only sub-name, under a name the regular account holds. */}
       {parentName && (!record || p?.kind === 'done') ? (
-        <View onLayout={(e) => onAnchorLayout('sub', e.nativeEvent.layout.y)} style={[handleStyles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        <Card onLayout={(e) => onAnchorLayout('sub', e.nativeEvent.layout.y)} layout={handleCard} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
           <Text accessibilityRole="header" style={[handleStyles.cardTitle, { color: theme.text }]}>{t('handle.sub.heading')}</Text>
           {bundle && shownSmartAddress ? (
             <>
@@ -1560,8 +1562,8 @@ export function HandleScreen({ navigation }: Props) {
           ) : (
             <Note text={t('handle.sub.unavailable')} theme={theme} />
           )}
-        </View>
+        </Card>
       ) : null}
-    </ScrollView>
+    </Screen>
   );
 }

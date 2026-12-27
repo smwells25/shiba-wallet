@@ -7,7 +7,7 @@ import { T } from '../i18n/T';
 import { localize, t, tx } from '../i18n/index';
 import { useI18n } from '../i18n/useI18n';
 import { formatUnits } from '../wallet/balances';
-import { PayloadQr, recoveryLayout as styles } from '../components/RecoveryViews';
+import { PayloadQr, recoveryLayout as styles, recoveryCard } from '../components/RecoveryViews';
 import { shareTextFile } from '../components/RecordFileActions';
 import { QrScanner } from '../components/QrScanner';
 import {
@@ -36,6 +36,7 @@ import {
   type MultisigQrScan,
   type MultisigWeightProgress,
 } from '../wallet/multisig';
+import { Card } from '../ui/Card';
 
 /**
  * The honesty lines every multisig screen shows (docs/MULTISIG.md section
@@ -57,12 +58,12 @@ export function MultisigHonesty({ config, localSigner = null }: { config: Multis
     }
   }
   return (
-    <View style={styles.card}>
+    <Card layout={recoveryCard}>
       {exposure ? <WarningBox>{exposure}</WarningBox> : null}
       <Text style={[styles.hint, { color: theme.text }]}>{localize(MULTISIG_FEES_LINE)}</Text>
       <Text style={[styles.hint, { color: theme.text }]}>{localize(MULTISIG_ERC1271_REFUSAL)}</Text>
       <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(MULTISIG_UNAUDITED_NOTE)}</Text>
-    </View>
+    </Card>
   );
 }
 
@@ -78,7 +79,7 @@ export function MultisigWeightBar({ progress }: { progress: MultisigWeightProgre
   const need = progress.cosignerNeeded;
   const pct = need > 0 ? Math.max(0, Math.min(1, progress.cosignerWeight / need)) : 1;
   return (
-    <View style={styles.card}>
+    <Card layout={recoveryCard}>
       <Text style={[styles.hint, { color: theme.text }]}>{multisigCosignerBarLabel(progress)}</Text>
       <View style={[barStyles.track, { backgroundColor: theme.border }]}>
         <View style={[barStyles.fill, { width: `${Math.round(pct * 100)}%`, backgroundColor: theme.accent }]} />
@@ -86,7 +87,7 @@ export function MultisigWeightBar({ progress }: { progress: MultisigWeightProgre
       {progress.cosignersAlone ? null : (
         <Text style={[styles.hint, { color: theme.text }]}>{multisigLocalSignsLine(progress)}</Text>
       )}
-    </View>
+    </Card>
   );
 }
 
@@ -101,7 +102,7 @@ export function MultisigRefusedFeatures() {
   const theme = useTheme();
   useI18n();
   return (
-    <View style={[styles.card, { borderColor: theme.border, backgroundColor: theme.card }]}>
+    <Card layout={recoveryCard} style={{ borderColor: theme.border, backgroundColor: theme.card }}>
       <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}><T>Not available for a multi-signature account</T></Text>
       {(['walletconnect', 'browser', 'guardians', 'inheritance', 'passkeys', 'session-keys', 'eip7702', 'owner-rotation'] as const).map(
         (f) => (
@@ -110,7 +111,7 @@ export function MultisigRefusedFeatures() {
           </Text>
         ),
       )}
-    </View>
+    </Card>
   );
 }
 
@@ -152,12 +153,12 @@ export function MultisigCallsView({
   const theme = useTheme();
   useI18n();
   return (
-    <View style={[styles.card, { borderColor: theme.border, backgroundColor: theme.card }]}>
+    <Card layout={recoveryCard} style={{ borderColor: theme.border, backgroundColor: theme.card }}>
       <Text accessibilityRole="header" style={[styles.cardTitle, { color: theme.text }]}>
         {calls.length === 1 ? tx('The call') : t('multisig.calls.many', { count: calls.length })}
       </Text>
       {calls.map((c, i) => (
-        <View key={`${c.to}-${i}`} style={styles.card}>
+        <Card key={`${c.to}-${i}`} layout={recoveryCard}>
           <Text style={[styles.hint, { color: theme.text }]}>
             {i + 1}. {described[i] ?? ''}
           </Text>
@@ -170,9 +171,9 @@ export function MultisigCallsView({
           <Text selectable style={[styles.mono, { color: theme.textMuted }]}>
             {t('multisig.call.data', { data: toHex(c.data) })}
           </Text>
-        </View>
+        </Card>
       ))}
-    </View>
+    </Card>
   );
 }
 

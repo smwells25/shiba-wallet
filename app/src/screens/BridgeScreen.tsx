@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Switch, Text, TextInput, View } from 'react-native';
-import { ScrollView } from '../components/ScrollView';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { httpTransport as evmHttpTransport } from '@shiba-wallet/chains-evm';
 import type { RootStackParamList } from '../navigation';
@@ -125,8 +124,10 @@ import {
   type BridgeTransferRecord,
 } from '../wallet/bridge';
 import { NetworkBadge, Row, exact18 } from './StakingViews';
-import { confirmStyles as styles } from '../ui/confirm-styles';
+import { confirmStyles as styles, confirmContent } from '../ui/confirm-styles';
 import { BridgeWarning, ProviderRadioRow, TransferStatusCard, TrustStatementCard, type ProviderRowQuote } from './BridgeViews';
+import { Screen } from '../ui/Screen';
+import { screenContentStyle } from '../ui/screen-style';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Bridge'>;
 
@@ -450,16 +451,16 @@ export function BridgeScreen({ navigation }: Props) {
   // ------------------------------------------------------------ guards
   if (gate) {
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={confirmContent}>
         <TestNetworksOnlyCard feature={gate.feature} hint={gate.hint} />
-      </ScrollView>
+      </Screen>
     );
   }
   if (keyless) {
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={confirmContent}>
         <WarningBox>{keyless}</WarningBox>
-      </ScrollView>
+      </Screen>
     );
   }
   if (!account) {
@@ -471,9 +472,9 @@ export function BridgeScreen({ navigation }: Props) {
   }
   if (endpoint === undefined || offer === null) {
     return (
-      <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen style={screenStyle(theme)} layout={confirmContent}>
         {offerError ? <WarningBox>{offerError}</WarningBox> : <ActivityIndicator size="large" color={theme.accent} />}
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -833,7 +834,7 @@ export function BridgeScreen({ navigation }: Props) {
   // ------------------------------------------------------------ success
   if (phase === 'success' && plan && (result || aaResult)) {
     return (
-      <ScrollView key="bridge-success" style={screenStyle(theme)} contentContainerStyle={styles.content} {...NOTE_VIEW_SCROLL_PROPS}>
+      <Screen key="bridge-success" style={screenStyle(theme)} layout={confirmContent} {...NOTE_VIEW_SCROLL_PROPS}>
         <Text accessibilityRole="header" style={[styles.successTitle, { color: theme.success }]}>{aaResult ? tx('Sent to the bundler ✓') : tx('Sent ✓')}</Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>{bridgePromptTitle(plan)}.</Text>
         <Text style={[styles.label, { color: theme.textMuted }]}>{aaResult ? tx('UserOperation hash') : tx('Transaction id (on this network)')}</Text>
@@ -888,7 +889,7 @@ export function BridgeScreen({ navigation }: Props) {
             })
           }
         />
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -945,7 +946,7 @@ export function BridgeScreen({ navigation }: Props) {
   // ------------------------------------------- approve (USDC, the regular account, step 1 of 2)
   if ((phase === 'approve' || phase === 'approving') && plan?.approval && eoaQuote) {
     return (
-      <ScrollView key="bridge-approve" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen key="bridge-approve" style={screenStyle(theme)} layout={confirmContent}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.stepTitle, { color: theme.text }]}><T>Step 1 of 2 — Approve exactly the amount</T></Text>
         <Row label="From account" value={activeAccount?.name ?? '—'} sub={account.address} spoken={`${t('send.row.from')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`} theme={theme} />
@@ -983,13 +984,13 @@ export function BridgeScreen({ navigation }: Props) {
             <Button title="Back" variant="secondary" onPress={() => backToForm('')} />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
   if ((phase === 'confirm' || phase === 'sending') && plan && eoaQuote) {
     return (
-      <ScrollView key="bridge-confirm" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen key="bridge-confirm" style={screenStyle(theme)} layout={confirmContent}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         {notice ? <Text style={[styles.hint, { color: theme.success }]}>{localize(notice)}</Text> : null}
         {approveTxid ? <Text style={[styles.hint, { color: theme.textMuted }]}>{t('staking.success.approvalTx', { hash: approveTxid })}</Text> : null}
@@ -1026,14 +1027,14 @@ export function BridgeScreen({ navigation }: Props) {
             <Button title="Back" variant="secondary" onPress={() => backToForm('')} />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
   if ((phase === 'aa-confirm' || phase === 'aa-sending') && plan && aaQuote) {
     const first = aaQuote.calls[0]!;
     return (
-      <ScrollView key="bridge-aa-confirm" style={screenStyle(theme)} contentContainerStyle={styles.content}>
+      <Screen key="bridge-aa-confirm" style={screenStyle(theme)} layout={confirmContent}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.stepTitle, { color: theme.text }]}>{t('staking.aa.title', { type: localize(aaAccountTypeLabel(aaQuote.accountType)) })}</Text>
         <Row label="Owner account (signs)" value={activeAccount?.name ?? '—'} sub={account.address} spoken={`${t('send.aa.row.owner')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`} theme={theme} />
@@ -1081,7 +1082,7 @@ export function BridgeScreen({ navigation }: Props) {
             <Button title="Back" variant="secondary" onPress={() => backToForm('')} disabled={prePrompt.stage !== 'idle'} />
           </>
         )}
-      </ScrollView>
+      </Screen>
     );
   }
 
@@ -1096,7 +1097,7 @@ export function BridgeScreen({ navigation }: Props) {
   // amount field above the keyboard and the provider rows and Get quotes one drag away with the keyboard open (seen in
   // the iOS Simulator, pass p29-B); Android ignores it.
   return (
-    <ScrollView key="bridge-form" style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+    <Screen key="bridge-form" style={screenStyle(theme)} layout={confirmContent} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
       <Text style={[styles.hint, { color: theme.text }]}>{localize(BRIDGE_INTRO)}</Text>
       <Text accessibilityRole="header" style={[styles.label, { color: theme.textMuted }]}><T>Asset to bridge</T></Text>
@@ -1231,7 +1232,7 @@ export function BridgeScreen({ navigation }: Props) {
         </>
       ) : null}
       {providerChoiceHint ? <Text style={[styles.hint, { color: theme.text }]}>{localize(providerChoiceHint)}</Text> : null}
-      <View accessibilityRole="radiogroup" style={styles.content}>
+      <View accessibilityRole="radiogroup" style={screenContentStyle(confirmContent)}>
         {rows.map((row) => {
           const q = currentRowQuotes[row.id];
           return (
@@ -1273,7 +1274,7 @@ export function BridgeScreen({ navigation }: Props) {
           {transferCards(null)}
         </>
       ) : null}
-    </ScrollView>
+    </Screen>
   );
 }
 
@@ -1347,7 +1348,7 @@ function RetryPanel({
     }
   };
   return (
-    <View style={styles.content}>
+    <View style={screenContentStyle(confirmContent)}>
       {quote ? (
         <>
           <Row label={t('bridge.row.maxFeeDelivery', { symbol })} value={`${exact18(quote.q.fee)} ${symbol}`} theme={theme} />
@@ -1460,7 +1461,7 @@ function MintPanel({
     }
   };
   return (
-    <View style={styles.content}>
+    <View style={screenContentStyle(confirmContent)}>
       {quote ? (
         <>
           {/* The mint confirm has the shape of every other bridge step (pass
@@ -1552,7 +1553,7 @@ function BlockerWithSwitch({
   useI18n();
   const target = bridgeSwitchTarget(activeCaip2, record);
   return (
-    <View style={styles.content}>
+    <View style={screenContentStyle(confirmContent)}>
       <Text accessibilityLabel={withShortAddresses(text)} style={[styles.hint, { color: theme.textMuted }]}>{text}</Text>
       {target ? (
         <Button

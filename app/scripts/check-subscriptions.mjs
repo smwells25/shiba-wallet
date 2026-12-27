@@ -551,8 +551,10 @@ const screenSrc = readFileSync(new URL('../src/screens/SessionsScreen.tsx', impo
   const sentenceAt = confirm.indexOf('{review.sentence}');
   const enforcedAt = confirm.indexOf('Your account enforces on-chain:');
   check('review order: the batch warning box FIRST, then the plain sentence, then the on-chain bullets', w > 0 && w < sentenceAt && sentenceAt < enforcedAt, `${w} ${sentenceAt} ${enforcedAt}`);
-  const scrollViews = (screenSrc.match(/<ScrollView\b/g) ?? []).length;
-  const keyed = (screenSrc.match(/<ScrollView key="[a-z-]+"/g) ?? []).length;
+  // Each view's scroll view is drawn by the shared Screen piece (or, were one
+  // added, the app's ScrollView directly): both are counted.
+  const scrollViews = (screenSrc.match(/<(?:Screen|ScrollView)\b/g) ?? []).length;
+  const keyed = (screenSrc.match(/<(?:Screen|ScrollView) key="[a-z-]+"/g) ?? []).length;
   check('every phase’s ScrollView has its own key (a fresh view opens at the top instead of reusing the previous scroll offset)', scrollViews > 0 && scrollViews === keyed, `${keyed}/${scrollViews}`);
 
   // Finding 3: the fee budget follows the payment count and is capped.

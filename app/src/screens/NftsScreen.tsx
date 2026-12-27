@@ -9,7 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { typeScale } from '../theme-tokens';
+import { layout, space, typeScale } from '../theme-tokens';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { OwnedNft } from '@shiba-wallet/chains-evm';
@@ -44,6 +44,7 @@ import {
 import { localize, t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
+import { screenContentStyle } from '../ui/screen-style';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Nfts'>;
 
@@ -360,7 +361,7 @@ export function NftsScreen({ navigation }: Props) {
   return (
     <FlatList
       style={screenStyle(theme)}
-      contentContainerStyle={styles.list}
+      contentContainerStyle={LIST}
       data={rows}
       keyExtractor={(row) => row.key}
       renderItem={renderRow}
@@ -418,10 +419,11 @@ export function NftsScreen({ navigation }: Props) {
   );
 }
 
+const LIST = screenContentStyle({ padding: layout.gutterList, gap: space.sm });
+
 const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
   padded: { padding: 24, gap: 14 },
-  list: { padding: 16, gap: 8 },
   headerBlock: { gap: 8, marginBottom: 4 },
   networkLine: { fontSize: typeScale.footnote.fontSize },
   body: { fontSize: typeScale.body.fontSize, lineHeight: 22 },

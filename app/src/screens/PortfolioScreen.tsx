@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { ScrollView } from '../components/ScrollView';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { FungibleAsset } from '@shiba-wallet/core';
 import type { RootStackParamList } from '../navigation';
@@ -51,6 +50,9 @@ import { activeStoreProfile } from '../wallet/store-keys';
 import { portfolioSnapshotKey, recordPortfolioSnapshot } from '../wallet/insights';
 import { localize, t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
+import { Screen } from '../ui/Screen';
+import type { ScreenLayout } from '../ui/screen-style';
+import { layout, space } from '../theme-tokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Portfolio'>;
 
@@ -245,9 +247,9 @@ export function PortfolioScreen({ navigation }: Props) {
   const sourceLine = summary ? portfolioPriceSourceLine(summary, now) : null;
 
   return (
-    <ScrollView
+    <Screen
       style={screenStyle(theme)}
-      contentContainerStyle={styles.content}
+      layout={CONTENT}
       refreshControl={
         <RefreshControl
           refreshing={loading}
@@ -371,7 +373,7 @@ export function PortfolioScreen({ navigation }: Props) {
         activeAccount={activeAccount}
         evmCaip2={evmChain.caip2}
       />
-    </ScrollView>
+    </Screen>
   );
 }
 
@@ -466,8 +468,9 @@ function AccountGroup({ group, hidden, now }: { group: GroupTotal; hidden: boole
   );
 }
 
+const CONTENT: ScreenLayout = { padding: layout.gutterForm, gap: space.xl };
+
 const styles = StyleSheet.create({
-  content: { padding: 24, gap: 24 },
   section: { gap: 10 },
   sectionTitle: { fontSize: 18, fontWeight: '700' },
   hint: { fontSize: 13, lineHeight: 19 },

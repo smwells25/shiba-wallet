@@ -1444,9 +1444,11 @@ console.log('check-key-import: honesty and input hygiene in the screens (source 
   // Pass p28-ios3 (iOS 26.5 Simulator): the focused field stayed under the
   // keyboard despite the KeyboardAvoidingView. Pass p29-B: the scroll view's
   // automaticallyAdjustKeyboardInsets (iOS; ScrollView.d.ts 360) scrolls the
-  // focused field above the keyboard and leaves the rest one drag away.
-  const IMPORT_KEY_SCROLL = '<ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>';
-  const keyboardInsetsOn = (screen) => screen.includes(IMPORT_KEY_SCROLL) && (screen.match(/<ScrollView/g) ?? []).length === 1;
+  // focused field above the keyboard and leaves the rest one drag away. The
+  // scroll view is drawn by the shared Screen piece, which passes every
+  // property but its layout on to the app's ScrollView (check-ui-containers).
+  const IMPORT_KEY_SCROLL = '<Screen layout={CONTENT} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>';
+  const keyboardInsetsOn = (screen) => screen.includes(IMPORT_KEY_SCROLL) && (screen.match(/<Screen\b/g) ?? []).length === 1 && !/<ScrollView\b/.test(screen);
   check('the form\'s scroll view adjusts its insets for the keyboard on iOS (automaticallyAdjustKeyboardInsets), and keeps taps',
     keyboardInsetsOn(imp));
   check('mutant caught: the scroll view without automaticallyAdjustKeyboardInsets (the field under the keyboard of pass p28-ios3)',
