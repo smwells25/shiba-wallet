@@ -576,3 +576,67 @@ describe('kernelPasskeySpec through SmartAccountClient (fake transports)', () =>
     expect(h.challenges).toHaveLength(0);
   });
 });
+
+describe('base64url without padding: the library encoder against the hand-written one it replaced', () => {
+  // The encoder this module used before it took @scure/base's base64urlnopad, kept here as the reference: RFC 4648
+  // section 5, URL-safe alphabet, no padding.
+  function referenceBase64UrlEncode(bytes: Uint8Array): string {
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    let out = '';
+    for (let i = 0; i < bytes.length; i += 3) {
+      const b0 = bytes[i]!;
+      const b1 = i + 1 < bytes.length ? bytes[i + 1]! : 0;
+      const b2 = i + 2 < bytes.length ? bytes[i + 2]! : 0;
+      out += alphabet[b0 >> 2]!;
+      out += alphabet[((b0 & 0x03) << 4) | (b1 >> 4)]!;
+      if (i + 1 < bytes.length) out += alphabet[((b1 & 0x0f) << 2) | (b2 >> 6)]!;
+      if (i + 2 < bytes.length) out += alphabet[b2 & 0x3f]!;
+    }
+    return out;
+  }
+
+  it('gives the same text for every input length from 0 to 64 bytes (fixed and random bytes)', () => {
+    for (let n = 0; n <= 64; n++) {
+      const fixed = Uint8Array.from({ length: n }, (_, i) => (i * 37 + n * 11) & 0xff);
+      const random = new Uint8Array(randomBytes(n));
+      for (const bytes of [fixed, random]) {
+        expect(base64UrlEncode(bytes)).toBe(referenceBase64UrlEncode(bytes));
+      }
+    }
+  });
+
+  it('gives the same text for every single byte value, alone and in each position of a three-byte group', () => {
+    for (let v = 0; v < 256; v++) {
+      for (const bytes of [[v], [v, 0], [0, v], [v, v], [0, 0, v], [v, 0, 0], [v, v, v]]) {
+        const input = Uint8Array.from(bytes);
+        expect(base64UrlEncode(input)).toBe(referenceBase64UrlEncode(input));
+      }
+    }
+  });
+
+  it('writes "-" and "_" (the two characters where base64url differs from base64), and no padding', () => {
+    const cases: Array<[number[], string]> = [
+      [[0xfb, 0xef, 0xbe], '----'],
+      [[0xff, 0xff, 0xff], '____'],
+      [[0xfb, 0xff], '-_8'],
+      [[0xff], '_w'],
+      [[0xf8], '-A'],
+      [[0x03, 0xef, 0xff], 'A-__'],
+    ];
+    for (const [bytes, expected] of cases) {
+      const input = Uint8Array.from(bytes);
+      expect(referenceBase64UrlEncode(input)).toBe(expected);
+      expect(base64UrlEncode(input)).toBe(expected);
+      expect(base64UrlEncode(input)).not.toMatch(/[=+/]/);
+    }
+  });
+
+  it('a WebAuthn challenge (32 bytes) is the same 43 characters as before', () => {
+    for (let i = 0; i < 64; i++) {
+      const digest = new Uint8Array(randomBytes(32));
+      const challenge = webAuthnChallenge(digest);
+      expect(challenge).toBe(referenceBase64UrlEncode(digest));
+      expect(challenge).toHaveLength(43);
+    }
+  });
+});

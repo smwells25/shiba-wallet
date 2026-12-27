@@ -1,4 +1,5 @@
 import { p256 } from '@noble/curves/nist.js';
+import { base64urlnopad } from '@scure/base';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { concatBytes, utf8ToBytes } from '@noble/hashes/utils.js';
 import { toChecksumAddress, type DerivedAccount } from '@shiba-wallet/core';
@@ -304,20 +305,13 @@ export function encodeWebAuthnSignature(parts: WebAuthnSignatureParts): Uint8Arr
   ]);
 }
 
-/** RFC 4648 §5 base64url without padding (what WebAuthn puts in clientDataJSON.challenge). */
+/**
+ * RFC 4648 §5 base64url without padding (what WebAuthn puts in
+ * clientDataJSON.challenge), by @scure/base's `base64urlnopad`, from the same
+ * authors as the project's other primitives.
+ */
 export function base64UrlEncode(bytes: Uint8Array): string {
-  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-  let out = '';
-  for (let i = 0; i < bytes.length; i += 3) {
-    const b0 = bytes[i]!;
-    const b1 = i + 1 < bytes.length ? bytes[i + 1]! : 0;
-    const b2 = i + 2 < bytes.length ? bytes[i + 2]! : 0;
-    out += alphabet[b0 >> 2]!;
-    out += alphabet[((b0 & 0x03) << 4) | (b1 >> 4)]!;
-    if (i + 1 < bytes.length) out += alphabet[((b1 & 0x0f) << 2) | (b2 >> 6)]!;
-    if (i + 2 < bytes.length) out += alphabet[b2 & 0x3f]!;
-  }
-  return out;
+  return base64urlnopad.encode(bytes);
 }
 
 /** The challenge a passkey must sign for `digest`: base64url(digest), no padding [V Base64URL.encode]. */
