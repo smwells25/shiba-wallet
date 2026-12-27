@@ -39,8 +39,9 @@ the old state moves into the history below.
   p29-emu1).
 - Account 1's smart account on Ethereum Sepolia has used root lanes 0
   and 1 (lane 1 first in phase 29, docs/phases/phase-29.md, closing
-  status item 2); its EntryPoint nonce for key 0 is 69
-  (docs/phases/phase-33.md, p33-1c, read again in p33-25e).
+  status item 2); its EntryPoint nonce for key 0 is 70, read on two
+  public nodes after the one send of pass p35-emu2
+  (docs/phases/phase-35.md, p35-emu2).
 - Guardians are not set up on this wallet, and setting them up is not
   approved. No mandate module is installed on any of its accounts.
 - Settings as last left: English in use (the language setting is
@@ -51,18 +52,18 @@ the old state moves into the history below.
   (docs/OPEN_ITEMS.md, C-17).
 - The last recorded processes (2026-12-27 UTC): the emulator 41599 and
   its caffeinate 41881, started by pass p33-22b after a graceful close;
-  Metro on port 8081 from the scratchpad worktree wt-app44 at 444783e
-  (the npm process 16373 and the node process 16394; the app served is
-  the code of fe18288, with the slices of 2026-12-26 up to slice 4),
-  left by pass p35-emu1. That pass is the last recorded one
-  (docs/phases/phase-35.md, p35-emu1). It left Expo Go in front on the
-  real wallet's Home, scrolled to the top, Account 1, Ethereum Sepolia,
-  light mode, the language "System" (English), screen protection off,
-  auto-lock at one minute, TalkBack off and every accessibility setting
-  as found, the Google keyboard, and no WalletConnect connection; it
-  signed, sent, approved and paired nothing, and never opened the
-  recovery phrase screen. Chrome was running when it began and was left
-  alone.
+  Metro on port 8081 from the scratchpad worktree wt-app45 at 3f72057
+  (the npm process 77602 and the node process 77634; the app served
+  has the slices up to slice 6, slice 12 and the first two batches of
+  slice 13), left by pass p35-emu2. That pass is the last recorded one
+  (docs/phases/phase-35.md, p35-emu2). It left Expo Go in front on the
+  real wallet's Home, Account 1, Ethereum Sepolia, light mode, the
+  language "System" (English), Hide amounts off, TalkBack off and
+  every accessibility setting as found, only port 8081 forwarded, and
+  no WalletConnect connection. On the real wallet it made one
+  smart-account send (the coins table below) and never started the
+  wipe or opened the recovery phrase screen. Nothing listens on port
+  8082.
 - THE ANDROID SYSTEM OF THE AVD RESTARTED BY ITSELF on 2026-12-27 at
   01:42 UTC, before that pass and while nobody drove the emulator (its
   system process failed; a stable start followed at about 02:30 UTC).
@@ -80,12 +81,15 @@ the old state moves into the history below.
 - The kept development build (732cec2) is installed on the emulator
   beside Expo Go (installed again by pass p33-22b; the APK is kept in
   .local/builds).
-- Its THROWAWAY wallet: regular account
-  0x6a4A70e6E77F203a1A144169642D400B126D1F3b on Ethereum Sepolia, no
-  bundler, screenshot protection off, NO test USDC since p33-22d paid
-  its 0.25. ITS PHRASE APPEARED IN AN AGENT'S TOOL OUTPUT, so it is
-  exposed and holds only test coins that may be lost
-  (docs/THREAT_MODEL.md, F-116).
+- IT HOLDS NO WALLET: it shows its first-run screen ("Create a new
+  wallet" / "Import an existing wallet"). Its throwaway wallet
+  (regular account 0x6a4A70e6E77F203a1A144169642D400B126D1F3b) was
+  deleted by the completed wipe of pass p35-emu2 on 2026-12-27 at
+  08:20:55 UTC; it held no test coins, so nothing was sent back. THAT
+  WALLET'S PHRASE APPEARED IN AN AGENT'S TOOL OUTPUT
+  (docs/THREAT_MODEL.md, F-116): the address is exposed and is not
+  funded again. A pass that needs a throwaway wallet makes a new one
+  in this build.
 
 ### The iOS Simulator
 
@@ -102,11 +106,11 @@ the old state moves into the history below.
 
 | Account | Holds | As of |
 |---|---|---|
-| The dev EOA | 23.122598 test USDC and 0.031107 test ETH | block 12419337, both nodes (docs/phases/phase-34.md, "The test coins returned") |
-| Account 1's smart account | 17.134806 test USDC | after p33-1c, read again at block 12415118 in p33-25e |
+| The dev EOA | 23.122599 test USDC and 0.031107 test ETH | block 12422478, four public nodes, after p35-emu2 |
+| Account 1's smart account | 17.134805 test USDC; an EntryPoint deposit of 0.000470521290470942 test ETH | after p35-emu2, the same reading |
 | Account 1's regular account 0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F | 57.852201 test USDC; no code | after p33-22b |
 | The mock company 0x3C62e97A58Ffd2937eC9f5f17C05022C99907dDb | a little under 0.005 test ETH; 0.80 test USDC | after p33-22d; the USDC as recorded in phase 34's running status |
-| The development build's throwaway account 0x6a4A70e6E77F203a1A144169642D400B126D1F3b | no test USDC | after p33-22d |
+| The development build's former throwaway account 0x6a4A70e6E77F203a1A144169642D400B126D1F3b | nothing; its wallet was wiped | p35-emu2 |
 | The mandate prototype's owner 0x815a818355b8E6395Fe141eFbb363b2241a27D8a and agent 0x0bE9150C1e3BfDB2094907c1fAE2C48f8D85d6b3 | less than 0.000001 test ETH each; they can no longer sign (their key files were deleted) | 2026-12-26 |
 | The mandate accounts of index 0, 1 and 2 (index 2: 0xe7b7bf9D3647FB79aB80333915aA5a60eEB79D19) | empty; no executor installed | 2026-12-26 |
 
@@ -140,6 +144,7 @@ that, each pass that changed Metro left the same state otherwise:
 | p33-25c | wt-app42 | bef115d | the leftover WalletConnect connection went after a force-stop and start of Expo Go |
 | p33-25e | wt-app43 | 7e36fab | process ids 42946 and 42992; the app served has p33-25d and p33-15d; NO WalletConnect CONNECTION IS LISTED; TalkBack off and every accessibility setting as found |
 | p35-emu1 (2026-12-27 UTC) | wt-app44 | 444783e | process ids 16373 and 16394; the app served is the code of fe18288; found after the Android system had restarted by itself (C-87); no WalletConnect connection; TalkBack off and every accessibility setting as found |
+| p35-emu2 (2026-12-27 UTC) | wt-app45 | 3f72057 | process ids 77602 and 77634; a second Metro on 8082 served the development build during the pass and was stopped; the development build's throwaway wallet was wiped; no WalletConnect connection; TalkBack off and every accessibility setting as found |
 
 The older Metro worktrees were removed.
 
@@ -165,6 +170,9 @@ emulator gracefully and started it again: the snapshot of 2026-12-26
 - Pass p33-1a paid 0.25 more to the dev EOA by Scout (17.232246
   afterwards); pass p33-1c paid a network fee of 0.09744 test USDC from
   it (17.134806 afterwards; its EntryPoint nonce for key 0 is 69).
+- Pass p35-emu2 sent 0.000001 test USDC from it to the dev EOA, the
+  fee of 0.000000073080504136 test ETH taken from its EntryPoint
+  deposit (17.134805 afterwards; the nonce for key 0 is 70).
 - Account 1's regular account 0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F
   paid 0.25 there in p32-3c and 0.25 in p32-5e, and sent 0.50 to the
   development build's throwaway account in p33-22b (it held 57.852201

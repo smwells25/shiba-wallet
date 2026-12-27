@@ -2792,3 +2792,205 @@ Whole offline runner on the first commit: ALL GREEN (engine 1,636; app
 
 Whole offline runner on the second commit: ALL GREEN (engine 1,636; app
 16,013 across 87 suites; repository suites 3,656 across 21; 306 s).
+
+### The fourth push of phase 35 (2026-12-27)
+
+Under the Chairperson's answer of 2026-12-27 ("approved to push phase
+35"), the CTO pushed `7c4fce9..e8a556a` (six commits: 4a3b608,
+5fabb1f, 2793bf0, 8407405, bf4a47c, e8a556a). The checks before it,
+all on e8a556a: the whole offline runner in the main checkout, ALL
+GREEN (engine 1,636; app 16,013 across 87 suites; repository suites
+3,656 across 21; 117 steps, 2 skipped; 339 s); the secret scan of each
+of the six commits' whole trees, clean; the CTO's own search of the
+7,938 added lines and the 268 lines of the six messages for pairing
+links, session keys, API keys, uuid-shaped strings, runs of 64 hex
+characters, long URL paths, paths under the secrets folder, the user's
+name and address and the private matter of H-04: nothing; no commit
+from before the rebuild of 2026-12-26 reachable from main. CI on the
+pushed commit completed with success (Linux) at 09:53 UTC, which also
+ran there for the first time check-settings-split, the split Settings
+screen, slice 8's funnel and slice 13's fourth and fifth batches.
+
+### p35-s13f (2026-12-27): the font sizes of twenty-six more screens and components named by the type scale (stage 3, slice 13, sixth batch; commit 83dccb3)
+
+A new builder on Opus (the builder of the first five batches had
+grown too large to continue cheaply), from the suite's header, the
+contributing guide and the last two batches as models.
+
+**What was built.** The 113 font sizes written as numbers in
+twenty-six files are steps of the type scale. Under components/:
+AccountsSection, BitcoinSignetBanner, Contacts, ImportedKeyReveal,
+NotificationScheduler, PaymentRequestViews, PinCostMeasurement,
+PriceAlertMonitor, QrScanner, RecurringDueBanner, SolanaDevnetBanner,
+SubscriptionKeyHandover, WatchOnlyGate and WcApprovalSheet. Under
+screens/: Backup, Browser, ConfirmBackup, Connections, Contacts,
+ImportKey, Import, Inbox, PriceAlerts, ProveOwnership,
+RecordsBackupSection and SpendingLimits. Twenty-four weights come from
+their step; the others stay written. The list holds 68 files and 347
+places; check-type-scale went from 82 to 101 with nineteen mutations;
+the baseline fell from 212 to 99 (fontSize) and from 151 to 127
+(fontWeight). No row was added to the table.
+
+**The ten sizes that change on screen, each by a row of the look
+review's table.**
+
+| File | What | Before | Now | May wrap |
+|---|---|---|---|---|
+| ImportScreen | the recovery phrase box (the typed text) | 16 | 15 | it wraps by design |
+| PriceAlertsScreen | the price field | 16 | 15 | no |
+| AccountsSection | the four name and address fields of the accounts section in Settings | 14 | 15 | no; a long address scrolls |
+| Contacts | "Contact name" under "Save as contact", on Send's result view | 14 | 15 | no |
+| ContactsScreen | the rename, name and address fields | 14 | 15 | no |
+| ConnectionsScreen | the WalletConnect pairing link field | 14 | 15 | no |
+| ProveOwnershipScreen | "Challenge" and "Site" | 14 | 15 | the challenge wraps by design |
+| BrowserScreen | each site card's name, weight 600 kept | 15 | 16 | yes, it limits no lines |
+| ConnectionsScreen | each connected app's name, weight 600 kept | 15 | 16 | yes, it limits no lines |
+| SpendingLimitsScreen | the three section titles, weight 600 kept | 17 | 18 | yes, with a long network name or in Spanish |
+
+The recovery phrase box is in a flow that handles keys; only the size
+of its text changes, by the rule that every text field of a finished
+file is drawn at the body step. The approval sheet of WalletConnect
+keeps every size and weight. The lock gate is not touched.
+
+**Left untouched, for the reviewers of the look (C-90).** Files that
+hold a size which is no step's and which no row of the suite covers
+stay out of the list whole: the account switcher (10 places; the
+account name in Home's header at 17 and the sheet title at 22), the
+lock gate (7; its title, pad dots and pad keys at 22; its passphrase
+field at 16 would have to go to 15 when the file is finished), Receive
+(7; the chain name at 22), Welcome (3; the logo at 56), and the three
+known before. The look review's own table has a row for modal titles
+of 20 and 22 that names the account switcher and the lock gate, while
+its scale puts the lock screen's title at another step; the suite
+carries no such row, and the CTO adds none before the reviewers have
+settled the lock gate, which is where the PIN is entered. Outside the
+two folders, numbers remain in app/src/components.tsx (5, pinned by
+check-ui-home), WalletConnectContext.tsx (3), connectivity.ts (2) and
+App.tsx (3).
+
+**The CTO's review.** The patch as given (`git patch-id --stable`
+1bce81b60771) applied unchanged on e8a556a. The CTO's classifier of
+hunks, which resolves each token to its value: 128 hunks of source,
+26 imports, 92 identical in value, 10 moved (the ten above), none of
+any other kind. Eleven mutations of the CTO's: ten caught by named
+checks (a size back as a number in two files; a place at the next
+step; a title at another step of the same weight; a card title named
+by another step that draws the same size and weight; another property
+of a text field's style changed; a new literal on an element; a
+section title's weight changed; a text field at another step; a
+weight written where the list says it is the step's); one was no
+mutation (a second style of the same step given to a text field,
+which the element's own style overrides).
+
+**Left of slice 13.** Home and Send, in a batch of their own; the
+stylesheet of Settings (14 places), once check-settings-split reads a
+token as the number the list records for its place; the files above
+that wait for the reviewers.
+
+**Not verified.** Nothing was seen on a device: the ten moves, first
+whether the card titles of Browser and Connections and the section
+titles of Spending limits wrap, and the height of the fields at 15.
+
+Whole offline runner on the batch: ALL GREEN (engine 1,636; app 16,032
+across 87 suites; repository suites 3,656 across 21; 268 s).
+
+### p35-emu2 (2026-12-27): on the emulator, the device check before the wipe, the test-network banner and its marks, and the slices 5, 6 and 13 (first two batches)
+
+One agent on Opus drove the emulator from 07:00 to 09:53 UTC on the
+code of 3f72057 (brief: .local/p35/BRIEF-emu2.md; evidence, masked, in
+.local/p35/emu2/, mode 700). It changed no tracked file. Metro on port
+8081 now serves the real wallet from the worktree wt-app45
+(docs/DEVICE_STATE.md).
+
+**The wipe, on the development build's throwaway wallet only.** The
+focused package was read before every press in that build's Settings
+and was the development build's each time. The first two dialogs are
+as before ("Wipe wallet?", then "Are you absolutely sure?"). The last
+"Wipe wallet" now brings the system prompt "Approve wiping the wallet
+from this device". Cancelled: the alert "Not wiped" with
+"Authentication cancelled. Nothing was removed: the wallet and its
+records are still on this device.", and the account, contacts and
+balances were as before. A wrong finger: the prompt says "Not
+recognized" and stays open; the app says nothing until the prompt is
+cancelled, then shows the same alert; nothing removed. The right
+finger, at 08:20:55 UTC: the build's first-run screen. The throwaway
+wallet 0x6a4A70e6E77F203a1A144169642D400B126D1F3b held no test coins,
+so nothing was sent back. The prompt's second button reads "Use PIN"
+(the device's own), not "Cancel". The system prompt cannot be
+captured (the captures are empty files); it was read through the
+interface dump and the device log. The wipe was not started on the
+real wallet.
+
+**The banner, word for word.** Real wallet, the other switches off:
+"TESTNET — Ethereum Sepolia is a test network: amounts on it are test
+ETH, not real funds. Bitcoin, Dogecoin and Solana are on their main
+networks: real funds." With Solana devnet on (development build): "…
+Solana is on its test network (devnet). Bitcoin and Dogecoin are on
+their main networks: real funds." With both on: "… Bitcoin and Solana
+are on their test networks (signet and devnet). Dogecoin is on its main
+network: real funds." With the Ethereum choice off and Bitcoin signet on
+there is no banner; the marks on the cards remain. The three-line banner
+is 171 px tall against 130 px before (41 px, about 15.6 dp, more); the
+four-line forms (a switch of the development build on, or Spanish) are
+one line, 41 px, taller again. On Send for Bitcoin with the keyboard
+open the banner sits above the keyboard, the focused field stays visible
+above it, and Review is hidden behind it until one scroll. The last line
+of Settings stays reachable above it.
+
+**The marks.** "Main network · real funds" and "Test network" are on
+the Bitcoin, Dogecoin and Solana cards of Home, on Receive and on
+Send; none wraps; each adds one line (47 px). TalkBack reads the
+Bitcoin card as "Bitcoin, bc1qqg3ght…pze8n2pl, Main network, real
+funds. Button. Opens the Bitcoin receive screen". With Hide amounts on
+the marks stay. In the dark theme the main-network mark was seen; the
+dark "Test network" mark was NOT seen (it exists only where a switch
+is on, which was looked at in the light theme before the wipe).
+
+**The slices.** After the reload there was no red screen and no
+warning box, and the account list of Settings was the list from before
+with no notice of an unreadable list (slice 6). Compared with captures
+taken before the reload, Home's top, Guardians, Recover account, Owner
+rotation, Inheritance, Multisig, Approve recovery, Activity and Cold
+sign are identical (two at a different scroll offset); Home's coin
+cards, Receive and Send differ by the marks and the banner alone.
+Compared with the captures of p35-emu1: on Staking, Bridge, Handle and
+Lend the titles that moved to 18 dp and the card titles at 16 dp take
+the same number of lines as before, and nothing below them moves by
+more than 9 px. In Spanish no header was cut; the review header of
+Bridge takes two lines as in English. NOT SEEN: the success titles at
+24 dp (nothing was sent from those screens) and the pending card of
+Activity (the one operation settled while its success screen was
+open).
+
+**The one send.** From Account 1's smart account on Ethereum Sepolia,
+0.000001 test USDC to the dev EOA, the fee paid in test ETH from the
+account's EntryPoint deposit (the agent's choice; the brief capped a
+fee in test USDC at 0.25). Review showed the bundler's estimate as
+passed; the device prompt read "Approve sending 0.000001 USDC from
+your smart account"; "Included on-chain — succeeded" eleven seconds
+after "Sent to bundler". The CTO read it again on four public nodes:
+the transfer of 1 unit in block 12422203 (08:59:36 UTC), receipt
+status 1; afterwards the smart account holds 17.134805 test USDC and
+its EntryPoint deposit is 0.000470521290470942 test ETH (the fee was
+0.000000073080504136), its EntryPoint nonce for key 0 is 70, and the
+dev EOA holds 23.122599 test USDC and its test ETH as before.
+
+**Findings (C-91, C-82).** (1) Send for Bitcoin still says "The TESTNET
+banner at the bottom of the screen is about the Ethereum network chosen
+in Settings → Developer, not about this send.", which the banner's
+second sentence now partly contradicts. (2) In Spanish the banner begins
+"RED DE PRUEBA:" and takes four lines; the step title of Lend's review
+has a colon where English has a dash; some rows of Staking's review are
+still English; one fee label of Bridge and the network pill wrap onto
+two lines. (3) A wrong finger at the wipe's prompt gives no word from
+the app until the prompt is closed. (4) The taller banner covers more of
+a form while the keyboard is open.
+
+**The device as left.** Expo Go in front on the real wallet's Home:
+Account 1, Ethereum Sepolia, English (the language setting "System"),
+light theme, Hide amounts off, TalkBack off, every accessibility
+setting as found, only port 8081 forwarded, no WalletConnect
+connection. The test network was set to Arbitrum Sepolia for Lend and
+back; the language to Español and back; the system's dark mode on and
+back. The development build shows its first-run screen. Nothing
+listens on port 8082.

@@ -272,7 +272,7 @@ sources, are in docs/OPEN_ITEMS.md, part 3. These must not be missed:
 
 - PUSHING: the verified commits of phases 32 to 35 may be pushed after
   the pre-push checks recorded with every push (phase 35: "approved to
-  push phase 35", 2026-12-27; pushed up to 7c4fce9). No answer names a
+  push phase 35", 2026-12-27; pushed up to e8a556a). No answer names a
   later phase: a later phase's commits stay local until the
   Chairperson says they may be pushed.
 - The mandate feature is APPROVED FOR ETHEREUM SEPOLIA, a test
@@ -319,10 +319,10 @@ sources, are in docs/OPEN_ITEMS.md, part 3. These must not be missed:
   must not be cleared: nothing that removes Expo Go's stored data or
   the wallet. Guardians are not set up on it; setting them up is not
   approved.
-- The development build's THROWAWAY wallet
-  (0x6a4A70e6E77F203a1A144169642D400B126D1F3b) is EXPOSED: its phrase
-  appeared in an agent's tool output, so it holds only test coins that
-  may be lost.
+- The development build holds NO wallet since 2026-12-27 (wiped in
+  pass p35-emu2). Its former throwaway wallet
+  (0x6a4A70e6E77F203a1A144169642D400B126D1F3b) is EXPOSED, its phrase
+  having appeared in an agent's tool output: never fund it again.
 - A reboot clears the session scratchpad and Metro's worktrees; keep
   what must survive under .local/. The rest about devices and coins:
   docs/DEVICE_STATE.md.
@@ -335,16 +335,17 @@ meant to leave behaviour as it is shows it by the runner before and
 after and by mutations; the key vault is not restructured; no dependency
 upgrade; nothing cited as evidence is removed. Done: stage 1, four
 defect repairs, the four reviews and THE ARCHITECT'S PLAN OF TWENTY
-SLICES (p35-0b), of which slices 1 to 8, 12, 17, 18 and five batches of
-13 are done (last code commit bf4a47c). Slice 8 makes the guardian
+SLICES (p35-0b), of which slices 1 to 8, 12, 17, 18 and six batches of
+13 are done (last code commit 83dccb3). Slice 8 makes the guardian
 recovery refuse while an earlier submission holds its lane (C-92). Slice
 17 splits Settings into section components (app/src/screens/settings/).
-Of the ten decisions, 1 and 2a are built; the others wait (Q-02). Next:
-slice 9 and the rest of 13. SEEN ON THE EMULATOR (p35-emu1): the slices
-up to slice 4. Pass p35-emu2 was started on 3f72057 for slices 5, 6, 12
-and 13's first two batches; NOT SEEN: slices 7, 8, 17 and 13's later
-batches (C-82). No agent uses `git stash`. For new code
-(docs/CONTRIBUTING.md): the rules on style literals, the type scale, the
-English snapshot and checks of Home, Send and Settings. Counts: engine
-1,636; app 16,013 across 87 suites; repo suites 3,656 across 21. Open
-items: the rows of docs/OPEN_ITEMS.md whose "Since" is 35.
+Of the ten decisions, 1 and 2a are built; the others wait (Q-02). Being
+built: slice 9. Next: 13's Home, Send and Settings. SEEN ON THE
+EMULATOR: the slices up to 6, slice 12 (the wipe's device check, on a
+throwaway wallet) and 13's first two batches (p35-emu1, p35-emu2); NOT
+SEEN: slices 7, 8, 17 and 13's later batches (C-82). No agent uses `git
+stash`. For new code (docs/CONTRIBUTING.md): the rules on style
+literals, the type scale, the English snapshot and checks of Home, Send
+and Settings. Counts: engine 1,636; app 16,032 across 87 suites; repo
+suites 3,656 across 21. Open items: the rows of docs/OPEN_ITEMS.md whose
+"Since" is 35.
