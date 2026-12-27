@@ -1,5 +1,5 @@
 {
- "about": "Every element of the app whose content container or style was a stylesheet entry named content, list or card, file by file in source order, before the shared Screen and Card pieces existed: its tag, the functions it sits in, its other attributes and spreads as source text, its children as source text, and its style as check-ui-containers.mjs reads it. Recorded with `node scripts/check-ui-containers.mjs --record <app folder of that tree>`.",
+ "about": "The content containers and cards of the app as last reviewed, file by file in source order: every element whose content container or style is drawn by the shared Screen or Card pieces, by screenContentStyle or cardStyle, or by a stylesheet entry named content, list or card. Each is kept as check-ui-containers.mjs reads it: its tag (a Screen or Card read through the compiled component, as the element it draws), the functions it sits in, its other attributes and spreads as source text, its children as the length and SHA-256 of their source text, and its style resolved key for key. First taken from the tree before the pieces existed; brought up to date with `node scripts/check-ui-containers.mjs --update-record`, which prints every difference it accepts.",
  "sites": {
   "src/components/AccountSwitcher.tsx": [
    {

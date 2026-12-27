@@ -1,7 +1,7 @@
 // Entirely OFFLINE: the shared Screen and Card pieces (app/src/ui/Screen.tsx,
 // Card.tsx and their pure style functions in screen-style.ts and
 // card-style.ts), and every screen whose content container or cards they
-// draw, held to a record of the tree before the pieces existed.
+// draw, held to the record of those sites as last reviewed.
 //
 // Before the pieces, each screen wrote its own `content` (or `list`) style for
 // its scroll view's content container and its own `card` style for its cards,
@@ -24,7 +24,8 @@
 //      Screen, Card, screenContentStyle or cardStyle, is found in every file
 //      under src (src/ui aside, where the pieces themselves are), and compared,
 //      file by file and in source order, with the record of the same sites
-//      before (fixtures/ui-containers-before.json): after a Screen or Card is
+//      as last reviewed (fixtures/ui-containers-before.json): after a Screen
+//      or Card is
 //      expanded through the compiled component, it is the same kind of
 //      element, in the function of the same name, with the same attributes
 //      and spreads (as source text), the same children (as source text), and
@@ -35,7 +36,7 @@
 //      module's value as loaded, a call of screenContentStyle or cardStyle by
 //      calling the function as loaded, and anything else (a colour of the
 //      theme, a condition) as its source text, which must then be the same
-//      text as before.
+//      text as in the record.
 //
 // Each rule is shown to catch planted mutants: of the functions, of the
 // components, of the screens (an overlay of the tree; no file is written) and
@@ -44,19 +45,53 @@
 //   export PATH="$HOME/.nvm/versions/node/v24.21.0/bin:$PATH"
 //   node scripts/check-ui-containers.mjs
 //
-// The record was taken from the tree before the pieces existed with
-//   node scripts/check-ui-containers.mjs --record <the app folder of that tree>
-// which reads only that folder (its sources and its theme-tokens.ts); running
-// it again on a checkout of the same commit gives the same file.
+// The record. It was first taken from the tree before the pieces existed
+// (with a `--record <app folder>` mode, which read a tree without the pieces
+// and has no use on a tree that has them; it is in the history of this file,
+// at the commit that added the pieces). Since then it holds the sites as last
+// reviewed, and a change to a site is accepted by bringing the record up to
+// date from the current tree:
+//
+//   node scripts/check-ui-containers.mjs --update-record
+//
+// which reads the sites exactly as the comparison does and prints every
+// difference from the record, one line per site and per kind of difference,
+// sorted by file, kind and place: its children; its attributes or spreads;
+// the kind of element or the function it sits in; its style (each key with
+// the old and the new value); a site added; a site gone. When nothing
+// differs it says so and writes nothing. Alone, it writes the record only
+// when the children of sites are all that differ, the change that most edits
+// of a screen make. Every other kind of difference must be accepted by a
+// flag of its own, so that a change of spacing, of a property of the scroll
+// view or of the sites themselves cannot be accepted along with a change of
+// children without being named:
+//
+//   --accept-style-changes        a style value of a site
+//   --accept-attribute-changes    an attribute or spread of a site
+//   --accept-element-changes      the kind of element or the function it sits in
+//   --accept-sites-added-or-gone  a site added or a site gone
+//
+// An attribute is any property written on the element, including content
+// handed to it as a property: an edit inside Home's list header changes the
+// FlatList's ListHeaderComponent, so it needs --accept-attribute-changes. An
+// attribute longer than 160 characters is printed as the length and SHA-256
+// of each side and the stretch that differs, with 40 characters of context.
+// A flag that is not one of these is refused (exit 1) before anything is
+// read; a refusal also exits 1, and a write or "nothing differs" exits 0.
+// A site whose Screen or Card cannot be read through the compiled component
+// is never written. The printed list is what a review reads. This suite's
+// own checks of the command line point it at a copy of the record through
+// the environment variable CHECK_UI_CONTAINERS_RECORD_FILE.
 
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { check, failed, mutantLoader, passed } from './harness.mjs';
-import { APP_ROOT, appSource, createSourceQuery } from './source-query.mjs';
+import { APP_ROOT, appSource } from './source-query.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FIXTURE_FILE = join(HERE, 'fixtures', 'ui-containers-before.json');
@@ -159,7 +194,7 @@ function importTarget(q, rel, local) {
 
 /**
  * A reading context: the source query, the tokens module as loaded, the pure
- * functions as loaded (null while recording the tree before they existed), a
+ * functions as loaded, a
  * cache of declarations already read, and `touched`, which collects what a
  * reading went through ('entry:<name>' for a stylesheet entry, 'call:<name>'
  * for a piece's function, 'token' for a token).
@@ -260,7 +295,7 @@ function valueOf(ctx, rel, node, seen = new Set()) {
     if (fn !== undefined) {
       ctx.touched.add(`call:${fn}`);
       const args = n.arguments.map((a) => valueOf(ctx, rel, a, seen));
-      if (ctx.fns === null || args.some(isOpaque)) return { [OPAQUE]: ctx.q.normalized(n) };
+      if (args.some(isOpaque)) return { [OPAQUE]: ctx.q.normalized(n) };
       return ctx.fns[fn](...args);
     }
   }
@@ -417,7 +452,7 @@ function plainRecord(ctx, rel, site, sites) {
 }
 
 // ---------------------------------------------------------------------------
-// Recording the tree before
+// Reading the sites of a tree
 // ---------------------------------------------------------------------------
 
 /** Every site of a tree, by file: { <rel>: [record] }, files without sites left out. */
@@ -431,26 +466,17 @@ function readSites(ctx, expand) {
   return out;
 }
 
-const recordAt = process.argv.indexOf('--record');
-if (recordAt >= 0) {
-  const appFolder = resolve(process.argv[recordAt + 1] ?? '');
-  const q = createSourceQuery({ root: appFolder });
-  const tokens = await import(pathToFileURL(join(appFolder, TOKENS_REL)).href);
-  const ctx = makeContext(q, tokens, null);
-  const sites = readSites(ctx, () => {
-    throw new Error('recording: the tree already draws Screen or Card');
-  });
-  const all = Object.values(sites).flat();
-  writeFileSync(FIXTURE_FILE, `${JSON.stringify({ about: 'Every element of the app whose content container or style was a stylesheet entry named content, list or card, file by file in source order, before the shared Screen and Card pieces existed: its tag, the functions it sits in, its other attributes and spreads as source text, its children as source text, and its style as check-ui-containers.mjs reads it. Recorded with `node scripts/check-ui-containers.mjs --record <app folder of that tree>`.', sites }, null, 1)}\n`);
-  console.log(`recorded ${FIXTURE_FILE}: ${all.filter((s) => s.kind === 'container').length} container sites and ${all.filter((s) => s.kind === 'card').length} card sites in ${Object.keys(sites).length} files`);
-  process.exit(0);
-}
+/** What the record is, written into it with the sites. */
+const RECORD_ABOUT = 'The content containers and cards of the app as last reviewed, file by file in source order: every element whose content container or style is drawn by the shared Screen or Card pieces, by screenContentStyle or cardStyle, or by a stylesheet entry named content, list or card. Each is kept as check-ui-containers.mjs reads it: its tag (a Screen or Card read through the compiled component, as the element it draws), the functions it sits in, its other attributes and spreads as source text, its children as the length and SHA-256 of their source text, and its style resolved key for key. First taken from the tree before the pieces existed; brought up to date with `node scripts/check-ui-containers.mjs --update-record`, which prints every difference it accepts.';
+/** The text of a record file holding `sites`. */
+const recordText = (sites) => `${JSON.stringify({ about: RECORD_ABOUT, sites }, null, 1)}\n`;
 
 // ---------------------------------------------------------------------------
 // Compiling and loading the components (or a mutant of one)
 // ---------------------------------------------------------------------------
 
-const BEFORE = JSON.parse(readFileSync(FIXTURE_FILE, 'utf8')).sites;
+const FIXTURE_TEXT = readFileSync(FIXTURE_FILE, 'utf8');
+const RECORD = JSON.parse(FIXTURE_TEXT).sites;
 const TOKENS = await import('../src/theme-tokens.ts');
 const REAL_FNS = {
   screenContentStyle: (await import('../src/ui/screen-style.ts')).screenContentStyle,
@@ -604,28 +630,251 @@ function pieceRecord(ctx, rel, site, sites, fn) {
 /** The expander for a pair of compiled components. */
 const expanderOf = (pieces) => (ctx, rel, site, sites) => pieceRecord(ctx, rel, site, sites, site.kind === 'container' ? pieces.Screen : pieces.Card);
 
-/** The differences between the sites of a tree and the record before: [problem]. */
-function siteProblems(q, pieces, tokens = TOKENS, fns = REAL_FNS) {
-  const ctx = makeContext(q, tokens, fns);
-  const now = readSites(ctx, expanderOf(pieces));
+// ---------------------------------------------------------------------------
+// The differences between the sites of a tree and the record
+// ---------------------------------------------------------------------------
+
+/** The fields of a site's record that are compared, each with the kind of difference it makes. */
+const FIELD_KINDS = [['tag', 'element'], ['within', 'element'], ['attributes', 'attributes'], ['spreads', 'attributes'], ['style', 'style'], ['children', 'children']];
+/** The order in which the kinds of difference of one site are printed. */
+const KIND_ORDER = ['problem', 'gone', 'added', 'element', 'attributes', 'style', 'children'];
+
+const sameField = (a, b, field) => json(a[field]) === json(b[field]);
+
+/**
+ * The sites of one file and kind in the record (`was`) paired with those of
+ * the tree (`is`), in source order: [{ was: index | null, is: index | null }].
+ * The pairing keeps the order of both lists and makes the fields that agree
+ * as many as it can (each pair counts one, plus one per field that is the
+ * same), so that a site added or gone in the middle of a file is named as
+ * such instead of shifting every site after it.
+ */
+function pairSites(was, is) {
+  const n = was.length;
+  const m = is.length;
+  const weight = (i, j) => 1 + FIELD_KINDS.filter(([f]) => sameField(was[i], is[j], f)).length;
+  const best = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+  for (let i = 1; i <= n; i += 1) {
+    for (let j = 1; j <= m; j += 1) {
+      best[i][j] = Math.max(best[i - 1][j], best[i][j - 1], best[i - 1][j - 1] + weight(i - 1, j - 1));
+    }
+  }
+  const pairs = [];
+  let i = n;
+  let j = m;
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && best[i][j] === best[i - 1][j - 1] + weight(i - 1, j - 1)) {
+      pairs.push({ was: i - 1, is: j - 1 });
+      i -= 1;
+      j -= 1;
+    } else if (i > 0 && (j === 0 || best[i][j] === best[i - 1][j])) {
+      pairs.push({ was: i - 1, is: null });
+      i -= 1;
+    } else {
+      pairs.push({ was: null, is: j - 1 });
+      j -= 1;
+    }
+  }
+  return pairs.reverse();
+}
+
+/** A record value as one line of text. */
+const shown = (v) => (v === undefined ? '(none)' : json(v));
+
+/** The style of a site as printed: each key of each known segment with its value, an unknown segment as its text. */
+function styleLines(was, is) {
+  const a = was ?? [];
+  const b = is ?? [];
+  const sameShape = a.length === b.length && a.every((seg, k) => Boolean(seg.known) === Boolean(b[k].known));
+  if (!sameShape) return [`segments ${json(a)} -> ${json(b)}`];
   const out = [];
-  for (const rel of [...new Set([...Object.keys(BEFORE), ...Object.keys(now)])].sort()) {
-    const was = BEFORE[rel] ?? [];
-    const is = now[rel] ?? [];
+  a.forEach((seg, k) => {
+    const at = a.length > 1 ? `segment ${k + 1} ` : '';
+    if (seg.known) {
+      for (const key of [...new Set([...Object.keys(seg.known), ...Object.keys(b[k].known)])].sort()) {
+        if (json(seg.known[key]) !== json(b[k].known[key])) out.push(`${at}${key} ${shown(seg.known[key])} -> ${shown(b[k].known[key])}`);
+      }
+    } else if (seg.unknown !== b[k].unknown) out.push(`${at}${json(seg.unknown)} -> ${json(b[k].unknown)}`);
+  });
+  return out;
+}
+
+/**
+ * One attribute that differs, as printed: `name old -> new` with both texts
+ * whole (an attribute the element does not have is `(none)`) while each is
+ * at most 160 characters. A longer text (content handed to a list as an
+ * attribute, such as Home's ListHeaderComponent, is thousands of
+ * characters) is printed as the length and SHA-256 of each side and the
+ * stretch that differs, with 40 characters of the text they share on each
+ * side of it; each side's stretch is cut at 400 characters, saying how many
+ * are left out. `hash` is node:crypto's createHash.
+ */
+function changedText(name, was, is, hash) {
+  const LONG = 160;
+  const CONTEXT = 40;
+  const STRETCH = 400;
+  const a = was ?? '';
+  const b = is ?? '';
+  if (a.length <= LONG && b.length <= LONG) return `${name} ${was === undefined ? '(none)' : was} -> ${is === undefined ? '(none)' : is}`;
+  let start = 0;
+  while (start < a.length && start < b.length && a[start] === b[start]) start += 1;
+  let tail = 0;
+  while (tail < a.length - start && tail < b.length - start && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail += 1;
+  const before = a.slice(Math.max(0, start - CONTEXT), start);
+  const after = a.slice(a.length - tail, a.length - tail + CONTEXT);
+  const cut = (t) => (t.length <= STRETCH ? t : `${t.slice(0, STRETCH)}…(${t.length - STRETCH} more characters)`);
+  const side = (t, mid) => `${start > CONTEXT ? '…' : ''}${JSON.stringify(before)}[${JSON.stringify(cut(mid))}]${JSON.stringify(after)}${tail > CONTEXT ? '…' : ''}`;
+  const sum = (t, given) => (given === undefined ? '(none)' : `${t.length} characters, sha256 ${hash('sha256').update(t).digest('hex')}`);
+  return `${name} ${sum(a, was)} -> ${sum(b, is)}; they differ from character ${start + 1}: ${side(a, a.slice(start, a.length - tail))} -> ${side(b, b.slice(start, b.length - tail))}`;
+}
+
+/** The attributes and spreads of a site as printed: each attribute that differs with its old and new text, and the spreads if they differ. */
+function attributeLines(was, is) {
+  const out = [];
+  const a = was.attributes ?? {};
+  const b = is.attributes ?? {};
+  for (const name of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) {
+    if (a[name] !== b[name]) out.push(changedText(name, a[name], b[name], createHash));
+  }
+  if (!sameField(was, is, 'spreads')) out.push(`spreads ${json(was.spreads ?? [])} -> ${json(is.spreads ?? [])}`);
+  return out;
+}
+
+/** A site as printed whole, for one added or gone. */
+const siteSummary = (site) => `${json(site.attributes ?? {})}, spreads ${json(site.spreads ?? [])}, style ${json(site.style)}, children ${site.children === '' ? '(none)' : site.children}`;
+
+/**
+ * Every difference between the record and the sites of a tree, sorted by
+ * file, then kind (content containers, then cards), then place, then kind
+ * of difference: [{ rel, kind, difference, line }], where difference is
+ * 'problem' (a Screen or Card that could not be read), 'gone', 'added',
+ * 'element', 'attributes', 'style' or 'children', and line is the one line
+ * printed for it.
+ */
+function recordDifferences(record, now) {
+  const out = [];
+  for (const rel of [...new Set([...Object.keys(record), ...Object.keys(now)])].sort()) {
     for (const kind of ['container', 'card']) {
-      const a = was.filter((s) => s.kind === kind);
-      const b = is.filter((s) => s.kind === kind);
-      if (a.length !== b.length) out.push(`${rel}: ${b.length} ${kind} sites, ${a.length} before`);
-      for (let i = 0; i < Math.min(a.length, b.length); i += 1) {
-        const where = `${rel} ${kind} ${i + 1} (${a[i].tag} in ${a[i].within || 'the file'})`;
-        if (b[i].problems) out.push(`${where}: ${b[i].problems.join('; ')}`);
-        for (const field of ['tag', 'within', 'attributes', 'spreads', 'children', 'style']) {
-          if (json(a[i][field]) !== json(b[i][field])) out.push(`${where}: ${field} is ${json(b[i][field])}, before ${json(a[i][field])}`);
+      const was = (record[rel] ?? []).filter((s) => s.kind === kind);
+      const is = (now[rel] ?? []).filter((s) => s.kind === kind);
+      for (const pair of pairSites(was, is)) {
+        const a = pair.was === null ? null : was[pair.was];
+        const b = pair.is === null ? null : is[pair.is];
+        const site = b ?? a;
+        const place = pair.is === null ? `(was ${pair.was + 1})` : `${pair.is + 1}`;
+        const where = `${rel} ${kind} ${place} (${site.tag} in ${site.within || 'the file'})`;
+        const found = [];
+        if (b && b.problems) found.push(['problem', b.problems.join('; ')]);
+        if (a === null) found.push(['added', siteSummary(b)]);
+        else if (b === null) found.push(['gone', siteSummary(a)]);
+        else {
+          const element = ['tag', 'within'].filter((f) => !sameField(a, b, f)).map((f) => `${f} ${shown(a[f])} -> ${shown(b[f])}`);
+          if (element.length > 0) found.push(['element', element.join('; ')]);
+          const attributes = attributeLines(a, b);
+          if (attributes.length > 0) found.push(['attributes', attributes.join('; ')]);
+          if (!sameField(a, b, 'style')) found.push(['style', styleLines(a.style, b.style).join('; ')]);
+          if (!sameField(a, b, 'children')) found.push(['children', `${a.children === '' ? '(none)' : a.children} -> ${b.children === '' ? '(none)' : b.children}`]);
         }
+        found.sort((x, y) => KIND_ORDER.indexOf(x[0]) - KIND_ORDER.indexOf(y[0]));
+        for (const [difference, text] of found) out.push({ rel, kind, difference, line: `${where}: ${difference}: ${text}` });
       }
     }
   }
   return out;
+}
+
+/** The sites of a tree read as the comparison reads them: Screen and Card expanded through the compiled components. */
+const treeSites = (q, pieces, tokens = TOKENS, fns = REAL_FNS) => readSites(makeContext(q, tokens, fns), expanderOf(pieces));
+
+/** The differences between the sites of a tree and the record: [line]. */
+function siteProblems(q, pieces, tokens = TOKENS, fns = REAL_FNS, record = RECORD) {
+  return recordDifferences(record, treeSites(q, pieces, tokens, fns)).map((d) => d.line);
+}
+
+// ---------------------------------------------------------------------------
+// Bringing the record up to date (--update-record)
+// ---------------------------------------------------------------------------
+
+const UPDATE_FLAG = '--update-record';
+/** The flag that accepts each kind of difference other than children. */
+const ACCEPT_FLAGS = {
+  style: '--accept-style-changes',
+  attributes: '--accept-attribute-changes',
+  element: '--accept-element-changes',
+  added: '--accept-sites-added-or-gone',
+  gone: '--accept-sites-added-or-gone',
+};
+const KNOWN_FLAGS = new Set([UPDATE_FLAG, ...Object.values(ACCEPT_FLAGS)]);
+
+/** The flags of an update: { accepted: Set, unknown: [flag] }. */
+function updateFlags(args) {
+  const accepted = new Set(args.filter((a) => Object.values(ACCEPT_FLAGS).includes(a)));
+  return { accepted, unknown: args.filter((a) => !KNOWN_FLAGS.has(a)) };
+}
+
+/**
+ * Brings the record in `file` up to date from the sites of the tree `q`:
+ * prints (through `log`) every difference, then writes the record of the
+ * tree into `file` only when something differs, no site is a problem, and
+ * every kind of difference other than children is accepted by its flag in
+ * `accepted`. Returns { status: 'nothing' | 'written' | 'refused', differences }.
+ */
+function updateRecord(q, pieces, file, accepted, log, tokens = TOKENS) {
+  const record = JSON.parse(readFileSync(file, 'utf8')).sites;
+  const now = treeSites(q, pieces, tokens);
+  const differences = recordDifferences(record, now);
+  if (differences.length === 0) {
+    log('check-ui-containers: nothing differs from the record; nothing written.');
+    return { status: 'nothing', differences };
+  }
+  log(`check-ui-containers: ${differences.length} difference(s) from the record:`);
+  for (const d of differences) log(`  ${d.line}`);
+  const problems = differences.filter((d) => d.difference === 'problem');
+  const missing = [...new Set(differences.filter((d) => ACCEPT_FLAGS[d.difference] !== undefined).map((d) => ACCEPT_FLAGS[d.difference]))]
+    .filter((flag) => !accepted.has(flag)).sort();
+  if (problems.length > 0 || missing.length > 0) {
+    if (problems.length > 0) log(`refused: ${problems.length} site(s) could not be read through Screen or Card (see "problem" above); no flag accepts that.`);
+    if (missing.length > 0) log(`refused: differences other than children need ${missing.join(' and ')}; nothing written.`);
+    return { status: 'refused', differences };
+  }
+  writeFileSync(file, recordText(now));
+  const all = Object.values(now).flat();
+  log(`written: ${file} (${all.filter((s) => s.kind === 'container').length} container sites and ${all.filter((s) => s.kind === 'card').length} card sites in ${Object.keys(now).length} files)`);
+  return { status: 'written', differences };
+}
+
+/**
+ * The update as the command line runs it: reads the flags in `args` (the
+ * arguments after the script's name), refuses any flag that is not one of
+ * the update's before reading anything, then brings the record in `file` up
+ * to date from the tree `q`. Returns the exit code: 1 for an unknown flag or
+ * a refusal, 0 when the record was written or nothing differs.
+ */
+function runUpdateCommand(args, q, pieces, file, log) {
+  const { accepted, unknown } = updateFlags(args);
+  if (unknown.length > 0) {
+    log(`check-ui-containers: unknown flag(s) ${unknown.join(', ')}; the flags are ${[...KNOWN_FLAGS].join(', ')}. Nothing written.`);
+    return 1;
+  }
+  const { status } = updateRecord(q, pieces, file, accepted, log);
+  return status === 'refused' ? 1 : 0;
+}
+
+/**
+ * The record the command line brings up to date: the fixture, or the file
+ * named by RECORD_FILE_ENV, which this suite's own checks of the command line
+ * set to a copy in its temporary folder so that they never write the record.
+ */
+const RECORD_FILE_ENV = 'CHECK_UI_CONTAINERS_RECORD_FILE';
+
+if (process.argv.includes(UPDATE_FLAG)) {
+  const screen = await loadPiece(SCREEN_REL, 'Screen', appSource.text(SCREEN_REL));
+  const card = await loadPiece(CARD_REL, 'Card', appSource.text(CARD_REL));
+  if (!screen.fn || !card.fn) {
+    console.log(`check-ui-containers: the pieces could not be loaded (${[screen.error, card.error].filter(Boolean).join('; ')}); nothing written.`);
+    process.exit(1);
+  }
+  process.exit(runUpdateCommand(process.argv.slice(2), appSource, { Screen: screen.fn, Card: card.fn }, process.env[RECORD_FILE_ENV] || FIXTURE_FILE, (line) => console.log(line)));
 }
 
 // ---------------------------------------------------------------------------
@@ -980,10 +1229,11 @@ for (const [piece, label, expected, pairs] of PIECE_MUTANTS) {
 }
 
 // ---------------------------------------------------------------------------
-// 3. The sites against the record before
+// 3. The sites against the record
 // ---------------------------------------------------------------------------
 
-console.log('check-ui-containers: every content container and card of the app against the record before the pieces');
+console.log('check-ui-containers: every content container and card of the app against the record as last reviewed');
+const SWAP_FILE = 'src/screens/SwapScreen.tsx';
 const PIECES = { Screen: realScreen.fn, Card: realCard.fn };
 /** A rule's problems, or the error it threw as its one problem. */
 const guarded = (rule) => {
@@ -993,12 +1243,12 @@ const guarded = (rule) => {
     return [`the rule threw: ${e && e.stack}`];
   }
 };
-const beforeCounts = (kind) => Object.values(BEFORE).flat().filter((s) => s.kind === kind).length;
-check(`the record holds the sites before the pieces: ${beforeCounts('container')} content containers and ${beforeCounts('card')} cards in ${Object.keys(BEFORE).length} files, none drawn by a piece`,
-  beforeCounts('container') > 100 && beforeCounts('card') > 50 && Object.values(BEFORE).flat().every((s) => !/^\(/.test(s.tag) && s.tag !== 'Screen' && s.tag !== 'Card'),
-  `${beforeCounts('container')} and ${beforeCounts('card')}`);
+const recordCounts = (kind) => Object.values(RECORD).flat().filter((s) => s.kind === kind).length;
+check(`the record holds the sites as last reviewed: ${recordCounts('container')} content containers and ${recordCounts('card')} cards in ${Object.keys(RECORD).length} files, each Screen or Card as the element it draws, none a site that could not be read`,
+  recordCounts('container') > 100 && recordCounts('card') > 50 && Object.values(RECORD).flat().every((s) => !/^\(/.test(s.tag) && s.tag !== 'Screen' && s.tag !== 'Card' && s.problems === undefined),
+  `${recordCounts('container')} and ${recordCounts('card')}`);
 const realSites = PIECES.Screen && PIECES.Card ? guarded(() => siteProblems(appSource, PIECES)) : ['the components could not be loaded'];
-check('every content container and card is drawn as before: the same kind of element, in the same function, with the same attributes, spreads and children, and a style that resolves key for key to the same values (tokens and the pure functions as loaded; Screen and Card expanded through the compiled components)',
+check('every content container and card is drawn as the record holds it: the same kind of element, in the same function, with the same attributes, spreads and children, and a style that resolves key for key to the same values (tokens and the pure functions as loaded; Screen and Card expanded through the compiled components)',
   realSites.length === 0, realSites.slice(0, 12).join('\n      '));
 
 /**
@@ -1047,6 +1297,375 @@ const STYLES_LEFT = [
   check('mutant caught: a card style written into a converted screen\'s stylesheet again', json(found) !== json(STYLES_LEFT) && found.includes('src/screens/StakingViews.tsx#styles.card'), json(found));
 }
 
+console.log('check-ui-containers: bringing the record up to date (--update-record), on overlays of the tree and a copy of the record');
+{
+  // Every update here runs on an overlay of the tree (no source file is
+  // written) and writes into a copy of a record in this run's own folder,
+  // never into the record itself. The copy holds the sites of the tree as it
+  // is now, so that these checks show what the update does whether or not
+  // the tree still agrees with the record (that is the check above).
+  let CURRENT = {};
+  try {
+    CURRENT = treeSites(appSource, PIECES);
+  } catch (e) {
+    // Each update below then fails by its own name.
+    check('the sites of the tree can be read for the update\'s checks', false, `the reading threw: ${e && e.stack}`);
+  }
+  const COPY = join(DIR, 'record-copy.json');
+  const BALANCE = 'src/components/BalanceChangePreview.tsx';
+  /** An overlay from edits [file, from, to]: { overlay } or { error } when a file or an anchor is not found. */
+  const overlayOf = (edits) => {
+    const overlay = {};
+    for (const [rel, from, to] of edits) {
+      let text;
+      try {
+        text = overlay[rel] ?? appSource.text(rel);
+      } catch (e) {
+        return { error: `${rel} could not be read: ${e && e.message}` };
+      }
+      if (!text.includes(from)) return { error: `mutation anchor not found in ${rel}: ${from}` };
+      overlay[rel] = text.replace(from, to);
+    }
+    return { overlay };
+  };
+  /**
+   * One update of a fresh copy of the record: the result, the printed lines,
+   * and the copy as it is afterwards. The copy is written with another
+   * indentation than the update writes, so that any write shows, even one of
+   * the same sites.
+   */
+  const ORIGINAL = `${JSON.stringify({ about: RECORD_ABOUT, sites: CURRENT }, null, 2)}\n`;
+  const runUpdate = (q, accepted, pieces) => {
+    writeFileSync(COPY, ORIGINAL);
+    const log = [];
+    const result = updateRecord(q, pieces, COPY, new Set(accepted), (line) => log.push(line));
+    const text = readFileSync(COPY, 'utf8');
+    return { ...result, log, printed: log.filter((l) => l.startsWith('  ')), text, unchanged: text === ORIGINAL, copy: JSON.parse(text).sites };
+  };
+  /** A check of one update: `judge` returns null when the update did what it must, else what it did. */
+  const updateCase = (label, edits, accepted, judge, pieces = PIECES) => {
+    const built = overlayOf(edits);
+    if (built.error) {
+      check(label, false, `the mutant could not be built: ${built.error}`);
+      return;
+    }
+    let r;
+    try {
+      r = runUpdate(appSource.withOverlay(built.overlay), accepted, pieces);
+    } catch (e) {
+      check(label, false, `the update threw: ${e && e.stack}`);
+      return;
+    }
+    const problem = judge(r);
+    check(label, problem === null, problem ?? '');
+  };
+  const said = (r) => `status ${r.status}; printed ${json(r.log)}`;
+  const ALL_FLAGS = [...new Set(Object.values(ACCEPT_FLAGS))];
+
+  updateCase('an update on an unchanged tree says that nothing differs and writes nothing', [], [],
+    (r) => (r.status === 'nothing' && r.unchanged && r.differences.length === 0 && r.log.length === 1 && /nothing differs/.test(r.log[0]) ? null : said(r)));
+  updateCase('…and writes nothing with every flag given either', [], ALL_FLAGS,
+    (r) => (r.status === 'nothing' && r.unchanged ? null : said(r)));
+
+  // A child changed: the footnote of the balance preview's card.
+  const CHILD = [[BALANCE, '{localize(PREVIEW_FOOTNOTE)}</Text>\n    </Card>', '{localize(PREVIEW_TITLE)}</Text>\n    </Card>']];
+  const firstCard = (CURRENT[BALANCE] ?? []).findIndex((site) => site.kind === 'card');
+  updateCase('an update with only a child changed, and no flag, prints exactly that site and rewrites exactly that hash', CHILD, [], (r) => {
+    if (r.status !== 'written') return said(r);
+    if (r.printed.length !== 1 || !r.printed[0].startsWith(`  ${BALANCE} card 1 (View in BalanceChangePreview): children: `)) return `printed ${json(r.printed)}`;
+    if (firstCard < 0) return 'the record holds no card of the balance preview';
+    const expected = JSON.parse(json(CURRENT));
+    expected[BALANCE][firstCard].children = r.copy[BALANCE]?.[firstCard]?.children;
+    if (expected[BALANCE][firstCard].children === CURRENT[BALANCE][firstCard].children) return 'the hash of the site was not rewritten';
+    return json(expected) === json(r.copy) ? null : 'the copy differs from the record elsewhere too';
+  });
+
+  // A value changed: Swap's gap 14 written as 16, under every Swap view.
+  const GAP = [[SWAP_FILE, 'const CONTENT: ScreenLayout = { padding: layout.gutterForm, gap: 14 };', 'const CONTENT: ScreenLayout = { padding: layout.gutterForm, gap: 16 };']];
+  const swapViews = (CURRENT[SWAP_FILE] ?? []).filter((site) => site.kind === 'container').length;
+  updateCase('a changed gap is refused without --accept-style-changes: nothing is written and the refusal names the flag', GAP, [],
+    (r) => (r.status === 'refused' && r.unchanged && r.log.some((l) => l.includes('--accept-style-changes')) ? null : said(r)));
+  updateCase(`…with --accept-style-changes it is written, and every one of Swap's ${swapViews} views is printed with the old and the new value`, GAP, ['--accept-style-changes'],
+    (r) => (r.status === 'written' && swapViews > 0 && r.printed.length === swapViews && r.printed.every((l) => l.startsWith(`  ${SWAP_FILE} container `) && l.endsWith(': style: gap 14 -> 16')) ? null : said(r)));
+  updateCase('…and a changed gap is refused along with a changed child, when only children are accepted (the spacing cannot come in with the children)', [...CHILD, ...GAP], [],
+    (r) => (r.status === 'refused' && r.unchanged && r.printed.length === swapViews + 1 ? null : said(r)));
+  updateCase('…and refused when another kind of difference is accepted instead (--accept-attribute-changes)', GAP, ['--accept-attribute-changes'],
+    (r) => (r.status === 'refused' && r.unchanged ? null : said(r)));
+
+  // A site added: a new card in a function of its own, before the file's
+  // card, so that the card already recorded moves from first to second.
+  const ADDED = [[BALANCE, 'export function BalanceChangePreview({', 'function ExtraCard() {\n  return <Card layout={CARD}><Text>new</Text></Card>;\n}\n\nexport function BalanceChangePreview({']];
+  updateCase('an added site is refused without --accept-sites-added-or-gone', ADDED, [],
+    (r) => (r.status === 'refused' && r.unchanged && r.log.some((l) => l.includes('--accept-sites-added-or-gone')) ? null : said(r)));
+  updateCase('…and with it is written and printed as one added site', ADDED, ['--accept-sites-added-or-gone'],
+    (r) => (r.status === 'written' && r.printed.length === 1 && r.printed[0].startsWith(`  ${BALANCE} card 1 (View in ExtraCard): added: `)
+      && (r.copy[BALANCE] ?? []).length === (CURRENT[BALANCE] ?? []).length + 1 ? null : said(r)));
+
+  // A site gone: the balance preview's card drawn as a plain View.
+  const GONE = [[BALANCE, '<Card layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>', '<View style={{ backgroundColor: theme.card, borderColor: theme.border }}>'], [BALANCE, '    </Card>\n  );\n}', '    </View>\n  );\n}']];
+  updateCase('a removed site is refused without --accept-sites-added-or-gone', GONE, [],
+    (r) => (r.status === 'refused' && r.unchanged && r.log.some((l) => l.includes('--accept-sites-added-or-gone')) ? null : said(r)));
+  updateCase('…and with it is written and printed as one site gone', GONE, ['--accept-sites-added-or-gone'],
+    (r) => (r.status === 'written' && r.printed.length === 1 && r.printed[0].startsWith(`  ${BALANCE} card (was 1) (View in BalanceChangePreview): gone: `)
+      && (r.copy[BALANCE] ?? []).length === (CURRENT[BALANCE] ?? []).length - 1 ? null : said(r)));
+
+  // An attribute dropped, and an element of another kind.
+  const TAPS = [['src/screens/TokensScreen.tsx', '<Screen style={screenStyle(theme)} layout={CONTENT} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>', '<Screen style={screenStyle(theme)} layout={CONTENT} automaticallyAdjustKeyboardInsets>']];
+  updateCase('a dropped attribute is refused without --accept-attribute-changes', TAPS, [],
+    (r) => (r.status === 'refused' && r.unchanged && r.log.some((l) => l.includes('--accept-attribute-changes')) ? null : said(r)));
+  updateCase('…and with it is written and printed with the old and the new text', TAPS, ['--accept-attribute-changes'],
+    (r) => (r.status === 'written' && r.printed.length === 1 && r.printed[0].endsWith(': attributes: keyboardShouldPersistTaps "handled" -> (none)') ? null : said(r)));
+  const KIND = [['src/screens/InboxScreen.tsx', '            <Pressable\n              key={entry.id}', '            <View\n              key={entry.id}'], ['src/screens/InboxScreen.tsx', '            </Pressable>', '            </View>']];
+  updateCase('an element of another kind is refused without --accept-element-changes', KIND, [],
+    (r) => (r.status === 'refused' && r.unchanged && r.log.some((l) => l.includes('--accept-element-changes')) ? null : said(r)));
+  updateCase('…and with it is written and printed with the old and the new kind', KIND, ['--accept-element-changes'],
+    (r) => (r.status === 'written' && r.printed.length === 1 && r.printed[0].includes(': element: tag "Pressable" -> "View"') ? null : said(r)));
+
+  // A piece that misbehaves is never written, whatever is accepted.
+  const refDropped = LOADED_MUTANTS.find(([, l]) => l === 'the ref not passed on');
+  if (!refDropped) check('a site that cannot be read through Screen (the ref not passed on) is refused with every flag given', false, 'the mutant could not be built: it is not among the loaded mutants of the components');
+  else {
+    updateCase('a site that cannot be read through Screen (the ref not passed on) is refused with every flag given', [], ALL_FLAGS,
+      (r) => (r.status === 'refused' && r.unchanged && r.differences.some((d) => d.difference === 'problem') ? null : said(r)), { ...PIECES, Screen: refDropped[2] });
+  }
+
+  // A site moved into a function of another name.
+  const MOVED = [[BALANCE, 'export function BalanceChangePreview({', 'export function BalanceChangePreviewView({']];
+  updateCase('a site moved into a function of another name is refused without --accept-element-changes', MOVED, [],
+    (r) => (r.status === 'refused' && r.unchanged && r.log.some((l) => l.includes('--accept-element-changes')) ? null : said(r)));
+  updateCase('…and with it is written and printed with the old and the new function', MOVED, ['--accept-element-changes'],
+    (r) => (r.status === 'written' && r.printed.length === 1 && r.printed[0].endsWith(': element: within "BalanceChangePreview" -> "BalanceChangePreviewView"') ? null : said(r)));
+
+  // A site replaced by an unrelated one in the same place: another element,
+  // in another function, with other attributes, another style and other
+  // children. It is paired with the site it replaces and printed as changed
+  // in each kind, so it needs the flag of every kind that differs; the flag
+  // for sites added or gone does not accept it.
+  const REPLACED = [
+    [BALANCE, "import type { CardLayout } from '../ui/card-style';", "import { cardStyle, type CardLayout } from '../ui/card-style';"],
+    [BALANCE, 'export function BalanceChangePreview({', 'export function OtherPanel({'],
+    [BALANCE, '<Card layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>', '<Pressable onPress={onOther} style={[cardStyle({ borderRadius: 3, padding: 5, gap: 7 }), { opacity: 0.5 }]}>'],
+    [BALANCE, '{localize(PREVIEW_FOOTNOTE)}</Text>\n    </Card>', '{localize(PREVIEW_TITLE)}</Text>\n    </Pressable>'],
+  ];
+  const ELEMENT_ATTRIBUTES_STYLE = ['--accept-element-changes', '--accept-attribute-changes', '--accept-style-changes'];
+  updateCase('a site replaced by an unrelated one is printed as one site changed in its element, attributes, style and children (not as one gone and one added)', REPLACED, ELEMENT_ATTRIBUTES_STYLE,
+    (r) => (json(r.differences.map((d) => d.difference)) === json(['element', 'attributes', 'style', 'children'])
+      && r.differences.every((d) => d.line.startsWith(`${BALANCE} card 1 (Pressable in OtherPanel): `)) ? null : said(r)));
+  updateCase('…is refused with children only (no flag)', REPLACED, [], (r) => (r.status === 'refused' && r.unchanged ? null : said(r)));
+  updateCase('…is refused with --accept-sites-added-or-gone alone', REPLACED, ['--accept-sites-added-or-gone'], (r) => (r.status === 'refused' && r.unchanged ? null : said(r)));
+  for (const left of ELEMENT_ATTRIBUTES_STYLE) {
+    const given = [...ELEMENT_ATTRIBUTES_STYLE.filter((f) => f !== left), '--accept-sites-added-or-gone'];
+    updateCase(`…is refused with every other flag but ${left}, and the refusal names it`, REPLACED, given,
+      (r) => (r.status === 'refused' && r.unchanged && r.log.some((l) => l.startsWith('refused:') && l.includes(left)) ? null : said(r)));
+  }
+  updateCase('…and is written with the flags of element, attributes and style', REPLACED, ELEMENT_ATTRIBUTES_STYLE, (r) => (r.status === 'written' ? null : said(r)));
+
+  // The command as the command line runs it (runUpdateCommand): the flags
+  // typed are the flags accepted, an unknown flag is refused before anything
+  // is read, and the exit code says whether the record was refused.
+  /** One run of a command function on an overlay and a fresh copy: { code, log, unchanged }. */
+  const commandCase = (label, edits, args, judge, command = runUpdateCommand) => {
+    const built = overlayOf(edits);
+    if (built.error) {
+      check(label, false, `the mutant could not be built: ${built.error}`);
+      return;
+    }
+    if (typeof command !== 'function') {
+      check(label, false, `the mutant could not be built: ${command && command.error}`);
+      return;
+    }
+    let r;
+    try {
+      writeFileSync(COPY, ORIGINAL);
+      const log = [];
+      const code = command(args, appSource.withOverlay(built.overlay), PIECES, COPY, (line) => log.push(line));
+      const text = readFileSync(COPY, 'utf8');
+      r = { code, log, unchanged: text === ORIGINAL, copy: JSON.parse(text).sites };
+    } catch (e) {
+      check(label, false, `the command threw: ${e && e.stack}`);
+      return;
+    }
+    const problem = judge(r);
+    check(label, problem === null, problem ?? '');
+  };
+  const ran = (r) => `exit ${r.code}; printed ${json(r.log)}`;
+  const COMMAND_CASES = [
+    ['the command: a misspelt flag exits 1, names the flag and writes nothing, even when only children differ', CHILD, ['--update-record', '--accept-style-change'],
+      (r) => (r.code === 1 && r.unchanged && r.log.length === 1 && r.log[0].includes('unknown flag(s) --accept-style-change;') ? null : ran(r))],
+    ['the command: a changed gap with --update-record alone is refused with exit 1', GAP, ['--update-record'],
+      (r) => (r.code === 1 && r.unchanged && r.log.some((l) => l.includes('--accept-style-changes')) ? null : ran(r))],
+    ['the command: a changed gap with --update-record --accept-style-changes is written with exit 0', GAP, ['--update-record', '--accept-style-changes'],
+      (r) => (r.code === 0 && !r.unchanged && json(r.copy[SWAP_FILE]) !== json(CURRENT[SWAP_FILE]) ? null : ran(r))],
+    ['the command: a site added with --update-record alone is refused with exit 1', ADDED, ['--update-record'],
+      (r) => (r.code === 1 && r.unchanged ? null : ran(r))],
+    ['the command: a child changed with --update-record alone is written with exit 0', CHILD, ['--update-record'],
+      (r) => (r.code === 0 && !r.unchanged ? null : ran(r))],
+    ['the command: nothing differs, exit 0 and nothing written', [], ['--update-record'],
+      (r) => (r.code === 0 && r.unchanged && r.log.length === 1 && /nothing differs/.test(r.log[0]) ? null : ran(r))],
+  ];
+  for (const [label, edits, args, judge] of COMMAND_CASES) commandCase(label, edits, args, judge);
+
+  // Mutants of runUpdateCommand, built from this file's own text of the
+  // function, each run through the cases above: at least one must fail.
+  const SELF = readFileSync(fileURLToPath(import.meta.url), 'utf8');
+  /** runUpdateCommand with `from` replaced by `to` in its text: the function, or { error }. */
+  const commandMutant = (from, to) => {
+    const start = SELF.indexOf('function runUpdateCommand(');
+    const end = start < 0 ? -1 : SELF.indexOf('\n}\n', start);
+    if (start < 0 || end < 0) return { error: 'runUpdateCommand not found in this file' };
+    const text = SELF.slice(start, end + 2);
+    if (!text.includes(from)) return { error: `mutation anchor not found in runUpdateCommand: ${from}` };
+    try {
+      return new Function('updateFlags', 'updateRecord', 'KNOWN_FLAGS', `${text.replace(from, to)}\nreturn runUpdateCommand;`)(updateFlags, updateRecord, KNOWN_FLAGS);
+    } catch (e) {
+      return { error: `the mutant does not load: ${e && e.message}` };
+    }
+  };
+  /** Whether a command function fails at least one of COMMAND_CASES (checked quietly). */
+  const failsACase = (command) => COMMAND_CASES.some(([, edits, args, judge]) => {
+    const built = overlayOf(edits);
+    if (built.error) return false;
+    try {
+      writeFileSync(COPY, ORIGINAL);
+      const log = [];
+      const code = command(args, appSource.withOverlay(built.overlay), PIECES, COPY, (line) => log.push(line));
+      const text = readFileSync(COPY, 'utf8');
+      return judge({ code, log, unchanged: text === ORIGINAL, copy: JSON.parse(text).sites }) !== null;
+    } catch {
+      return true;
+    }
+  });
+  const unchangedCopy = commandMutant('', '');
+  check('the text of runUpdateCommand read from this file, unmutated, passes every case above (so a mutant fails by its mutation alone)',
+    typeof unchangedCopy === 'function' && !failsACase(unchangedCopy), unchangedCopy.error ?? '');
+  const COMMAND_MUTANTS = [
+    ['the flags typed not passed on (nothing accepted)', 'updateRecord(q, pieces, file, accepted, log)', 'updateRecord(q, pieces, file, new Set(), log)'],
+    ['a style change accepted without its flag', 'const { accepted, unknown } = updateFlags(args);', "const { accepted, unknown } = updateFlags(args);\n  accepted.add('--accept-style-changes');"],
+    ['an unknown flag not refused', 'if (unknown.length > 0) {', 'if (false) {'],
+    ['exit 0 on a refusal', "return status === 'refused' ? 1 : 0;", 'return 0;'],
+    ['exit 1 when nothing differs', "return status === 'refused' ? 1 : 0;", "return status === 'written' ? 0 : 1;"],
+  ];
+  for (const [label, from, to] of COMMAND_MUTANTS) {
+    const fn = commandMutant(from, to);
+    if (typeof fn !== 'function') check(`mutant caught (the command): ${label}`, false, `the mutant could not be built: ${fn.error}`);
+    else check(`mutant caught (the command): ${label}`, failsACase(fn));
+  }
+
+  // The command line itself, started as a child process on copies of the
+  // record (named by RECORD_FILE_ENV), so that what is typed is shown to reach
+  // runUpdateCommand. The tree is the real one; the copy is made to differ
+  // from it instead: a style value or a hash of children changed in the copy.
+  const childCopy = (change) => {
+    const sites = JSON.parse(json(CURRENT));
+    change(sites);
+    return `${JSON.stringify({ about: RECORD_ABOUT, sites }, null, 2)}\n`;
+  };
+  const swapFirst = (CURRENT[SWAP_FILE] ?? []).findIndex((site) => site.kind === 'container' && site.style?.[0]?.known?.gap === 14);
+  const STYLE_COPY = swapFirst < 0 ? null : childCopy((sites) => {
+    sites[SWAP_FILE][swapFirst].style[0].known.gap = 15;
+  });
+  const CHILD_COPY = firstCard < 0 ? null : childCopy((sites) => {
+    sites[BALANCE][firstCard].children = '0 chars, sha256 0';
+  });
+  const commandLine = (label, copyText, args, judge) => {
+    if (copyText === null) {
+      check(label, false, 'the mutant could not be built: the site to change in the copy is not in the tree');
+      return;
+    }
+    const file = join(DIR, 'record-copy-command-line.json');
+    writeFileSync(file, copyText);
+    const run = spawnSync(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), ...args], {
+      cwd: APP_ROOT, encoding: 'utf8', env: { ...process.env, [RECORD_FILE_ENV]: file }, timeout: 120_000,
+    });
+    const text = readFileSync(file, 'utf8');
+    const r = { code: run.status, out: `${run.stdout}${run.stderr}`, unchanged: text === copyText, now: text === recordText(CURRENT) };
+    const problem = judge(r);
+    check(label, problem === null, problem ?? '');
+  };
+  const shownRun = (r) => `exit ${r.code}; printed ${json(r.out.slice(0, 600))}`;
+  commandLine('the command line: --update-record with a style value differing is refused with exit 1, names --accept-style-changes and writes nothing', STYLE_COPY, ['--update-record'],
+    (r) => (r.code === 1 && r.unchanged && r.out.includes('--accept-style-changes') && r.out.includes('style: gap 15 -> 14') ? null : shownRun(r)));
+  commandLine('the command line: --update-record --accept-style-changes writes the record of the tree with exit 0', STYLE_COPY, ['--update-record', '--accept-style-changes'],
+    (r) => (r.code === 0 && r.now ? null : shownRun(r)));
+  commandLine('the command line: a misspelt flag exits 1, names it and writes nothing, even when only children differ', CHILD_COPY, ['--update-record', '--accept-style-change'],
+    (r) => (r.code === 1 && r.unchanged && r.out.includes('unknown flag(s) --accept-style-change;') ? null : shownRun(r)));
+
+  // A long attribute changed: a sentence of Home's list header, which the
+  // FlatList gets as its ListHeaderComponent (thousands of characters).
+  const HEADER = [['src/screens/HomeScreen.tsx', "${tx('Warning:')} ${t('home.delegation.line'", "${tx('Caution:')} ${t('home.delegation.line'"]];
+  /** Whether a printed ListHeaderComponent change reads as it must: both lengths and hashes, and only the changed word with its context. */
+  const longOk = (text) => {
+    const m = /^ListHeaderComponent (\d+) characters, sha256 [0-9a-f]{64} -> (\d+) characters, sha256 [0-9a-f]{64}; they differ from character \d+: …"((?:[^"\\]|\\.)*)"\["Warning"\]"((?:[^"\\]|\\.)*)"… -> …"((?:[^"\\]|\\.)*)"\["Caution"\]"((?:[^"\\]|\\.)*)"…$/.exec(text ?? '');
+    // Forty characters of shared text on each side of the stretch, the same on both sides of the arrow.
+    const context = (quoted) => JSON.parse(`"${quoted}"`);
+    return m !== null && Number(m[1]) > 1000 && Number(m[2]) > 1000 && text.length < 450
+      && context(m[3]).length === 40 && context(m[4]).length === 40 && m[3] === m[5] && m[4] === m[6];
+  };
+  /** Whether Tokens' dropped keyboardShouldPersistTaps reads whole, as a short attribute must. */
+  const shortOk = (text) => text === 'keyboardShouldPersistTaps "handled" -> (none)';
+  updateCase('a long attribute changed (a sentence of Home\'s list header) is printed as both lengths and hashes and only the stretch that differs, with its context, and refused without --accept-attribute-changes', HEADER, [], (r) => {
+    const head = '  src/screens/HomeScreen.tsx container 1 (FlatList in HomeScreen): attributes: ';
+    const line = r.printed[0] ?? '';
+    return r.status === 'refused' && r.printed.length === 1 && line.startsWith(head) && longOk(line.slice(head.length)) ? null : `${said(r)} (${line.length} characters)`;
+  });
+
+  // The printer's mutants, built from this file's own text of changedText
+  // and run on the old and new text of the two attributes above.
+  /** The old and the new text of one attribute that an overlay changes: [old, new], or { error }. */
+  const changedPair = (edits, rel, attribute) => {
+    const built = overlayOf(edits);
+    if (built.error) return { error: built.error };
+    const now = treeSites(appSource.withOverlay(built.overlay), PIECES)[rel] ?? [];
+    const k = now.findIndex((x, i) => x.attributes?.[attribute] !== CURRENT[rel]?.[i]?.attributes?.[attribute]);
+    return k < 0 ? { error: `${attribute} of ${rel} is not changed by the overlay` } : [CURRENT[rel][k].attributes[attribute], now[k].attributes[attribute]];
+  };
+  let LONG_PAIR;
+  let SHORT_PAIR;
+  try {
+    LONG_PAIR = changedPair(HEADER, 'src/screens/HomeScreen.tsx', 'ListHeaderComponent');
+    SHORT_PAIR = changedPair(TAPS, 'src/screens/TokensScreen.tsx', 'keyboardShouldPersistTaps');
+  } catch (e) {
+    LONG_PAIR = { error: `threw: ${e && e.message}` };
+    SHORT_PAIR = LONG_PAIR;
+  }
+  /** changedText with `from` replaced by `to` in its text: whether it still prints both attributes as it must (false is a mutant caught), or { error }. */
+  const printerHolds = (from, to) => {
+    if (!Array.isArray(LONG_PAIR) || !Array.isArray(SHORT_PAIR)) return { error: (LONG_PAIR.error ?? SHORT_PAIR.error) };
+    const start = SELF.indexOf('function changedText(');
+    const end = start < 0 ? -1 : SELF.indexOf('\n}\n', start);
+    if (start < 0 || end < 0) return { error: 'changedText not found in this file' };
+    const text = SELF.slice(start, end + 2);
+    if (!text.includes(from)) return { error: `mutation anchor not found in changedText: ${from}` };
+    try {
+      const fn = new Function(`${text.replace(from, to)}\nreturn changedText;`)();
+      return longOk(fn('ListHeaderComponent', ...LONG_PAIR, createHash)) && shortOk(fn('keyboardShouldPersistTaps', ...SHORT_PAIR, createHash));
+    } catch (e) {
+      return { error: `the mutant does not run: ${e && e.message}` };
+    }
+  };
+  const realPrinter = printerHolds('', '');
+  check('the text of changedText read from this file, unmutated, prints both attributes as they must be printed (so a mutant fails by its mutation alone)', realPrinter === true, json(realPrinter));
+  const TEXT_MUTANTS = [
+    ['every text printed whole, however long', 'if (a.length <= LONG && b.length <= LONG) return', 'if (true) return'],
+    ['every text cut, however short', 'if (a.length <= LONG && b.length <= LONG) return', 'if (false) return'],
+    ['the shared start not cut (the stretch printed from the first character)', 'while (start < a.length && start < b.length && a[start] === b[start]) start += 1;', ''],
+    ['the shared end not cut (the stretch printed to the last character)', 'while (tail < a.length - start && tail < b.length - start && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail += 1;', ''],
+    ['no hash printed', "${t.length} characters, sha256 ${hash('sha256').update(t).digest('hex')}", '${t.length} characters'],
+    ['no context around the stretch', 'const before = a.slice(Math.max(0, start - CONTEXT), start);', "const before = '';"],
+  ];
+  for (const [label, from, to] of TEXT_MUTANTS) {
+    const holds = printerHolds(from, to);
+    if (holds !== true && holds !== false) check(`mutant caught (printing an attribute): ${label}`, false, `the mutant could not be built: ${holds.error}`);
+    else check(`mutant caught (printing an attribute): ${label}`, holds === false);
+  }
+
+  // The flags.
+  const typo = updateFlags(['--update-record', '--accept-style-change']);
+  check('a flag that is not one of the update\'s is named (so a misspelt flag never passes for none)', json(typo.unknown) === json(['--accept-style-change']) && typo.accepted.size === 0, json(typo.unknown));
+  const both = updateFlags(['--update-record', '--accept-style-changes', '--accept-sites-added-or-gone']);
+  check('…and the update\'s own flags are read as accepted', both.unknown.length === 0 && both.accepted.has('--accept-style-changes') && both.accepted.has('--accept-sites-added-or-gone') && both.accepted.size === 2, json([...both.accepted]));
+}
+
 console.log('check-ui-containers: mutants of the screens, the tokens and the pieces, each caught against the record');
 /** A tree mutant: edits [file, from, to] (each anchor must be found), checked by the site rule. */
 function treeMutant(label, edits, { tokens = TOKENS, pieces = PIECES } = {}) {
@@ -1090,6 +1709,7 @@ const TREE_MUTANTS = [
   ['a child moved out of the container: NFT detail\'s last note after its scroll', [['src/screens/NftDetailScreen.tsx', "        are shown as plain text; nothing in them is opened or run.</T>\n      </Text>\n    </Screen>", "        are shown as plain text; nothing in them is opened or run.</T>\n      </Text>\n    </Screen>\n    </>"], ['src/screens/NftDetailScreen.tsx', "      <Text style={[styles.hint, { color: theme.textMuted }]}>\n        <T>Names, descriptions and images are set by the NFT&apos;s creator and", "    </Screen>\n      <Text style={[styles.hint, { color: theme.textMuted }]}>\n        <T>Names, descriptions and images are set by the NFT&apos;s creator and"]]],
   ['a card\'s colour changed: the balance preview\'s border drawn in the accent colour', [['src/components/BalanceChangePreview.tsx', '<Card layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>', '<Card layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.accent }}>']]],
   ['a card style handed to a component without its border: Guardians\' readiness card given the layout itself', [['src/screens/GuardiansScreen.tsx', 'style={cardStyle(recoveryCard)}', 'style={recoveryCard}']]],
+  ['a site moved into a function of another name: the balance preview\'s card in BalanceChangePreviewView', [['src/components/BalanceChangePreview.tsx', 'export function BalanceChangePreview({', 'export function BalanceChangePreviewView({']]],
   ['the content container\'s background dropped from the imported key\'s reveal', [['src/components/ImportedKeyReveal.tsx', '<Screen layout={CONTENT} contentContainerStyle={{ backgroundColor: theme.background }}>', '<Screen layout={CONTENT}>']]],
 ];
 for (const [label, edits] of TREE_MUTANTS) treeMutant(label, edits);
@@ -1118,6 +1738,8 @@ for (const label of SEEN_AT_SITES) {
   const [piece, , fn] = found;
   treeMutant(`${piece}: ${label}, seen at the sites`, [], { pieces: { ...PIECES, [piece]: fn } });
 }
+
+check('the record itself was not written by this run (every update above wrote a copy)', readFileSync(FIXTURE_FILE, 'utf8') === FIXTURE_TEXT);
 
 console.log('');
 console.log(`check-ui-containers: ${passed} passed, ${failed} failed`);

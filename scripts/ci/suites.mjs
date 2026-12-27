@@ -257,11 +257,13 @@ export const APP_SCRIPTS = {
   // loaded under Node and the components compiled with React Native replaced
   // by stand-ins (each layout property drawn as given and nothing else, the
   // caller's style last, every other prop passed on), and every content
-  // container and card of the app held to a record taken before the pieces
-  // existed (scripts/fixtures/ui-containers-before.json): the same kind of
-  // element, attributes, spreads, children and a style that resolves to the
-  // same values, tokens read as loaded; with mutants of the functions, the
-  // components, the screens and the tokens (no network).
+  // container and card of the app held to the record of those sites as last
+  // reviewed, first taken before the pieces existed
+  // (scripts/fixtures/ui-containers-before.json): the same kind of element,
+  // attributes, spreads, children and a style that resolves to the same
+  // values, tokens read as loaded; with mutants of the functions, the
+  // components, the screens and the tokens, and of the update of the record
+  // (--update-record, which writes a copy during the run) (no network).
   'check-ui-containers.mjs': { kind: 'offline', summary: 'counts' },
   // The screens whose font sizes are named by the type scale, batch by batch
   // (scripts/fixtures/type-scale.json): no font size written another way in
