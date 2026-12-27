@@ -272,7 +272,7 @@ sources, are in docs/OPEN_ITEMS.md, part 3. These must not be missed:
 
 - PUSHING: the verified commits of phases 32 to 35 may be pushed after
   the pre-push checks recorded with every push (phase 35: "approved to
-  push phase 35", 2026-12-27; pushed up to 83e824d). No answer names a
+  push phase 35", 2026-12-27; pushed up to 6db1b03). No answer names a
   later phase: a later phase's commits stay local until the
   Chairperson says they may be pushed.
 - The mandate feature is APPROVED FOR ETHEREUM SEPOLIA, a test
@@ -343,9 +343,9 @@ app/src/ui, held to records (C-96, C-98). Slice 10: a wallet module
 hands on a string id, no second English; 291 such constants remain
 (C-95). Of the ten decisions, 1 and 2a are built; the others wait
 (Q-02). Next: 16 (the text field alone), 19, 20; 11 waits (C-80). SEEN
-ON THE EMULATOR (p35-emu1 to p35-emu3): the slices up to 7, 12, 17 and
-13's first six batches; NOT SEEN: a send after slices 8 and 9, 13's
-seventh batch, 10, 14 and 15 (C-82). No agent uses `git stash`. For new
-code: docs/CONTRIBUTING.md. Counts: engine 1,636; app 16,551 across 90
-suites; repo suites 3,656 across 21. Open items: the rows of
-docs/OPEN_ITEMS.md whose "Since" is 35.
+ON THE EMULATOR (p35-emu1 to p35-emu4): the slices up to 9, 12 to 14, 17
+and a smart-account send; NOT SEEN: 10 but for one row, 15 and what C-82
+lists; one-pixel edges in Settings unexplained (C-99). No agent uses
+`git stash`. For new code: docs/CONTRIBUTING.md. Counts: engine 1,636;
+app 16,551 across 90 suites; repo suites 3,656 across 21. Open items:
+the rows of docs/OPEN_ITEMS.md whose "Since" is 35. 

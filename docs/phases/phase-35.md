@@ -4145,3 +4145,144 @@ update notice; whether a network request was made is not established.
 
 Whole offline runner on the commit's tree: ALL GREEN (engine 1,636; app
 16,551 across 90 suites; repository suites 3,656 across 21; 385 s).
+
+### The eighth push of phase 35 (2026-12-27)
+
+Under the Chairperson's answer of 2026-12-27 ("approved to push phase
+35"), the CTO pushed `83e824d..6db1b03` at 17:23 UTC (three commits:
+4d0b02b, 06c631c, 6db1b03). The checks before the push, all on 6db1b03:
+the whole offline runner in the main checkout, ALL GREEN (engine 1,636;
+app 16,551 across 90 suites; repository suites 3,656 across 21; 120
+steps, 2 skipped; 353 s); the secret scan of each of the three commits'
+whole trees, clean; the CTO's own search of the 13,810 added lines and
+the 129 lines of the three messages for pairing links, session keys, API
+keys, uuid-shaped strings, runs of 64 hex characters, long URL paths,
+paths under the secrets folder, the user's name and address and the
+private matter of H-04: nothing but 24 lines with 64 hex characters,
+each the hash of a site's children in the record of check-ui-containers
+(app/scripts/fixtures/ui-containers-before.json); no commit from before
+the rebuild of 2026-12-26 reachable from main. CI on the pushed commit
+completed with success (Linux) at 17:32 UTC.
+
+### p35-emu4 (2026-12-27): the emulator pass on 8657107, before and after by script, with one send from the smart account
+
+One agent on Opus, under .local/p35/BRIEF-emu4.md, on Expo Go with the
+emulator's real wallet. The old code was 980123f (the Metro that pass
+p35-emu3 left), the new code 8657107, which adds the seventh batch of
+slice 13, slice 9, the first part of slice 10 and slice 14. It does not
+hold the later parts of slice 10 or slice 15. The evidence is in
+.local/p35/emu4/ (mode 700; 341 captures, masked after the comparisons;
+the notes and the Metro log hold no run of 32 hex characters, no uuid
+and no unmasked URL path, by the agent's search).
+
+**The app loads.** Metro bundled 2,540 modules (2,532 before) with no
+warning of a cycle or a missing export; the five warnings are the
+package-exports ones seen before. No red screen, no yellow box; Settings
+→ Accounts is pixel for pixel the same.
+
+**Before and after.** The same screens were captured under both codes
+and compared by pixels with the best vertical shift. Identical: NFTs,
+Swap, Upgrade, Browser, Multisig, Staking, Bridge, Handle (at rest, at
+its end and after its scroll to the anchor), Passkey, Tokens, Solana
+tokens, Recover, Inbox, Receive, Contacts, Prove ownership, Spending
+limits, Cold sign, Guardians, Portfolio, Connections and most of
+Settings. Different only by live data: Approvals (block numbers), Price
+alerts (a price and two day counts), Insights and Activity (ages, and
+which rows had their details loaded). A tap on a switch of Send with the
+keyboard open acts at once and the keyboard stays, before and after
+alike. Pull to refresh brings every list back on Activity, Approvals and
+NFTs.
+
+**The differences the seventh batch of slice 13 meant (its entry's
+table), as seen.** Home's chain names at 18 dp: each name line is 65 px
+high where it was 61, the Bitcoin, Dogecoin and Solana cards are 4 px
+taller each, no name wraps. Home's token badges at 11 dp: 5 to 7 px
+wider and 2 px taller, the rows' heights unchanged, "wstETH" whole.
+Send's "EXPERIMENTAL" tag beside the switch: 226 px wide where it was
+212, its label still on one line. On the review the long tag
+("EXPERIMENTAL · ERC-4337 smart account · Kernel v3.3 (ERC-7579)") NOW
+WRAPS TO TWO LINES, which the batch's table named as possible, and what
+is under it sits about 36 px lower. The success title "Sent to bundler
+✓" at 24 dp is one line, 8 px lower than at 26 dp. The typed text of
+Settings' fields at 15 dp was not seen: no value shows without focusing
+a field, which the pass may not do. The agent's report names slice 15
+for these differences; they are the seventh batch's.
+
+**Three places of Settings differ by one pixel at an edge, and the cause
+is not established.** The bottom edge of the "Edit the Solana endpoint"
+button (one pixel lower), the bottom edge and border of the Mainnet
+readiness cards, and the buttons of the Account Abstraction section.
+Nothing moves and nothing is visible at normal size. The CTO's reading,
+not established: between the two commits the readiness card's and the
+sections' styles changed in no value (read in the diff of components.tsx
+and settings/styles.ts) but for the typed text of the fields, 14 to 15
+dp; a field a fraction of a pixel taller above would put the edges below
+it on another pixel. The Account Abstraction section was compared by
+script only and not opened.
+
+**The send.** One send of 0.000001 test USDC from Account 1's smart
+account to the dev EOA on Ethereum Sepolia, the first on a device since
+slices 8 and 9. The review named the network, the whole address, the
+amount, the balance, "Already deployed", the worst-case fee and the
+EntryPoint deposit covering it. Its first-time note was the form pass
+p35-emu2 saw ("The wallet cannot tell whether you have sent to this
+address before: ..."), not the one that made pass p35-emu3 withhold its
+send (Q-43); no refusal, no other warning, and nothing said an earlier
+operation was waiting. The device prompt read "Approve sending 0.000001
+USDC from your smart account"; the keyguard was read as not showing
+before the emulated finger. Then, word for word as in pass p35-emu2:
+"Approved. Preparing your signing key; this can take several seconds.
+Nothing has been signed yet.", "Sent to bundler ✓" with the
+UserOperation hash and "Bundling… waiting for the UserOperation
+receipt.", and between 14 and 30 seconds after the finger "Included
+on-chain — succeeded." with the transaction and the explorer link.
+Activity's row reads "Sent", "Smart-account operation: sent 0.000001
+USDC to 0x16DA…aC5C", "−0.000001 USDC", "smart account", the words of
+the row of p35-emu2's send below it; in Spanish "Enviado", "cuenta
+inteligente", "Añadir una nota", the description in English (C-97). The
+pending card was gone before Activity was opened, so its lines were not
+seen.
+
+**The chain, read by the CTO on two public nodes afterwards.** The smart
+account's EntryPoint nonce for key 0 is 71 (70 before); it holds
+17.134804 test USDC (17.134805 before); its EntryPoint deposit is
+0.000470518158688036 test ETH (0.000470521290470942 before, so the fee
+was 0.000000003131782906 test ETH). The dev EOA holds 23.122600 test
+USDC and 0.031107 test ETH at block 12424653.
+
+**In Spanish (set twice for a few minutes and set back to "System").**
+Chain names, badges and the tag are whole. Two lines wrap: "Red
+principal · fondos reales" on the Dogecoin card and the label "Enviar
+desde la cuenta inteligente" beside the tag on Send; there is no earlier
+Spanish capture to say whether they wrapped before.
+
+**Not reached.** Lend (its link shows only on Arbitrum Sepolia, and the
+pass may not change the network); the stale-price note of Home (no
+prices on a test network); the typed text of Settings; the pending
+card's lines; whether an open Activity row changes at once with the
+language (the row was rebuilt on the way through Settings); and, of the
+first part of slice 10, the replacement review ("Speed up", "Cancel"),
+the Solana pending card and the damaged-list line, which were not to be
+forced.
+
+**Beyond the brief, as the agent reported.** A reload under the old code
+before the first captures, so that Home's heights compare (C-17). For
+Cold sign, a switch to the watch-only account and back. In Handle, adb's
+typing dropped two letters and the check opened the review of an
+available name; nothing was pressed there, the agent went back and typed
+again. A press and hold on an Inbox card, released outside: nothing
+opened. A second review, never confirmed, to read the balance after the
+send. At the end a second Back took Expo Go to its project list; nothing
+was cleared, and the project was opened again with the command of
+docs/DEMO.md.
+
+**The device as left, checked by the CTO.** Metro serves 8081 from the
+worktree wt-app47 at 8657107 (the npm process 37002 and the node process
+37027, started at 15:17 UTC with EXPO_NO_METRO_LAZY=1 and --clear); the
+old Metro was stopped by the agent after its process ids were checked,
+and the CTO removed its worktree wt-app46. Only port 8081 is forwarded,
+nothing listens on 8082, the keyguard is not showing, Expo Go is in
+front. As the agent left it: the real wallet's Home, Account 1, Ethereum
+Sepolia, light mode, the language "System", Hide amounts off, TalkBack
+off, no WalletConnect connection added. The development build was not
+touched.
