@@ -410,6 +410,37 @@ in the suite. The suite runs no handler's body and shows no pixel: a change to
 how a request is answered is shown by the suites that read the handlers
 (check-wc, check-aa, check-key-import, check-browser) and on a device.
 
+### A screen that signs or sends: the flow apart from the layout
+
+A screen that signs or sends keeps its flow apart from its layout, as the Swap
+screen does in `app/src/screens/swap/`. The steps that have an effect live in
+a plain TypeScript module, `<name>-flow.ts`, which imports types only,
+receives every effect it uses as an argument (the endpoint check, the spending
+limits, the device prompt, the signature, the send, the wait, the clock),
+returns an outcome and shows nothing; the table of the phase each outcome
+leads to lives beside the steps. A hook, `use<Name>Flow.ts`, holds the flow's
+state, supplies the real effects and gives each outcome the phase, alert or
+notice the screen shows; the words of a device prompt stay in the hook as the
+argument of `requireLocalAuth`, so that the scan of the string table still
+finds them. The screen file keeps the views. A ref that a step reads lives in
+the hook and is handed to the step as a function that reads it; it is never
+read or handed on while the screen renders.
+
+Before a screen is moved to this shape, what it does is recorded from the tree
+before the move, scenario by scenario (`app/scripts/swap-trace.mjs` and
+`check-swap-flow.mjs` show how: the screen run under Node with stand-ins,
+every call and every state set in order), and the new code is held to that
+record. The record is not brought up to date from a later tree: a change of
+what the screen does is a change of the record, made and reviewed on its own.
+Then each step is run with recording fakes and planted mutants: its gates in
+their order, the signature last, nothing signed or sent when a gate refuses.
+In the fakes, two arguments that may differ in the app are given different
+values (the address a transaction was prepared for and the owner of the
+moment; the endpoint of a smart-account session and the node's), or a step
+that passes the wrong one goes unseen. The import closure and a reach rule
+hold the flow module to loading nothing of React Native, storage or the key
+vault.
+
 ### Checks of Home, Send and Settings, and rebuilding a screen
 
 The checks that read the Home, Send and Settings screens ask their

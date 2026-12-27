@@ -4598,3 +4598,182 @@ the URLs are of example hosts. The whole offline runner, alone, on the
 tree of the commit: all green (engine 1,636; app 16,821 across 92
 suites; repository suites 3,656 across 21; 122 steps and 2 skipped; 445
 s), the counts of the builder's own run.
+
+### The tenth push of phase 35 (2026-12-27)
+
+Under the Chairperson's answer of 2026-12-27 ("approved to push phase
+35"), the CTO pushed `07d8888..7e0c834` at 20:23 UTC (two commits:
+12ec0b9, 7e0c834). The checks before the push, all on 7e0c834: the whole
+offline runner in the main checkout, ALL GREEN (engine 1,636; app 16,821
+across 92 suites; repository suites 3,656 across 21; 122 steps, 2
+skipped; 408 s); the secret scan of each of the two commits' whole
+trees, clean (860 files each); the CTO's own search of the 12,178 added
+lines and the 93 lines of the two messages for pairing links, session
+keys, API keys, uuid-shaped strings, runs of 64 hex characters, long URL
+paths, paths under the secrets folder, the user's name and address and
+the private matter of H-04: nothing; no commit from before the rebuild
+of 2026-12-26 reachable from main. CI on the pushed commit completed
+with success (Linux), seen at 20:38 UTC.
+
+### p35-s19 (2026-12-27): the Swap screen's flow kept apart from its layout, and a refreshed quote announced (stage 3, slice 19; commits ea86e5f and 17f8844)
+
+One builder on Opus, under .local/p35/BRIEF-st19.md, on 07d8888, side by
+side with the builder of slice 20; three patches (the flow, the
+announcement, and, after the CTO's review, more checks). The CTO joined
+them onto 12ec0b9 and committed the first and third as one commit and
+the second as its own.
+
+**What moved (ea86e5f).** SwapScreen.tsx (1,900 lines) held the views of
+a swap and the handlers that quote, approve an allowance and sign and
+send the swap from a regular account or as one smart-account operation.
+The handlers are now three layers. `app/src/screens/swap/swap-flow.ts`
+has the phase type, a table of the phase each outcome leads to
+(`SWAP_PHASE_AFTER`) and five steps (`requestQuote`,
+`continueFromReview`, `approveAllowance`, `swapFromAccount`,
+`swapFromSmartAccount`); a step receives every effect it uses, returns
+an outcome and shows nothing, and the file imports types only.
+`app/src/screens/swap/useSwapFlow.ts` holds the state that was the
+screen's and, in `bindSwapActions`, the real effects and for each
+outcome the alert, notice or form error and the phase the old handler
+gave it; the three device-prompt texts are its arguments to
+`requireLocalAuth`, word for word. The screen keeps the views (1,331
+lines) and its export. The views were not split further: each needs
+twelve to twenty-five of the screen's values, and decision 5 (Q-02)
+would rebuild the confirm layouts.
+
+**What did not move.** The order of the gates of each step, as the CTO
+read them in the old handlers and in the new steps side by side: the
+approval checks that the endpoint the approval was prepared through is
+still the wallet's, then asks the device prompt, then signs; the two
+swaps first refresh a quote older than 60 seconds and send nothing, then
+check the endpoint, then (smart account only) the bundler's fee floor
+and the guard's "final" stage, then the spending limits, then the device
+prompt, then (smart account only) the guard's "approved" stage, and sign
+last, for the address the transaction was prepared for. The texts, the
+alerts' titles, the phases and the order of the state sets are those of
+the old handlers.
+
+**What differs, not on the screen.** What an outcome sets is set a few
+microtasks later, after the step's promise; sets that had no await
+between them are still one group, and the record's render counts are the
+same. The review's "Refresh quote" names a handler of the hook instead
+of holding it inline (one changed line in the record of
+check-ui-containers). The smart-account session and its endpoint are
+refs of the hook, set by the screen's effect through `setSmartSession`;
+the effect's dependency list gains two stable setters. The builder's
+first tree failed the runner at the lint step for passing refs to a
+function during render and for a missing dependency; the tree committed
+is the repaired one.
+
+**Checks.** The helper `app/scripts/swap-trace.mjs` runs the real screen
+under Node: a small stand-in for React (state per hook in call order,
+effects after the render, a render on a later task), every other module
+a stand-in chosen by its resolved path (an import with no stand-in is
+refused), every call of the wallet, the network, the device prompt, the
+signature, the alerts and the clock recorded with its arguments, every
+state set recorded by its variable's name, and after each step the
+headers and buttons of the view and the renders it took. The new suite
+check-swap-flow holds 65 scenarios to a record taken from the tree
+before the change (`--record` refuses a tree that has swap-flow.ts); it
+runs each step with recording fakes (the gates in order, nothing signed
+or sent when one refuses, the exact approval amount, the kind 'swap' on
+a submission, the arguments of the spending limits); it holds
+swap-flow.ts to an import closure of itself alone and to reaching
+nothing of React Native, AsyncStorage, the secure store, the key vault
+or the device prompt, with a reviewed list of 25 parameters the reach
+rule cannot follow; all with planted mutants, a mutant whose anchor is
+not found exactly once being a failure. Table A of the brief (every
+`setPhase`, `Alert.alert` and `setNotice` of the old code, 65 rows, each
+with its row in the new code) is kept as
+.local/p35/slices/p35-st19-table-a.md. Six suites that pinned the old
+handlers' text read the three files, each with its old mutation still
+caught and new ones: check-swap, check-aa, check-notes, check-lending,
+check-lanes and check-tokens; check-lending's count of guarded prompts
+now also reads the .ts files under src/screens. The three prompt texts
+moved in the coverage scan's allow-list with their file.
+
+**The CTO's review, and what it sent back.** The source read whole
+against the old handlers; the diffs of the six converted suites read
+whole; of the new suite and the helper their headers and the lines of
+the third patch's helper change. Its own evidence: (1) the record
+re-made with `--record` from a clean tree of 07d8888 with only the suite
+and the helper copied in: the builder's record byte for byte, twice (59
+scenarios, then 65); (2) fifty mutations of its own (kept as
+.local/p35/slices/mut19.mjs), planted in the files with seven suites run
+on each. On the builder's first tree 43 were caught by behaviour and
+SEVEN SHOWED GAPS IN THE CHECKS, all of one kind, an argument a step
+passes on that the checks never told apart from another: the address a
+transaction was prepared for could be replaced by the owner of the
+moment at the signature of each of the three steps and at the spending
+limits (two of these four showed a failure only because the change broke
+the anchor of one of the suite's own mutants); the spending limits of
+the smart-account swap could be told the node's endpoint for the
+session's; the refusal "the network changed while this screen was open"
+could be removed; and the clearing of the smart-account session could be
+removed. The code in these places was moved as it was, and the CTO's
+search of the suites of 07d8888 for the four places finds no check of
+them before the slice either. The builder closed them with a third patch
+that touches no file under app/src: fakes whose prepared-for address and
+session endpoint differ from the owner and the node's, twelve rows and
+eighteen mutants for them, and six more scenarios in the record (the
+network changed at three places where a transaction is prepared and at
+the allowance poll; the active account going away while a smart-account
+quote is on the review or the confirm, which is how the session can be
+cleared and which also reaches the two "session expired" paths no
+scenario reached before). The CTO's comparison of the two records: the
+59 scenarios of the first are in the second unchanged and in order. Run
+again on the joined tree, with four suites, the fifty mutations are all
+caught by a line that states behaviour
+(.local/p35/slices/mut19c-out.txt).
+
+**The announcement (17f8844, finding ACC-5 of the review of
+accessibility).** The notice that a quote older than 60 seconds was
+refreshed and nothing was sent was a plain line of text: a person using
+a screen reader heard nothing, and a second press confirmed numbers that
+had not been read. On the review, the confirm and the smart-account
+confirm the notice is now drawn by `<WarningBox announce>`: one
+accessible element, a polite live region on Android, and the screen
+reader's focus moved onto it after layout and a short delay (read in
+app/src/ui/WarningBox.tsx). The notice that the quote was refreshed
+after an approval uses the same slot and is announced as well. The flow
+does not change: the record passes as it is. THIS CHANGES WHAT IS SEEN:
+a warning box in place of a line in the accent colour. It is a proposal
+of the reviewing team, made under the Chairperson's standing answer of
+2026-12-26 and reported to them. The old line's style entry stays in the
+stylesheet, unread, because the record of the type scale lists it. Four
+rows of check-swap-flow draw the three views with a notice, with four
+mutants; the record of check-ui-containers changes at the three places.
+The builder looked at the Bridge screen and changed nothing: its 60
+seconds are a timeout of the quote request whose refusal is already
+announced, and its own notice after an approval is a plain text that is
+not announced.
+
+**Not verified.** Nothing was seen or heard on a device. A code comment
+of 2026-09-28 in app/src/wallet/swap.ts says the quote service lists
+main networks only, and pass p35-emu3 saw only the view that asks for a
+key: on Ethereum Sepolia the review, the approval and the confirm
+probably cannot be reached, which no request was made to confirm, so the
+record is the evidence for them. The helper assumes that React Native
+renders a set made after an await on a later task; the render counts in
+the record rest on that. Not held by behaviour: the branch of the hook
+for no configured endpoint; whether the app ever shows the Swap screen
+while no account is active (the two new smart-account scenarios assume
+only what the context's type allows). On a device only: whether TalkBack
+says the notice twice, whether focus lands before a quick second press,
+VoiceOver on iOS, the Spanish reading.
+
+The secret scan of each staged change is clean (16 and 4 files). The
+CTO's searches of the 7,528 added lines of the three patches and of the
+two messages find only made-up or public values: transaction hashes of
+one repeated byte, four hashes of children in the record of
+check-ui-containers, URLs of example hosts, and seven addresses used as
+fixtures (among them the test USDC contract and the two example
+addresses of EIP-55), none of them an account of the project. The whole
+offline runner, alone, on the code of each commit over 12ec0b9: all
+green (the first: engine 1,636; app 17,013 across 93 suites; repository
+suites 3,656 across 21; 123 steps and 2 skipped; 380 s; the second: app
+17,021; 372 s). The two commits were made on 7e0c834, whose tree differs
+from that of 12ec0b9 only in the four files of the records batch before
+this one; the tree of each commit is therefore the tree that was run
+plus those four files, and the runner on the whole of it is the one of
+this records batch.
