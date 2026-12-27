@@ -330,14 +330,16 @@ alone, with a review of the user experience by a team and an architect
 leave behaviour as it is shows it by the runner before and after and by
 mutations; the key vault is not restructured; no dependency upgrade;
 nothing cited as evidence is removed. ITS COMMITS ARE LOCAL. Done:
-p35-0 (the architect's first report and three reviews; the review of
-the flows on the emulator not finished), p35-1 (5207f80), p35-2
-(2f25d9e), p35-D3 (84b1a2c), p35-docs (5a214e6), p35-3 (5452b9d; p35-3b
-follows), p35-rec (the register docs/OPEN_ITEMS.md, docs/DEVICE_STATE.md
-and this file cut back; no fact was observed afresh). Counts: engine
-1,566; app 14,690 across 77 suites; repo suites 3,466 across 19; the
-last code commit is 5452b9d. Its open items are the rows of
-docs/OPEN_ITEMS.md whose "Since" is 35.
+stage 1's check tooling (p35-1 5207f80, p35-2 2f25d9e, p35-3 5452b9d,
+p35-3b 770c876), the documents and records (p35-D3 84b1a2c, p35-docs
+5a214e6, p35-rec 32080cf), three defect repairs (p35-def: 15f5cbe,
+f75c7fa, eba6d83; the account list's repair is being finished), the
+four reviews and THE ARCHITECT'S PLAN OF TWENTY SLICES for stages 3 and
+4 (p35-0b; its ten decisions wait for the Chairperson, Q-02; its slices
+that need no decision are built in its order). Counts: engine 1,570;
+app 14,926 across 77 suites; repo suites 3,466 across 19; the last code
+commit is 770c876. Its open items are the rows of docs/OPEN_ITEMS.md
+whose "Since" is 35.
 
 PHASE 34 IS STILL OPEN (docs/phases/phase-34.md) for its item 8, the
 design of a mandate feature as a document (C-60); items 10 and 11 are

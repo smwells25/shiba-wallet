@@ -53,10 +53,15 @@ the old state moves into the history below.
   its caffeinate 41881, started by pass p33-22b after a graceful close;
   Metro on port 8081 from the scratchpad worktree wt-app43 at 7e36fab
   (process ids 42946 and 42992; the app served has p33-25d and p33-15d),
-  left by pass p33-25e. Pass p33-22d, the last recorded pass, left
-  Expo Go in front on the real wallet's Home. Phase 35's review of the
-  flows has driven the emulator since and its state is not recorded
-  here (docs/OPEN_ITEMS.md, C-64).
+  left by pass p33-25e. The last recorded pass is phase 35's review of
+  the flows (2026-12-26; docs/phases/phase-35.md, p35-0b). It left Expo
+  Go in front on the real wallet's Home, scrolled to the top, Account 1,
+  Ethereum Sepolia, the language "System" (English), screen protection
+  off, auto-lock at one minute; it changed no setting, signed, sent,
+  approved and paired nothing, and never opened the recovery phrase
+  screen. It reloaded the app once from Expo Go's menu (which also
+  cleared Home's short frame, C-17), force-stopped Chrome after two
+  swipes on Activity had opened it, and did not touch Metro.
 - The emulator's snapshot is of 2026-12-26 06:09 UTC. A snapshot is
   renewed only by a graceful close: after a crash or a restart of the
   Mac the device returns to the last one.

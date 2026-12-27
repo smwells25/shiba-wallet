@@ -767,3 +767,267 @@ rows only C-05 was confirmed in the code when the register was made;
 the others were checked against the phase records. The recommendations
 that exist only in the git-ignored sheet of open questions are not in
 the register, whose rows say "None recorded" there.
+
+### p35-0b (2026-12-26): the review of the flows on the emulator, and the architect's plan for stages 3 and 4 (stage 2, items 6 and 10; no code)
+
+**The review of the flows** (reviewer A, an agent on Opus, alone on the
+Android emulator; the report and 121 screenshots are in the
+git-ignored .local/p35/uxd/, with every URL, long hex run, long
+address and QR code greyed out). The app looked at was Expo Go served
+at 7e36fab, a little older than main. Nineteen findings, FLOW-1 to
+FLOW-19. The ten the reviewer puts first:
+
+1. Home never shows the smart account's address, balance or tokens; it
+   appears only as a switch on each money screen, under three names.
+2. The test-network banner says "not real funds" while Bitcoin,
+   Dogecoin and Solana are on their main networks (seen on the device;
+   confirmed in the code in p35-0).
+3. Home's Ethereum card is fifteen text links of equal weight, without
+   a Receive link; the Inbox is at the very bottom.
+4. Settings is one scroll of about 45 screen heights, with the choice
+   of network under "Developer", just above the Danger zone.
+5. The confirm screens are long and each ordered differently; the
+   Bridge review is about ten screen heights, with amounts to 18
+   decimals.
+6. The Send forms open with explanations, not fields, and never show
+   the balance available.
+7. Wiping the wallet asks for no device check (read in the code; see
+   below).
+8. On the Sessions grant form the Android Back key went to Home and
+   the form was lost; inferred for Send, Staking and Bridge.
+9. A tap on an Activity row leaves the app for a block explorer; one
+   transaction is drawn as two cards; a smart-account row shows the
+   fee as its amount.
+10. The session form asks for a raw function selector; revoked
+    subscriptions stay listed.
+
+Not reached by the reviewer: the first run and the backup (reviewed
+from the code, since they cannot be walked without losing the real
+wallet), Lend, a change of network, Swap's quote (no key for the
+quoting service is configured), Dogecoin and Solana Send, the dApp
+browser beyond its list, the Bridge quote's 60-second sentence (not
+seen after 65 seconds), the dark theme, Spanish, TalkBack, iOS and a
+release build. The Mac ran the whole runner during the pass, so none
+of the slowness seen is a finding. The device as left is in
+docs/DEVICE_STATE.md.
+
+**The architect's plan** (the same architect, resumed; the git-ignored
+.local/p35/architect-part2.md). Its first page merges the eighteen
+proposals that the four reviews mark very significant into ten
+decisions for the Chairperson (docs/OPEN_ITEMS.md, Q-02):
+
+1. A device check before the final "Wipe wallet". CONFIRMED IN THE
+   CODE by the architect and again by the CTO: the wipe in Settings
+   shows a dialog that offers to export the recovery records and two
+   confirmations, and nothing on that path asks for the fingerprint,
+   a PIN or a passphrase, while revealing the phrase and removing a
+   network do ask. Small. The architect's conditions: the prompt looks
+   the same in both wallets of the duress design, and it must not shut
+   out a user whose protected storage is broken. A completed wipe is
+   tried only on a throwaway wallet. Recommended for phase 35.
+2. The test-network banner: now, a banner that names its scope and a
+   mark on each card that is on a main network (small; the architect
+   reads it as the repair of a false sentence, the reviewers as very
+   significant, so it is put to the Chairperson); later, one test mode
+   that moves every chain together (phase 36; it touches the Dogecoin
+   demonstration).
+3. Home rebuilt around its main actions, after a mock-up (phase 36).
+4. Settings as an index of sub-screens, "Developer" renamed
+   "Networks", one name for sessions (phase 35 if approved in time).
+5. One layout for every screen that confirms moving money, and a
+   failed send shown in place (large; phase 36).
+6. The smart account on Home and one "Pay from" choice in every money
+   flow (large; phase 36, after 3 and 5).
+7. The first run and the backup (phase 36, after a mock-up).
+8. Templates for session grants: new functionality, to the Chairperson
+   first.
+9. One side margin of 16 dp on every screen (small once the shared
+   screen component exists).
+10. A native module so that a hardware keyboard cannot reach the
+    screen behind a request sheet: new work, phase 36 or later.
+
+The architect adds one that the reviewers did not mark: the proposal
+of five status words everywhere would rewrite the line that tells a
+user whether money moved and whether to send again, and would replace
+"refused", which the Chairperson decided on 2026-12-26 stays.
+
+**The order: twenty slices**, about 270 hours of a builder plus about
+40 for the small proposals that need no decision (the architect's
+judgement, not a measurement): (1) the byte-for-byte fixture of old
+English retired, its files kept; (2) the engine's transport keeps an
+error's code and data and gains typed reads; (3) a home for shared
+components and the shared sizes; (4) what the checking helper still
+lacks; (5) and (6) one reader for "was this included?", for a
+transaction and for a smart-account operation; (7) the submission
+funnel split out of aa.ts; (8) the lane guard in that funnel; (9) the
+rest of aa.ts's split; (10) the wallet layer's words in one home;
+(11) the device prompts through the string table; (12) decisions 1
+and 2 when approved; (13) to (16) the shared components; (17)
+Settings split into section components with nothing visible changed;
+(18) Home's and Send's checks converted; (19) Swap's flow separated
+from its layout; (20) the WalletConnect provider's rendering moved
+out. Changed from the plan's expectation: the fixture goes first,
+because every move of a sentence fails against it; the funnel is
+split out before the guard moves into it; the components run beside
+the wallet work from the start; the engine's sentences and the wallet
+provider's split move to phase 36. Home, Send's confirm, the grant
+form, the first-run screens and the dApp approval sheet are not split,
+because a redesign would rebuild them; their checks are converted
+first.
+
+**The CTO's reading.** The plan is taken as the order of work. Slices
+2, 3 and 4 were started on 2026-12-26; slice 1 follows the account
+list's repair, which touches the same fixture. Nothing of the ten
+decisions is made before the Chairperson answers, the banner included.
+
+**Not settled by the architect:** whether the wipe's prompt should be
+the app's usual gate, which first tries to open the phrase, or the
+plain system prompt; whether a swap quote can be had on Sepolia for
+slice 19's look on the emulator; whether routing the device prompts
+through the table counts as touching the key vault; whether a test
+renderer as a development dependency counts as a dependency upgrade.
+The split of aa.ts was placed at its section headers without each
+function being checked.
+
+### p35-def (2026-12-26): three early defect repairs (commits 15f5cbe, f75c7fa, eba6d83); the fourth is being finished
+
+One builder on Opus, four stacked patches, each defect confirmed in
+the code first. The whole offline runner on the three committed here
+together with p35-3b: ALL GREEN (engine 1,570; app 14,926 across 77
+suites; repository suites 3,466 across 19).
+
+**a, the deadline that was not passed on (15f5cbe; C-70).** The read
+at the including block waits up to 30 seconds for a node that is
+behind, and its four callers passed only their poll interval, so a
+direct revocation that the Sessions screen gives 60 seconds could take
+about 90. The read takes the caller's deadline and waits until the
+earlier of the two; the four finalizers each measure one deadline from
+their start. Checks on a stand-in node that stays behind, for each
+caller, each with a mutant; check-direct-revoke fell from about 33 to
+about 7 seconds. The CTO's mutations: the read ignoring the deadline
+fails all three suites; a deadline measured after the receipt wait is
+not told apart (C-79). Not seen on a device.
+
+**c, nine spoken labels (f75c7fa; C-72).** The "From account" and
+"Owner account (signs)" rows of the Bridge, Staking and Lend confirm
+screens are built from existing string-table entries; English is word
+for word as before, Spanish is now spoken in Spanish. A rule over the
+whole app, asked by structure, finds no spoken attribute with text
+outside the table; on the old source it finds exactly the nine. The
+CTO's mutations: a site put back is caught; English held in a variable
+is not seen (C-79). Not heard with TalkBack (C-78).
+
+**d, the WebAuthn challenge's base64 (eba6d83; C-73).** The
+hand-written encoder gives way to `base64urlnopad` of `@scure/base`,
+already installed at 2.4.0 and declared by the other three engine
+packages; chains-evm declares it too, and each lock file gains that
+one line. Nothing was fetched and no version moved. Four new tests
+keep the old encoder as the reference; the output is identical.
+
+**b, the account list after an unreadable record (C-71): NOT
+COMMITTED YET.** As built, a stored list that this version cannot
+read (an unknown version, text that is not JSON, no array of
+accounts, a failed read) is never written over: the nine changes a
+user can ask for are refused with a sentence, and the two functions
+that reconcile the list at launch save nothing. The CTO's review found
+the repair incomplete as a flow: a user whose list is damaged could
+no longer switch accounts and had no way out short of wiping the
+wallet, where before they lost names silently but could go on. The
+builder was sent back to add what the contacts, sessions and
+guardian-record stores already have, a notice and a "Reset account
+list" action with a confirmation. Importing or removing a key while
+the list is unreadable is left as it is, and pinned by checks, since a
+change there would be a change to a flow that handles keys.
+
+**A departure from the rules, without effect.** The builder made one
+scratch commit in its own worktree with the hook bypassed, after
+running the scan by hand. No such commit reaches main: every patch is
+applied and committed here with the hook running. The builder was
+told, and the standing brief for stage 3 now says so.
+
+### p35-3b (2026-12-26): the checks that follow calls resolve what a screen takes from a React context; three rules stated exactly; the files that load each key-touching package pinned (stage 1, item 2; commit 770c876)
+
+**What was built** (one builder on Opus; no file under app/src
+changes).
+
+- *Contexts.* A name that a component takes from a hook is resolved to
+  the provider's function when that needs no guessing: the hook
+  returns `useContext(C)`; `C` is a top-level const made by
+  `createContext`, not exported, used only as that argument and as one
+  `C.Provider`; the provider's value is an object literal (also
+  through a const or one `useMemo`) without a spread; the object has
+  exactly one property of that name. The wallet, WalletConnect,
+  preferences and lock contexts fit. Everything else stays a place not
+  followed, with its reason: an exported context, two providers, a
+  spread, a destructuring default, a hook that does more than return
+  the context (`useI18n` is one).
+- *The helper's two gaps.* A call rooted at the global object is
+  always kept in the list of places not followed; "a member name no
+  app source defines" now counts property assignments, object-literal
+  keys, class members and destructuring defaults.
+- *Boundaries.* A rule can stop at a named function, and a second row
+  shows that the boundary is not vacuous: without it a forbidden name
+  is reached, and only through it.
+- *Packages.* `packageLoadRows` pins the exact set of files that load
+  a package at run time, with five mutants (an import, a renamed one,
+  a re-export, `import()`, `require()`).
+
+**The three rules of p35-3, stated exactly.** Removing a watch-only
+account reaches nothing that reads a secret and no device check; it
+may read the list of imported accounts, which the builder read in
+storage.ts: slots, addresses and dates, no key material, no prompt.
+WalletConnect code never imports a key and never names the
+imported-key vault, up to the wallet's `signWith`. The Import key
+screen logs nothing anywhere and touches no AsyncStorage up to the
+wallet's `importPrivateKey`.
+
+**An observation by the builder, confirmed by the CTO in the code.**
+The device check that precedes a signature (`requireLocalAuth`, then
+the vault's `openPhraseForApproval`) opens the protected imported key
+that the signature will use and holds it for that one signing call.
+So the WalletConnect context does reach the imported-key store by a
+path that none of the rule's forbidden names covers. This is the
+design (one prompt per operation, as for the phrase), not a defect;
+the suite's comment now says what the rule does not cover.
+
+**The sets of files that load each package**, pinned as found:
+expo-secure-store by WalletContext.tsx; expo-local-authentication by
+biometric.ts; the AsyncStorage package by store-keys.ts;
+react-native-passkeys by passkey-native.ts; @reown/walletkit by
+walletconnect.ts; expo-file-system by three components; expo-clipboard
+by nine files, without a wrapper, although it carries a revealed
+imported key (C-77).
+
+**Counts.** check-source-query 136 to 211 (now on the shared harness,
+its output otherwise unchanged); check-key-import 368 to 401;
+check-storage 288 to 302; check-watch-only 219 to 229; check-dca 203
+to 220; check-recurring 231 to 257; check-inbox 121 to 133;
+check-storage-seam 101 to 108; check-passkeys 180 to 187;
+check-records-backup 147 to 154; check-wc 472 to 479. Four old text
+pins were replaced by the stronger check; five stay beside it. The
+blind-spot lists grew from 308 to 923 entries: ten new rules each
+list what they cannot follow, and resolving the context opens the
+wallet's own code to them. The builder read each added entry at its
+source line and grouped them (built-in methods of maps, sets and byte
+arrays; error classes; the vault's own methods; parameters; instances
+held in state or refs; values chosen at run time; the translation
+hook's functions; the two deliberate boundaries).
+
+**The CTO's review.** Read: the function that decides whether a
+context may be resolved, and the approval gate in storage.ts. Four
+mutations in the real tree, all caught: a vault call put inside a
+wallet-context function that WalletConnect reaches only through
+`useWallet` (reported with the path through the context, and as a
+breach of the boundary row); a device check hidden in a new file and
+called from `removeWatchOnly`; the call through `globalThis` that
+p35-3 did not see; a second file that loads
+expo-local-authentication. The tool that reports new and vanished
+list entries after a change is kept in the git-ignored
+.local/p35/tools/.
+
+**Limits.** An entry of a blind-spot list is a place the check cannot
+see into, not a proof that nothing is there; the classes of entries
+that are parameters, instances and run-time choices were judged by
+reading, not followed (C-79). The helper has no type checker. The
+other contexts were judged to fit by reading; only the wallet context
+is exercised by a rule on the real tree. Nothing ran on a device.
