@@ -43,6 +43,17 @@ import { EVM_PROFILES } from '../src/config/evm-chain.ts';
 import { STORE_KEYS, profileBoundStore, storeKeyScope } from '../src/wallet/store-keys.ts';
 import { bindSecureStore } from '../src/wallet/storage.ts';
 import { MULTISIG_ALLOWED_ROUTES, WATCH_ONLY_ALLOWED_ROUTES, multisigRouteRefusal, watchOnlyRouteRefusal } from '../src/wallet/watch-only.ts';
+import { appSource, blindSpotList, reachCheckRows } from './source-query.mjs';
+
+// Checks that FOLLOW CALLS across files (scripts/source-query.mjs, reachCheckRows):
+// from an entry (a function, or a whole file) no forbidden name is reachable
+// through the app's own code; the places the helper could not follow are pinned
+// in fixtures/blind-spots.json under `list`, less those that the helper's shared
+// rule cannotHide leaves out; and four mutants that move the forbidden call into
+// a new file next to the entry must each be caught.
+function reachRows(spec) {
+  for (const [name, ok, detail] of reachCheckRows(appSource, { ...spec, expected: blindSpotList(spec.list), listName: `"${spec.list}"` })) check(name, ok, detail);
+}
 
 let passed = 0;
 let failed = 0;
@@ -628,6 +639,12 @@ const enc = encodeURIComponent;
   check('the handler waits on the gate (lock, wallet, navigator) and never signs, prompts or fetches (source)',
     handler.includes('deepLinkGate({ status, locked, navReady })') && handler.includes("if (gate === 'wait'") && handler.includes('useAppLock()') &&
       !/signWith|requireLocalAuth|fetch\(|httpTransport|getEndpoint/.test(handler));
+  // The pin above reads the handler's text, so a signing, prompt or fetch moved into a helper passes it. The same rule,
+  // following calls from DeepLinkHandler (the pin stays for its other parts: the gate, the wait, the app lock). The
+  // engine packages (@shiba-wallet/*) stay in the list of places not followed, because they make network requests.
+  reachRows({ label: 'the deep-link handler never signs, prompts or fetches', rel: 'App.tsx', entry: 'DeepLinkHandler', list: 'inbox: DeepLinkHandler',
+    keepPackages: ['@shiba-wallet/'], forbidden: (n) => /signWith|requireLocalAuth|fetch$|httpTransport|getEndpoint/.test(n),
+    mutant: { global: 'fetch', call: (n) => `${n}('https://example.invalid')` } });
 }
 function app() {
   return read('App.tsx');

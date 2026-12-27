@@ -179,6 +179,17 @@ import {
 } from './fakes-kernel.mjs';
 import { createKeyVault } from '../src/wallet/storage.ts';
 import { check, failed, passed } from './harness.mjs';
+import { appSource, blindSpotList, reachCheckRows } from './source-query.mjs';
+
+// Checks that FOLLOW CALLS across files (scripts/source-query.mjs, reachCheckRows):
+// from an entry (a function, or a whole file) no forbidden name is reachable
+// through the app's own code; the places the helper could not follow are pinned
+// in fixtures/blind-spots.json under `list`, less those that the helper's shared
+// rule cannotHide leaves out; and four mutants that move the forbidden call into
+// a new file next to the entry must each be caught.
+function reachRows(spec) {
+  for (const [name, ok, detail] of reachCheckRows(appSource, { ...spec, expected: blindSpotList(spec.list), listName: `"${spec.list}"` })) check(name, ok, detail);
+}
 
 async function caught(fn) {
   try {
@@ -672,10 +683,19 @@ console.log('check-dca: due detection, banner, reminders');
       scheduledDueHeadline(0, 2) === '2 recurring swaps are due. Each is sent only after you confirm it on the Sessions screen.' &&
       scheduledDueHeadline(2, 1) === '2 recurring payments and 1 recurring swap are due. Each is sent only after you confirm it on the Sessions screen.' &&
       scheduledDueHeadline(0, 0) === null);
-  const finder = body(src('../src/wallet/recurring.ts'), 'export async function findDueRecurringPayments', '\n}\n');
-  check('the finder has no vault, bundler or send (source)', finder.length > 200 && !/sendSessionCalls|payDcaSwap|vault|bundler/i.test(code(finder)));
+  // The finder reaches no vault, bundler or send, following calls. The engine packages (@shiba-wallet/*) stay in the
+  // list of places not followed, because they talk to nodes and bundlers themselves. (This replaces a text pin of the
+  // finder's body, which a call moved into a helper passed.)
+  reachRows({ label: 'the finder: no vault, bundler or send', rel: 'src/wallet/recurring.ts', entry: 'findDueRecurringPayments',
+    list: 'dca: findDueRecurringPayments', keepPackages: ['@shiba-wallet/'], forbidden: (n) => /sendSessionCalls|payDcaSwap|vault|bundler/i.test(n),
+    mutant: { name: 'payDcaSwap', from: './dca', call: (n) => `${n}({} as never)` } });
   const banner = src('../src/components/RecurringDueBanner.tsx');
   check('the banner counts swaps and has no path to a swap (source)', /scheduledDueHeadline\(result\.payments, result\.swaps\)/.test(banner) && !/payDcaSwap|planDcaSwap|runDcaSwap|sendSessionCalls|sessionKeyVault/.test(banner));
+  // The pin above reads the banner's text, so a path to a swap moved into a helper passes it. The same rule, following
+  // calls from everything the banner's file runs (the pin stays for its first part, the headline call).
+  reachRows({ label: 'the banner: no path to a swap', rel: 'src/components/RecurringDueBanner.tsx', list: 'dca: RecurringDueBanner.tsx',
+    forbidden: (n) => /payDcaSwap|planDcaSwap|runDcaSwap|sendSessionCalls|sessionKeyVault/.test(n),
+    mutant: { name: 'sessionKeyVault', from: '../wallet/storage', call: (n) => `${n}.load('x')` } });
   check('reminders: a recurring swap is eligible; its reminder is for the next slot (grant interval) and uses swap words',
     recurringReminderEligible(record) && recurringReminderAt(record, due, NOW + 1) === NOW + PERIOD &&
       recurringSwapDueContent().title === RECURRING_SWAP_DUE_TITLE && RECURRING_SWAP_DUE_TITLE === 'Recurring swap due' &&
@@ -850,8 +870,12 @@ console.log('check-dca: the screen (source)');
     // Phase 23 item 8: the button words through the string table (tx).
     /text: tx\('Cancel'\), style: 'cancel', onPress: \(\) => resolve\(false\)/.test(dialog) && /text: tx\('Swap now'\), onPress: \(\) => resolve\(true\)/.test(dialog) &&
       /onDismiss: \(\) => resolve\(false\)/.test(dialog) && (dialog.match(/resolve\(true\)/g) ?? []).length === 1);
-  const onSwap = code(body(screen, 'const onSwapNow = async', 'const onShowKey = async'));
-  check('a swap never opens the recovery phrase or the owner key (source)', onSwap.length > 200 && !/requireLocalAuth|signWith/.test(onSwap));
+  // A swap never opens the recovery phrase or the owner key: nothing onSwapNow runs, in the screen or in any app file it
+  // calls, reaches the device check or the owner's signing. (This replaces a text pin of the handler's body, which a call
+  // moved into a helper passed.)
+  reachRows({ label: 'a swap never opens the recovery phrase or the owner key', rel: 'src/screens/SessionsScreen.tsx', entry: 'onSwapNow',
+    list: 'dca: onSwapNow', forbidden: (n) => /requireLocalAuth|signWith/.test(n),
+    mutant: { name: 'requireLocalAuth', from: '../wallet/biometric', call: (n) => `${n}('x')` } });
   check('the only caller of onSwapNow is the card’s "Swap now" (source)',
     (screen.match(/onSwapNow\(/g) ?? []).length === 1 && /onSwapNow=\{\(\) => void onSwapNow\(r\)\}/.test(screen) && /title="Swap now"/.test(src('../src/screens/DcaViews.tsx')));
   const refresh = body(screen, 'const refreshRecord = useCallback(', 'const reloadList = useCallback(');

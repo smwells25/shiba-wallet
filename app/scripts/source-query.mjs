@@ -20,7 +20,26 @@
 //                                   default, by passing a function on), following
 //                                   functions of the same file and named, default and
 //                                   namespace imports of relative files; with the path
-//                                   by which each name was first reached
+//                                   by which each name was first reached, and the list
+//                                   of calls and references it recorded and did NOT
+//                                   follow, each with its place and the reason
+//   reachModule(rel, opts)          the same with a whole file as the entry
+//   cannotHide(entry, opts)         the shared rule by which a check leaves a not-followed
+//                                   place out of its list (it plainly cannot hide a call
+//                                   into the app); definedMemberNames() supports it
+//   importClosure(rel)              the files and packages loading a file loads at run time
+//   dynamicLoads(rel)               the import() and require() calls of one file
+//   scriptsNotScanned(dir)          the .js/.jsx/.mjs/.cjs files a scan of .ts/.tsx files misses
+//   namesIn(rel) / usesOf(rel, n)   the identifiers and strings of a file's code; every use
+//                                   of one name, by kind (called, member, argument, value)
+//   withCallInjected(rel, fn, …)    a file's text with a statement put first in a function
+//   movedCallMutants(q, spec)       the overlays of the mutants such a check must catch: a
+//                                   forbidden call moved into a new file and called, called
+//                                   under another name, or handed on as a value
+//   reachAudit(result, rules)       the verdict of a "nothing forbidden is reachable"
+//                                   check: what forbidden name was reached and how,
+//                                   and which not-followed places are new or gone
+//                                   compared with the list the check expects
 //   imports(rel)                    the import declarations of a file
 //   jsxElements(rel, tag)           every JSX element of that tag, with its attributes
 //                                   (name to normalized expression text), its spreads,
@@ -54,6 +73,20 @@ const SOURCE_FILE = /\.tsx?$/;
 const DECLARATION_FILE = /\.d\.ts$/;
 /** Calls whose first argument is the function itself (`useCallback(fn, deps)`, `memo(Component)`). */
 const FUNCTION_WRAPPERS = new Set(['useCallback', 'memo', 'forwardRef']);
+/** The app's own code, relative to the app folder: what definedMemberNames scans by default. */
+const APP_CODE = ['src', 'App.tsx', 'index.ts'];
+/**
+ * Globals that are ECMAScript built-ins (or the timers every JavaScript host
+ * has): a call of one, or through one, runs no app code except a function
+ * handed to it, which is followed where it is handed on. console and fetch
+ * are not here: some checks forbid them.
+ */
+export const BUILT_IN_GLOBALS = new Set(['JSON', 'Math', 'Number', 'String', 'Boolean', 'Object', 'Array', 'Promise', 'Error',
+  'TypeError', 'RangeError', 'SyntaxError', 'BigInt', 'Date', 'Map', 'Set', 'WeakMap', 'WeakSet', 'Symbol', 'RegExp', 'Uint8Array',
+  'Uint16Array', 'Uint32Array', 'Int32Array', 'ArrayBuffer', 'DataView', 'parseInt', 'parseFloat', 'isNaN', 'isFinite',
+  'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'encodeURIComponent', 'decodeURIComponent', 'encodeURI',
+  'decodeURI', 'queueMicrotask', 'structuredClone', 'TextEncoder', 'TextDecoder', 'AbortController', 'URL', 'URLSearchParams',
+  'Intl', 'Reflect']);
 /** The extensions tried, in this order, for a relative import written without one. */
 const RESOLVE_SUFFIXES = ['', '.ts', '.tsx', '/index.ts', '/index.tsx'];
 
@@ -135,6 +168,36 @@ function scopeOf(node) {
 function isAncestor(maybeAncestor, node) {
   for (let p = node; p; p = p.parent) if (p === maybeAncestor) return true;
   return false;
+}
+
+/** The member names one syntax tree may give a function value (see definedMemberNames); cached per tree. */
+const memberNamesCache = new WeakMap();
+function memberNamesOf(sf) {
+  if (memberNamesCache.has(sf)) return memberNamesCache.get(sf);
+  const out = new Set();
+  const notPlain = (init) => {
+    const e = skipOuter(init);
+    if (!e) return true;
+    return !(ts.isStringLiteralLike(e) || ts.isNumericLiteral(e) || ts.isBigIntLiteral(e) || ts.isTemplateExpression(e) ||
+      ts.isRegularExpressionLiteral(e) || ts.isArrayLiteralExpression(e) || ts.isObjectLiteralExpression(e) ||
+      e.kind === ts.SyntaxKind.TrueKeyword || e.kind === ts.SyntaxKind.FalseKeyword || e.kind === ts.SyntaxKind.NullKeyword ||
+      (ts.isPrefixUnaryExpression(e) && ts.isNumericLiteral(e.operand)));
+  };
+  walk(sf, (n) => {
+    if (ts.isTypeNode(n) || ts.isInterfaceDeclaration(n) || ts.isTypeAliasDeclaration(n)) return false;
+    let name = null;
+    if (ts.isMethodDeclaration(n) || ts.isGetAccessorDeclaration(n) || ts.isSetAccessorDeclaration(n) || ts.isShorthandPropertyAssignment(n)) name = propertyNameText(n.name);
+    else if ((ts.isPropertyAssignment(n) || ts.isPropertyDeclaration(n)) && (!n.initializer || notPlain(n.initializer))) name = propertyNameText(n.name);
+    else if (ts.isJsxAttribute(n) && n.initializer && !ts.isStringLiteral(n.initializer)) name = n.name.getText(sf);
+    else if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.EqualsToken && notPlain(n.right)) {
+      const left = skipOuter(n.left);
+      if (left && ts.isPropertyAccessExpression(left)) name = left.name.text;
+    }
+    if (name !== null) out.add(name);
+    return true;
+  });
+  memberNamesCache.set(sf, out);
+  return out;
 }
 
 function propertyNameText(name) {
@@ -473,6 +536,119 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
     return { kind: 'unknown' };
   }
 
+  /**
+   * The method `prop` of the class that `this` stands for at `site`, as a
+   * function definition, or null. `this` is that class's instance when the
+   * nearest enclosing function that is not an arrow function is a method,
+   * constructor, accessor or property initializer of the class (an arrow
+   * function keeps the `this` around it); any other function has a `this` of
+   * its own, and the answer is null. The method is one the class body itself
+   * declares (a method, or a property holding a function); an inherited one is
+   * not found.
+   */
+  function methodOfThis(rel, site, prop) {
+    let p = site.parent;
+    while (p && !ts.isClassLike(p) && (!isFunctionLike(p) || ts.isArrowFunction(p)) && !ts.isConstructorDeclaration(p) &&
+      !ts.isGetAccessorDeclaration(p) && !ts.isSetAccessorDeclaration(p) && !ts.isPropertyDeclaration(p)) p = p.parent;
+    if (!p) return null;
+    let cls = null;
+    if (ts.isClassLike(p)) cls = p;
+    else if ((ts.isMethodDeclaration(p) || ts.isConstructorDeclaration(p) || ts.isGetAccessorDeclaration(p) || ts.isSetAccessorDeclaration(p) ||
+      ts.isPropertyDeclaration(p)) && p.parent && ts.isClassLike(p.parent)) cls = p.parent;
+    if (cls === null) return null;
+    const className = cls.name ? cls.name.text : '(class)';
+    for (const member of cls.members) {
+      if (propertyNameText(member.name) !== prop) continue;
+      if (ts.isMethodDeclaration(member) && member.body) return makeDef(rel, `${className}.${prop}`, member, member, [className]);
+      if (ts.isPropertyDeclaration(member) && member.initializer) {
+        const fn = functionValue(member.initializer);
+        if (fn) return makeDef(rel, `${className}.${prop}`, fn, member, [className]);
+      }
+    }
+    return null;
+  }
+
+  /** The names a binding pattern or a plain name declares (`a`, `{ a, b: c }`, `[d, ...e]`). */
+  function boundNames(name) {
+    if (!name) return [];
+    if (ts.isIdentifier(name)) return [name.text];
+    if (ts.isObjectBindingPattern(name) || ts.isArrayBindingPattern(name)) {
+      return name.elements.flatMap((el) => (ts.isBindingElement(el) ? boundNames(el.name) : []));
+    }
+    return [];
+  }
+
+  /**
+   * Where `name` sits in the top level of a binding pattern: { position } in
+   * an array pattern (`[value, setValue]`: setValue is 1), { property } in an
+   * object pattern (`{ importPrivateKey: f }`: f is importPrivateKey), or {}.
+   */
+  function patternSlot(pattern, name) {
+    if (ts.isArrayBindingPattern(pattern)) {
+      const i = pattern.elements.findIndex((el) => ts.isBindingElement(el) && ts.isIdentifier(el.name) && el.name.text === name);
+      return i >= 0 ? { position: i } : {};
+    }
+    if (ts.isObjectBindingPattern(pattern)) {
+      const el = pattern.elements.find((e) => ts.isIdentifier(e.name) && e.name.text === name);
+      if (el) return { property: propertyNameText(el.propertyName ?? el.name) };
+    }
+    return {};
+  }
+
+  /** The dotted name of the call a variable is initialized from (`useState` in `const [a, setA] = useState()`), through `await`. */
+  function initializerCallee(decl) {
+    let e = skipOuter(decl.initializer);
+    if (e && ts.isAwaitExpression(e)) e = skipOuter(e.expression);
+    return e && ts.isCallExpression(e) ? dottedName(e.expression) : null;
+  }
+
+  /**
+   * Where a name that resolveName could not resolve is declared, seen from
+   * `site`: { kind: 'parameter', property? } (of an enclosing function),
+   * { kind: 'variable', from, fromModule, position?, property? } (a local or
+   * module variable that holds no function or object literal; `from` is the
+   * dotted name of the call that initialized it, `fromModule` the package
+   * that call was imported from, `init` the plain name it was set to when it
+   * was set to one (`const out = console`), and `position` or `property` where the name
+   * sits in a destructuring pattern), { kind: 'imported value', module } (an
+   * import of something that is not a function or an object literal, such as
+   * a class or a value made by a call), { kind: 'this' }, or { kind: 'global' }
+   * (declared nowhere in the file).
+   */
+  function bindingOf(rel, name, site) {
+    if (name === 'this') return { kind: 'this' };
+    for (let p = site ? site.parent : null; p; p = p.parent) {
+      if (isFunctionLike(p) || ts.isConstructorDeclaration(p) || ts.isGetAccessorDeclaration(p) || ts.isSetAccessorDeclaration(p)) {
+        const param = p.parameters.find((x) => boundNames(x.name).includes(name));
+        if (param) return { kind: 'parameter', ...patternSlot(param.name, name) };
+      }
+      if (ts.isCatchClause(p) && p.variableDeclaration && boundNames(p.variableDeclaration.name).includes(name)) return { kind: 'variable', from: null, fromModule: null };
+      if ((ts.isForOfStatement(p) || ts.isForInStatement(p) || ts.isForStatement(p)) && p.initializer && ts.isVariableDeclarationList(p.initializer)) {
+        if (p.initializer.declarations.some((d) => boundNames(d.name).includes(name))) return { kind: 'variable', from: null, fromModule: null };
+      }
+      if (p.statements) {
+        for (const st of p.statements) {
+          if (ts.isVariableStatement(st)) {
+            const decl = st.declarationList.declarations.find((d) => boundNames(d.name).includes(name));
+            if (decl) {
+              const from = initializerCallee(decl);
+              const root = from === null ? null : from.split('.')[0];
+              const imp = root === null ? null : imports(rel).find((i) => i.local === root && !i.typeOnly);
+              const plain = from === null ? dottedName(skipOuter(decl.initializer) ?? null) : null;
+              return { kind: 'variable', from, fromModule: imp && !imp.module.startsWith('.') ? imp.module : null, ...(plain ? { init: plain } : {}),
+                ...patternSlot(decl.name, name) };
+            }
+          } else if ((ts.isClassDeclaration(st) || ts.isEnumDeclaration(st)) && st.name && st.name.text === name) {
+            return { kind: 'variable', from: null, fromModule: null };
+          }
+        }
+      }
+    }
+    const imp = imports(rel).find((i) => i.local === name && !i.typeOnly);
+    if (imp) return { kind: 'imported value', module: imp.module };
+    return { kind: 'global' };
+  }
+
   /** The member `prop` of an object binding: function defs to follow, or a binding it aliases. */
   function memberOf(binding, prop, seen = new Set()) {
     if (binding.kind === 'namespace') return resolveExport(binding.rel, prop, seen);
@@ -500,28 +676,101 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
    * or an object or namespace import qualified it, under its original name
    * too (`sw` imported as `signWith as sw` is recorded as both).
    *
-   * Returns { has(name), pathTo(name), names, functions, unresolved }:
-   * pathTo gives the chain of call sites ('rel:line name') from the entry to
-   * the first place `name` was reached (breadth first, so the shortest);
-   * functions lists every function visited ('rel:line name'); unresolved
-   * lists relative imports that name no file. Throws when the entry is not
-   * found (see findFunction), so the answer can never be empty by mistake.
+   * Returns { has(name), pathTo(name), names, functions, unresolved,
+   * notFollowed }: pathTo gives the chain of call sites ('rel:line name')
+   * from the entry to the first place `name` was reached (breadth first, so
+   * the shortest); functions lists every function visited ('rel:line name');
+   * unresolved lists relative imports that name no file.
+   *
+   * notFollowed lists every call and reference that was recorded and NOT
+   * followed, because a check that says "X is not reachable" is only as
+   * strong as what was followed. Each entry is { at: 'rel:line name', rel,
+   * line, name, reason, module?, binding? }, one per place and name, and
+   * `reason` is one of:
+   *
+   *   'package import'               a package's function or a member of a package's object
+   *                                  (`module` names the package)
+   *   'unresolved relative import'   a relative import that names no file (`module`)
+   *   'stopped by stopAt'            a name the caller asked not to follow
+   *   'unknown binding'              a plain call of a name that is not a function this helper
+   *                                  can find: a parameter, a variable (such as a hook result),
+   *                                  an imported class or value, or a global (`binding` says which)
+   *   'member of an unknown object'  a call through an object whose members are not known
+   *                                  here: a parameter, a variable, `this`, a global, an
+   *                                  imported value, a call result, a chain of three or more
+   *                                  names, or a member a known object does not define
+   *                                  (`binding` describes the object's first name)
+   *   'computed callee'              a call whose callee is not a chain of names
+   *                                  (`fns[i]()`, `(a ?? b)()`, `getFn()()`, a dynamic `import()`)
+   *   'object passed as a value'     a namespace import used as a value (`run(audit)`): its
+   *                                  exports are not followed
+   *
+   * An object literal used as a value (`pay({ vault: sessionKeyVault })`) is
+   * not listed: whoever receives it may call any of its members, so every
+   * function member is followed. A function written inline as the callee
+   * (`(async () => { … })()`) is not listed either: its body is part of the
+   * function that holds it. Any other reference (a name used as a value, not
+   * called) is listed only when it names a package import, an unresolved
+   * import, a name in stopAt or a namespace. A reference to a parameter or a
+   * variable is not listed: it is data, or a function that something calls,
+   * and that call is itself listed where it happens.
+   *
+   * Throws when the entry is not found (see findFunction), so the answer can
+   * never be empty by mistake.
    */
   function reach(rel, name, { within = null, stopAt = [], followReferences = true } = {}) {
-    const entry = findFunction(rel, name, { within });
+    return reachFrom(findFunction(rel, name, { within }), { stopAt, followReferences });
+  }
+
+  /**
+   * reach() with the whole file as the entry: every call and reference in the
+   * file (top-level code and every function in it) is the starting point, as
+   * for a check that says "nothing this file runs can reach X".
+   */
+  function reachModule(rel, { stopAt = [], followReferences = true } = {}) {
+    const r = normalizeRel(rel);
+    const sf = parse(r);
+    return reachFrom({ rel: r, name: '(module)', node: sf, line: 1 }, { stopAt, followReferences });
+  }
+
+  function reachFrom(entry, { stopAt, followReferences }) {
     const stop = new Set(stopAt);
     const reached = new Map();
     const visitedFns = new Set();
     const functionsSeen = [];
     const unresolved = new Set();
+    const notFollowed = new Map();
     const queue = [{ def: entry, path: [`${entry.rel}:${entry.line} ${entry.name}`] }];
 
     const record = (names, path) => {
       for (const n of names) if (n && !reached.has(n)) reached.set(n, path);
     };
+    const skip = (def, node, shownName, reason, extra = {}) => {
+      const line = lineOf(node);
+      const at = `${def.rel}:${line} ${shownName}`;
+      if (!notFollowed.has(at)) notFollowed.set(at, { at, rel: def.rel, line, name: shownName, reason, ...extra });
+    };
+    /** Lists a binding that was not followed (functions are followed by follow()). */
+    const skipBinding = (def, node, shownName, b, rootName, isCall) => {
+      if (b.kind === 'package') skip(def, node, shownName, 'package import', { module: b.module });
+      else if (b.kind === 'unresolved') skip(def, node, shownName, 'unresolved relative import', { module: b.module });
+      else if (b.kind === 'namespace' && !isCall) skip(def, node, shownName, 'object passed as a value', { module: b.rel });
+      else if ((b.kind === 'namespace' || b.kind === 'object') && isCall) skip(def, node, shownName, 'unknown binding', { binding: { kind: b.kind, module: b.rel } }); else if (b.kind === 'unknown' && isCall) skip(def, node, shownName, 'unknown binding', { binding: bindingOf(def.rel, rootName, node) });
+    };
     const follow = (binding, path) => {
       if (binding.kind === 'functions') for (const def of binding.defs) queue.push({ def, path });
       else if (binding.kind === 'unresolved') unresolved.add(binding.module);
+    };
+    /** Every function member of an object literal used as a value (and what an alias member names). */
+    const followMembers = (def, binding, path) => {
+      for (const [prop, m] of binding.entry.members) {
+        const step = [...path, `${binding.rel}:${lineOf(m.alias ? m.at : m.node)} ${binding.entry.decl.name.text}.${prop}`];
+        if (m.alias) {
+          const target = resolveName(binding.rel, m.alias, m.at);
+          follow(target, step);
+          skipBinding({ rel: binding.rel }, m.at, `${binding.entry.decl.name.text}.${prop}`, target, m.alias, false);
+        } else follow({ kind: 'functions', defs: [m] }, step);
+      }
     };
     /** The name an import of `rel` gave `local` in its own module, when the import renamed it (`signWith as sw`). */
     const originalNames = (rel, local) => {
@@ -531,7 +780,7 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
 
     while (queue.length > 0) {
       const { def, path } = queue.shift();
-      const key = `${def.rel}@${def.node.pos}`;
+      const key = `${def.rel}@${def.node.pos}-${def.node.end}`;
       if (visitedFns.has(key)) continue;
       visitedFns.add(key);
       functionsSeen.push(`${def.rel}:${def.line} ${def.name}`);
@@ -539,6 +788,7 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
       for (const c of calls(def)) {
         if (c.name === null) {
           record([c.callee], [...path, `${def.rel}:${c.line} ${c.callee}`]);
+          skip(def, c.node, c.callee, 'member of an unknown object', { binding: { kind: 'call result' } });
           continue;
         }
         const step = [...path, `${def.rel}:${c.line} ${c.name}`];
@@ -547,7 +797,11 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
           const b = resolveName(def.rel, c.name, c.node);
           const names = [c.name, ...originalNames(def.rel, c.name), ...b.kind === 'functions' ? b.defs.map((x) => x.name) : []];
           record(names, step);
-          if (!names.some((n) => stop.has(n))) follow(b, step);
+          if (names.some((n) => stop.has(n))) skip(def, c.node, c.name, 'stopped by stopAt');
+          else {
+            follow(b, step);
+            skipBinding(def, c.node, c.name, b, c.name, true);
+          }
         } else if (parts.length === 2 && parts[0] !== 'this') {
           const base = resolveName(def.rel, parts[0], c.node);
           const qualified = [c.name, ...originalNames(def.rel, parts[0]).map((o) => `${o}.${parts[1]}`)];
@@ -556,11 +810,47 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
           if (base.kind === 'namespace') qualified.push(parts[1]);
           record(qualified, step);
           if (base.kind === 'unresolved') unresolved.add(base.module);
-          if (!qualified.some((n) => stop.has(n))) follow(member, step);
+          if (qualified.some((n) => stop.has(n))) skip(def, c.node, c.name, 'stopped by stopAt');
+          else {
+            follow(member, step);
+            if (base.kind === 'package' || base.kind === 'unresolved') skipBinding(def, c.node, c.name, base, parts[0], true);
+            else if (member.kind === 'package' || member.kind === 'unresolved') skipBinding(def, c.node, c.name, member, parts[0], true);
+            else if (member.kind !== 'functions') {
+              const binding = base.kind === 'unknown' ? bindingOf(def.rel, parts[0], c.node) : { kind: base.kind, module: base.rel };
+              skip(def, c.node, c.name, 'member of an unknown object', { binding });
+            }
+          }
+        } else if (parts.length === 2 && parts[0] === 'this' && methodOfThis(def.rel, c.node, parts[1])) {
+          // `this.m()` inside a method of a class, where the class itself defines m: that method.
+          const m = methodOfThis(def.rel, c.node, parts[1]);
+          record([c.name, m.name], step);
+          if ([c.name, m.name].some((n) => stop.has(n))) skip(def, c.node, c.name, 'stopped by stopAt');
+          else follow({ kind: 'functions', defs: [m] }, step);
         } else {
           record([c.name], step);
+          const root = c.name.split('.')[0];
+          const base = root === 'this' ? { kind: 'unknown' } : resolveName(def.rel, root, c.node);
+          if (base.kind === 'package' || base.kind === 'unresolved') skipBinding(def, c.node, c.name, base, root, true);
+          else skip(def, c.node, c.name, 'member of an unknown object', { binding: base.kind === 'unknown' ? bindingOf(def.rel, root, c.node) : { kind: base.kind, module: base.rel ?? null } });
         }
       }
+
+      // Calls that calls() cannot name at all: `fns[i]()`, `(a ?? b)()`, `getFn()()`, `import('./x')`.
+      walk(def.node, (n) => {
+        if (ts.isTypeNode(n)) return false;
+        if (ts.isCallExpression(n) || ts.isNewExpression(n)) {
+          const callee = skipOuter(n.expression);
+          if (callee && callee.kind === ts.SyntaxKind.ImportKeyword) {
+            const spec = n.arguments[0] && ts.isStringLiteralLike(n.arguments[0]) ? n.arguments[0].text : '?';
+            if (spec !== '?' && !spec.startsWith('.')) skip(def, n, `import(${spec})`, 'package import', { module: spec });
+            else skip(def, n, `import(${spec})`, 'computed callee');
+          } else if (dottedName(callee) === null && !ts.isPropertyAccessExpression(callee) && callee.kind !== ts.SyntaxKind.SuperKeyword &&
+            !ts.isArrowFunction(callee) && !ts.isFunctionExpression(callee)) {
+            skip(def, n, `(${normalized(callee).slice(0, 60)})()`, 'computed callee');
+          }
+        }
+        return true;
+      });
 
       if (followReferences) {
         for (const ref of references(def)) {
@@ -569,7 +859,13 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
           const names = [ref.name, ...originalNames(def.rel, ref.name)];
           record(names, step);
           if (b.kind === 'unresolved') unresolved.add(b.module);
-          if (!names.some((n) => stop.has(n))) follow(b, step);
+          if (names.some((n) => stop.has(n))) {
+            if (b.kind !== 'unknown') skip(def, ref.node, ref.name, 'stopped by stopAt');
+          } else {
+            follow(b, step);
+            if (b.kind === 'object') followMembers(def, b, step);
+            skipBinding(def, ref.node, ref.name, b, ref.name, false);
+          }
         }
       }
     }
@@ -580,7 +876,218 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
       names: [...reached.keys()],
       functions: functionsSeen,
       unresolved: [...unresolved],
+      notFollowed: [...notFollowed.values()],
     };
+  }
+
+  /**
+   * Every member name the sources under `paths` (folders or single files)
+   * may give a function value: methods and properties of object literals and
+   * classes, shorthand properties, `x.name = …` assignments and JSX
+   * attributes (which become a component's props). A member whose value is
+   * plainly not a function (a string, number, boolean, null, template, regular
+   * expression, array or object literal) is left out. A call `x.m()` through
+   * an object this helper cannot see can run app code only if some app
+   * source defines a member `m`; that is what this set is for. Cached per
+   * query.
+   */
+  const memberSets = new Map();
+  function definedMemberNames(paths = APP_CODE) {
+    const key = paths.join('\n');
+    if (memberSets.has(key)) return memberSets.get(key);
+    const out = new Set();
+    for (const p of paths) {
+      const files = SOURCE_FILE.test(p) ? (exists(p) ? [normalizeRel(p)] : []) : scanTree(p);
+      for (const f of files) for (const n of memberNamesOf(parse(f))) out.add(n);
+    }
+    memberSets.set(key, out);
+    return out;
+  }
+
+  /**
+   * The shared rule by which a check leaves a not-followed place out of the
+   * list it pins, because the place plainly cannot hide a call into the app:
+   *
+   *  1. a package import (`reason` 'package import'): a package does not
+   *     import the app's modules, so it can run app code only through a
+   *     function the app hands it, and a function handed on is followed
+   *     where it is handed on. `keepPackages` lists package name prefixes
+   *     that stay in the list anyway, for a check whose forbidden thing a
+   *     package could do itself (the engine, @shiba-wallet/*, talks to nodes
+   *     and bundlers);
+   *  2. a call of, or through, a global that is an ECMAScript built-in
+   *     (BUILT_IN_GLOBALS: JSON, Math, Promise, Object, setTimeout and the
+   *     like; never console or fetch);
+   *  3. the setter of React's useState or useReducer (the second name of the
+   *     array taken from it);
+   *  4. a call through an object this helper cannot see (`x.m()`, `f().m()`)
+   *     where no app source defines a member named `m` (definedMemberNames
+   *     over src/ and the app's root files), so that the call can only run
+   *     a built-in's or a package's method.
+   *
+   * A check whose forbidden thing is itself a package or a global looks for
+   * it before this rule is applied (see reachAudit).
+   */
+  function cannotHide(entry, { keepPackages = [] } = {}) {
+    const b = entry.binding ?? null;
+    if (entry.reason === 'package import') return !keepPackages.some((p) => String(entry.module).startsWith(p));
+    const root = entry.name.split('.')[0];
+    if (b && b.kind === 'global' && BUILT_IN_GLOBALS.has(root)) return true;
+    if (entry.reason === 'unknown binding' && b && b.kind === 'variable' && b.position === 1 && b.fromModule === 'react' &&
+      /(^|\.)use(State|Reducer)$/.test(String(b.from))) return true;
+    if (entry.reason === 'member of an unknown object') {
+      const last = entry.name.split('.').pop();
+      if (!definedMemberNames().has(last)) return true;
+    }
+    return false;
+  }
+
+  // -------------------------------------------------------------------------
+  // Modules, names and uses
+  // -------------------------------------------------------------------------
+
+  /** Whether an import declaration loads its module at run time (TypeScript erases one that imports types only). */
+  function isValueImport(st) {
+    const clause = st.importClause;
+    if (!clause) return true;
+    if (clause.isTypeOnly) return false;
+    if (clause.name) return true;
+    const nb = clause.namedBindings;
+    if (!nb) return false;
+    if (ts.isNamespaceImport(nb)) return true;
+    return nb.elements.length === 0 || nb.elements.some((el) => !el.isTypeOnly);
+  }
+
+  /** The dynamic loads in a tree: `import('x')` and `require('x')` (the specifier, or '?' when it is not a literal). */
+  function dynamicLoadsOf(rel) {
+    const out = [];
+    walk(parse(rel), (n) => {
+      if (ts.isTypeNode(n)) return false;
+      if (ts.isCallExpression(n)) {
+        const callee = skipOuter(n.expression);
+        const isImport = callee.kind === ts.SyntaxKind.ImportKeyword;
+        const isRequire = ts.isIdentifier(callee) && callee.text === 'require';
+        if (isImport || isRequire) {
+          const arg = n.arguments[0];
+          out.push({ rel, line: lineOf(n), spec: arg && ts.isStringLiteralLike(arg) ? arg.text : '?', how: isImport ? 'import()' : 'require()' });
+        }
+      }
+      return true;
+    });
+    return out;
+  }
+
+  /**
+   * What loading `rel` loads at run time, following its static value imports
+   * and re-exports of relative files (type-only imports are erased and not
+   * followed): { files, packages, dynamic, unresolved }. files are the
+   * relative files loaded, `rel` first; packages every static value import of
+   * a package, { rel, line, module }; dynamic every `import()` and `require()`
+   * in those files, { rel, line, spec, how }, which this function does not
+   * follow; unresolved relative imports that name no file, { rel, line, module }.
+   */
+  function importClosure(rel) {
+    const start = normalizeRel(rel);
+    parse(start);
+    const files = [];
+    const seen = new Set();
+    const packages = [];
+    const dynamic = [];
+    const unresolvedList = [];
+    const queue = [start];
+    while (queue.length > 0) {
+      const r = queue.shift();
+      if (seen.has(r)) continue;
+      seen.add(r);
+      files.push(r);
+      for (const st of parse(r).statements) {
+        let spec = null;
+        if (ts.isImportDeclaration(st) && ts.isStringLiteralLike(st.moduleSpecifier) && isValueImport(st)) spec = st.moduleSpecifier.text;
+        else if (ts.isExportDeclaration(st) && !st.isTypeOnly && st.moduleSpecifier && ts.isStringLiteralLike(st.moduleSpecifier)) spec = st.moduleSpecifier.text;
+        if (spec === null) continue;
+        if (!spec.startsWith('.')) {
+          packages.push({ rel: r, line: lineOf(st), module: spec });
+          continue;
+        }
+        const target = resolveModule(r, spec);
+        if (target === null) unresolvedList.push({ rel: r, line: lineOf(st), module: spec });
+        else queue.push(target);
+      }
+      dynamic.push(...dynamicLoadsOf(r));
+    }
+    return { files, packages, dynamic, unresolved: unresolvedList };
+  }
+
+  /**
+   * The identifiers and string texts a file's code uses (comments are not
+   * code, so a name in a comment is not seen): { identifiers: Set,
+   * strings: [{ text, line }] }. Every identifier counts, whether it is
+   * called, read, declared, imported or a property name.
+   */
+  function namesIn(rel) {
+    const identifiers = new Set();
+    const strings = [];
+    walk(parse(rel), (n) => {
+      if (ts.isIdentifier(n) || ts.isPrivateIdentifier(n)) identifiers.add(n.text);
+      else if (ts.isStringLiteralLike(n) || ts.isTemplateHead(n) || ts.isTemplateMiddle(n) || ts.isTemplateTail(n)) strings.push({ text: n.text, line: lineOf(n) });
+      return true;
+    });
+    return { identifiers, strings };
+  }
+
+  /**
+   * Every use of the name `name` in a file, outside type positions: { line,
+   * kind, callee? }, where kind is 'import' (the import that binds it),
+   * 'call' (`name()`), 'member' (`name.x`, read or called; `member` is x),
+   * 'argument' (handed to a call; `callee` is the call's dotted name) or
+   * 'value' (any other use as a value: stored, returned, spread).
+   */
+  function usesOf(rel, name) {
+    const out = [];
+    walk(parse(rel), (n) => {
+      if (ts.isTypeNode(n) || ts.isTypeAliasDeclaration(n) || ts.isInterfaceDeclaration(n)) return false;
+      if (!ts.isIdentifier(n) || n.text !== name) return true;
+      const p = n.parent;
+      const line = lineOf(n);
+      if (ts.isImportSpecifier(p) || ts.isImportClause(p) || ts.isNamespaceImport(p)) out.push({ line, kind: 'import' });
+      else if ((ts.isPropertyAccessExpression(p) && p.name === n) || (p.name === n && !ts.isShorthandPropertyAssignment(p)) || p.propertyName === n) return true;
+      else if (ts.isCallExpression(p) && skipOuter(p.expression) === n) out.push({ line, kind: 'call' });
+      else if (ts.isPropertyAccessExpression(p) && p.expression === n) out.push({ line, kind: 'member', member: p.name.text });
+      else if (ts.isCallExpression(p) && p.arguments.includes(n)) out.push({ line, kind: 'argument', callee: dottedName(p.expression) });
+      else out.push({ line, kind: 'value' });
+      return true;
+    });
+    return out;
+  }
+
+  /**
+   * The text of `rel` with `statement` put first in the body of the function
+   * `name` (or, when `name` is null, at the end of the file), and
+   * `importLine` put before the file's first statement. For a check's
+   * mutant: a call moved out of an entry into a new file and called from the
+   * entry. An arrow function with an expression body gets a block. Throws
+   * when the function is not found.
+   */
+  function withCallInjected(rel, name, { importLine = '', statement, within = null }) {
+    const r = normalizeRel(rel);
+    const text = textOf(r);
+    const sf = parse(r);
+    const edits = [];
+    if (importLine) edits.push({ at: sf.statements.length > 0 ? sf.statements[0].getStart(sf) : 0, insert: `${importLine}\n` });
+    if (name === null) edits.push({ at: text.length, insert: `\n${statement}\n` });
+    else {
+      const fn = findFunction(r, name, { within }).node;
+      const body = fn.body;
+      if (!body) throw new Error(`source-query: function ${name} in ${r} has no body`);
+      if (ts.isBlock(body)) edits.push({ at: body.getStart(sf) + 1, insert: `\n${statement}\n` });
+      else {
+        edits.push({ at: body.getStart(sf), insert: `{\n${statement}\nreturn (` });
+        edits.push({ at: body.getEnd(), insert: ');\n}' });
+      }
+    }
+    let out = text;
+    for (const e of edits.sort((a, b) => b.at - a.at)) out = out.slice(0, e.at) + e.insert + out.slice(e.at);
+    return out;
   }
 
   // -------------------------------------------------------------------------
@@ -704,12 +1211,40 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
     return list;
   }
 
+  /**
+   * The JavaScript files under `dir` (.js, .jsx, .mjs, .cjs), which scanTree
+   * and every query here leave out: a scan of the tree that says "no file
+   * does X" pins this list, because it cannot see into these files.
+   */
+  function scriptsNotScanned(dir) {
+    const d = normalizeRel(dir).replace(/\/$/, '');
+    const OTHER = /\.(jsx?|mjs|cjs)$/;
+    const found = new Set();
+    for (const r of over.keys()) if (r.startsWith(`${d}/`) && OTHER.test(r)) found.add(r);
+    if (memory) {
+      for (const r of memory.keys()) if (r.startsWith(`${d}/`) && OTHER.test(r)) found.add(r);
+    } else {
+      const walkDir = (rel) => {
+        const abs = join(root, rel);
+        if (!existsSync(abs)) return;
+        for (const entry of readdirSync(abs, { withFileTypes: true })) {
+          if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue;
+          const childRel = `${rel}/${entry.name}`;
+          if (entry.isDirectory()) walkDir(childRel);
+          else if (OTHER.test(entry.name)) found.add(childRel);
+        }
+      };
+      walkDir(d);
+    }
+    return [...found].sort();
+  }
+
   /** jsxElements over every source file under `dir`. */
   function jsxElementsIn(dir, tag) {
     return scanTree(dir).flatMap((r) => jsxElements(r, tag));
   }
 
-  return {
+  const self = {
     root,
     exists,
     text: textOf,
@@ -720,6 +1255,15 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
     calls,
     callsInOrder,
     reach,
+    reachModule,
+    definedMemberNames,
+    cannotHide,
+    importClosure,
+    dynamicLoads: dynamicLoadsOf,
+    scriptsNotScanned,
+    namesIn,
+    usesOf,
+    withCallInjected,
     jsxElements,
     jsxElementsIn,
     jsxElementsWithin,
@@ -728,6 +1272,188 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
     lineOf,
     normalized,
   };
+  /** The same tree with `extra` files replaced or added (nothing written to disk); unchanged trees are reused. */
+  self.withOverlay = (extra) => createSourceQuery({
+    root,
+    files: memory ? Object.fromEntries(memory) : null,
+    overlay: { ...Object.fromEntries(over), ...extra },
+    base: self,
+  });
+  return self;
+}
+
+/** The key under which reachAudit lists a not-followed place: its name and reason, without the place, so a move does not change it. */
+export function blindSpotKey(entry) {
+  const b = entry.binding;
+  let how = entry.reason;
+  if (entry.module) how += ` ${entry.module}`;
+  if (b) {
+    how += `: ${b.kind}`;
+    if (b.from) how += ` from ${b.from}`;
+    if (b.property) how += ` .${b.property}`;
+  }
+  return `${entry.name} (${how})`;
+}
+
+/**
+ * The verdict of a check that says "nothing forbidden is reachable from this
+ * entry", over a result of reach() or reachModule():
+ *
+ *   forbidden(name)   true for a forbidden name. It is asked about every name
+ *                     reach recorded (followed or not, under the name written
+ *                     and the name an import gave it), and, for every
+ *                     not-followed place, its package, its destructured
+ *                     property (`{ signWith: s } = useWallet()`), the call
+ *                     that made its value and the plain name it was set to
+ *                     (`const out = console`), so a forbidden package, a
+ *                     renamed hook member or a global under another name is
+ *                     found too.
+ *   ignore(entry)     true for a not-followed place that plainly cannot hide a
+ *                     forbidden call (usually the query's cannotHide).
+ *   expected          the keys (blindSpotKey) of the not-followed places a
+ *                     person has looked at and accepted.
+ *
+ * Returns { ok, hits, blindSpots, added, gone, hitText, blindText }: hits are
+ * the forbidden names with the path by which each was reached; added are
+ * not-followed places whose key is not in `expected` (a person has to look
+ * at each before it is added); gone are expected keys no longer seen (the
+ * list is kept exact, so it can be trusted as the list of what the check
+ * cannot see).
+ */
+export function reachAudit(result, { forbidden, ignore = () => false, expected = [] }) {
+  const hits = [];
+  const seen = new Set();
+  const hit = (name, path) => {
+    if (seen.has(name)) return;
+    seen.add(name);
+    hits.push({ name, path });
+  };
+  for (const n of result.names) if (forbidden(n)) hit(n, result.pathTo(n));
+  for (const e of result.notFollowed) {
+    const facts = [e.module, e.binding?.property, e.binding?.from, e.binding?.init, e.binding?.module].filter((x) => typeof x === 'string');
+    for (const f of facts) if (forbidden(f)) hit(`${f} (at ${e.at})`, [e.at]);
+  }
+  const byKey = new Map();
+  for (const e of result.notFollowed) {
+    if (ignore(e)) continue;
+    const k = blindSpotKey(e);
+    if (!byKey.has(k)) byKey.set(k, []);
+    byKey.get(k).push(e.at);
+  }
+  const want = new Set(expected);
+  const added = [...byKey.keys()].filter((k) => !want.has(k)).sort();
+  const gone = [...want].filter((k) => !byKey.has(k)).sort();
+  const hitText = hits.map((h) => `${h.name} reached by ${(h.path ?? []).join(' -> ')}`).join('; ');
+  const blindText = [
+    ...added.map((k) => `NEW, a person has to look: ${k} at ${byKey.get(k).join(', ')}`),
+    ...gone.map((k) => `no longer seen (remove it from the list): ${k}`),
+  ].join('; ');
+  return { ok: hits.length === 0 && added.length === 0 && gone.length === 0, hits, blindSpots: [...byKey.keys()].sort(), added, gone, hitText, blindText };
+}
+
+/**
+ * The mutants that a check saying "nothing forbidden is reachable from this
+ * entry" must catch, as overlays for createSourceQuery (nothing is written to
+ * disk). The forbidden call moves out of the entry:
+ *
+ *   direct    written in the entry itself (what a text pin of the entry catches)
+ *   moved     into a new file next to the entry, whose function the entry calls
+ *   renamed   the same, with the forbidden name imported under another name
+ *             (`import { x as y }`), or, for a global, taken into a variable first
+ *   passed    the same, with the new file's function handed on as a value by
+ *             the entry (`setTimeout(movedCall, 0)`), never called by it
+ *
+ * `rel` and `entry` name the entry (`entry` null: the whole file, and the
+ * statement goes at its end); `within` as for findFunction. `forbidden` is
+ * { name, from, call } for an export of a module (`from` is the import
+ * specifier as written in the entry's folder) or { global, call } for a
+ * global; `call(name)` writes the forbidden expression with the name it is
+ * given. Returns { direct, moved, renamed, passed }, each a map of path to
+ * text.
+ */
+export function movedCallMutants(q, { rel, entry, within = null, forbidden }) {
+  const dir = posix.dirname(normalizeRel(rel));
+  const helperRel = `${dir}/moved-call-mutant.ts`;
+  const importOf = (local) => (forbidden.global ? '' : `import { ${forbidden.name === local ? local : `${forbidden.name} as ${local}`} } from '${forbidden.from}';\n`);
+  const plainName = forbidden.global ?? forbidden.name;
+  const helper = (local) => {
+    const alias = forbidden.global && local !== plainName ? `const ${local} = ${plainName};\n` : '';
+    return `${importOf(local)}${alias}export function movedCall(): unknown {\n  return ${forbidden.call(local)};\n}\n`;
+  };
+  const inject = (statement, importLine) => q.withCallInjected(rel, entry, { importLine, statement, within });
+  const useHelper = "import { movedCall } from './moved-call-mutant';";
+  return {
+    direct: { [rel]: inject(`void (${forbidden.call(plainName)});`, importOf(plainName).trim()) },
+    moved: { [rel]: inject('movedCall();', useHelper), [helperRel]: helper(plainName) },
+    renamed: { [rel]: inject('movedCall();', useHelper), [helperRel]: helper('renamedForMutant') },
+    passed: { [rel]: inject('setTimeout(movedCall, 0);', useHelper), [helperRel]: helper(plainName) },
+  };
+}
+
+const MUTANT_WORDS = {
+  direct: 'written in the entry itself',
+  moved: 'moved into a new file that the entry calls',
+  renamed: 'moved into a new file, under another name',
+  passed: 'moved into a new file whose function the entry hands on as a value',
+};
+
+/**
+ * The rows of one "nothing forbidden is reachable" check, as [name, ok,
+ * detail] for a suite's check function:
+ *
+ *   1. from the entry (`entry`, or the whole file `rel` when entry is null)
+ *      no name that `forbidden` accepts is reachable, following calls
+ *      across files (reach or reachModule, then reachAudit);
+ *   2. the places it could not follow, less those cannotHide leaves out
+ *      (with `keepPackages`), are exactly `expected`: a new one fails and
+ *      asks a person to look, a vanished one fails until it is struck;
+ *   3. to 6. each of the four mutants of movedCallMutants (with `mutant` as
+ *      its forbidden call) makes the forbidden name reachable.
+ *
+ * `label` starts every row's name. A query that throws fails its row; it
+ * never passes.
+ */
+export function reachCheckRows(q, { label, rel, entry = null, within = null, forbidden, keepPackages = [], mutant, expected, listName }) {
+  const run = (qq) => (entry === null ? qq.reachModule(rel) : qq.reach(rel, entry, { within }));
+  const where = entry === null ? `anything ${rel} runs` : `${entry} (${rel})`;
+  const rows = [];
+  try {
+    const v = reachAudit(run(q), { forbidden, ignore: (e) => q.cannotHide(e, { keepPackages }), expected });
+    rows.push([`${label}: nothing forbidden is reachable from ${where}, following calls across files`, v.hits.length === 0, v.hitText]);
+    rows.push([`${label}: what the check cannot follow is the reviewed list ${listName}`, v.added.length === 0 && v.gone.length === 0, v.blindText]);
+  } catch (e) {
+    rows.push([`${label}: nothing forbidden is reachable from ${where}`, false, `threw: ${e && e.message}`]);
+    return rows;
+  }
+  let mutants;
+  try {
+    mutants = movedCallMutants(q, { rel, entry, within, forbidden: mutant });
+  } catch (e) {
+    rows.push([`${label}: mutants built`, false, `threw: ${e && e.message}`]);
+    return rows;
+  }
+  for (const [kind, overlay] of Object.entries(mutants)) {
+    let caught = false;
+    let why = 'the forbidden name was not reached';
+    try {
+      caught = reachAudit(run(q.withOverlay(overlay)), { forbidden }).hits.length > 0;
+    } catch (e) {
+      why = `threw: ${e && e.message}`;
+    }
+    rows.push([`${label}: mutant caught, the forbidden call ${MUTANT_WORDS[kind]}`, caught, caught ? '' : why]);
+  }
+  return rows;
+}
+
+/**
+ * The reviewed list of places a check cannot follow, from
+ * app/scripts/fixtures/blind-spots.json. Throws when the list is missing, so
+ * a check can never run against no list by mistake.
+ */
+export function blindSpotList(id, file = join(APP_ROOT, 'scripts', 'fixtures', 'blind-spots.json')) {
+  const all = JSON.parse(readFileSync(file, 'utf8'));
+  if (!Object.hasOwn(all, id) || !Array.isArray(all[id])) throw new Error(`source-query: no list "${id}" in ${file}`);
+  return all[id];
 }
 
 /** The query over the app's own sources (app/), shared by the suites that import it. */

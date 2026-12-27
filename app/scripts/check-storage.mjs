@@ -44,6 +44,7 @@ import {
   parseVaultMeta,
 } from '../src/wallet/storage.ts';
 import { check, failed, passed } from './harness.mjs';
+import { appSource, blindSpotList, reachCheckRows } from './source-query.mjs';
 
 const PHRASE =
   'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
@@ -742,14 +743,82 @@ console.log('check-storage: source rules');
   const ctxSrc = readFileSync(new URL('../src/wallet/WalletContext.tsx', import.meta.url), 'utf8');
   const bioSrc = readFileSync(new URL('../src/wallet/biometric.ts', import.meta.url), 'utf8');
   check('storage.ts imports expo-secure-store as a TYPE only (Node-loadable; native module injected)', /import type \* as ExpoSecureStore from 'expo-secure-store'/.test(storageSrc) && !/^import \* as SecureStore/m.test(storageSrc));
+  // The pin above reads storage.ts alone, so a value import of the native module in a file storage.ts imports passes
+  // it, and storage.ts would then no longer load under Node. The same rule over everything loading storage.ts loads at
+  // run time (its import closure; type-only imports are erased). What the closure cannot follow, a dynamic import() or
+  // require() and an import of a file that does not exist, is pinned: there is none.
+  {
+    const SECURE = 'expo-secure-store';
+    const loadsSecureStore = (c) => c.packages.some((x) => x.module === SECURE) || c.dynamic.some((d) => d.spec === SECURE);
+    const closure = appSource.importClosure('src/wallet/storage.ts');
+    check('storage.ts loads no expo-secure-store at run time, itself or through any file it imports (import closure)', !loadsSecureStore(closure),
+      JSON.stringify(closure.packages.filter((x) => x.module === SECURE)));
+    check('…and the closure has nothing it cannot follow: no dynamic import() or require(), no unresolved import',
+      closure.dynamic.length === 0 && closure.unresolved.length === 0, JSON.stringify([closure.dynamic, closure.unresolved]));
+    const closureWith = (helperText) => appSource.withOverlay({
+      'src/wallet/moved-call-mutant.ts': helperText,
+      'src/wallet/storage.ts': appSource.withCallInjected('src/wallet/storage.ts', null, { importLine: "import { native } from './moved-call-mutant';", statement: 'void native;' }),
+    }).importClosure('src/wallet/storage.ts');
+    check('mutant caught: the native module imported by a new file that storage.ts imports',
+      loadsSecureStore(closureWith("import * as SecureStore from 'expo-secure-store';\nexport const native = SecureStore;\n")));
+    check('mutant caught: the same, one function imported under another name',
+      loadsSecureStore(closureWith("import { getItemAsync as readNative } from 'expo-secure-store';\nexport const native = readNative;\n")));
+    check('mutant caught: the same, loaded by a dynamic import()',
+      loadsSecureStore(closureWith("export const native = () => import('expo-secure-store');\n")));
+  }
   check('WalletContext binds the native module once', (ctxSrc.match(/bindSecureStore\(/g) ?? []).length === 1);
   check('WalletContext reads the phrase only through readPhrase (no loadMnemonic left)', !/loadMnemonic|saveMnemonic/.test(ctxSrc) && /readPhrase\(PROMPTS\.signFallback\)/.test(ctxSrc));
-  check('WalletContext calls no expo-secure-store function directly', !/SecureStore\.(get|set|delete)Item/.test(ctxSrc));
+  // The pins here read WalletContext.tsx alone, so the same calls moved into a helper file pass them. Both rules as
+  // scans of every source file, which a move cannot leave (each with the moved-call mutants it must catch):
+  //  - the retired direct phrase functions loadMnemonic and saveMnemonic are named by no source file at all;
+  //  - the native secure-store module is loaded at run time by WalletContext.tsx alone, no file loads it by import()
+  //    or require(), and WalletContext only hands it on, to nativeSecureStoreBackend (the storage seam), never
+  //    calling it or reading a member of it. That one hand-over is the place the scan cannot see past: it is pinned.
+  // A scan sees only TypeScript files, so it also pins that there are no JavaScript files under src.
+  // (This replaces the text pin "WalletContext calls no expo-secure-store function directly", which said less.)
+  {
+    const SECURE = 'expo-secure-store';
+    const appCode = (q) => [...q.scanTree('src'), 'App.tsx', 'index.ts'];
+    const naming = (q) => appCode(q).filter((f) => ['loadMnemonic', 'saveMnemonic'].some((n) => q.namesIn(f).identifiers.has(n)));
+    const loaders = (q) => appCode(q).flatMap((f) => q.imports(f).filter((i) => i.module === SECURE && !i.typeOnly).map((i) => `${f} ${i.local}`));
+    const dynamicLoaders = (q) => appCode(q).flatMap((f) => q.dynamicLoads(f).filter((d) => d.spec === SECURE).map((d) => `${d.rel}:${d.line}`));
+    const handOvers = (q) => q.usesOf('src/wallet/WalletContext.tsx', 'SecureStore').filter((u) => u.kind !== 'import')
+      .map((u) => `${u.kind}${u.callee ? ` ${u.callee}` : ''}${u.member ? ` .${u.member}` : ''}`);
+    const secureStoreOk = (q) => JSON.stringify(loaders(q)) === '["src/wallet/WalletContext.tsx SecureStore"]' && dynamicLoaders(q).length === 0 &&
+      JSON.stringify(handOvers(q)) === '["argument nativeSecureStoreBackend"]';
+    check('no source file names loadMnemonic or saveMnemonic (scan of every source file)', naming(appSource).length === 0, naming(appSource).join(', '));
+    check('expo-secure-store is loaded at run time by WalletContext.tsx alone, and by no import() or require() (scan of every source file)',
+      JSON.stringify(loaders(appSource)) === '["src/wallet/WalletContext.tsx SecureStore"]' && dynamicLoaders(appSource).length === 0,
+      JSON.stringify([loaders(appSource), dynamicLoaders(appSource)]));
+    check('…and WalletContext only hands the module to nativeSecureStoreBackend: no call, no member read, nothing else',
+      JSON.stringify(handOvers(appSource)) === '["argument nativeSecureStoreBackend"]', JSON.stringify(handOvers(appSource)));
+    check('…the scans see every script: no .js, .jsx, .mjs or .cjs file under src', appSource.scriptsNotScanned('src').length === 0, appSource.scriptsNotScanned('src').join(', '));
+    const ctxWith = (helperText, statement = 'void movedCall();') => appSource.withOverlay({
+      'src/wallet/moved-call-mutant.ts': helperText,
+      'src/wallet/WalletContext.tsx': appSource.withCallInjected('src/wallet/WalletContext.tsx', null, { importLine: "import { movedCall } from './moved-call-mutant';", statement }),
+    });
+    check('mutant caught: loadMnemonic called from a new file that WalletContext calls',
+      naming(ctxWith("import { loadMnemonic } from './storage';\nexport function movedCall(): unknown {\n  return loadMnemonic();\n}\n")).length > 0);
+    check('mutant caught: the same, loadMnemonic imported under another name',
+      naming(ctxWith("import { loadMnemonic as readOld } from './storage';\nexport function movedCall(): unknown {\n  return readOld();\n}\n")).length > 0);
+    check('mutant caught: a secure-store read written in WalletContext itself',
+      !secureStoreOk(ctxWith('export function movedCall(): unknown {\n  return 1;\n}\n', "void SecureStore.getItemAsync('k');")));
+    check('mutant caught: a secure-store read moved into a new file that WalletContext calls',
+      !secureStoreOk(ctxWith("import * as SecureStore from 'expo-secure-store';\nexport function movedCall(): unknown {\n  return SecureStore.getItemAsync('k');\n}\n")));
+    check('mutant caught: the same, the function imported under another name',
+      !secureStoreOk(ctxWith("import { getItemAsync as readNative } from 'expo-secure-store';\nexport function movedCall(): unknown {\n  return readNative('k');\n}\n")));
+    check('mutant caught: WalletContext hands the module to a new file that reads it',
+      !secureStoreOk(ctxWith("export function movedCall(m?: { getItemAsync(k: string): unknown }): unknown {\n  return m?.getItemAsync('k');\n}\n", 'void movedCall(SecureStore);')));
+  }
   check('requireLocalAuth asks the vault first (optionally for an explicit target)', /openPhraseForApproval\(promptMessage(?:, target)?\)/.test(bioSrc));
   check('requireLocalAuth keeps the OS passcode fallback for its own prompt', /disableDeviceFallback: false/.test(bioSrc));
   check('activate stores standard first, then attempts protection', ctxSrc.indexOf('await saveNewPhrase(mnemonic)') < ctxSrc.indexOf('await upgradePhraseProtectionIfAutomatic()'));
   check('the held phrase is dropped when the app leaves the foreground', /AppState\.addEventListener[\s\S]{0,120}dropPhraseTicket\(\)/.test(ctxSrc));
-  check('no console logging in storage.ts', !/console\.\w+\(/.test(storageSrc));
+  // No logging in storage.ts, following calls: nothing storage.ts runs, in itself or in any app file it calls, logs.
+  // (This replaces the text pin "no console logging in storage.ts", which a call moved into a helper file passed.)
+  for (const [name, ok, detail] of reachCheckRows(appSource, { label: 'storage.ts logs nothing', rel: 'src/wallet/storage.ts',
+    forbidden: (n) => /(^|\.)console(\.|$)/.test(n), mutant: { global: 'console', call: (n) => `${n}.log('x')` },
+    expected: blindSpotList('storage: storage.ts'), listName: '"storage: storage.ts"' })) check(name, ok, detail);
   // Phase 10 bug 1: nothing a vault write does may reach the navigator.
   // The navigator unmounts only when `status` changes (App.tsx renders a
   // spinner while 'loading' and swaps stacks on 'no-wallet') or when the

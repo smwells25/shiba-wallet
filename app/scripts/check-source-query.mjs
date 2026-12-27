@@ -12,6 +12,16 @@
 // JSX element written with its props reordered and reformatted (the query
 // must see the same attributes), and a handler wrapped in useCallback.
 //
+// A second tree (BLIND) plants every kind of place reach cannot follow (a
+// package import, a parameter, a hook result, a member of an unknown object, a
+// built-in, a computed callee, a dynamic import, an object passed as a value,
+// a lost destructured property, a class method called through `this`), and
+// checks that each is listed with its reason and binding, that the shared rule
+// cannotHide leaves out only what it says, that reachAudit reports a name
+// added to or gone from a reviewed list, and that the other helpers
+// (reachModule, importClosure, dynamicLoads, scriptsNotScanned, namesIn,
+// usesOf, withCallInjected, movedCallMutants) answer as documented.
+//
 // Then the helper itself is mutated: each mutant is a copy of
 // source-query.mjs with one rule broken, imported from a scratch folder that
 // is removed on exit, and the same checks are run against it silently; a
@@ -165,6 +175,75 @@ const FILES = {
   'src/wallet/types.d.ts': `export type Quote = number;\n`,
   'src/i18n/T.tsx': `export function T({ children }: { children: string }) {\n  return children;\n}\n`,
   'scripts/other.ts': `export const x = 1;\n`,
+};
+
+// A second tree for what reach() does NOT follow, the rule by which a check
+// leaves a place out of its list, the audit, and the module queries.
+const BLIND = `import React, { useState } from 'react';
+import { formatAmount } from 'some-package';
+import { useRunner } from '../wallet/runner';
+import { vault } from '../wallet/vault';
+import * as audit from '../wallet/audit';
+import { gone } from '../wallet/gone';
+import { Engine } from '../wallet/engine';
+import type { Api } from '../wallet/types';
+
+export function Blind() {
+  const [on, setOn] = useState(false);
+  const { run: go } = useRunner();
+  const onPkg = () => formatAmount(1);
+  const onParam = (cb: () => void) => cb();
+  const onHook = () => go();
+  const onToggle = () => setOn(!on);
+  const onMember = (api: Api) => api.send();
+  const onBuiltin = (s: string) => JSON.parse(s).items.map((x: number) => x);
+  const onFetch = () => fetch('https://example.invalid');
+  const onComputed = (fns: Array<() => void>) => fns[0]();
+  const onLazy = () => import('../wallet/lazy');
+  const onLazyPkg = () => import('lazy-package');
+  const onNow = () => (async () => audit.note('now'))();
+  const onObject = () => hand(vault);
+  const onNamespace = () => hand(audit);
+  const onLost = () => gone();
+  const onClass = () => new Engine().start();
+  return null;
+}
+function hand(x: unknown) {
+  return x;
+}
+class Worker {
+  go() {
+    this.run();
+    this.missing();
+    const inner = function (this: { run(): void }) {
+      this.run();
+    };
+    return inner;
+  }
+  run() {}
+  tick = () => this.run();
+}
+function loose(this: { skip(): void }) {
+  this.skip();
+}
+new Worker().go();
+`;
+
+const BLIND_FILES = {
+  'src/screens/Blind.tsx': BLIND,
+  'src/wallet/runner.ts': `export function useRunner() {\n  return { run: () => 1 };\n}\n`,
+  'src/wallet/vault.ts': `export const vault = {\n  read: () => secretRead(),\n};\nfunction secretRead() {}\n`,
+  'src/wallet/audit.ts': `export function note(s: string) {\n  return s;\n}\n`,
+  'src/wallet/engine.ts': `export class Engine {\n  start() {}\n}\n`,
+  'src/wallet/lazy.ts': `export const lazy = 1;\n`,
+  'src/wallet/api.ts': `export const api = {\n  send: () => 1,\n};\n`,
+  'src/wallet/types.ts': `export type Api = { send(): number };\n`,
+  'src/wallet/closure.ts': `import type { Api } from './types';\nimport { type Api as A2, note } from './audit';\nimport { helper } from './closure-helper';\nimport { thing } from 'a-package';\nexport * from './runner';\n// import { vault } from './vault';\nexport const go = () => import('./lazy');\nconst x = require('b-package');\n`,
+  'src/wallet/closure-helper.ts': `import { y } from './nowhere';\nexport const helper = 1;\n`,
+  'src/wallet/uses.ts': `import * as Store from 'store-package';\nbind(Store);\nStore.getItem('k');\nconst kept = Store;\nexport function bind(s: unknown) {\n  return s;\n}\n// Store.setItem in a comment\nconst label: typeof Store = Store;\nconst words = 'Store and more';\n`,
+  'src/wallet/inject.ts': `export function block() {\n  return 1;\n}\nexport const arrow = () => 2;\n`,
+  'src/wallet/legacy.js': `module.exports = 1;\n`,
+  'src/wallet/sub/old.cjs': `module.exports = 2;\n`,
 };
 
 /** The 1-based line of the first occurrence of `needle` in `text`. */
@@ -321,6 +400,198 @@ async function runChecks(lib, record) {
     return r.has('gone') && JSON.stringify(r.unresolved) === '["src/wallet/gone"]' && pay.unresolved.length === 0;
   });
 
+  // reach: what it did NOT follow, and why
+  const b = lib.createSourceQuery({ files: BLIND_FILES });
+  const BL = 'src/screens/Blind.tsx';
+  const nf = (entry) => {
+    const r = b.reach(BL, entry);
+    return r.notFollowed;
+  };
+  const only = (entry) => {
+    const list = nf(entry);
+    return list.length === 1 ? list[0] : { reason: `${list.length} entries: ${JSON.stringify(list.map((e) => e.at))}` };
+  };
+  guard('notFollowed: a package\'s function, with the package (onPkg → formatAmount)', () => {
+    const e = only('onPkg');
+    return e.reason === 'package import' && e.module === 'some-package' && e.name === 'formatAmount' && e.at === `${BL}:${lineIn(BLIND, 'const onPkg')} formatAmount`;
+  }, () => JSON.stringify(nf('onPkg')));
+  guard('notFollowed: a call of a parameter is an unknown binding, and says it is a parameter', () => {
+    const e = only('onParam');
+    return e.reason === 'unknown binding' && e.name === 'cb' && e.binding.kind === 'parameter';
+  }, () => JSON.stringify(nf('onParam')));
+  guard('notFollowed: a hook result renamed by destructuring says which call made it and which property it was (go is useRunner().run)', () => {
+    const e = only('onHook');
+    return e.reason === 'unknown binding' && e.name === 'go' && e.binding.kind === 'variable' && e.binding.from === 'useRunner' && e.binding.property === 'run';
+  }, () => JSON.stringify(nf('onHook')));
+  guard('notFollowed: React\'s state setter is the second name taken from useState, imported from react', () => {
+    const e = only('onToggle');
+    return e.name === 'setOn' && e.binding.from === 'useState' && e.binding.fromModule === 'react' && e.binding.position === 1;
+  }, () => JSON.stringify(nf('onToggle')));
+  guard('notFollowed: a method of a parameter is a member of an unknown object', () => {
+    const e = only('onMember');
+    return e.reason === 'member of an unknown object' && e.name === 'api.send' && e.binding.kind === 'parameter';
+  }, () => JSON.stringify(nf('onMember')));
+  guard('notFollowed: a call of a global (fetch) and through a global (JSON.parse) say "global"; a method of a call result says "call result"', () => {
+    const f = only('onFetch');
+    const list = nf('onBuiltin');
+    const json = list.find((e) => e.name === 'JSON.parse');
+    const map = list.find((e) => e.name === 'map');
+    return f.name === 'fetch' && f.binding.kind === 'global' && json && json.binding.kind === 'global' && map && map.binding.kind === 'call result';
+  }, () => JSON.stringify([nf('onFetch'), nf('onBuiltin')]));
+  guard('notFollowed: a computed callee and a dynamic import of a relative file are listed as computed; a dynamic import of a package as a package', () => {
+    const c = only('onComputed');
+    const l = only('onLazy');
+    const p = only('onLazyPkg');
+    return c.reason === 'computed callee' && l.reason === 'computed callee' && l.name === 'import(../wallet/lazy)' &&
+      p.reason === 'package import' && p.module === 'lazy-package';
+  }, () => JSON.stringify([nf('onComputed'), nf('onLazy'), nf('onLazyPkg')]));
+  guard('notFollowed: a function written inline and called at once is not listed (its body is followed: onNow reaches audit.note)', () => {
+    const r = b.reach(BL, 'onNow');
+    return r.notFollowed.length === 0 && r.has('audit.note');
+  }, () => JSON.stringify(nf('onNow')));
+  guard('reach: an object literal handed on as a value has its function members followed (onObject → vault.read → secretRead), and is not listed', () => {
+    const r = b.reach(BL, 'onObject');
+    return r.has('secretRead') && !r.notFollowed.some((e) => e.name === 'vault');
+  }, () => JSON.stringify(b.reach(BL, 'onObject').notFollowed));
+  guard('notFollowed: a namespace handed on as a value is listed ("object passed as a value")', () =>
+    nf('onNamespace').some((e) => e.name === 'audit' && e.reason === 'object passed as a value'));
+  guard('notFollowed: an unresolved relative import is listed with its module', () => {
+    const e = only('onLost');
+    return e.reason === 'unresolved relative import' && e.module === 'src/wallet/gone';
+  }, () => JSON.stringify(nf('onLost')));
+  guard('notFollowed: an imported class is an unknown binding naming the import, and a method of the new instance a call result', () => {
+    const list = nf('onClass');
+    const cls = list.find((e) => e.name === 'Engine');
+    const start = list.find((e) => e.name === 'start');
+    return cls && cls.reason === 'unknown binding' && cls.binding.kind === 'imported value' && cls.binding.module === '../wallet/engine' &&
+      start && start.reason === 'member of an unknown object';
+  }, () => JSON.stringify(nf('onClass')));
+  guard('notFollowed: a name in stopAt is listed as stopped', () =>
+    q.reach(PAY_REL, 'onPay', { stopAt: ['finish'] }).notFollowed.some((e) => e.name === 'finalize' && e.reason === 'stopped by stopAt'));
+  guard('notFollowed: a fully followed entry lists nothing (onPay)', () => pay.notFollowed.length === 0, () => JSON.stringify(pay?.notFollowed));
+  guard('reachModule: the whole file is the entry: top-level code, the class and every handler', () => {
+    const r = b.reachModule(BL);
+    const names = r.notFollowed.map((e) => e.name);
+    return r.functions[0] === `${BL}:1 (module)` && names.includes('Worker') && names.includes('formatAmount') && names.includes('fetch') && r.has('secretRead');
+  }, () => JSON.stringify(b.reachModule(BL).notFollowed.map((e) => e.name)));
+  guard('reach: this.run() in a method, and in an arrow function a class property holds, is the class\'s own run; an undeclared one, and this in a plain function (also one inside a method), are listed', () => {
+    const r = b.reachModule(BL);
+    const names = r.notFollowed.map((e) => e.name);
+    const runs = r.notFollowed.filter((e) => e.name === 'this.run');
+    return r.has('Worker.run') && runs.length === 1 && runs[0].line === lineIn(BLIND, 'const inner = function') + 1 && names.includes('this.missing') &&
+      names.includes('this.skip') && r.notFollowed.find((e) => e.name === 'this.skip').binding.kind === 'this';
+  }, () => JSON.stringify(b.reachModule(BL).notFollowed.map((e) => e.name)));
+
+  // cannotHide, the shared rule
+  const hide = (entry, name, opts) => b.cannotHide(nf(entry).find((e) => e.name === name), opts);
+  guard('cannotHide 1: a package import is left out, unless its package is kept', () =>
+    hide('onPkg', 'formatAmount') && !hide('onPkg', 'formatAmount', { keepPackages: ['some-'] }));
+  guard('cannotHide 2: a call through a built-in global is left out; fetch (a global that is not a built-in) is not', () =>
+    hide('onBuiltin', 'JSON.parse') && !hide('onFetch', 'fetch'));
+  guard('cannotHide 3: React\'s state setter is left out; another hook result is not', () => hide('onToggle', 'setOn') && !hide('onHook', 'go'));
+  guard('cannotHide 4: a method no app source defines is left out (map); one an app object defines is not (api.send, Engine\'s start)', () =>
+    hide('onBuiltin', 'map') && !hide('onMember', 'api.send') && !hide('onClass', 'start'));
+  guard('cannotHide: a parameter, a computed callee, a namespace and an unresolved import stay in the list', () =>
+    !hide('onParam', 'cb') && !hide('onComputed', nf('onComputed')[0].name) && !hide('onNamespace', 'audit') && !hide('onLost', 'gone'));
+  guard('definedMemberNames: methods, function-valued properties and class methods count; a type\'s members and plain values do not', () => {
+    const m = b.definedMemberNames(['src']);
+    return m.has('read') && m.has('send') && m.has('start') && m.has('run') && !m.has('lazy') && !m.has('items');
+  }, () => JSON.stringify([...b.definedMemberNames(['src'])]));
+
+  // reachAudit
+  const audit = (r, opts) => lib.reachAudit(r, { ignore: (e) => b.cannotHide(e), ...opts });
+  guard('reachAudit: a forbidden name reached through a helper is a hit, with its path', () => {
+    const v = lib.reachAudit(q.reach(PAY_REL, 'onPay'), { forbidden: (n) => n === 'signWith' });
+    return !v.ok && v.hits.length === 1 && v.hits[0].name === 'signWith' && v.hits[0].path.length === 4 && v.hitText.includes('flow.ts');
+  });
+  guard('reachAudit: a forbidden property taken from a hook under another name is a hit (go is useRunner().run)', () => {
+    const v = audit(b.reach(BL, 'onHook'), { forbidden: (n) => n === 'run', expected: ['go (unknown binding: variable from useRunner .run)'] });
+    return v.hits.length === 1 && v.hits[0].name.startsWith('run (at ');
+  });
+  guard('reachAudit: a forbidden package is a hit through the module of a not-followed place', () => {
+    const v = audit(b.reach(BL, 'onPkg'), { forbidden: (n) => n === 'some-package' });
+    return v.hits.length === 1;
+  });
+  guard('reachAudit: the places it could not see are keyed by name and reason, without the line', () => {
+    const v = audit(b.reach(BL, 'onParam'), { forbidden: () => false });
+    return JSON.stringify(v.blindSpots) === '["cb (unknown binding: parameter)"]';
+  }, () => JSON.stringify(audit(b.reach(BL, 'onParam'), { forbidden: () => false }).blindSpots));
+  guard('reachAudit: a place not in the expected list fails and asks a person to look', () => {
+    const v = audit(b.reach(BL, 'onParam'), { forbidden: () => false, expected: [] });
+    return !v.ok && v.added.length === 1 && /NEW, a person has to look: cb \(unknown binding: parameter\) at src\/screens\/Blind\.tsx:\d+ cb/.test(v.blindText);
+  });
+  guard('reachAudit: an expected place no longer seen fails too, so the list stays exact', () => {
+    const v = audit(b.reach(BL, 'onParam'), { forbidden: () => false, expected: ['cb (unknown binding: parameter)', 'old (unknown binding: parameter)'] });
+    return !v.ok && JSON.stringify(v.gone) === '["old (unknown binding: parameter)"]' && v.blindText.includes('no longer seen');
+  });
+  guard('reachAudit: nothing forbidden and exactly the expected places: ok', () =>
+    audit(b.reach(BL, 'onParam'), { forbidden: () => false, expected: ['cb (unknown binding: parameter)'] }).ok);
+
+  // importClosure, namesIn, usesOf, withCallInjected
+  guard('importClosure: value imports and re-exports are followed; a type-only import and a commented one are not', () => {
+    const c = b.importClosure('src/wallet/closure.ts');
+    return JSON.stringify(c.files) === JSON.stringify(['src/wallet/closure.ts', 'src/wallet/audit.ts', 'src/wallet/closure-helper.ts', 'src/wallet/runner.ts']);
+  }, () => JSON.stringify(b.importClosure('src/wallet/closure.ts').files));
+  guard('importClosure: packages, dynamic loads (import() and require()) and unresolved imports are listed', () => {
+    const c = b.importClosure('src/wallet/closure.ts');
+    return JSON.stringify(c.packages.map((p) => p.module)) === '["a-package"]' &&
+      JSON.stringify(c.dynamic.map((d) => `${d.how} ${d.spec}`)) === '["import() ./lazy","require() b-package"]' &&
+      JSON.stringify(c.unresolved.map((u) => `${u.rel} ${u.module}`)) === '["src/wallet/closure-helper.ts ./nowhere"]';
+  }, () => JSON.stringify(b.importClosure('src/wallet/closure.ts')));
+  guard('dynamicLoads: the import() and require() calls of one file, with their specifiers', () =>
+    JSON.stringify(b.dynamicLoads('src/wallet/closure.ts').map((d) => `${d.how} ${d.spec}`)) === '["import() ./lazy","require() b-package"]');
+  guard('scriptsNotScanned: the JavaScript files under a folder, which scanTree leaves out', () =>
+    JSON.stringify(b.scriptsNotScanned('src')) === '["src/wallet/legacy.js","src/wallet/sub/old.cjs"]' && !b.scanTree('src').includes('src/wallet/legacy.js'),
+  () => JSON.stringify(b.scriptsNotScanned('src')));
+  guard('namesIn: identifiers and strings of the code; a name only in a comment is not seen', () => {
+    const n = b.namesIn('src/wallet/uses.ts');
+    return n.identifiers.has('Store') && n.identifiers.has('getItem') && !n.identifiers.has('setItem') &&
+      n.strings.some((s) => s.text === 'store-package') && n.strings.some((s) => s.text === 'Store and more');
+  });
+  guard('usesOf: every use of a name by kind (import, argument with its callee, member, value), type positions left out', () => {
+    const u = b.usesOf('src/wallet/uses.ts', 'Store').map((x) => `${x.kind}${x.callee ? ` ${x.callee}` : ''}${x.member ? ` .${x.member}` : ''}`);
+    return JSON.stringify(u) === '["import","argument bind","member .getItem","value","value"]';
+  }, () => JSON.stringify(b.usesOf('src/wallet/uses.ts', 'Store')));
+  guard('withCallInjected: a statement first in a block body, an expression body wrapped, an import before the first statement; reach sees the call', () => {
+    const t1 = b.withCallInjected('src/wallet/inject.ts', 'block', { importLine: "import { moved } from './moved';", statement: 'moved();' });
+    const t2 = b.withCallInjected('src/wallet/inject.ts', 'arrow', { statement: 'moved();' });
+    const o = lib.createSourceQuery({ files: BLIND_FILES, overlay: { 'src/wallet/inject.ts': t1, 'src/wallet/moved.ts': 'export function moved() {\n  return secret();\n}\n' } });
+    return t1.startsWith("import { moved } from './moved';\nexport function block() {\nmoved();\n") && t2.includes('export const arrow = () => {\nmoved();\nreturn (2);\n}') &&
+      o.reach('src/wallet/inject.ts', 'block').has('secret');
+  }, () => b.withCallInjected('src/wallet/inject.ts', 'arrow', { statement: 'moved();' }));
+  guard('withCallInjected: with no function named, the statement goes at the end of the file; a missing function throws', () =>
+    b.withCallInjected('src/wallet/inject.ts', null, { statement: 'moved();' }).endsWith('\nmoved();\n') &&
+      throwsWith(() => b.withCallInjected('src/wallet/inject.ts', 'nope', { statement: 'x();' }), /nope not found/));
+
+  // movedCallMutants: the overlays a "nothing forbidden is reachable" check must catch
+  const signSpec = { name: 'signWith', from: '../wallet/keys', call: (n) => `${n}(1)` };
+  let mm = null;
+  try {
+    mm = lib.movedCallMutants(q, { rel: PAY_REL, entry: 'onPreview', forbidden: signSpec });
+  } catch {
+    mm = null;
+  }
+  const mq = (overlay) => lib.createSourceQuery({ files: FILES, overlay, base: q });
+  guard('movedCallMutants: in each of the four mutants signWith is reachable from the entry; on the real tree it is not', () =>
+    !q.reach(PAY_REL, 'onPreview').has('signWith') && ['direct', 'moved', 'renamed', 'passed'].every((k) => mq(mm[k]).reach(PAY_REL, 'onPreview').has('signWith')));
+  guard('movedCallMutants: only the direct mutant writes the forbidden name in the entry (a text pin of the entry misses the other three)', () =>
+    mm.direct[PAY_REL].includes('signWith(1)') && ['moved', 'renamed', 'passed'].every((k) => !mm[k][PAY_REL].includes('signWith')));
+  guard('movedCallMutants: the new file sits next to the entry; renamed imports under another name; passed hands the function on without calling it', () =>
+    mm.moved['src/screens/moved-call-mutant.ts'].startsWith("import { signWith } from '../wallet/keys';") &&
+      mm.renamed['src/screens/moved-call-mutant.ts'].includes('import { signWith as renamedForMutant }') &&
+      mm.passed[PAY_REL].includes('setTimeout(movedCall, 0);') && !/movedCall\(\)/.test(mm.passed[PAY_REL]));
+  guard('movedCallMutants: for a global, renamed takes it into a variable first, and the audit still finds it', () => {
+    const g = lib.movedCallMutants(q, { rel: PAY_REL, entry: 'onPreview', forbidden: { global: 'console', call: (n) => `${n}.log('x')` } });
+    const isConsole = (n) => /^console(\.|$)/.test(n);
+    return g.renamed['src/screens/moved-call-mutant.ts'].includes('const renamedForMutant = console;') &&
+      ['direct', 'moved', 'renamed', 'passed'].every((k) => lib.reachAudit(mq(g[k]).reach(PAY_REL, 'onPreview'), { forbidden: isConsole }).hits.length > 0) &&
+      lib.reachAudit(q.reach(PAY_REL, 'onPreview'), { forbidden: isConsole }).hits.length === 0;
+  });
+  guard('movedCallMutants: with no entry function the statement goes at the end of the file, and reachModule sees it', () => {
+    const m = lib.movedCallMutants(q, { rel: 'src/wallet/audit.ts', entry: null, forbidden: { name: 'signWith', from: './keys', call: (n) => `${n}(1)` } });
+    return !q.reachModule('src/wallet/audit.ts').has('signWith') && ['direct', 'moved', 'renamed', 'passed'].every((k) => mq(m[k]).reachModule('src/wallet/audit.ts').has('signWith'));
+  });
+
   // JSX
   const switches = q.jsxElements(PAY_REL, 'Switch');
   guard('jsxElements: every element of the tag, in source order, with its line and the function it sits in', () =>
@@ -415,7 +686,8 @@ const MUTANTS = [
   ['functions passed on as values are not followed', 'reach: a function passed on as a value', 'if (followReferences) {', 'if (false) {'],
   ['lexical scope is ignored (every same-named function is followed)', 'reach: same-named helpers in two components',
     'return list.filter((d) => d.scope !== null && isAncestor(d.scope, site));', 'return list;'],
-  ['{ stopAt } is ignored', 'reach: { stopAt }', 'if (!names.some((n) => stop.has(n))) follow(b, step);', 'follow(b, step);'],
+  ['{ stopAt } is ignored', 'reach: { stopAt }', "if (names.some((n) => stop.has(n))) skip(def, c.node, c.name, 'stopped by stopAt');",
+    "if (false) skip(def, c.node, c.name, 'stopped by stopAt');"],
   ['an unresolved import is not reported', 'reach: a relative import that names no file',
     "else if (binding.kind === 'unresolved') unresolved.add(binding.module);", ''],
   ["attribute expressions are not normalized (the author's spacing is kept)", 'jsxElements: two switches written with their props reordered',
@@ -430,6 +702,47 @@ const MUTANTS = [
   ['line numbers are off by one', 'findFunction: a function declaration, with its line', '.line + 1;', '.line;'],
   ['the overlay is ignored', 'overlay:', 'if (over.has(r)) text = over.get(r);', 'if (false) text = over.get(r);'],
   ['the base\'s tree is used for a file the overlay replaces', 'base:', 'if (base && !over.has(r)) return base.parse(r);', 'if (base) return base.parse(r);'],
+  // What reach() does not follow, the rule that leaves places out, the audit and the module queries.
+  ['this.m() is never taken for the class\'s own method', 'reach: this.run() in a method', 'if (cls === null) return null;', 'return null;'],
+  ['this in a plain function is taken for a class instance', 'reach: this.run() in a method',
+    "while (p && !ts.isClassLike(p) && (!isFunctionLike(p) || ts.isArrowFunction(p)) &&", "while (p && !ts.isClassLike(p) &&"],
+  ['a package import is not listed as not followed', 'notFollowed: a package\'s function',
+    "if (b.kind === 'package') skip(def, node, shownName, 'package import', { module: b.module });", "if (false) skip(def, node, shownName, 'package import', { module: b.module });"],
+  ['a plain call of an unknown name is not listed', 'notFollowed: a call of a parameter',
+    "else if (b.kind === 'unknown' && isCall) skip(", 'else if (false) skip('],
+  ['a parameter is not told apart from a global', 'notFollowed: a call of a parameter',
+    "if (param) return { kind: 'parameter', ...patternSlot(param.name, name) };", 'if (false) return {};'],
+  ['the property a destructured name was taken from is lost', 'notFollowed: a hook result renamed',
+    'if (el) return { property: propertyNameText(el.propertyName ?? el.name) };', 'if (el) return {};'],
+  ['a method of an unknown object is not listed', 'notFollowed: a method of a parameter',
+    "skip(def, c.node, c.name, 'member of an unknown object', { binding });", 'void binding;'],
+  ['a computed callee is not listed', 'notFollowed: a computed callee', "skip(def, n, `(${normalized(callee).slice(0, 60)})()`, 'computed callee');", 'void 0;'],
+  ['an inline function called at once is listed as computed', 'notFollowed: a function written inline',
+    '!ts.isArrowFunction(callee) && !ts.isFunctionExpression(callee)) {', 'true) {'],
+  ['an object literal handed on as a value is not followed', 'reach: an object literal handed on', "if (b.kind === 'object') followMembers(def, b, step);", ''],
+  ['a name in stopAt is not listed', 'notFollowed: a name in stopAt', "skip(def, c.node, c.name, 'stopped by stopAt');", 'void 0;'],
+  ['reachModule starts from one statement, not the whole file', 'reachModule:', "node: sf, line: 1 }", 'node: sf.statements[sf.statements.length - 1], line: 1 }'],
+  ['cannotHide ignores keepPackages', 'cannotHide 1', 'return !keepPackages.some((p) => String(entry.module).startsWith(p));', 'return true;'],
+  ['cannotHide leaves out every global, fetch too', 'cannotHide 2', "if (b && b.kind === 'global' && BUILT_IN_GLOBALS.has(root)) return true;", "if (b && b.kind === 'global') return true;"],
+  ['cannotHide leaves out every hook result, not only the state setter', 'cannotHide 3',
+    "if (entry.reason === 'unknown binding' && b && b.kind === 'variable' && b.position === 1 && b.fromModule === 'react' &&\n      /(^|\\.)use(State|Reducer)$/.test(String(b.from))) return true;",
+    "if (entry.reason === 'unknown binding' && b && b.kind === 'variable') return true;"],
+  ['cannotHide leaves out every method of an unknown object', 'cannotHide 4', 'if (!definedMemberNames().has(last)) return true;', 'return true;'],
+  ['reachAudit does not look at destructured properties', 'reachAudit: a forbidden property',
+    'const facts = [e.module, e.binding?.property, e.binding?.from, e.binding?.init, e.binding?.module]', 'const facts = [e.module, e.binding?.from, e.binding?.init, e.binding?.module]'],
+  ['reachAudit accepts new places silently', 'reachAudit: a place not in the expected list', 'const added = [...byKey.keys()].filter((k) => !want.has(k)).sort();', 'const added = [];'],
+  ['reachAudit keeps stale places silently', 'reachAudit: an expected place no longer seen', 'const gone = [...want].filter((k) => !byKey.has(k)).sort();', 'const gone = [];'],
+  ['the key of a place carries its line (a move would change it)', 'reachAudit: the places it could not see are keyed', 'return `${entry.name} (${how})`;', 'return `${entry.at} (${how})`;'],
+  ['importClosure follows type-only imports', 'importClosure: value imports', 'if (clause.isTypeOnly) return false;', ''],
+  ['importClosure does not list dynamic loads', 'importClosure: packages, dynamic', 'dynamic.push(...dynamicLoadsOf(r));', ''],
+  ['namesIn sees no strings', 'namesIn:', 'strings.push({ text: n.text, line: lineOf(n) });', ''],
+  ['usesOf loses the call a name is handed to', 'usesOf:', "out.push({ line, kind: 'argument', callee: dottedName(p.expression) });", "out.push({ line, kind: 'value' });"],
+  ['movedCallMutants\' renamed mutant keeps the name', 'movedCallMutants: the new file sits next to the entry', "renamed: { [rel]: inject('movedCall();', useHelper), [helperRel]: helper('renamedForMutant') },",
+    "renamed: { [rel]: inject('movedCall();', useHelper), [helperRel]: helper(plainName) },"],
+  ['movedCallMutants\' passed mutant calls the function', 'movedCallMutants: the new file sits next to the entry', "inject('setTimeout(movedCall, 0);', useHelper)", "inject('movedCall();', useHelper)"],
+  ['a variable set to a plain name does not say so', 'movedCallMutants: for a global', '...(plain ? { init: plain } : {}),', ''],
+  ['scriptsNotScanned misses .cjs files', 'scriptsNotScanned:', 'const OTHER = /\\.(jsx?|mjs|cjs)$/;', 'const OTHER = /\\.(jsx?|mjs)$/;'],
+  ['withCallInjected treats an expression body as a block', 'withCallInjected: a statement first', 'if (ts.isBlock(body)) edits.push(', 'if (true) edits.push('],
 ];
 
 console.log('');

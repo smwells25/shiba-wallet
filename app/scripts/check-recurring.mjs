@@ -164,6 +164,17 @@ import {
   memoryStore,
 } from './fakes-kernel.mjs';
 import { check, failed, passed } from './harness.mjs';
+import { appSource, blindSpotList, reachCheckRows } from './source-query.mjs';
+
+// Checks that FOLLOW CALLS across files (scripts/source-query.mjs, reachCheckRows):
+// from an entry (a function, or a whole file) no forbidden name is reachable
+// through the app's own code; the places the helper could not follow are pinned
+// in fixtures/blind-spots.json under `list`, less those that the helper's shared
+// rule cannotHide leaves out; and four mutants that move the forbidden call into
+// a new file next to the entry must each be caught.
+function reachRows(spec) {
+  for (const [name, ok, detail] of reachCheckRows(appSource, { ...spec, expected: blindSpotList(spec.list), listName: `"${spec.list}"` })) check(name, ok, detail);
+}
 
 async function caught(fn) {
   try {
@@ -658,8 +669,12 @@ console.log('check-recurring: the foreground check never reads a key or sends');
   check('the banner uses the read-only check and has no path to a payment, a key or the phrase (source)',
     banner.includes('findDueRecurringPayments(') && !/payRecurringPayment|planRecurringPayment|runRecurringPayment|sendSessionCalls|sessionKeyVault|requireLocalAuth|signWith|storage'/.test(banner));
   const rsrc = src('../src/wallet/recurring.ts');
-  const finder = body(rsrc, 'export async function findDueRecurringPayments', '\n}\n');
-  check('findDueRecurringPayments has no vault, bundler or send (source)', finder.length > 200 && !/sendSessionCalls|payRecurringPayment|vault|bundler/i.test(finder.replace(/\/\*[\s\S]*?\*\//g, '')));
+  // findDueRecurringPayments reaches no vault, bundler or send, following calls. The engine packages (@shiba-wallet/*)
+  // stay in the list of places not followed, because they talk to nodes and bundlers themselves. (This replaces a text
+  // pin of the finder's body, which a call moved into a helper passed.)
+  reachRows({ label: 'findDueRecurringPayments: no vault, bundler or send', rel: 'src/wallet/recurring.ts', entry: 'findDueRecurringPayments',
+    list: 'recurring: findDueRecurringPayments', keepPackages: ['@shiba-wallet/'], forbidden: (n) => /sendSessionCalls|payRecurringPayment|vault|bundler/i.test(n),
+    mutant: { name: 'sendSessionCalls', from: './sessions', call: (n) => `${n}({} as never)` } });
   const app = src('../../app/App.tsx');
   check('App.tsx mounts the banner inside the navigation container, after the navigator',
     /<\/Stack\.Navigator>[\s\S]{0,300}<RecurringDueBanner \/>[\s\S]{0,40}<\/NavigationContainer>/.test(app));

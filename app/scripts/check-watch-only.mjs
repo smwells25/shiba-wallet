@@ -104,6 +104,17 @@ import { createAaClientFromConfig } from '../src/wallet/aa.ts';
 import { ensureFactoryKernelRecord } from '../src/wallet/recovery.ts';
 import { memoryStore } from './fakes-kernel.mjs';
 import { check, failed, passed } from './harness.mjs';
+import { appSource, blindSpotList, reachCheckRows } from './source-query.mjs';
+
+// Checks that FOLLOW CALLS across files (scripts/source-query.mjs, reachCheckRows):
+// from an entry (a function, or a whole file) no forbidden name is reachable
+// through the app's own code; the places the helper could not follow are pinned
+// in fixtures/blind-spots.json under `list`, less those that the helper's shared
+// rule cannotHide leaves out; and four mutants that move the forbidden call into
+// a new file next to the entry must each be caught.
+function reachRows(spec) {
+  for (const [name, ok, detail] of reachCheckRows(appSource, { ...spec, expected: blindSpotList(spec.list), listName: `"${spec.list}"` })) check(name, ok, detail);
+}
 
 /** Informational line for a change that lies in a file this suite does not own (not counted). */
 function note(text) {
@@ -624,11 +635,22 @@ console.log('check-watch-only: the audit list (modules other screens use)');
   check('addWatchOnly: validated by checkWatchAddress, stored through the account store; no secret is read or written',
     /checkWatchAddress\(address, known\)/.test(addBody) && /addWatchOnlyAccountEntry\(checked\.address, cleanName\)/.test(addBody) &&
       !/readPhrase|importedKeyVault\.(read|save|remove)|saveNewPhrase|sessionKeyVault|SecureStore/.test(addBody));
+  // The pin on addWatchOnly above reads its body's text, so a secret read moved into a helper passes it. The same rule,
+  // following calls (the positive parts of the pin stay there). removeWatchOnly's pin below has no such check: followed,
+  // it reaches importedKeyVault.list (through remainingEvmAddresses, for the addresses that remain), which its rule
+  // forbids as written, so it stays a text pin until that rule is settled.
+  reachRows({ label: 'addWatchOnly', rel: 'src/wallet/WalletContext.tsx', entry: 'addWatchOnly', list: 'watch-only: addWatchOnly',
+    forbidden: (n) => /readPhrase|importedKeyVault\.(read|save|remove)|saveNewPhrase|sessionKeyVault|SecureStore/.test(n),
+    mutant: { name: 'readPhrase', from: './storage', call: (n) => `${n}('x')` } });
   check('removeWatchOnly: deletes only the list entry (no vault, no prompt)', /removeWatchOnlyAccountEntry\(index\)/.test(removeBody) && !/importedKeyVault|requireLocalAuth|readPhrase/.test(removeBody));
   check('the key import also checks watched addresses', /\.filter\(\(a\) => a\.watchOnly\)/.test(CTX_SRC.slice(CTX_SRC.indexOf('const importPrivateKey'), CTX_SRC.indexOf('const removeImportedAccount'))));
   check('watch-only shown names always end in " (watch-only)"', WATCH_ONLY_NAME_SUFFIX === ' (watch-only)' && /name: `\$\{a\.name\}\$\{WATCH_ONLY_NAME_SUFFIX\}`/.test(CTX_SRC));
+  // Nothing these three files run, in themselves or in any app file they call, logs or touches AsyncStorage or the
+  // secure store. (This replaces a text pin of each file, which a call moved into a helper file passed.)
   for (const f of ['wallet/watch-only.ts', 'wallet/account-ids.ts', 'components/WatchOnlyGate.tsx']) {
-    check(`${f}: no console logging, no AsyncStorage or secure-store access`, !/console\.\w+\(/.test(src(f)) && !/AsyncStorage|SecureStore/.test(src(f)));
+    reachRows({ label: `${f}: no logging, no AsyncStorage or secure-store access`, rel: `src/${f}`, list: `watch-only: ${f.split('/').pop()}`,
+      forbidden: (n) => /(^|\.)console(\.|$)/.test(n) || /AsyncStorage|SecureStore/.test(n),
+      mutant: { name: 'AsyncStorage', from: f.startsWith('wallet/') ? './store-keys' : '../wallet/store-keys', call: (n) => `${n}.getItem('k')` } });
   }
   // Recorded for the CTO: the one helper outside this suite's files that
   // would still produce something for a watch-only id.
@@ -732,6 +754,11 @@ console.log('check-watch-only: honesty and the screens (source checks)');
   check('Settings → Accounts: the watch-only group shows the notice and a "Watch-only" tag', /<WatchOnlyNotice \/>/.test(acc) && /'Watch-only'/.test(acc));
   const removeBody = acc.slice(acc.indexOf('const onRemoveWatchOnly'), acc.indexOf('const onHide'));
   check('Remove: ONE confirmation, no device check (no secret exists)', (removeBody.match(/Alert\.alert\(/g) ?? []).length === 1 && !/requireLocalAuth/.test(removeBody) && /removeWatchOnly\(account\.index\)/.test(removeBody));
+  // The pin above reads the handler's text, so a device check moved into a helper passes it. The same rule, following
+  // calls (the pin stays for its other parts: one confirmation, the removal call).
+  reachRows({ label: 'Remove (watch-only): no device check', rel: 'src/components/AccountsSection.tsx', entry: 'onRemoveWatchOnly',
+    list: 'watch-only: onRemoveWatchOnly', forbidden: (n) => /requireLocalAuth/.test(n),
+    mutant: { name: 'requireLocalAuth', from: '../wallet/biometric', call: (n) => `${n}('x')` } });
   // Phase 26 item 4: the dialog also says the watched address's pending-list entries (its cold-signed sends and its smart
   // account's operations) are forgotten, and WalletContext forgets them after the removal, keeping them when another account
   // has the same address; a pending-list step that did not complete is named, the removal stands.

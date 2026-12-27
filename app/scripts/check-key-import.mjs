@@ -133,6 +133,7 @@ import { sendEvm } from '../src/wallet/send.ts';
 import { featureReadiness } from '../src/config/readiness.ts';
 import { USEROP_HASH, decodeKernelExecute, fakeBundler, fakeKernelNode, fromRpcOp, memoryStore } from './fakes-kernel.mjs';
 import { check, failed, passed } from './harness.mjs';
+import { appSource, blindSpotList, reachCheckRows } from './source-query.mjs';
 
 async function rejects(fn) {
   try {
@@ -149,6 +150,22 @@ async function checkRejects(name, fn, includes) {
 const same = (a, b) => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase();
 const HERE = dirname(fileURLToPath(import.meta.url));
 const src = (rel) => readFileSync(join(HERE, '..', 'src', rel), 'utf8');
+
+// Checks that FOLLOW CALLS across files (scripts/source-query.mjs, reachCheckRows):
+// from an entry (a function, or a whole file) no forbidden name is reachable
+// through the app's own code; the places the helper could not follow (a hook's
+// result, a parameter, a package) are pinned in fixtures/blind-spots.json under
+// `list`, less those that the helper's shared rule cannotHide leaves out (a
+// package, a built-in global, React's state setter, a method no app source
+// defines); and four mutants that move the forbidden call into a new file next
+// to the entry (called, renamed, or handed on as a value) must each be caught.
+// A text pin of one file misses all of those moves.
+function reachRows(spec) {
+  for (const [name, ok, detail] of reachCheckRows(appSource, { ...spec, expected: blindSpotList(spec.list), listName: `"${spec.list}"` })) check(name, ok, detail);
+}
+const isConsole = (n) => /(^|\.)console(\.|$)/.test(n);
+const CONSOLE_CALL = { global: 'console', call: (n) => `${n}.log('x')` };
+const asyncStorageRead = (from) => ({ name: 'AsyncStorage', from, call: (n) => `${n}.getItem('k')` });
 
 // A deliberately broken copy of an app module for a mutation check: written
 // to a scratch directory with its relative imports rewritten to absolute file
@@ -405,6 +422,12 @@ console.log('check-key-import: a recovery phrase typed with the iOS double-space
   check('the rule is not copied: no other entry point holds the "[\\s.]" separator class', ruleSrc.includes('/[\\s.]+/g') && ruleFiles.every((f) => !src(f).includes('[\\s.]')));
   check('phrase-input.ts is pure: no import, no logging, no storage', !/^import /m.test(ruleSrc) && !/console\.\w+\(/.test(ruleSrc) && !/AsyncStorage|SecureStore|savePublic|setItem/.test(ruleSrc));
   check('the Import screen\'s messages never interpolate the typed text', !/\$\{(input|mnemonic|normalized(?!\.length))/.test(importScreen) && !/console\.\w+\(/.test(importScreen));
+  // The two pins above read one file's text, so a call moved into a helper file passes them. The same rules, following
+  // calls: nothing either file runs logs, and nothing phrase-input.ts runs touches storage. The text pins stay: the first
+  // also says the rule file imports nothing at all, the second that no message interpolates what was typed.
+  reachRows({ label: 'phrase-input.ts', rel: 'src/wallet/phrase-input.ts', list: 'key-import: phrase-input.ts', mutant: CONSOLE_CALL,
+    forbidden: (n) => isConsole(n) || /AsyncStorage|SecureStore|savePublic|setItem/.test(n) });
+  reachRows({ label: 'the Import screen', rel: 'src/screens/ImportScreen.tsx', list: 'key-import: ImportScreen.tsx', mutant: CONSOLE_CALL, forbidden: isConsole });
 
   // Mutants of the rule itself, run as code.
   const viaIos = (mod) => accepted(mod, typedLikeIos(TEST_MNEMONIC), TEST_MNEMONIC) && accepted(mod, mixed(words), TEST_MNEMONIC);
@@ -992,6 +1015,14 @@ const KERNEL_IMPORTED = predictKernelAddress(ADDR_A, { index: 0n });
   for (const f of ['wallet/walletconnect.ts', 'wallet/wc-controller.ts', 'wallet/WalletConnectContext.tsx']) {
     check(`${f} never touches the import path`, !/importPrivateKey|importedKeyVault|parsePrivateKeyInput/.test(src(f)));
   }
+  // The same rule, following calls, for two of the three files. WalletConnectContext.tsx stays on the text pin above
+  // only: the signWith it takes from the wallet context reaches importedKeyVault.read (signing with an imported key), so
+  // the rule as written does not hold for it once calls are followed; which calls the rule means is a question left open.
+  for (const f of ['walletconnect.ts', 'wc-controller.ts']) {
+    reachRows({ label: `${f} (WalletConnect)`, rel: `src/wallet/${f}`, list: `key-import: ${f}`,
+      forbidden: (n) => /importPrivateKey|importedKeyVault|parsePrivateKeyInput/.test(n),
+      mutant: { name: 'importedKeyVault', from: './storage', call: (n) => `${n}.save('0x', '0x')` } });
+  }
 }
 
 // ===========================================================================
@@ -1337,8 +1368,39 @@ console.log('check-key-import: honesty and input hygiene in the screens (source 
   for (const f of ['wallet/imported-keys.ts', 'wallet/account-ids.ts', 'screens/ImportKeyScreen.tsx', 'components/ImportedKeyReveal.tsx']) {
     check(`${f}: no console logging, no AsyncStorage`, !/console\.\w+\(/.test(src(f)) && !/AsyncStorage/.test(src(f)));
   }
+  // The same rule, following calls, for three of the four files. ImportKeyScreen.tsx stays on the text pin above only:
+  // the importPrivateKey it takes from the wallet context reaches AsyncStorage (the account list, through loadAccounts),
+  // so the rule as written does not hold for it once calls are followed; which calls the rule means is a question left open.
+  for (const f of ['wallet/imported-keys.ts', 'wallet/account-ids.ts', 'components/ImportedKeyReveal.tsx']) {
+    reachRows({ label: f, rel: `src/${f}`, list: `key-import: ${f.split('/').pop()}`, forbidden: (n) => isConsole(n) || /AsyncStorage/.test(n),
+      mutant: asyncStorageRead(f.startsWith('wallet/') ? './store-keys' : '../wallet/store-keys') });
+  }
   const storageSrc = src('wallet/storage.ts');
   check('only storage.ts (through the storage seam, store-keys.ts) names the imported-key secure-store entries', ['wallet/WalletContext.tsx', 'wallet/accounts.ts', 'wallet/imported-keys.ts', 'screens/ImportKeyScreen.tsx'].every((f) => !src(f).includes('shiba-wallet.imported-key')) && src('wallet/store-keys.ts').includes("'shiba-wallet.imported-key.v1.'") && storageSrc.includes('export const IMPORTED_KEY_PREFIX = STORE_KEYS.importedKey.name;'));
+  // The pin above reads four named files, so the same name spelled in a new helper file passes it. The same rule as a
+  // scan of every source file, which a move cannot leave: the imported-key entry names are spelled in store-keys.ts
+  // alone. What a scan of literals cannot see is a name put together from pieces; every piece would need the key root
+  // "shiba-wallet.", so the files that spell any string starting with it are pinned too (store-keys.ts alone).
+  {
+    const appCode = (q) => [...q.scanTree('src'), 'App.tsx', 'index.ts'];
+    const holders = (q, test) => appCode(q).filter((f) => q.namesIn(f).strings.some((x) => test(x.text)));
+    const spelled = (q) => JSON.stringify(holders(q, (t) => t.includes('shiba-wallet.imported-key')));
+    const rooted = (q) => JSON.stringify(holders(q, (t) => t.startsWith('shiba-wallet.')));
+    const ONLY = '["src/wallet/store-keys.ts"]';
+    check('the imported-key secure-store entry names are spelled in store-keys.ts alone (scan of every source file)', spelled(appSource) === ONLY, spelled(appSource));
+    check('…and every string that starts with the key root "shiba-wallet." is there too, so no other file can put the name together',
+      rooted(appSource) === ONLY, rooted(appSource));
+    check('…the scan sees every script: no .js, .jsx, .mjs or .cjs file under src', appSource.scriptsNotScanned('src').length === 0, appSource.scriptsNotScanned('src').join(', '));
+    const withHelper = (helperText) => appSource.withOverlay({
+      'src/wallet/moved-call-mutant.ts': helperText,
+      'src/wallet/imported-keys.ts': appSource.withCallInjected('src/wallet/imported-keys.ts', null, {
+        importLine: "import { MOVED_KEY } from './moved-call-mutant';", statement: 'void MOVED_KEY;' }),
+    });
+    check('mutant caught: the entry name moved into a new file that imported-keys.ts uses',
+      spelled(withHelper("export const MOVED_KEY = 'shiba-wallet.imported-key.v1.';\n")) !== ONLY);
+    check('mutant caught: the entry name put together from pieces in a new file',
+      rooted(withHelper("const part = 'imported-key';\nexport const MOVED_KEY = `shiba-wallet.${part}.v1.`;\n")) !== ONLY);
+  }
   check('the account list in AsyncStorage holds no address or key for imported accounts', !/evmAddress|privateKey/.test(src('wallet/accounts.ts').slice(src('wallet/accounts.ts').indexOf('export async function addImportedAccountEntry'), src('wallet/accounts.ts').indexOf('export async function removeImportedAccountEntry'))));
   const ready = featureReadiness('imported-key');
   check('readiness: advisory row citing T-67', ready.status === 'blocked' && ready.enforced === false && ready.evidence.includes('T-67'));
