@@ -210,11 +210,27 @@ export const APP_SCRIPTS = {
   'check-screen-parts.mjs': { kind: 'offline', summary: 'counts' },
   // The home of the shared user-interface pieces (src/ui) and the shared
   // sizes (src/theme-tokens.ts): the moved code is the same binding, text,
-  // imports and stylesheet values as before the move (a recorded fixture),
-  // the tokens' exact values, and the self-test of moved-code.mjs with
+  // imports and stylesheet values as before the move (a recorded fixture;
+  // a font size named by the type scale read as the step's value, and only
+  // the moves of scripts/fixtures/type-scale.json allowed), the tokens' exact
+  // values, and the self-test of moved-code.mjs with
   // mutants of the helper (no network).
   'moved-code.mjs': { kind: 'helper' },
   'check-ui-home.mjs': { kind: 'offline', summary: 'counts' },
+  // The shared Text piece (src/ui/Text.tsx), compiled with TypeScript and
+  // called with React Native replaced by a stand-in: each variant draws at
+  // exactly its step of the type scale and nothing else, the caller's style
+  // wins, every prop screens give Text today and every accessibility prop
+  // reaches the native Text unchanged, nothing is added; with planted
+  // mutants of the piece (no network).
+  'check-ui-text.mjs': { kind: 'offline', summary: 'counts' },
+  // The screens whose font sizes are named by the type scale, batch by batch
+  // (scripts/fixtures/type-scale.json): no font size written another way in
+  // a finished file, every place with the step, size and weight the list
+  // records, the few sizes moved to a nearest step by at most 2 dp, and a
+  // change of a step's value seen place by place; with mutants of the tree,
+  // the tokens and the list (no network).
+  'check-type-scale.mjs': { kind: 'offline', summary: 'counts' },
 
   // Offline: OP-stack L1 data fee in the EOA send quotes (fake GasPriceOracle);
   // --live adds a read-only getL1Fee quote on Base Sepolia.

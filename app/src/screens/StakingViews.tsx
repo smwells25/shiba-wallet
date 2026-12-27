@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { httpTransport as evmHttpTransport, type StakeOutcomePreview } from '@shiba-wallet/chains-evm';
 import type { Theme } from '../theme';
+import { typeScale } from '../theme-tokens';
 import { WarningBox } from '../components';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
@@ -87,7 +88,7 @@ export function Row({
         // Without a spoken label (a withdrawal request's "•••• stETH" under
         // Hide amounts) the masked amount is spoken "(amount hidden) stETH".
         {...(spoken !== undefined ? { importantForAccessibility: 'no' as const, accessibilityElementsHidden: true } : maskedSpokenProps(localize(value)))}
-        style={[styles.rowValue, { color: theme.text }, monoFont ? { fontFamily: mono, fontSize: 13 } : null]}
+        style={[styles.rowValue, { color: theme.text }, monoFont ? { fontFamily: mono, fontSize: typeScale.footnote.fontSize } : null]}
       >
         {localize(value)}
       </Text>
@@ -263,14 +264,14 @@ export { confirmStyles as stakingStyles } from '../ui/confirm-styles';
 
 const styles = StyleSheet.create({
   badge: { borderRadius: 12, borderWidth: 1.5, padding: 12, alignItems: 'center' },
-  badgeText: { fontSize: 15, fontWeight: '700' },
+  badgeText: { fontSize: typeScale.body.fontSize, fontWeight: '700' },
   row: { borderBottomWidth: StyleSheet.hairlineWidth, paddingBottom: 10, gap: 4 },
-  rowLabel: { fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.5 },
-  rowValue: { fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  rowSub: { fontSize: 13, fontVariant: ['tabular-nums'] },
+  rowLabel: { fontSize: typeScale.caption.fontSize, textTransform: 'uppercase', letterSpacing: 0.5 },
+  rowValue: { fontSize: typeScale.bodyStrong.fontSize, fontWeight: typeScale.bodyStrong.fontWeight, fontVariant: ['tabular-nums'] },
+  rowSub: { fontSize: typeScale.footnote.fontSize, fontVariant: ['tabular-nums'] },
   card: { borderRadius: 12, borderWidth: 1, padding: 14, gap: 8 },
-  cardTitle: { fontSize: 15, fontWeight: '700' },
-  quote: { fontSize: 14, lineHeight: 20, fontStyle: 'italic', borderLeftWidth: 3, paddingLeft: 10 },
-  hint: { fontSize: 13, lineHeight: 19 },
-  summary: { fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  cardTitle: { fontSize: typeScale.body.fontSize, fontWeight: '700' },
+  quote: { fontSize: typeScale.callout.fontSize, lineHeight: 20, fontStyle: 'italic', borderLeftWidth: 3, paddingLeft: 10 },
+  hint: { fontSize: typeScale.footnote.fontSize, lineHeight: 19 },
+  summary: { fontSize: typeScale.bodyStrong.fontSize, fontWeight: typeScale.bodyStrong.fontWeight, fontVariant: ['tabular-nums'] },
 });

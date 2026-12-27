@@ -14,6 +14,8 @@ export { fieldA11y, HiddenFieldLabel, useFieldLabels } from './ui/field-labels';
 export type { FieldA11y, FieldLabel } from './ui/field-labels';
 export { switchColors } from './ui/switch-colors';
 export { screenStyle } from './ui/screen-style';
+export { Text } from './ui/Text';
+export type { TextVariant } from './ui/Text';
 
 /**
  * The Chairperson's condition for imported private keys (ADR D9), in one

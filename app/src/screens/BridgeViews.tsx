@@ -2,6 +2,7 @@ import React from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { BridgeTrustStatement } from '@shiba-wallet/chains-evm';
 import type { Theme } from '../theme';
+import { typeScale } from '../theme-tokens';
 import { WarningBox } from '../components';
 import { withShortAddresses } from '../a11y';
 import { localize, t, tx } from '../i18n/index';
@@ -287,16 +288,16 @@ export function BridgeWarning({ text, announce = false }: { text: string; announ
 
 const styles = StyleSheet.create({
   card: { borderRadius: 12, borderWidth: 1, padding: 14, gap: 8 },
-  cardTitle: { fontSize: 15, fontWeight: '700' },
-  providerLabel: { fontSize: 16, fontWeight: '700', flexShrink: 1 },
+  cardTitle: { fontSize: typeScale.body.fontSize, fontWeight: '700' },
+  providerLabel: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight, flexShrink: 1 },
   radioHead: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
   radioBody: { gap: 8 },
   radioOuter: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   radioInner: { width: 10, height: 10, borderRadius: 5 },
-  body: { fontSize: 13, lineHeight: 19 },
+  body: { fontSize: typeScale.footnote.fontSize, lineHeight: 19 },
   strong: { fontWeight: '700' },
-  status: { fontSize: 15, fontWeight: '700', flexShrink: 1 },
+  status: { fontSize: typeScale.body.fontSize, fontWeight: '700', flexShrink: 1 },
   statusRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: 6 },
-  label: { fontSize: 13, fontWeight: '600', marginTop: 4 },
-  monoText: { fontFamily: mono, fontSize: 13, lineHeight: 19 },
+  label: { fontSize: typeScale.footnote.fontSize, fontWeight: '600', marginTop: 4 },
+  monoText: { fontFamily: mono, fontSize: typeScale.footnote.fontSize, lineHeight: 19 },
 });

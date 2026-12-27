@@ -8,6 +8,7 @@ import { simulationTransport } from '../wallet/simulation';
 import { callLineTexts, createPrimaryNameCache, primaryNameChainId, primaryNameLine, spokenCallLine } from '../wallet/handle';
 import { useI18n } from '../i18n/useI18n';
 import type { Theme } from '../theme';
+import { typeScale } from '../theme-tokens';
 
 /**
  * Views shared by the Handle screen and the name line Home and Receive show
@@ -88,13 +89,13 @@ export function Note({ text, theme, style, spoken }: { text: string; theme: Them
 
 export const handleStyles = StyleSheet.create({
   card: { borderRadius: 12, borderWidth: 1, padding: 14, gap: 10 },
-  cardTitle: { fontSize: 15, fontWeight: '700' },
+  cardTitle: { fontSize: typeScale.body.fontSize, fontWeight: '700' },
   /** One name in "Your names" (phase 26 item 1): its title, owner, expiry line and Renew button. */
   nameBlock: { gap: 8 },
 });
 
 const styles = StyleSheet.create({
   lines: { gap: 8 },
-  line: { fontSize: 13, lineHeight: 19 },
-  note: { fontSize: 13, lineHeight: 19 },
+  line: { fontSize: typeScale.footnote.fontSize, lineHeight: 19 },
+  note: { fontSize: typeScale.footnote.fontSize, lineHeight: 19 },
 });
