@@ -4427,8 +4427,174 @@ checked against the WalletConnect specification; the input is left alone
 either way.
 
 The secret scan of the staged change is clean (39 files), and the CTO's
-searches of the added lines find nothing but the 111 hashes of children
-in the record. The whole offline runner, alone, on the tree of the
-commit: all green (engine 1,636; app 16,674 across 91 suites; repository
-suites 3,656 across 21; 121 steps and 2 skipped; 303 s), the counts of
-the builder's own run.
+searches of the added lines find nothing but 111 hashes of children in
+two records (83 of labels in the record of check-ui-fields, 28 of sites
+in the record of check-ui-containers; corrected on 2026-12-27: this
+entry first said "in the record"). The whole offline runner, alone, on
+the tree of the commit: all green (engine 1,636; app 16,674 across 91
+suites; repository suites 3,656 across 21; 121 steps and 2 skipped; 303
+s), the counts of the builder's own run.
+
+### The ninth push of phase 35 (2026-12-27)
+
+Under the Chairperson's answer of 2026-12-27 ("approved to push phase
+35"), the CTO pushed `6db1b03..07d8888` at 18:47 UTC (three commits:
+7985905, ba46d3a, 07d8888). The checks before the push, all on 07d8888:
+the whole offline runner in the main checkout, ALL GREEN (engine 1,636;
+app 16,674 across 91 suites; repository suites 3,656 across 21; 121
+steps, 2 skipped; 330 s); the secret scan of each of the three commits'
+whole trees, clean; the CTO's own search of the 9,187 added lines and
+the 116 lines of the three messages for pairing links, session keys, API
+keys, uuid-shaped strings, runs of 64 hex characters, long URL paths,
+paths under the secrets folder, the user's name and address and the
+private matter of H-04: nothing but 111 lines with 64 hex characters,
+each the hash of children in a record: 83 of labels in the record of
+check-ui-fields (app/scripts/fixtures/ui-fields-before.json) and 28 of
+sites in the record of check-ui-containers; no commit from before the
+rebuild of 2026-12-26 reachable from main. CI on the pushed commit
+completed with success (Linux), seen at 18:58 UTC.
+
+### p35-s20 (2026-12-27): the WalletConnect provider hands what it draws to a host component (stage 3, slice 20; commit 12ec0b9)
+
+One builder on Opus, under .local/p35/BRIEF-st20.md, on 07d8888, side by
+side with the builder of slice 19. The CTO committed its patch as it
+was.
+
+**What moved.** WalletConnectProvider
+(app/src/wallet/WalletConnectContext.tsx) answers a connected app's
+requests and until now also drew, around every screen: a view that fills
+the window, the screens in a view that is hidden from a screen reader
+while a sheet shows, the floating "Connected apps" notice, and the sent
+view or the approval sheet for the head of the queue. The drawing is now
+`WcSheetHost` (app/src/components/WcSheetHost.tsx). The provider still
+decides and computes everything in its own render: it builds one value,
+either the sent view's result with its Done handler or the twelve props
+of the approval sheet, and hands it to the host with the flag that a
+sheet shows, the notice and the count of screens that show the notice
+inline. The host calls no hook, holds no state and reads no context; it
+places what it is given in the same views, in the same order, with the
+same keys. `ConnectedAppsNotice` moved unchanged, with its stylesheet
+entries, to app/src/components/ConnectedAppsNotice.tsx; the in-app
+browser imports it from there. WcApprovalSheet.tsx is not changed.
+
+**What did not move.** The queue, the handlers, the device prompt, the
+spending gate, the endpoint check, the refusals and their order. The
+provider still imports from component files three things that draw
+nothing (`useAppLock` of LockGate.tsx, `txApprovalAllowed` and five
+types of WcApprovalSheet.tsx, `spendingGateForQuote` of
+SpendingPolicyViews.tsx), and app/src/wallet/connectivity.ts still draws
+the offline banner itself; the brief left these to phase 36. So the
+architect's sentence "after this the wallet folder imports no screen
+component" holds only in this sense: the provider imports nothing to
+draw with but its host. The new rule lists what the wallet folder takes
+from react-native, the component, screen and ui folders and the theme,
+name by name with a reason (thirteen entries, 23 names, in eight files,
+among them five files that load react-native lazily); a name that is not
+listed fails check-wc-host.
+
+**What differs, not on the screen.** One component level more between
+the context's provider and the outer view, the same in every state, so
+nothing is mounted again. The sheet's props reach it through a spread
+object, its key written before the spread.
+
+**Checks.** The new suite check-wc-host (133 checks) draws the provider
+under Node with the helper of slices 15 and 16, extended: React's hooks
+are stand-ins (each useState takes its value from the state being drawn,
+by the name it is declared under; each useCallback records its calls and
+runs nothing; effects are recorded and not run), every wallet module the
+provider imports is a stand-in that records its calls, and the sheet and
+the sent view are stand-in elements. For 21 states it holds three
+readings to a record taken from the tree before the host existed
+(app/scripts/fixtures/wc-host-before.json): the tree of elements with
+every prop and key and every slot, what each function handed to an
+element calls, and the calls made while the provider is drawn, in order.
+The states: no request; a proposal, and one being approved; a request of
+a regular account with another request busy and an earlier answer
+running; a request of a smart account whose owner is the active,
+upgraded account, and one whose owner is another account; a request of
+the in-app browser; the sent view with a request behind it, and alone;
+the notice floating, claimed inline, dismissed, newer than the one
+dismissed, and held back by a proposal; the app locked; no wallet ready;
+the wallet wiped while a sent view is held; a watch-only account; an
+account with an imported key; and the notice component floating and
+inline. `--update-record` needs `--accept-drawing-changes`,
+`--accept-handler-changes`, `--accept-render-call-changes` or
+`--accept-states-added-or-gone` for each kind that differs. The
+builder's 25 mutants of the host and the provider and eleven of a copy
+of the helper are caught. source-query.mjs gains `importRuleRows` (every
+import, re-export, `import()` and `require()` of a folder against a list
+of named exceptions), with ten checks in check-source-query (324 to
+334). Five suites that pinned the provider's JSX read the provider's
+value and the host: check-aa, check-wc, check-key-import, check-browser
+and check-sheet-a11y (99 to 103); the builder ran each mutation those
+pins caught on the base and on the new tree, and each is caught on both
+(.local/p35/slices/p35-st20-pin-mutants.txt and -base.txt). The records
+of check-ui-containers, check-ui-pieces and check-ui-fields do not
+differ.
+
+**Two entries added to a list that was to shrink.** The notice's texts
+"Connected apps" and "Dismiss" are written in English in the source and
+were never in the string table; the coverage scan (check-i18n-coverage)
+reads app/src/components and not app/src/wallet, so it saw them for the
+first time when the notice moved. They are now two entries of the scan's
+allow-list with the reason its file keeps "for any text found later".
+Nothing changes for a user: they were English in every language and
+still are. Their translation is new visible text and is listed with the
+English remnants of slice 10 (C-95).
+
+**The CTO's review.** The source diff and the diffs of the five
+converted suites read whole; of the new suite its header; of the helper
+the lines it lost. Its own evidence, not resting on the builder's suite
+or helper: (1) a script of the CTO's (kept as
+.local/p35/slices/st20-own.mjs) compares the provider's source of
+07d8888 with the new one: from its imports to the place where it builds
+what is drawn, 52,446 characters, identical; the twelve props of the
+sheet equal to the JSX attributes of before in name, order and source
+text, the key being the item's key in both; the sent view, the view of
+the screens and the floating notice with the same props; the notice's
+function and each stylesheet entry identical; (2) the record re-made
+with `--record` from a clean tree of 07d8888, with only the suite and
+the helper copied in, is the builder's record byte for byte (21 states);
+(3) the reason given to the two allow-list entries is one the list's own
+file defines for this case. (4) Its own mutations, planted in the files
+by a script (kept as .local/p35/slices/mut20.mjs) with six suites run on
+each: 41 of 41 are caught by named FAIL lines: thirteen of the host (the
+view of the screens may be collapsed, is never hidden, is hidden at the
+wrong moment; the notice floats though a screen claims it; a constant
+key for every sheet; the sent view without a key; busy and the earlier
+answer not passed on), seventeen of the provider (a prop of the sheet
+taken from another value, two handlers' arguments changing places,
+Reject or Done doing nothing, the smart-account option withheld, a test
+network called a main network, nothing or no notice handed to the host),
+six of the notice, one of the in-app browser and four of the import rule
+(connectivity.ts taking one more name, another wallet module importing a
+piece of app/src/ui, the provider importing the sent view or the theme
+again). check-wc-host catches 40, 23 of them alone; the one it does not
+see, the in-app browser no longer claiming the notice, is the browser
+screen's own and is caught by check-browser. The first form of one
+mutation changed only a comment and was caught by nothing; aimed at the
+code it is caught by two suites. Seen beside it and not traced further:
+with lanes.ts importing a piece of app/src/ui, check-aa and
+check-key-import stop with an uncaught error and no named line
+(check-wc-host names the import); the slice changes neither lanes.ts nor
+how those two suites load it.
+
+**Not verified.** Nothing was seen on a device; owed there (C-82): one
+connection of an app, one request approved and one rejected; that a form
+on the screen behind keeps what was typed while a sheet comes and goes;
+with TalkBack, that the screen behind is hidden while a sheet shows; the
+notice floating on a screen and inline in the in-app browser; the sent
+view before the next request's sheet. The suite draws through stand-ins:
+the handlers' bodies are not run by it (they are the same source), and
+the tree is drawn with TypeScript's JSX transform, not the one Metro
+uses, so how a key written before a spread reaches React on a device is
+shown only by the runner's bundle step building. The record holds the 21
+states listed and no other combination.
+
+The secret scan of the staged change is clean (16 files). The CTO's
+searches of the 11,965 added lines and of the message find nothing: the
+addresses in the record are four made-up ones of one repeated byte, and
+the URLs are of example hosts. The whole offline runner, alone, on the
+tree of the commit: all green (engine 1,636; app 16,821 across 92
+suites; repository suites 3,656 across 21; 122 steps and 2 skipped; 445
+s), the counts of the builder's own run.

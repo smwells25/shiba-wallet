@@ -380,6 +380,36 @@ code that still has the constants, so extend its rows and take the record
 before removing a constant, and take it again from the changed tree only after
 a deliberate rewording, which the review then names.
 
+### What a wallet module may draw
+
+A wallet module (`app/src/wallet`) draws nothing itself. A provider that has
+something to show, as the WalletConnect provider has its approval sheet,
+computes every value in its own render and hands it to a host component in
+`app/src/components`; the host calls no hook, holds no state and reads no
+context, and only places what it is given (`WcSheetHost.tsx` is the one host
+so far). The handlers, the device prompt and every check before a signature
+stay in the provider.
+
+What the wallet folder still takes from react-native, from the component,
+screen and ui folders and from the theme is listed name by name, each with its
+reason, in `WALLET_DRAWING_IMPORTS` in `app/scripts/check-wc-host.mjs`. A name
+that is not on the list fails that suite, and so does an entry that is no
+longer taken, so the list is cut when an import goes and is never grown to
+make the suite pass: a new entry needs a reason a reviewer accepts.
+
+The same suite draws the WalletConnect provider under Node, through stand-ins,
+in each state that decides what it shows, and holds three readings to a record
+(`app/scripts/fixtures/wc-host-before.json`): the tree of elements with every
+prop and key, what each function handed to an element calls, and the calls
+made while the provider is drawn. A deliberate change is accepted with `node
+scripts/check-wc-host.mjs --update-record` and the flag that names the kind of
+change (`--accept-drawing-changes`, `--accept-handler-changes`,
+`--accept-render-call-changes`, `--accept-states-added-or-gone`); the command
+prints every difference first. A new state the provider can be in gets a state
+in the suite. The suite runs no handler's body and shows no pixel: a change to
+how a request is answered is shown by the suites that read the handlers
+(check-wc, check-aa, check-key-import, check-browser) and on a device.
+
 ### Checks of Home, Send and Settings, and rebuilding a screen
 
 The checks that read the Home, Send and Settings screens ask their
