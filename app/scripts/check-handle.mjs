@@ -48,18 +48,8 @@ import { multisigRouteRefusal, watchOnlyRouteRefusal, MULTISIG_ALLOWED_ROUTES, W
 import { STORE_KEYS, profileBoundStore, scopedStoreKey } from '../src/wallet/store-keys.ts';
 import { simulationTransport, describeAssetChanges, ENS_NAME_TOKEN_PHRASE } from '../src/wallet/simulation.ts';
 import { recordKindOfKey } from '../src/wallet/records-backup.ts';
+import { check, failed, memoryStore, passed } from './harness.mjs';
 
-let passed = 0;
-let failed = 0;
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
 async function rejection(fn) {
   try {
     await fn();
@@ -198,20 +188,6 @@ function fakeNode(over = {}) {
   transport.calls = calls;
   transport.state = state;
   return transport;
-}
-
-function memoryStore() {
-  const map = new Map();
-  return {
-    map,
-    getItem: async (k) => (map.has(k) ? map.get(k) : null),
-    setItem: async (k, v) => {
-      map.set(k, v);
-    },
-    removeItem: async (k) => {
-      map.delete(k);
-    },
-  };
 }
 
 // ---------------------------------------------------------------------------

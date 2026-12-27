@@ -26,19 +26,9 @@ import {
   priceAlertContent,
   screenFromNotificationData,
 } from '../src/wallet/notifications.ts';
+import { check, failed, passed } from './harness.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-let passed = 0;
-let failed = 0;
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
 function memoryStore(initial = {}) {
   const mem = new Map(Object.entries(initial));
   return {

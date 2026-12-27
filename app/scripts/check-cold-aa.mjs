@@ -64,22 +64,12 @@ import * as pending from '../src/wallet/pending-transactions.ts';
 import { FEATURE_READINESS, featureReadiness, isFeatureAllowed, readinessRefusal } from '../src/config/readiness.ts';
 import { createKeyVault } from '../src/wallet/storage.ts';
 import { formatUnits } from '../src/wallet/balances.ts';
+import { check, failed, memoryStore, passed } from './harness.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = resolvePath(HERE, '..');
 const source = (rel) => readFileSync(join(APP_ROOT, rel), 'utf8');
 
-let passed = 0;
-let failed = 0;
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
 function thrown(fn) {
   try {
     fn();
@@ -95,21 +85,6 @@ async function rejection(fn) {
   } catch (e) {
     return e;
   }
-}
-function memoryStore() {
-  const map = new Map();
-  return {
-    map,
-    async getItem(k) {
-      return map.has(k) ? map.get(k) : null;
-    },
-    async setItem(k, v) {
-      map.set(k, v);
-    },
-    async removeItem(k) {
-      map.delete(k);
-    },
-  };
 }
 
 // Mutants: a broken copy of an app module, loaded from a scratch directory

@@ -127,19 +127,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-
-let passed = 0;
-let failed = 0;
-
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
+import { check, failed, passed } from './harness.mjs';
 
 async function checkRejects(name, fn, messagePart) {
   try {

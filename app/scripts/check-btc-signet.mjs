@@ -42,22 +42,12 @@ import * as INSIGHTS from '../src/wallet/insights.ts';
 import * as CONTACTS from '../src/wallet/contacts.ts';
 import { en } from '../src/i18n/en.ts';
 import { es } from '../src/i18n/es.ts';
+import { check, failed, memoryStore, passed } from './harness.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 // The preferences' store key (wallet/store-keys.ts STORE_KEYS.prefs; config/prefs.ts keeps it private).
 const { STORE_KEYS } = await import('../src/wallet/store-keys.ts');
 const PREFS_STORE_KEY = STORE_KEYS.prefs.name;
-let passed = 0;
-let failed = 0;
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
 const read = (rel) => readFileSync(join(HERE, '..', rel), 'utf8');
 
 // No request may leave this suite.
@@ -73,20 +63,6 @@ const SOL = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
 const SIGNET = 'bip122:00000008819873e925422c1ff0f99f7c';
 // bitcoin/bitcoin src/kernel/chainparams.cpp SigNetParams (line 539, read 2026-11-16).
 const SIGNET_GENESIS = '00000008819873e925422c1ff0f99f7cc9bbb232af63a077a480a3633bee1ef6';
-
-function memoryStore() {
-  const map = new Map();
-  return {
-    map,
-    getItem: async (k) => (map.has(k) ? map.get(k) : null),
-    setItem: async (k, v) => {
-      map.set(k, v);
-    },
-    removeItem: async (k) => {
-      map.delete(k);
-    },
-  };
-}
 
 // ---------------------------------------------------------------------------
 console.log('check-btc-signet: the signet network entry and its id');

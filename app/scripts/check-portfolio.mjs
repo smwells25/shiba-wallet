@@ -18,19 +18,9 @@ import * as P from '../src/wallet/portfolio.ts';
 import { USDC_MAINNET } from '../src/wallet/erc20.ts';
 import { KNOWN_TEST_NETWORK_TOKENS } from '../src/wallet/tokens.ts';
 import { translateIn } from '../src/i18n/index.ts';
+import { check, failed, passed } from './harness.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-let passed = 0;
-let failed = 0;
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
 
 const ETH_ID = 'eip155:1/slip44:60';
 const BTC_SLOT = 'bip122:000000000019d6689c085ae165831e93';

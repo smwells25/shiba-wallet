@@ -103,18 +103,8 @@ import { ownWalletAddresses } from '../src/wallet/risk.ts';
 import { createAaClientFromConfig } from '../src/wallet/aa.ts';
 import { ensureFactoryKernelRecord } from '../src/wallet/recovery.ts';
 import { memoryStore } from './fakes-kernel.mjs';
+import { check, failed, passed } from './harness.mjs';
 
-let passed = 0;
-let failed = 0;
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
 /** Informational line for a change that lies in a file this suite does not own (not counted). */
 function note(text) {
   console.log(`  note ${text}`);

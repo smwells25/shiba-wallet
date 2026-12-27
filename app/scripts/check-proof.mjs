@@ -40,18 +40,7 @@ import { createAaClientFromConfig } from '../src/wallet/aa.ts';
 import { personalMessageDigest } from '../src/wallet/walletconnect.ts';
 import { en } from '../src/i18n/en.ts';
 import { KERNEL_ACCOUNT_0, OWNER_0, TEST_MNEMONIC, fakeBundler, fakeKernelNode } from './fakes-kernel.mjs';
-
-let passed = 0;
-let failed = 0;
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
+import { check, failed, passed } from './harness.mjs';
 
 const seed = mnemonicToSeed(TEST_MNEMONIC);
 const owner = evmKeyProvider.deriveAccount(seed, 0, 0);

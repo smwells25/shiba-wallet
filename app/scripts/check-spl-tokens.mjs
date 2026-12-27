@@ -38,6 +38,7 @@ import {
   signTransaction,
   tokenProgramId,
 } from '@shiba-wallet/chains-solana';
+import { check, failed, passed } from './harness.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SPL_PATH = resolve(HERE, '../src/wallet/spl-tokens.ts');
@@ -53,17 +54,6 @@ const SOURCE_SPL_EARLY = () => readFileSync(SPL_PATH, 'utf8');
 
 const MUTANT_DIR_EARLY = join(dirname(fileURLToPath(import.meta.url)), `.mutants-solana-activity-${process.pid}`);
 process.on('exit', () => rmSync(MUTANT_DIR_EARLY, { recursive: true, force: true }));
-let passed = 0;
-let failed = 0;
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
 async function rejection(fn) {
   try {
     await fn();

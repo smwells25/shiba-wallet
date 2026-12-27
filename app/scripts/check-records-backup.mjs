@@ -38,9 +38,9 @@
 //   node scripts/check-records-backup.mjs
 
 import { createCipheriv, createDecipheriv, createHash, hkdfSync, pbkdf2Sync } from 'node:crypto';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve as resolvePath } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { ethers } from 'ethers';
 import { entropyToMnemonic } from '@scure/bip39';
 import { wordlist } from '@scure/bip39/wordlists/english.js';
@@ -61,18 +61,8 @@ import { WATCHABLE_ASSETS, addAlert, loadPriceAlerts, updatePriceAlerts } from '
 import { NATIVE_TOKEN, listSpendingPolicies, saveSpendingPolicy } from '../src/wallet/spending-policy.ts';
 import { importedAccountId, multisigAccountId, watchOnlyAccountId } from '../src/wallet/account-ids.ts';
 import { NOTES_READ_ONLY_MESSAGE } from '../src/wallet/notes.ts';
+import { check, failed, mutantLoader, passed } from './harness.mjs';
 
-let passed = 0;
-let failed = 0;
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
 async function caught(fn) {
   try {
     await fn();
@@ -805,21 +795,8 @@ console.log('Source pins: the screen wiring');
 // ---------------------------------------------------------------------------
 console.log('Mutation checks');
 // ---------------------------------------------------------------------------
-const MUTANT_DIR = join(HERE, `.mutants-records-backup-${process.pid}`);
-let mutantCount = 0;
-process.on('exit', () => rmSync(MUTANT_DIR, { recursive: true, force: true }));
-async function importMutant(relPath, from, to) {
-  const original = read(relPath);
-  if (!original.includes(from)) throw new Error(`mutation anchor not found in ${relPath}: ${from}`);
-  const source = original.replace(from, to);
-  const originalDir = dirname(join(APP, relPath));
-  const rewritten = source.replace(/(from\s+)'(\.{1,2}\/[^']+)'/g, (_m, kw, spec) => `${kw}'${pathToFileURL(resolvePath(originalDir, spec)).href}'`);
-  mkdirSync(MUTANT_DIR, { recursive: true });
-  mutantCount += 1;
-  const file = join(MUTANT_DIR, `m${mutantCount}-${relPath.split('/').pop()}`);
-  writeFileSync(file, rewritten);
-  return import(pathToFileURL(file).href);
-}
+const mutants = mutantLoader({ root: APP, tag: 'records-backup' });
+const importMutant = (relPath, from, to) => mutants.mutate(relPath, [[from, to]]);
 {
   // 1. Another HKDF info string: the key no longer matches the independent one.
   const m1 = await importMutant('src/wallet/storage.ts', "'shiba-wallet/records-backup/v1/aes-256-gcm-key'", "'shiba-wallet/records-backup/v1'");
@@ -890,5 +867,5 @@ async function importMutant(relPath, from, to) {
   check('mutant (a tripped alert restored as armed) is caught', (await loadPriceAlerts(C9)).alerts.find((a) => a.direction === 'below')?.state !== 'tripped');
 }
 
-console.log(`\n${passed} passed, ${failed} failed (${mutantCount} mutants)`);
+console.log(`\n${passed} passed, ${failed} failed (${mutants.count} mutants)`);
 process.exit(failed === 0 ? 0 : 1);

@@ -63,19 +63,7 @@ import { maxErc20Send, prepareErc20Send } from '../src/wallet/send-erc20.ts';
 import { EVM_BASE_SEPOLIA, EVM_HOODI, EVM_MAINNET, EVM_OP_SEPOLIA, EVM_SEPOLIA } from '../src/config/evm-chain.ts';
 import { RECORD_FILE_NAME_PATTERN, rebuildRecoveryRecord, recordExportFileName } from '../src/wallet/recovery.ts';
 import { KERNEL_ACCOUNT_0, OWNER_0 } from './fakes-kernel.mjs';
-
-let passed = 0;
-let failed = 0;
-
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
+import { check, failed, passed } from './harness.mjs';
 
 async function checkRejects(name, promiseFn, messagePattern) {
   try {

@@ -44,19 +44,7 @@ import { groupThousands } from '../src/wallet/balances.ts';
 import { groupThousands as simulationGroupThousands } from '../src/wallet/simulation.ts';
 import { USDC_MAINNET } from '../src/wallet/erc20.ts';
 import { KNOWN_TEST_NETWORK_TOKENS } from '../src/wallet/tokens.ts';
-
-let passed = 0;
-let failed = 0;
-
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
+import { check, failed, passed } from './harness.mjs';
 
 async function checkRejects(name, promiseFn, messagePattern) {
   try {

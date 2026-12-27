@@ -34,6 +34,7 @@ import { dirname, join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as notes from '../src/wallet/notes.ts';
 import { directionLabel } from '../src/wallet/history.ts';
+import { check, failed, passed } from './harness.mjs';
 
 const {
   ACTIVITY_CSV_HEADER,
@@ -62,19 +63,6 @@ const {
 } = notes;
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-
-let passed = 0;
-let failed = 0;
-
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
 
 async function rejects(fn) {
   try {

@@ -70,19 +70,7 @@ import { evmKeyProvider, mnemonicToSeed } from '@shiba-wallet/core';
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-
-let passed = 0;
-let failed = 0;
-
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
+import { check, failed, passed } from './harness.mjs';
 
 async function rejects(promise) {
   try {

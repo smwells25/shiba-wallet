@@ -51,19 +51,7 @@ import { assertSecureEndpointUrl } from '../src/config/endpoint-url.ts';
 // string table; the checks below still compare the exact English, and one
 // shows they follow the active language.
 import { setActiveLanguage } from '../src/i18n/index.ts';
-
-let passed = 0;
-let failed = 0;
-
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
+import { check, failed, passed } from './harness.mjs';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 

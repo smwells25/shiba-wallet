@@ -56,19 +56,7 @@ import {
 } from '../src/wallet/spending-policy.ts';
 import { USDC_MAINNET } from '../src/wallet/erc20.ts';
 import { assertSecureEndpointUrl } from '../src/config/endpoint-url.ts';
-
-let passed = 0;
-let failed = 0;
-
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
+import { check, failed, passed } from './harness.mjs';
 
 async function checkRejects(name, promiseFn, messagePattern) {
   try {

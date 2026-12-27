@@ -35,18 +35,7 @@ import {
   relativeTime,
 } from '../src/wallet/siwe.ts';
 import { decodeMessageForDisplay, parseWcRequest } from '../src/wallet/walletconnect.ts';
-
-let passed = 0;
-let failed = 0;
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
+import { check, failed, passed } from './harness.mjs';
 
 const EIP_ADDRESS = '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2';
 const WALLET = '0x9858EfFD232B4033E47d90003D41EC34EcaEda94'; // standard test mnemonic, account 0

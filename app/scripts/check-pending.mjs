@@ -36,6 +36,7 @@ import {
   evaluateBeforeSigning,
   saveSpendingPolicy,
 } from '../src/wallet/spending-policy.ts';
+import { check, failed, memoryStore, passed } from './harness.mjs';
 
 const {
   CANCEL_EXPLAINER,
@@ -81,18 +82,6 @@ const {
 } = pending;
 
 const shortHashOf = (h) => pending.shortHash(h);
-let passed = 0;
-let failed = 0;
-
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
 
 async function rejection(fn) {
   try {
@@ -101,22 +90,6 @@ async function rejection(fn) {
   } catch (e) {
     return e;
   }
-}
-
-function memoryStore(initial = {}) {
-  const map = new Map(Object.entries(initial));
-  return {
-    map,
-    async getItem(k) {
-      return map.has(k) ? map.get(k) : null;
-    },
-    async setItem(k, v) {
-      map.set(k, v);
-    },
-    async removeItem(k) {
-      map.delete(k);
-    },
-  };
 }
 
 const TEST_MNEMONIC =

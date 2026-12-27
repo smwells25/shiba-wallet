@@ -56,18 +56,7 @@ import * as duressMod from '../src/wallet/duress.ts';
 import * as lockMod from '../src/wallet/lock.ts';
 import * as storage from '../src/wallet/storage.ts';
 import * as core from '@shiba-wallet/core';
-
-let passed = 0;
-let failed = 0;
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
+import { check, failed, passed } from './harness.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, '..', 'src');

@@ -77,18 +77,8 @@ import {
   fromRpcOp,
   memoryStore,
 } from './fakes-kernel.mjs';
+import { check, failed, passed } from './harness.mjs';
 
-let passed = 0;
-let failed = 0;
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
 async function checkRejects(name, fn, messagePart) {
   try {
     const value = await fn();

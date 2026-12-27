@@ -59,14 +59,15 @@ import {
   toHex,
 } from '@shiba-wallet/chains-evm';
 import { ethers } from 'ethers';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import * as aa from '../src/wallet/aa.ts';
 import * as pending from '../src/wallet/pending-transactions.ts';
 import * as sessions from '../src/wallet/sessions.ts';
 import * as send from '../src/wallet/send.ts';
 import { en } from '../src/i18n/en.ts';
+import { mutantLoader } from './harness.mjs';
 
 let passed = 0;
 let failed = 0;
@@ -86,24 +87,8 @@ const errOf = (p) => p.then(() => null, (e) => e);
 // imports pointed back at the real files (so it shares aa.ts's recorders).
 // ---------------------------------------------------------------------------
 const APP_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const MUTANT_DIR = join(dirname(fileURLToPath(import.meta.url)), `.mutants-direct-revoke-${process.pid}`);
-let mutantCount = 0;
-process.on('exit', () => rmSync(MUTANT_DIR, { recursive: true, force: true }));
-async function sessionsMutant(pairs) {
-  const rel = 'src/wallet/sessions.ts';
-  let source = readFileSync(join(APP_ROOT, rel), 'utf8');
-  for (const [from, to] of pairs) {
-    if (!source.includes(from)) throw new Error(`mutation anchor not found in ${rel}: ${from}`);
-    source = source.replace(from, to);
-  }
-  const originalDir = dirname(join(APP_ROOT, rel));
-  source = source.replace(/(from\s+)'(\.{1,2}\/[^']+)'/g, (_m, kw, spec) => `${kw}'${pathToFileURL(resolve(originalDir, spec)).href}'`);
-  mkdirSync(MUTANT_DIR, { recursive: true });
-  mutantCount += 1;
-  const file = join(MUTANT_DIR, `m${mutantCount}-sessions.ts`);
-  writeFileSync(file, source);
-  return import(pathToFileURL(file).href);
-}
+const mutants = mutantLoader({ root: APP_ROOT, tag: 'direct-revoke' });
+const sessionsMutant = (pairs) => mutants.mutate('src/wallet/sessions.ts', pairs);
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -977,5 +962,5 @@ async function sendOne(env, amount) {
   await aa.sendAa(env.kb, owner, q, { kind: 'send' });
 }
 
-console.log(`\ncheck-direct-revoke: ${passed} passed, ${failed} failed (${mutantCount} mutant files)`);
+console.log(`\ncheck-direct-revoke: ${passed} passed, ${failed} failed (${mutants.count} mutant files)`);
 if (failed > 0) process.exitCode = 1;

@@ -40,9 +40,9 @@
 //   node scripts/check-browser.mjs
 
 import { createRequire } from 'node:module';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve as resolvePath } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { ethers } from 'ethers';
 import { Siwe } from 'ox';
@@ -119,6 +119,7 @@ import { FEATURE_READINESS, featureReadiness, readinessGate, readinessRefusal } 
 import { WATCH_ONLY_ALLOWED_ROUTES, watchOnlyRouteRefusal } from '../src/wallet/watch-only.ts';
 import { memoryStore } from './fakes-kernel.mjs';
 import { delegationFor, governance, sessionFor } from './fixtures-account-grants.mjs';
+import { mutantLoader } from './harness.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, '..', 'src');
@@ -140,25 +141,12 @@ async function settle(rounds = 5) {
   for (let i = 0; i < rounds; i += 1) await new Promise((r) => setTimeout(r, 0));
 }
 
-// A deliberately broken copy of an app module for a mutation check: written
-// to a scratch directory with its relative imports rewritten to absolute file
-// URLs of the real modules, so only the mutated file differs. Removed on
-// exit. The original file is only ever READ.
-const MUTANT_DIR = join(HERE, `.mutants-browser-${process.pid}`);
-let mutants = 0;
-process.on('exit', () => rmSync(MUTANT_DIR, { recursive: true, force: true }));
-async function importMutant(relPath, from, to) {
-  const original = readFileSync(join(SRC, relPath), 'utf8');
-  if (!original.includes(from)) throw new Error(`mutation anchor not found in ${relPath}: ${from}`);
-  const source = original.replace(from, to);
-  const originalDir = dirname(join(SRC, relPath));
-  const rewritten = source.replace(/(from\s+)'(\.{1,2}\/[^']+)'/g, (_m, kw, spec) => `${kw}'${pathToFileURL(resolvePath(originalDir, spec)).href}'`);
-  mkdirSync(MUTANT_DIR, { recursive: true });
-  mutants += 1;
-  const file = join(MUTANT_DIR, `m${mutants}-${relPath.split('/').pop()}`);
-  writeFileSync(file, rewritten);
-  return import(pathToFileURL(file).href);
-}
+// A deliberately broken copy of an app module (a path under app/src) for a
+// mutation check: written to a scratch directory with its relative imports
+// rewritten to absolute file URLs of the real modules, so only the mutated
+// file differs. Removed on exit. The original file is only ever READ.
+const mutants = mutantLoader({ root: SRC, tag: 'browser' });
+const importMutant = (relPath, from, to) => mutants.mutate(relPath, [[from, to]]);
 
 // Disposable accounts from the public BIP-39 test mnemonic.
 const seed = mnemonicToSeed('abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about');

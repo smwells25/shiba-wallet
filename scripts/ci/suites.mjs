@@ -163,6 +163,11 @@ export const APP_SCRIPTS = {
   // account store, signWith's refusal with zero secure-store reads, the
   // route allow list and the audit list (fakes only).
   'check-watch-only.mjs': { kind: 'offline', summary: 'counts' },
+  // The shared pieces of the app's check scripts (harness.mjs): the check
+  // function's exact output and counting, the live counters as a script uses
+  // them, the rejection helpers, the in-memory store, the mutant loader, and
+  // broken copies of the harness that must each be caught (no network).
+  'check-harness.mjs': { kind: 'offline', summary: 'counts' },
 
   // Offline: OP-stack L1 data fee in the EOA send quotes (fake GasPriceOracle);
   // --live adds a read-only getL1Fee quote on Base Sepolia.
@@ -185,6 +190,9 @@ export const APP_SCRIPTS = {
   'check-history.mjs': { kind: 'live', summary: 'exit' },
 
   'fakes-kernel.mjs': { kind: 'helper' },
+  // The check function, its counters, the rejection helpers, the in-memory
+  // store and the mutant loader that the check scripts share.
+  'harness.mjs': { kind: 'helper' },
   // Slice p34-14: the delegation and Smart Sessions typed data imported by
   // check-wc.mjs and check-browser.mjs.
   'fixtures-account-grants.mjs': { kind: 'helper' },

@@ -42,19 +42,7 @@ import {
   listSpendRecords,
   saveSpendingPolicy,
 } from '../src/wallet/spending-policy.ts';
-
-let passed = 0;
-let failed = 0;
-
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
+import { check, failed, passed } from './harness.mjs';
 
 async function checkRejects(name, promiseFn, messagePattern) {
   try {

@@ -121,6 +121,7 @@ import {
   fromRpcOp,
   memoryStore,
 } from './fakes-kernel.mjs';
+import { check, failed, passed } from './harness.mjs';
 
 const TG_APP_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TG_MUTANT_DIR = join(dirname(fileURLToPath(import.meta.url)), `.mutants-tg-${process.pid}`);
@@ -137,17 +138,6 @@ async function importMutantTg(relPath, source) {
   return import(pathToFileURL(file).href);
 }
 
-let passed = 0;
-let failed = 0;
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
 async function rejection(fn) {
   try {
     await fn();

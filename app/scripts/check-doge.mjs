@@ -52,19 +52,7 @@ import { historySourceFor } from '../src/wallet/history.ts';
 import { DEFAULT_NETWORKS } from '../src/config/defaults.ts';
 import { getEndpoint } from '../src/config/networks.ts';
 import { INSECURE_ENDPOINT_MESSAGE } from '../src/config/endpoint-url.ts';
-
-let passed = 0;
-let failed = 0;
-
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
+import { check, failed, passed } from './harness.mjs';
 
 async function checkRejects(name, promiseFn, messagePattern) {
   try {

@@ -114,6 +114,7 @@ import {
   saveSpendingPolicy,
 } from '../src/wallet/spending-policy.ts';
 import { EVM_BASE_SEPOLIA, EVM_SEPOLIA } from '../src/config/evm-chain.ts';
+import { check, failed, passed } from './harness.mjs';
 
 // Smart accounts and paymasters are 'testnet-only' in the mainnet readiness
 // table (src/config/readiness.ts, phase 9 item 6), so the configuration
@@ -121,19 +122,6 @@ import { EVM_BASE_SEPOLIA, EVM_SEPOLIA } from '../src/config/evm-chain.ts';
 // mainnet refusals are checked at the end of this file and in
 // check-readiness.mjs.
 const AA_CHAIN = EVM_SEPOLIA.caip2;
-
-let passed = 0;
-let failed = 0;
-
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
 
 async function checkRejects(name, promiseFn, messagePart) {
   try {

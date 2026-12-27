@@ -36,18 +36,7 @@ import {
   spenderRiskWarnings,
   summarizeTypedData,
 } from '../src/wallet/typed-data-summary.ts';
-
-let passed = 0;
-let failed = 0;
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
+import { check, failed, passed } from './harness.mjs';
 
 const SIGNER = '0x9858EfFD232B4033E47d90003D41EC34EcaEda94'; // standard test mnemonic, account 0
 const OTHER = '0x6Fac4D18c912343BF86fa7049364Dd4E424Ab9C0';

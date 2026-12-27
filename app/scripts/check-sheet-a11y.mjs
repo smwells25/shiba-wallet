@@ -37,18 +37,7 @@ import {
   withShortAddresses,
 } from '../src/a11y.ts';
 import { setActiveLanguage, t } from '../src/i18n/index.ts';
-
-let passed = 0;
-let failed = 0;
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
+import { check, failed, passed } from './harness.mjs';
 
 const read = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
 const sheet = read('components/WcApprovalSheet.tsx');

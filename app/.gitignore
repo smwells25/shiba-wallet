@@ -45,3 +45,8 @@ yarn-error.*
 /modules/*/android/build/
 /modules/*/android/.cxx/
 /modules/*/android/.gradle/
+
+# scratch copies of app modules written by the check scripts for mutation
+# checks (app/scripts/harness.mjs, mutantLoader); each is removed when its
+# script exits
+/scripts/.mutants-*/

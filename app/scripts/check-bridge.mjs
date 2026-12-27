@@ -199,18 +199,8 @@ import { spokenShortAddress, withShortAddresses } from '../src/a11y.ts';
 // stands in the string table; the pins read it there (scripts/check-i18n.mjs
 // proves each entry is the English the screen showed before).
 import { en as EN_TABLE } from '../src/i18n/en.ts';
+import { check, failed, memoryStore, passed } from './harness.mjs';
 
-let passed = 0;
-let failed = 0;
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
 async function rejection(fn) {
   try {
     await fn();
@@ -1003,25 +993,12 @@ console.log('check-bridge: transfer records stored per wallet (phase 21)');
 // ---------------------------------------------------------------------------
 {
   const { PRIMARY_STORE_PROFILE, profileBoundStore, STORE_KEYS, storeKeyScope } = await import('../src/wallet/store-keys.ts');
-  const memStore = (initial = {}) => {
-    const map = new Map(Object.entries(initial));
-    return {
-      map,
-      getItem: async (k) => (map.has(k) ? map.get(k) : null),
-      setItem: async (k, v) => {
-        map.set(k, v);
-      },
-      removeItem: async (k) => {
-        map.delete(k);
-      },
-    };
-  };
   check('the key is declared in the storage seam, per wallet', BRIDGE_TRANSFERS_KEY === 'shiba-wallet.bridge-transfers.v1' &&
     STORE_KEYS.bridgeTransfers.name === BRIDGE_TRANSFERS_KEY && storeKeyScope(BRIDGE_TRANSFERS_KEY) === 'wallet' && MAX_BRIDGE_TRANSFERS === 64);
   resetChains();
   await resetBridgeTransfers();
   const plan = await quoteBridge(quoteRequest());
-  const store = memStore();
+  const store = memoryStore();
   check('a fresh phone: nothing stored, writable', (await loadBridgeTransfers(store)).readOnly === false && listBridgeTransfers().length === 0);
   const rec = recordBridgeTransfer(plan, { sourceTxHash: SOURCE_TX, userOpHash: null, sentAt: 1_791_900_000_000 });
   await bridgeTransfersWritten();
@@ -1070,7 +1047,7 @@ console.log('check-bridge: transfer records stored per wallet (phase 21)');
     parseBridgeTransfers('{').readOnly && parseBridgeTransfers(JSON.stringify({ version: 2, records: [] })).readOnly &&
       parseBridgeTransfers(JSON.stringify({ version: 1, records: [], x: 1 })).readOnly && !parseBridgeTransfers(null).readOnly);
   const damagedText = bad({ extra: 1 });
-  const damaged = memStore({ [BRIDGE_TRANSFERS_KEY]: damagedText });
+  const damaged = memoryStore({ [BRIDGE_TRANSFERS_KEY]: damagedText });
   await resetBridgeTransfers();
   check('a damaged store loads read-only, with the valid record listed', (await loadBridgeTransfers(damaged)).readOnly && bridgeTransfersReadOnly() && listBridgeTransfers().length === 1);
   recordBridgeTransfer(plan, { sourceTxHash: SOURCE_TX.replace(/.$/, '0'), userOpHash: null, sentAt: 1_791_900_200_000 });
@@ -1082,7 +1059,7 @@ console.log('check-bridge: transfer records stored per wallet (phase 21)');
   check('"Reset the transfer list" removes the stored list and makes it writable again',
     !damaged.map.has(BRIDGE_TRANSFERS_KEY) && listBridgeTransfers().length === 0 && (await loadBridgeTransfers(damaged)).readOnly === false);
   // The cap: the newest 64, the oldest finished ones first.
-  const capStore = memStore();
+  const capStore = memoryStore();
   await resetBridgeTransfers();
   await loadBridgeTransfers(capStore);
   const capIds = [];
@@ -1097,7 +1074,7 @@ console.log('check-bridge: transfer records stored per wallet (phase 21)');
     listBridgeTransfers().length === 64 && capped.length === 64 && !capped.some((r) => r.id === capIds[1]) && !capped.some((r) => r.id === capIds[0]) &&
       !capped.some((r) => r.id === capIds[2]) && capped.some((r) => r.id === capIds[3]) && capped[0].id === capIds[capIds.length - 1]);
   // Per wallet: the decoy (a second storage profile) never sees the real wallet's transfers.
-  const shared = memStore();
+  const shared = memoryStore();
   const decoy = profileBoundStore(shared, { id: 'second', keyPrefix: 'w2' });
   const real = profileBoundStore(shared, PRIMARY_STORE_PROFILE);
   await resetBridgeTransfers();
@@ -1111,7 +1088,7 @@ console.log('check-bridge: transfer records stored per wallet (phase 21)');
 
   // MUTANT: the read-only guard removed from the writer → a damaged list is overwritten.
   const mr = await bridgeMutant('  if (!target || target.readOnly) return writeQueue;', '  if (!target) return writeQueue;');
-  const damaged2 = memStore({ [BRIDGE_TRANSFERS_KEY]: damagedText });
+  const damaged2 = memoryStore({ [BRIDGE_TRANSFERS_KEY]: damagedText });
   await mr.loadBridgeTransfers(damaged2);
   mr.recordBridgeTransfer(plan, { sourceTxHash: SOURCE_TX, userOpHash: null, sentAt: 1_791_900_400_000 });
   await mr.bridgeTransfersWritten();
@@ -1126,23 +1103,10 @@ console.log('check-bridge: transfer records stored per wallet (phase 21)');
 console.log('check-bridge: a smart-account transfer resolved from the bundler’s receipt (the app closed before it arrived)');
 // ---------------------------------------------------------------------------
 {
-  const memStore = () => {
-    const map = new Map();
-    return {
-      map,
-      getItem: async (k) => (map.has(k) ? map.get(k) : null),
-      setItem: async (k, v) => {
-        map.set(k, v);
-      },
-      removeItem: async (k) => {
-        map.delete(k);
-      },
-    };
-  };
   resetChains();
   await resetBridgeTransfers();
   const aaPlan = await quoteBridge(quoteRequest({ sender: KERNEL_ACCOUNT_0, senderKind: 'smart-account', recipient: OWNER_0 }));
-  const store = memStore();
+  const store = memoryStore();
   await loadBridgeTransfers(store);
   const USEROP = '0x' + 'cd'.repeat(32);
   const rec = recordBridgeTransfer(aaPlan, { sourceTxHash: null, userOpHash: USEROP, sentAt: 1_791_900_500_000 });
@@ -1939,17 +1903,13 @@ let planU;
 console.log('check-bridge: CCTP tracking — burned, attested, the Mint button, delivered, and a restart');
 // ---------------------------------------------------------------------------
 {
-  const memStore = (initial = {}) => {
-    const map = new Map(Object.entries(initial));
-    return { map, getItem: async (k) => (map.has(k) ? map.get(k) : null), setItem: async (k, v) => void map.set(k, v), removeItem: async (k) => void map.delete(k) };
-  };
   resetChains();
   await resetBridgeTransfers();
   fundUsdc(BASE, EOA, 5_000_000n);
   chains.get(ARB).head = 322_726_000n;
   chains.get(BASE).head = BURN_BLOCK + 100n; // the sending network has passed the burn block
   const plan = await quoteBridge(cctpRequest());
-  const store = memStore();
+  const store = memoryStore();
   await loadBridgeTransfers(store);
   let rec = recordBridgeTransfer(plan, { sourceTxHash: BURN_TX, userOpHash: null, sentAt: 1_792_000_000_000 });
   const readers = readersFor(BASE);
@@ -2117,7 +2077,7 @@ console.log('check-bridge: CCTP tracking — burned, attested, the Mint button, 
   const legacy = parseBridgeTransfers(JSON.stringify({ version: 1, records: [legacyRecord] }));
   check('a record written before the attested message (the 18 keys) still loads, writable, with no attested message', !legacy.readOnly && legacy.records.length === 1 && legacy.records[0].attested === null);
   check('…a document version other than 1 is read-only', parseBridgeTransfers(JSON.stringify({ version: 2, records: [legacyRecord] })).readOnly);
-  const legacyStore = memStore({ [BRIDGE_TRANSFERS_KEY]: JSON.stringify({ version: 1, records: [{ ...legacyRecord, id: 'bridge-1-9' }] }) });
+  const legacyStore = memoryStore({ [BRIDGE_TRANSFERS_KEY]: JSON.stringify({ version: 1, records: [{ ...legacyRecord, id: 'bridge-1-9' }] }) });
   await resetBridgeTransfers();
   await loadBridgeTransfers(legacyStore);
   recordBridgeTransfer(plan, { sourceTxHash: BURN_TX, userOpHash: null, sentAt: 1_792_000_200_000 });
@@ -2453,10 +2413,6 @@ console.log('check-bridge: the emulator pass p23-cctp findings (the Home link, t
 console.log('check-bridge: pass p23-cctp-recheck — usedNonces decides the mint, the search starts from the burn’s time, refusals shown whole');
 // ---------------------------------------------------------------------------
 {
-  const memStore = (initial = {}) => {
-    const map = new Map(Object.entries(initial));
-    return { map, getItem: async (k) => (map.has(k) ? map.get(k) : null), setItem: async (k, v) => void map.set(k, v), removeItem: async (k) => void map.delete(k) };
-  };
   // The live transfer stranded by the bug (pass p23-cctp, 2026-10-26): 1 USDC
   // Arbitrum Sepolia → Base Sepolia from Account 1, burned in block
   // 323,018,391 (12:23:51 UTC), attested by Circle with nonce 0xd402…f86b,
@@ -2532,7 +2488,7 @@ console.log('check-bridge: pass p23-cctp-recheck — usedNonces decides the mint
   })();
   const loadLive = async (over = {}) => {
     await resetBridgeTransfers();
-    const store = memStore({ [BRIDGE_TRANSFERS_KEY]: JSON.stringify({ version: 1, records: [{ ...liveStored, ...over }] }) });
+    const store = memoryStore({ [BRIDGE_TRANSFERS_KEY]: JSON.stringify({ version: 1, records: [{ ...liveStored, ...over }] }) });
     const loaded = await loadBridgeTransfers(store);
     return { store, loaded, rec: listBridgeTransfers()[0] };
   };
@@ -2685,7 +2641,7 @@ console.log('check-bridge: pass p23-cctp-recheck — usedNonces decides the mint
   await ma.resetBridgeTransfers();
   {
     const r = (await (async () => {
-      const store = memStore({ [BRIDGE_TRANSFERS_KEY]: JSON.stringify({ version: 1, records: [liveStored] }) });
+      const store = memoryStore({ [BRIDGE_TRANSFERS_KEY]: JSON.stringify({ version: 1, records: [liveStored] }) });
       await ma.loadBridgeTransfers(store);
       return ma.listBridgeTransfers()[0];
     })());
@@ -2708,7 +2664,7 @@ console.log('check-bridge: pass p23-cctp-recheck — usedNonces decides the mint
   );
   await mb.resetBridgeTransfers();
   {
-    const store = memStore({ [BRIDGE_TRANSFERS_KEY]: JSON.stringify({ version: 1, records: [liveStored] }) });
+    const store = memoryStore({ [BRIDGE_TRANSFERS_KEY]: JSON.stringify({ version: 1, records: [liveStored] }) });
     await mb.loadBridgeTransfers(store);
     const r = mb.listBridgeTransfers()[0];
     const st = await mb.trackBridgeTransfer(r, readersFor(BASE));

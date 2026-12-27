@@ -72,19 +72,7 @@ import { savePrefs } from '../src/config/prefs.ts';
 import { formatBalanceDisplay, signedDisplay, spokenAmount } from '../src/wallet/balances.ts';
 import { readFileSync } from 'node:fs';
 import { getAddress } from 'ethers';
-
-let passed = 0;
-let failed = 0;
-
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
+import { check, failed, passed } from './harness.mjs';
 
 function checkThrows(name, fn, messagePart) {
   try {

@@ -235,18 +235,8 @@ import { USEROP_HASH, decodeKernelExecute, fakeBundler, fakeKernelNode, fromRpcO
 // stands in the string table; the source pins read the accessor call and the
 // entry (scripts/check-i18n.mjs proves each entry is the English shown before).
 import { en as EN_TABLE } from '../src/i18n/en.ts';
+import { check, failed, passed } from './harness.mjs';
 
-let passed = 0;
-let failed = 0;
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
 async function caught(fn) {
   try {
     await fn();

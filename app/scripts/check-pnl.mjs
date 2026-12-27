@@ -29,19 +29,9 @@ import * as L from '../src/wallet/pnl.ts';
 import * as N from '../src/wallet/notes.ts';
 import { formatMoney, moneyEquals, moneyOf, moneySub, moneySum } from '../src/wallet/portfolio.ts';
 import { fetchPriceHistory, historySourceFor, resetPriceHistoryCache, resetSharedPriceProvider } from '../src/wallet/prices.ts';
+import { check, failed, passed } from './harness.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-let passed = 0;
-let failed = 0;
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
 
 const ETH = 10n ** 18n;
 const NOW = 1_791_770_400_000; // 2026-10-12 01:00 UTC

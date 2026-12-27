@@ -141,6 +141,7 @@ import * as P29P_ENGINE from '@shiba-wallet/chains-evm';
 import * as P29Q_AR from '../src/i18n/article.ts';
 import * as P29Q_INS from '../src/wallet/insights.ts';
 import * as P29Q_NFT from '../src/wallet/nfts.ts';
+import { memoryStore } from './harness.mjs';
 
 // The golden cases below replay dates through config/dates.ts
 // localDateLabel, which labels a timestamp in the LOCAL calendar by design, so
@@ -3180,10 +3181,6 @@ check(`pass p28-emu2: at least five mutants of its own, all caught (${SEVENTH_CA
 // ---------------------------------------------------------------------------
 console.log('check-i18n: the stored language choice (device-wide, through the storage seam)');
 // ---------------------------------------------------------------------------
-function memoryStore() {
-  const map = new Map();
-  return { map, getItem: async (k) => (map.has(k) ? map.get(k) : null), setItem: async (k, v) => { map.set(k, v); }, removeItem: async (k) => { map.delete(k); } };
-}
 {
   check('the key is declared in the seam: shiba-wallet.language.v1, device scope, AsyncStorage',
     STORE_KEYS.language.name === 'shiba-wallet.language.v1' && STORE_KEYS.language.scope === 'device' && STORE_KEYS.language.backing === 'async-storage' &&

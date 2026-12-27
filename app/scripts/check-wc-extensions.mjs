@@ -44,22 +44,11 @@ import {
   registerWcEventObserver,
 } from '../src/wallet/wc-extensions.ts';
 import { WcController } from '../src/wallet/wc-controller.ts';
+import { check, failed, passed } from './harness.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const APP = join(HERE, '..');
 const read = (p) => readFileSync(join(APP, p), 'utf8');
-
-let passed = 0;
-let failed = 0;
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
 
 const SIGNER = '0x9858EfFD232B4033E47d90003D41EC34EcaEda94'; // standard test mnemonic, account 0
 const ROUTER = '0x3fC91A3afd70395Cd496C647d5a6CC9D4B2b7FAD';

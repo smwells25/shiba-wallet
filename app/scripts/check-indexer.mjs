@@ -20,22 +20,11 @@ import { historySourceFor, directionLabel, formatTimestamp } from '../src/wallet
 import { clearIndexerUrl, getIndexerConfig, setIndexerUrl } from '../src/wallet/indexer.ts';
 import { formatUnits } from '../src/wallet/balances.ts';
 import { INSECURE_ENDPOINT_MESSAGE } from '../src/config/endpoint-url.ts';
+import { check, failed, passed } from './harness.mjs';
 
 const EVM_CHAIN_ID = 'eip155:1';
 // Account 0 of "abandon ... about" — public knowledge, real history.
 const TEST_ADDRESS = '0x9858EfFD232B4033E47d90003D41EC34EcaEda94';
-
-let passed = 0;
-let failed = 0;
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
 
 function memoryStore() {
   const map = new Map();
