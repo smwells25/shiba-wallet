@@ -4,7 +4,11 @@ Moved verbatim from AGENTS.md on 2026-11-20 to keep that file small. The
 text below is unchanged: the plan, progress and status sections of phases
 13 to 27 in the order they stood. Phases 1 to 12 are in docs/HISTORY.md.
 Script and check comments that cite "AGENTS.md phase N" for a phase from
-13 to 27 refer to this file. Commit hashes recorded before 2026-11-03 are
+13 to 27 refer to this file. A citation of a phase from 28 on refers to
+docs/phases/phase-NN.md, and one of a phase from 1 to 12 to
+docs/HISTORY.md; AGENTS.md, in the paragraph on older citations after
+the read-first table, says how the other sections that left AGENTS.md
+are resolved. Commit hashes recorded before 2026-11-03 are
 pre-rewrite (see the housekeeping entry of that date in phase 23).
 
 

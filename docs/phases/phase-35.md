@@ -693,3 +693,77 @@ The helper has no type checker. Not converted: the negative pins of
 check-recurring (three), check-dca (one), check-inbox (one) and
 check-key-import (one) that the builder listed. No file under app/src
 changed.
+
+### p35-rec (2026-12-26): one register of what is open, the devices' state in a file of its own, and AGENTS.md cut back (stage 1, item 5)
+
+**The debt.** AGENTS.md is read at the start of every task. About two
+thirds of it had become a running log: six blocks of questions put and
+answered, three lists of carried-open work that repeated the closing
+statuses, the emulator's history pass by pass, a ledger of test coins.
+The census counted 56 open items listed in up to six places each, and
+six that had been listed once and then silently left out.
+
+**What was built** (a builder on Opus, in a worktree; no code and no
+check changes).
+
+- docs/OPEN_ITEMS.md, the one register. Part 1, the work carried open:
+  C-01 to C-76, each with a stable id, the phase it arose in, where its
+  fullest record is, what it needs (a device, a live run, an outside
+  decision, only work) and its status, with a table of the items that
+  earlier lists carried and that are closed. Part 2, the questions that
+  wait for the Chairperson: Q-01 to Q-42. Part 3, the Chairperson's
+  holds and standing answers: H-01 to H-22, each with its date and the
+  place where its words are recorded. The head says how the register is
+  kept: an item is added when a record leaves it open, its row is
+  changed when a record closes it, a closing status cites ids, and
+  nothing is listed anywhere else.
+- docs/DEVICE_STATE.md: the emulator's wallets and accounts, the
+  simulators, which Metro serves from which worktree, the development
+  build and its throwaway wallet, and the test accounts' coins; the
+  state as last recorded first, the history after.
+- AGENTS.md, from 45,074 characters to about 19,900. It keeps the
+  objective, the toolchain, the layout (brought up to date), the
+  decisions, every standing rule word for word, the read-first table
+  with two new rows, and then three short blocks: the holds that
+  constrain action, the safety facts, and the current phase, which is
+  now rewritten at each update and not appended to. The aim of 17,000
+  characters was not reached, because no rule was cut for it.
+- A paragraph in AGENTS.md and the headers of docs/HISTORY.md and
+  docs/HISTORY-phases-13-27.md say how an older citation of the form
+  "AGENTS.md, phase N" is resolved; the citations themselves are not
+  rewritten (C-76).
+
+**The proof that nothing was lost.** The builder's report maps every
+paragraph and list item of the old AGENTS.md to where it is now (kept,
+moved to a file and heading, or merged into a register row); the only
+drops are duplicates of text that stays in a phase record. A script
+extracted every address, commit hash, pass id, date and amount with a
+unit from the old file: 131 distinct, all 131 present in the three
+files afterwards. The six items the census found silently dropped are
+rows (C-05, C-06, C-13, C-15, C-39, C-40). Where two records disagreed
+(six places, listed in the builder's report), the phase record was
+followed and the row says so.
+
+**The CTO's review.** Read whole: the new AGENTS.md and
+docs/DEVICE_STATE.md. Sampled against the phase records, all as
+written: the rows C-06, C-15, C-39, the hold H-20, and four facts of
+the device-state file that the old AGENTS.md did not carry (what the
+watch-only account watches, the names of the two multisigs, the block
+of the last balance read, the mock company's test USDC). Each of the
+42 hash-like strings in the three files is a commit of this repository
+or one of two commits of MetaMask's framework, and none is in the
+rewrite map of 2026-11-03. Three changes by the CTO: the push hold says
+that phase 34 is pushed; "both ENS names expired" became "were
+registered until", since nobody has read the registry since; and the
+three rule files under docs/agent-rules/ now point at the two new
+files. The whole offline runner on the resulting tree: green, counts
+unchanged (engine 1,566; app 14,690 across 77 suites; repository
+suites 3,466 across 19).
+
+**Not verified.** Nothing in docs/DEVICE_STATE.md was observed afresh:
+every fact is copied from a record, and the review of the flows has
+driven the emulator since the last recorded pass. Of the register's
+rows only C-05 was confirmed in the code when the register was made;
+the others were checked against the phase records. The recommendations
+that exist only in the git-ignored sheet of open questions are not in
+the register, whose rows say "None recorded" there.

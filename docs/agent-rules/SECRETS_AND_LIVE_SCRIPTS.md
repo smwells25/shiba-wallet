@@ -57,6 +57,8 @@ as allowing the one copy in way 4.
   (2026-11-07).
 - Test networks only (AGENTS.md, Standing rules). Know the fund cap the
   brief or the script sets, and re-read every receipt on a second RPC.
+  A run that moves test coins brings the table of the test accounts'
+  coins in docs/DEVICE_STATE.md up to date.
 - The scripts import code from the main checkout (app/src and the
   packages' dist): run them only when those files are unedited and the
   engine is built at HEAD (pass p23-build).

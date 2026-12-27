@@ -21,7 +21,10 @@ was learned:
   clone worktree the runner's bundle step passes, so --skip-bundle is
   only a time saver.
 - "Recorded here" below means AGENTS.md (a summary of at most five
-  lines) and docs/phases/phase-NN.md (the full record).
+  lines, in a current-phase block that is rewritten, not appended to)
+  and docs/phases/phase-NN.md (the full record). What a slice or pass
+  leaves open goes into docs/OPEN_ITEMS.md, and a phase's closing status
+  cites that register's ids.
 - The `git reset --hard` and `git clean -fd -e node_modules` in the older
   text run only inside a reused verify worktree, NEVER in the main
   checkout, which may hold uncommitted work; a fresh mkwt.sh worktree

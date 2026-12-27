@@ -12,6 +12,12 @@ moved verbatim from AGENTS.md on 2026-11-20.
 Where this block differs from the older text below, this block wins.
 Every other rule in the older text still applies.
 
+What the devices were last recorded to hold (the wallets and accounts,
+which Metro serves the app, the development build, the test accounts'
+coins) is in docs/DEVICE_STATE.md. Read it before a pass, check the
+device itself before relying on it, and bring its first part up to date
+when a pass changes the device's lasting state.
+
 Set-up details that are not rules (the device PIN after a cold boot,
 the commands that start Metro) are in docs/DEMO.md under "Preparation".
 Run Metro inside a worktree made by `.local/helpers/mkwt.sh wt-app`,

@@ -1,6 +1,6 @@
 # Project history — phases 1 to 12
 
-This file holds the full, verbatim record of phases 1 to 12 that used to live at the top of AGENTS.md, moved on 2026-10-09 so that the file every agent reads at the start of a task stays short. Nothing was edited in the move apart from this introduction. Later phases are recorded in AGENTS.md.
+This file holds the full, verbatim record of phases 1 to 12 that used to live at the top of AGENTS.md, moved on 2026-10-09 so that the file every agent reads at the start of a task stays short. Nothing was edited in the move apart from this introduction. Phases 13 to 27 are recorded in docs/HISTORY-phases-13-27.md and each later phase in docs/phases/phase-NN.md. A citation of the form "AGENTS.md, phase N" in an older document or code comment refers to this file for a phase from 1 to 12; AGENTS.md, in the paragraph on older citations after the read-first table, says how every other such citation is resolved today.
 
 ## Status
 
