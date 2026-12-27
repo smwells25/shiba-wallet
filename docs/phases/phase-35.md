@@ -617,3 +617,79 @@ sections of the notice after section 2. Not part of this slice:
 AGENTS.md's slimming, the single register of carried-open items, and
 the refresh of docs/MAINNET_READINESS.md, docs/AUDIT_SCOPE.md and the
 feature table.
+
+### p35-3 (2026-12-26): checks that say "this code never reaches X" follow calls across files (stage 1, item 2; commit 5452b9d)
+
+**The fault repaired.** Seventeen checks in six suites said that a
+piece of source text does not mention a name (the phrase reader, the
+device check, the secure store, console logging). Such a check keeps
+passing when the forbidden call is moved into a helper file, which is
+what stage 3 will do with code. The architect's design (part c of the
+first report) asked for checks that follow calls instead.
+
+**What was built.** app/scripts/source-query.mjs: `reach` and
+`reachModule` now also return every call and reference they recorded
+and could not follow (a value from a hook, a parameter, a package, a
+method of an object the helper cannot type), with the place and the
+reason. `cannotHide` is one shared rule for the places a check may
+leave out of that list: a package (unless the check keeps it, as the
+engine packages are kept where the forbidden thing is a network
+request), an ECMAScript built-in global (never `console` or `fetch`),
+the setter of React's `useState` or `useReducer`, and a method call
+whose method name no app source defines. `reachCheckRows` turns one
+rule into its rows: nothing forbidden is reachable; the places not
+followed are exactly those listed for the check in the new
+app/scripts/fixtures/blind-spots.json (a new place fails the check and
+asks a person to read it; a listed place that has gone fails it until
+it is struck); four mutants that move the forbidden call into a new
+file are each caught. For rules better stated over the whole tree
+there are `importClosure`, `dynamicLoads`, `namesIn`, `usesOf` and
+`scriptsNotScanned`.
+
+**The rules restated.** check-key-import 321 to 368 checks,
+check-storage 269 to 288, check-watch-only 192 to 219, check-dca 187
+to 203, check-recurring 226 to 231, check-inbox 115 to 121;
+check-source-query 65 to 136. Six text pins were replaced by the
+stronger form; the others stay beside the new checks because they
+also say something positive. Two rules became scans of every source
+file: expo-secure-store is loaded at run time by WalletContext.tsx
+alone, which only hands it to the storage seam; and the names of the
+imported-key entries, and every string that starts with the key root,
+are spelled in store-keys.ts alone.
+
+**Three rules do not hold as written once calls are followed.** The
+builder stopped on each, as briefed, and the app was not changed. The
+CTO read each path in the code; in each the name reached is not what
+the rule was written against, so nothing is wrong in the app and the
+three text pins stay until the rules are stated exactly (p35-3b):
+
+- removing a watch-only account reaches `importedKeyVault.list`
+  (through `remainingEvmAddresses`), which reads the public record of
+  imported accounts and prompts for nothing;
+- the WalletConnect context reaches `importedKeyVault.read` through
+  the wallet's `signWith`, which is how an account with an imported
+  key signs (decision D9);
+- the Import key screen reaches AsyncStorage through the wallet's
+  `importPrivateKey` and `loadAccounts`, which is the public account
+  list.
+
+**The CTO's review.** The whole offline runner on the patch over
+eaab4ff: ALL GREEN, engine 1,566, app 14,690 across 77 suites,
+repository suites 3,466 across 19. Four mutations planted in the real
+tree: a log call moved into a new helper file, a forbidden function
+imported under another name and passed on, and a device check moved
+into a helper were each caught, with the path by which the name was
+reached. THE FOURTH WAS NOT CAUGHT: a call written as
+`(globalThis as any).ctoGate?.ask()` is left out by the rule for
+methods no app source defines. The old text pins did not see it
+either; the rule is narrowed in p35-3b.
+
+**Limits.** The 308 entries of the blind-spot lists were read by the
+builder when the lists were written; an entry is a place the check
+cannot see into, not a proof that nothing is there. The largest group
+is what a screen takes from the wallet context (`useWallet`), which
+the helper does not follow; the builder followed each by hand once.
+The helper has no type checker. Not converted: the negative pins of
+check-recurring (three), check-dca (one), check-inbox (one) and
+check-key-import (one) that the builder listed. No file under app/src
+changed.

@@ -728,9 +728,14 @@ they may be pushed. Done so far:
   NFT images was wrong); app/README.md, the root README, the store
   listing and four status notes brought up to date. Nothing on the wire
   was observed.
+- p35-3 (5452b9d): CHECKS THAT SAY "THIS CODE NEVER REACHES X" FOLLOW
+  CALLS ACROSS FILES and pin what they cannot follow
+  (app/scripts/fixtures/blind-spots.json); six suites restated. Three
+  rules do not hold as written once followed (read by the CTO: benign;
+  their text pins stay until p35-3b). A call through globalThis is not seen.
 
-Counts after these: engine 1,566; app 14,499 across 77 suites; repo
-suites 3,466 across 19; the last code commit is 2f25d9e.
+Counts after these: engine 1,566; app 14,690 across 77 suites; repo
+suites 3,466 across 19; the last code commit is 5452b9d.
 
 The limits of phase 31 hold until a new plan says otherwise: test
 networks only; no hosted component; third-party code only at a pinned
