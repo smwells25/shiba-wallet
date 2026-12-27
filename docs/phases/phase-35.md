@@ -4286,3 +4286,149 @@ front. As the agent left it: the real wallet's Home, Account 1, Ethereum
 Sepolia, light mode, the language "System", Hide amounts off, TalkBack
 off, no WalletConnect connection added. The development build was not
 touched.
+
+### p35-s16 (2026-12-27): one text field (stage 3, slice 16, cut to the text field; commit ba46d3a)
+
+One builder on Opus, under .local/p35/BRIEF-st16.md, on 06c631c. The
+slice is the text field alone: the plan's `Notice` was cut from it
+before the brief was written (C-80). The CTO applied the builder's patch
+to 7985905, which differs from its base only in records, and committed
+it as it was.
+
+**The piece (app/src/ui/TextField.tsx).** It draws a label and, right
+after it, React Native's TextInput, as a fragment with no view of its
+own, so the gap of the view around them stands between them as before.
+The label spreads the `.label` of the field label it is given (the
+nativeID the input is labelled by) and shows the children in the muted
+colour with the look's label style. The input spreads the field's
+`.input`, then every prop the screen gives, and takes the look's input
+style, the theme's text and control-border colours and the look's fill.
+A look is a label style, an input style and a fill (`card`, `background`
+or none). The piece holds no state, adds no prop the screen does not
+give and reads nothing typed; its type does not accept a style or any of
+the accessibility props a field label gives.
+
+**What it replaces.** The app has 88 TextInput elements in 34 files. 72
+of them, in 24 files, were a label spreading a field's `.label` and
+right after it an input spreading the same field's `.input`, and are now
+a `TextField`: Sessions ten, Multisig nine, the DCA form six, Accounts,
+Cold sign, Guardians and Inheritance four each, the payment request,
+Recover account, Solana tokens, Spending limits and Tokens three each,
+Contacts (the screen), Handle, the Solana token send and Swap two each,
+and one each in Activity, Bridge, the inline contact form, Lend, Price
+alerts, the recovery paste box, Staking and the note field. There are 25
+looks in 17 files: the four confirm screens share `confirmFieldLook`
+(app/src/ui/text-field-looks.ts), the guardian, inheritance, multisig
+and recovery screens share `recoveryFieldLook` and
+`recoveryCardFieldLook` (RecoveryViews.tsx), and each other file names
+entries of its own stylesheet in a constant written after it. Nothing
+was evened out: fifteen looks fill with the card colour, six with the
+background colour and four with none, as the inputs did.
+
+**The sixteen inputs left as they were.** Five take a secret: the
+passphrase of the lock screen (LockGate), the private key of Import key,
+the recovery phrase of Import a wallet, the backup words of the app PIN
+and a provider's API key in the network endpoints. The WalletConnect
+pairing link of Connections is treated the same way, because the link
+carries the pairing's key (the builder's reading under the brief's "if
+unsure, leave it"). The account name of Import key is left so that a
+flow which handles a key keeps its own inputs throughout. Four are in
+the settings folder, which the brief left out (two of the network
+endpoints, the custom-network field, the smart-account field). Five are
+not this block: in Send (two) and in Contacts (one) the input sits in a
+row with buttons and its label is drawn before the row, and in Prove
+ownership (two) the label carries an accessibilityLabel of its own.
+
+**Checks.** The new suite check-ui-fields (102 checks) reads every
+TextInput and every TextField of the app (88 places) and holds each to a
+record taken from the tree before the piece existed
+(app/scripts/fixtures/ui-fields-before.json): the function the place
+sits in, every prop that reaches the native input and every prop of its
+label as source text, a hash of the label's children, and what the place
+draws in English and in Spanish, with the state and handlers around it
+drawn as stand-ins that show which name each prop reads. The piece is
+held to rules of its own with planted mutants: one per prop a screen
+passes today (the prop dropped on its way), one per prop that changes
+what the keyboard, the autofill service or the clipboard does (a default
+added), and one per part of the drawing; its source is held to holding
+no state and reading nothing typed. `--update-record` writes alone only
+when the children of a label are all that differ; other kinds need
+`--accept-attribute-changes`, `--accept-element-changes`,
+`--accept-rendering-changes` or `--accept-places-added-or-gone`. The
+helper ui-pieces-eval.mjs gained a fragment, the stand-ins and a closure
+that respects scopes; check-ui-pieces passes on it with its own record
+unchanged. Seven other suites read a `TextField` as the caption and the
+input it draws: check-devmode (485 to 488 checks: every text field is
+named through a field label and given no accessibilityLabel of its own,
+the captions, the placeholders), check-type-scale (150 to 161: a look
+handed to the piece is read as given to the input's and the label's
+style, as long as the piece's own source gives them there and nowhere
+else), check-i18n (490 to 491), check-notes (262 to 263: the sweep of
+scroll views that hold a text field), check-price-alerts (102 to 105),
+check-multisig (453 to 455) and check-bridge. The record of the content
+containers and cards was brought up to date by the builder with
+`--update-record` and no flag (28 sites, children only). The record of
+style literals is unchanged.
+
+**The CTO's review.** The piece, the looks and the diffs of the seven
+changed suites and of the suite registry read whole; of the helper the
+lines it lost, and of the new suite its header and its record commands.
+No check was weakened: where check-multisig and check-price-alerts held
+the order "caption, then input" in a screen, they now hold it in the
+piece. Its own evidence, not resting on the builder's suite or helper:
+(1) a script of the CTO's (kept as .local/p35/slices/st16-own.mjs)
+pairs, file by file and in source order, every TextInput of 06c631c with
+the element at its place now and compares as source text the props in
+their order, the field both halves are spread from, the label's
+children, the label's and the input's styles against the look named, and
+the fill: 73 pairs in the files that changed, 72 converted with no
+difference and one input (Contacts) unchanged; the stylesheet names that
+differ are import aliases of the same stylesheet, read at the imports;
+(2) no `TextField` is given a ref, a key, a nativeID or one of the three
+props a field label gives its input (accessibilityLabel,
+accessibilityLabelledBy, accessibilityHint), which its type refuses too,
+so the order in which the piece spreads the field's props and the
+screen's cannot matter; (3) the record re-made with `--record` from the
+tree of 06c631c, where no piece exists, with only the suite and its
+helper copied in, is the builder's record byte for byte (88 places in 34
+files); (4) the sixteen inputs left are in files the change does not
+touch, but for the one in Contacts, which the comparison shows
+unchanged; (5) the list of all 72 converted fields with their labels and
+values, read: addresses, amounts, names, notes, weights, thresholds,
+hashes and pasted records, approvals and signatures, and no phrase,
+private key, PIN or passphrase. Its own mutations, 44, planted one at a
+time in the real files and run against nine suites (kept as
+.local/p35/slices/mut16.mjs with its output): twenty of the piece (no
+prop of the screen reaching the input; a default added for spelling
+correction, for capitals, for hiding what is typed; a second reader of
+what is typed; six props swallowed on their way; the label or the input
+without its half of the field; the colours, the fill, the border; the
+label's text; the order of label and input), eight of the looks,
+fourteen of the screens (a keyboard, a spelling or a clipboard setting
+dropped or added, another look, another field, another caption, a value
+or a handler of another field, the note field no longer saving when
+left) and one each of the Spanish table and of a handler's body. All 44
+are caught by named FAIL lines: 43 by check-ui-fields, thirteen of those
+by a second suite as well. The one check-ui-fields does not catch, the
+screen's props spread before the field's, is the same program for every
+caller the type allows (see (2)); check-type-scale and
+check-price-alerts catch it because they pin that source.
+
+**Not verified.** Nothing was seen on a device; owed there (C-82): the
+forms of Sessions, Multisig's create form and its three paste boxes, the
+add forms of Tokens and Solana tokens, the price field of Price alerts,
+the signature box of Cold sign, the note sheet of Activity, the amount
+field of Bridge and the cards of Guardians, each against the old code,
+with TalkBack on one field and with typing and a paste into an address
+field. The suite draws through stand-ins: it shows props, styles and
+texts, not pixels, the native input, the keyboard or what TalkBack says.
+That the pairing link carries a key is the builder's reading and was not
+checked against the WalletConnect specification; the input is left alone
+either way.
+
+The secret scan of the staged change is clean (39 files), and the CTO's
+searches of the added lines find nothing but the 111 hashes of children
+in the record. The whole offline runner, alone, on the tree of the
+commit: all green (engine 1,636; app 16,674 across 91 suites; repository
+suites 3,656 across 21; 121 steps and 2 skipped; 303 s), the counts of
+the builder's own run.

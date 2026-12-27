@@ -239,6 +239,46 @@ that cannot be drawn is never written. As with the record of the containers,
 give only the flags for the changes you meant and put the printed lines in the
 commit message or the review.
 
+### Text fields
+
+A text input with its label right above it is drawn with `TextField`
+(`app/src/ui/TextField.tsx`). Give it a `field` from `useFieldLabels()`, the
+`theme`, a `look` and the label as its children; every other prop goes to the
+native input as you write it. The piece draws the label (spreading the field's
+`.label`, in the muted colour) and then the input (spreading the field's
+`.input`), as a fragment, so the gap of the view around them stands between
+them. It holds no state and adds no prop of its own: the value, the handler,
+the keyboard, autofill, spelling and clipboard settings are the screen's, and
+a field for an address or a pasted record still says `autoCapitalize="none"`
+and `autoCorrect={false}` itself. It takes no `style` and no accessibility
+label; the look and the field give those.
+
+A look is a label style, an input style and a fill (`'card'`, `'background'`
+or `null`), typed `TextFieldLook`. Use a shared look where the screen shares
+the stylesheet (`confirmFieldLook` in `app/src/ui/text-field-looks.ts`,
+`recoveryFieldLook` and `recoveryCardFieldLook` in `RecoveryViews.tsx`);
+otherwise declare a constant after the screen's stylesheet that names its
+entries, as Swap does. Type the constant `TextFieldLook`, or
+`check-type-scale` cannot follow its font sizes to the input.
+
+An input into which a recovery phrase, a private key, a PIN, a passphrase or
+an API key is typed keeps its own `TextInput`, written out in its screen, so
+that everything that reaches it can be read in one place. So does an input
+that is not this block (one that sits in a row with buttons, or whose label is
+spoken differently from how it reads).
+
+`check-ui-fields` holds every text input and every text field of the app to a
+record of what it gave its input and its label before the piece existed and as
+last reviewed (`app/scripts/fixtures/ui-fields-before.json`), in English and
+in Spanish. To accept a change, run `node scripts/check-ui-fields.mjs
+--update-record` in `app/`. It prints every difference and writes the record
+only when the children of a label are all that differ; any other kind needs
+the flag that names it: `--accept-attribute-changes` (a prop that reaches the
+input, or a prop of the label), `--accept-element-changes` (the function a
+place sits in), `--accept-rendering-changes` (what a place draws) or
+`--accept-places-added-or-gone`. Give only the flags for the changes you meant
+and put the printed lines in the commit message or the review.
+
 ### Font sizes and the type scale
 
 The type scale is `typeScale` in `app/src/theme-tokens.ts` (eleven
