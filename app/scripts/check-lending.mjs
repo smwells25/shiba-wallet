@@ -482,7 +482,9 @@ console.log('check-lending: errors and the receipt');
   // follows a null receipt answers null).
   const answers = [null, null, { blockNumber: '0x64', status: '0x1', logs: supplyLogs }];
   const receiptNode = async (method) => (method === 'eth_getTransactionReceipt' ? answers.shift() : method === 'eth_getTransactionByHash' ? null : undefined);
-  const r = await L.waitForTransactionReceipt(receiptNode, '0x' + '11'.repeat(32), { pollMs: 1, timeoutMs: 10, sleep: async () => { sleeps += 1; } });
+  // The pauses are stand-ins, so the three reads take no time of their own; the wait is given five seconds of real
+  // time, not ten milliseconds, so that a busy machine cannot end it before the third read.
+  const r = await L.waitForTransactionReceipt(receiptNode, '0x' + '11'.repeat(32), { pollMs: 1, timeoutMs: 5_000, sleep: async () => { sleeps += 1; } });
   check('waitForTransactionReceipt: polls until the receipt answers', r !== null && Array.isArray(r.logs) && sleeps === 2);
   const t = await L.waitForTransactionReceipt(async () => { throw new Error('down'); }, '0x' + '11'.repeat(32), { pollMs: 5, timeoutMs: 10, sleep: async () => {} });
   check('…a failed read is "not yet", and the wait ends with null at the limit', t === null);
@@ -500,13 +502,15 @@ console.log('check-lending: errors and the receipt');
       if (method === 'eth_getTransactionByHash') return { blockNumber: '0x64' };
       return undefined;
     };
-    const listed = await L.waitForTransactionReceipt(listedNode, H11, { pollMs: 3, timeoutMs: 9, sleep: async () => {} });
-    check('waitForTransactionReceipt: a NULL receipt but listed in block 100 → null (no logs to describe) after reading to the end of the wait (4 reads in 9 ms, 3 ms apart)', listed === null && reads === 4);
+    // Seconds with a stand-in pause, not milliseconds: the wait counts the larger of the time paused and the real
+    // time gone by, so with a wait of 9 ms a busy machine could end it before the fourth read.
+    const listed = await L.waitForTransactionReceipt(listedNode, H11, { pollMs: 3_000, timeoutMs: 9_000, sleep: async () => {} });
+    check('waitForTransactionReceipt: a NULL receipt but listed in block 100 → null (no logs to describe) after reading to the end of the wait (4 reads in 9 s, 3 s apart, the pauses stand-ins)', listed === null && reads === 4);
     let n = 0;
     const later = await L.waitForTransactionReceipt(async (method) => {
       if (method === 'eth_getTransactionReceipt') return (n += 1) < 3 ? null : { blockNumber: '0x64', status: '0x1', logs: supplyLogs };
       return method === 'eth_getTransactionByHash' ? { blockNumber: '0x64' } : undefined;
-    }, H11, { pollMs: 3, timeoutMs: 9, sleep: async () => {} });
+    }, H11, { pollMs: 3_000, timeoutMs: 9_000, sleep: async () => {} });
     check('…and a receipt that comes during the wait is returned, logs and all', later !== null && Array.isArray(later.logs) && later.logs.length === supplyLogs.length);
   }
   // What waitForTransactionReceipt asks of the wait (its options to waitForInclusion), each shown by behaviour with a
