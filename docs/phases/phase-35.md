@@ -1638,3 +1638,160 @@ new one for its caller: both return null without a receipt.
 card on Activity, a Bridge record, the Upgrade screen's "Included —
 status", the Recover screen's note, the Handle's setAddress step, the
 Lend screen's success view and a direct revocation in Sessions.
+
+### The Chairperson's answers of 2026-12-27, and the first push of phase 35
+
+The CTO's report of 2026-12-27 ended with three questions: whether
+phase 35's verified commits, with phase 34's last two on top, may be
+pushed after the usual pre-push checks; whether a device prompt may be
+added before the final "Wipe wallet" step and the test-network banner
+corrected so that it stops saying "not real funds" above main-network
+Bitcoin, Dogecoin and Solana rows; and whether the mandate feature
+should be built on Ethereum Sepolia, as new functionality for a later
+phase. The Chairperson's answer, word for word:
+
+"to answer your 3 questions:
+1) approved to push phase 35
+2) approved to add device prompt and corect test-network behavior
+3) yes Ethereum sepolia at least for testnet"
+
+**The CTO's reading.**
+
+1. Phase 35's verified commits may be pushed after the pre-push checks
+   recorded with every push, as for phases 32 to 34 (Q-01 answered;
+   H-05).
+2. Decisions 1 and 2 of the ten (Q-02) are approved as they were put:
+   a device check before the final "Wipe wallet", and the banner
+   corrected now. The second half of decision 2 as the architect wrote
+   it, one test mode for every chain later, was not in the question and
+   is not read as answered. The two approved changes are slice 12 of
+   the plan. The wipe is a flow that handles keys: it is tried on a
+   throwaway wallet only, never on the emulator's real wallet.
+3. The mandate feature is to be built for Ethereum Sepolia, a test
+   network, as docs/AGENT_MANDATE_FEATURE.md designs it (Q-42
+   answered). "At least for testnet" is read as: test networks, with
+   Ethereum Sepolia the one named; no main network. The answer is to
+   the question as put, so the document's conditions go with it: the
+   audit condition of docs/AGENT_MANDATE.md, section 12, applies to
+   main networks only; decisions D4 and D8 are amended for a mandate
+   account's salt, and the records backup gains a kind, when the build
+   begins; the CTO's weighing of the finding of F-118 is written in the
+   private findings file before it begins. It is new functionality and
+   phase 35 is the cleanup alone, so it is planned with phase 36 and
+   nothing of it is built in this phase. H-12 changes accordingly: the
+   feature is approved for Ethereum Sepolia; what stays is that no
+   module is installed on any account of the emulator's real wallet
+   until a plan of the build says how it is tested there, and that the
+   design is seen by the user-experience reviewers first.
+
+**The first push of phase 35, of twenty-seven commits (2026-12-27).**
+Before the push, all on the commit to be pushed (76b1393): the whole
+offline runner with the bundle in the main checkout, ALL GREEN (engine
+1,636; app 15,525 across 80 suites, 2 live-only skipped; repository
+suites 3,656 across 21; 110 steps passed, 2 skipped; 296 s); the secret
+scan of the whole tree of each of the twenty-seven commits, clean every
+time; the CTO's own search of the 35,983 added lines and of every
+commit message for a pairing link, a symmetric key, an API key's
+prefix, a path into the secrets folder, a uuid, the user's name or
+e-mail, the names of key files, values of 64 hexadecimal characters,
+long URL paths, and the words and figures of the finding that stays
+private: nothing but documented paths that name the secrets file
+without its values, string ids, public test addresses and the app's
+own English sentence that shows the form of an indexer address with a
+placeholder. No commit of the unrebuilt history of phase 34 was
+reachable from the branch, and the remote was still at fc7fb37.
+
+`git push origin main`: fc7fb37..76b1393. The twenty-seven commits are
+phase 35's up to the records of slices 1, 5 and 18, and phase 34's
+last two (ed0aba2, 444783e) with its closing status. CI for 76b1393:
+completed, success. The workflow runs on Linux (ubuntu-latest): the
+secret scan of the whole tree, then `npm test`, the whole offline
+runner. It is the first run on Linux of the scan that reads in one
+process (cba2bae), of the offline guard that hides the secrets folder
+from every call (a74a7ae) and of the runner's new options (21d1c39),
+which had run only on macOS (C-81, second part, closed by this run;
+the guard's limits in its first part stand).
+
+### p35-s6a (2026-12-27): a smart-account submission says how it was accepted; the reader for an operation waits on six questions, which the CTO decided narrowly (stage 3, slice 6, first part; commit 905a9ca)
+
+One builder on Opus. The plan's slice 6 has two halves. The builder
+built one and stopped on the other, as its brief told it to when a
+repair would change what a screen says or whether "Send again" is
+offered.
+
+**Built: the made-up result is gone (WAL-2's type hole).**
+`submitWithPendingRecord` (app/src/wallet/aa.ts) returned, on the path
+where the bundler answers with an error and its lookup then finds the
+operation, the device's hash and the signed operation cast to the
+caller's result type (`as unknown as T`). It now answers
+`{ accepted: 'answer', result }` or `{ accepted: 'found-after-error',
+userOpHash, userOp }`, and the five callers (sendAa, sendSessionCalls,
+submitGuardianRecovery, sendPasskeyCalls, submitColdAa) read which.
+Nothing a user sees changes; tsc passes with the honest types, so no
+caller read a field that was not there (no finding). Each caller's
+found path is shown by behaviour in its own suite against a stand-in
+bundler, with copies of the caller that claim the stand-in estimate
+for it, treat it as refused or drop what the path does know. Counts:
+check-aa 565 → 570, check-sessions 219 → 223 (one text pin replaced by
+a check of behaviour), check-recovery 335 → 339, check-passkeys 187 →
+193, check-cold-aa 138 → 141.
+
+The CTO read the source diff whole and planted five mutations. Four
+are caught by named checks (recovery dropping the engine's
+`gasEstimateSource` on the accepted path; sendAa claiming 'send-time'
+on the found path; sessions throwing on the found path; cold signing
+answering the accepted path with an operation without its signature).
+The fifth is in code the slice does not change: the found path no
+longer settling the spend as accepted is caught by neither check-aa
+nor check-spending-policy. The call re-keys a count to the reference
+it already has, so it may change nothing that can be observed; this is
+not established (C-79). The whole offline runner on the slice's tree:
+ALL GREEN (engine 1,636; app 15,547 across 80 suites; repository
+suites 3,656 across 21; 271 s).
+
+**Not built: one reader for an operation. The builder's six questions
+and the CTO's decisions.** The plan says "the receipt, then the lane
+sequence for a record with a nonce". The builder found that every one
+of the five places the plan names would, if its reading were repaired,
+change a screen, the lane guard's verdict or the offer of "Send
+again".
+
+1. The rule. ADOPTED: the receipt decides; only when it is null is the
+   operation looked up by its hash; a lookup with a block number means
+   "included, outcome not known"; one without means the bundler holds
+   it; null means not found, and then the lane sequence is read as
+   today. The CTO read ERC-7769 on 2026-12-27 (eips.ethereum.org,
+   through a summarising fetch): an included operation is returned
+   "with the addition of entryPoint, blockNumber, blockHash and
+   transactionHash", a pending one as null or with those three null.
+   What the bundlers in use really return was not verified.
+2. Activity's pending card and "Send again". REPAIRED IN ONE DIRECTION
+   ONLY (second part of the slice, being built): the order of today's
+   reads stays, and a lookup with a block number is "included, outcome
+   not known", is never offered "Send again", and is treated as the
+   pending list treats a regular transaction in that state. Existing
+   sentences only; the builder stops if none fits.
+3. The lane guard and Sessions. NOT CHANGED: a lookup with a block
+   number still answers what it answers today. The guard's rules are
+   questions already with the Chairperson (Q-26 to Q-31).
+4. `waitForAaReceipt` (Send, Swap, Staking, Lend, Handle, Bridge,
+   Multisig, cold signing, WalletConnect). NOT CHANGED: each screen
+   would need its own answer to an unknown outcome (the Handle screen
+   would say "reverted"). The builder also found twelve places that
+   wait for an operation's receipt outside any shared reader, which the
+   plan does not name (C-89).
+5. `fetchUserOpReceipt` and a dApp's `wallet_getCallsStatus`. NOT
+   CHANGED (a null receipt stays "pending"; the product choice of
+   p33-15a).
+6. `readBridgeUserOpReceipt`. NOT CHANGED.
+
+The CTO decided point 2 without asking first, although it touches the
+offer of "Send again": the change only withholds the offer for an
+operation that the bundler reports in a block, which is the direction
+that cannot make a user pay twice. It is reported to the Chairperson
+afterwards.
+
+**Where the architect's report was wrong about the code** (the builder's
+list): three of its line references point at a neighbouring line; its
+reader leaves out the bundler's lookup with a block; and it does not
+name the twelve direct waits.

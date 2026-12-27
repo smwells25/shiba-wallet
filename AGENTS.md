@@ -270,15 +270,16 @@ sections).
 All of the Chairperson's holds and standing answers, with dates and
 sources, are in docs/OPEN_ITEMS.md, part 3. These must not be missed:
 
-- PUSHING: the verified commits of phases 32, 33 and 34 may be pushed
-  after the pre-push checks recorded with every push (phase 34 is
-  pushed up to fc7fb37). NO ANSWER NAMES PHASE 35: ITS COMMITS STAY
-  LOCAL until the Chairperson says they may be pushed (asked on
-  2026-12-26). Phase 34's last commits (its design document and its
-  closing records) stand on top of them and stay local with them.
-- A feature in the app that grants, shows or ends a mandate is NOT
-  approved, and no module is installed on any account of the
-  emulator's real wallet.
+- PUSHING: the verified commits of phases 32 to 35 may be pushed after
+  the pre-push checks recorded with every push (phase 35: "approved to
+  push phase 35", 2026-12-27; pushed up to 76b1393). No answer names a
+  later phase: a later phase's commits stay local until the
+  Chairperson says they may be pushed.
+- The mandate feature is APPROVED FOR ETHEREUM SEPOLIA, a test
+  network, as docs/AGENT_MANDATE_FEATURE.md designs it (2026-12-27);
+  no main network. It is new functionality: NOTHING OF IT IS BUILT IN
+  PHASE 35. No module is installed on any account of the emulator's
+  real wallet until a plan of the build says how it is tested.
 - The limits of phase 31 hold until a new plan says otherwise: test
   networks only; no hosted component; third-party code only at a pinned
   commit, in an isolated folder, after its source has been read, never
@@ -332,19 +333,19 @@ PHASE 35 IS OPEN since 2026-12-26: the cleanup of the technical debt
 alone (docs/phases/phase-35.md). Its rules: no new feature; a change
 meant to leave behaviour as it is shows it by the runner before and
 after and by mutations; the key vault is not restructured; no
-dependency upgrade; nothing cited as evidence is removed. ITS COMMITS
-ARE LOCAL. Done: stage 1, four defect repairs, the four reviews and THE
-ARCHITECT'S PLAN OF TWENTY SLICES (p35-0b; its ten decisions wait for
-the Chairperson, Q-02), of which slices 1 to 5 and 18 are done (last
-code commit 52437ba); slice 6 is next. SEEN ON THE EMULATOR (p35-emu1):
-the slices up to slice 4, no difference; NOT SEEN: slice 5's screens
-and the account list's reset (C-82). The AVD's Android system restarted
-by itself on 2026-12-27 UTC; the wallet was intact (C-87). NOT RUN ON
-LINUX, which CI uses: the new scan, guard and runner (C-81). For new
-code (docs/CONTRIBUTING.md): a new size or colour literal in a style
-fails check-source-query; a reworded English string needs the
-snapshot's update command; a check of Home or Send asks through
-app/scripts/screen-parts.mjs. Counts: engine 1,636; app 15,525 across
-80 suites; repo suites 3,656 across 21. Open items: the rows of
-docs/OPEN_ITEMS.md whose "Since" is 35. Phase 34 closed on 2026-12-26
-with its mandate question open (Q-42).
+dependency upgrade; nothing cited as evidence is removed. PUSHED up to
+76b1393 (CI green). Done: stage 1, four defect repairs, the four reviews
+and THE ARCHITECT'S PLAN OF TWENTY SLICES (p35-0b), of which slices 1
+to 5, 18 and the first part of 6 are done (last code commit 905a9ca).
+Being built: the rest of 6 as the CTO decided it (p35-s6a) and the
+first batch of 13. APPROVED on 2026-12-27 and next: slice 12, a device
+check before the final "Wipe wallet" (tried on a throwaway wallet
+only) and the test-network banner corrected; the other eight
+decisions wait (Q-02). SEEN ON THE EMULATOR (p35-emu1): the slices up
+to slice 4; NOT SEEN: slice 5's screens and the account list's reset
+(C-82). The AVD's Android system restarted by itself on 2026-12-27
+UTC; the wallet was intact (C-87). For new code: the three rules of
+docs/CONTRIBUTING.md on style literals, the English snapshot and
+checks of Home and Send. Counts: engine 1,636; app 15,547 across 80
+suites; repo suites 3,656 across 21. Open items: the rows of
+docs/OPEN_ITEMS.md whose "Since" is 35.
