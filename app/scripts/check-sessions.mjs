@@ -125,7 +125,7 @@ import {
   fromRpcOp,
   memoryStore,
 } from './fakes-kernel.mjs';
-import { check, failed, passed, mutantLoader } from './harness.mjs';
+import { check, failed, passed, mutantLoader, writeModuleCopies } from './harness.mjs';
 
 async function caught(fn) {
   try {
@@ -800,8 +800,11 @@ console.log('check-sessions: slice p33-15d: the lane guard on a session key\'s o
   const pidKey = sessionNonceKey(installRecord.permissionId);
   const allowed = sessionTestCall(grant.calls[0]);
 
-  /** One test run: its own registry, node wrapper, bundler and call log, on the shared installed session. */
-  const harness = () => {
+  /**
+   * One test run: its own registry, node wrapper, bundler and call log, on the shared installed session. The
+   * registry is registered with `aaMod` (aa.ts by default; a mutant copy of aa.ts keeps recorders of its own).
+   */
+  const harness = (aaMod = aaModule) => {
     const map = new Map();
     const reg = { getItem: async (k) => (map.has(k) ? map.get(k) : null), setItem: async (k, v) => void map.set(k, v), removeItem: async (k) => void map.delete(k) };
     const lane = { seq: new Map(), fail: false, receipt: null, byHash: null };
@@ -830,7 +833,7 @@ console.log('check-sessions: slice p33-15d: the lane guard on a session key\'s o
       return inner(method, params);
     };
     const recorder = pendingUserOpBroadcastRecorder(reg);
-    const stop = addAaBroadcastRecorder(recorder);
+    const stop = aaMod.addAaBroadcastRecorder(recorder);
     const records = async () => parseRegistry(await reg.getItem(REGISTRY_KEY)).records.filter((r) => r.kind === 'userop');
     /** Moves every record's sentAt back by `ms` (an older record, as the ten-minute rule reads it). */
     const age = async (ms) => {
@@ -947,26 +950,67 @@ console.log('check-sessions: slice p33-15d: the lane guard on a session key\'s o
     })());
   stopOpEvents();
 
-  // 7. MUTANT on sessions.ts: the guard removed. The scenario of step 2 must then sign and send a second operation.
+  // 7. MUTANTS of the guard on this path. submitWithPendingRecord requires the guard's answer (aa.ts
+  //    AaLaneDecision), so sendSessionCalls without its guard must hand the funnel a decision of its own making
+  //    (7a): the funnel refuses it even on a free lane. With the funnel's requirement removed as well (7b), or with
+  //    the guard removed from the funnel (7c: assertAaLaneFree issues a decision whatever the verdict), the
+  //    scenario of step 2 signs and sends a second operation while the first waits. A mutant that cannot be built
+  //    is one FAIL line naming it.
   {
-    const sessSource = readFileSync(new URL('../src/wallet/sessions.ts', import.meta.url), 'utf8');
-    const guardAnchor = '  await assertAaLaneFree({ chain: record.chain, sender: record.account, key: spec.getNonceKey(), node, bundler });\n';
-    if (!sessSource.includes(guardAnchor)) throw new Error('mutation anchor not found (the session lane guard)');
-    const { mkdirSync: mk, rmSync: rm, writeFileSync: wf } = await import('node:fs');
-    const mDir = new URL(`./.mutants-sessions-p33-15d-${process.pid}/`, import.meta.url);
+    const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+    const { rmSync: rm } = await import('node:fs');
+    const mDir = resolve(dirname(fileURLToPath(import.meta.url)), `.mutants-sessions-p33-15d-${process.pid}`);
     process.on('exit', () => rm(mDir, { recursive: true, force: true }));
-    mk(mDir, { recursive: true });
-    const srcDir = new URL('../src/wallet/', import.meta.url);
-    const mFile = new URL('m-guard-removed-sessions.ts', mDir);
-    wf(mFile, sessSource.replace(guardAnchor, '').replace(/(from\s+)'(\.{1,2}\/[^']+)'/g, (_m, kw, spec) => `${kw}'${new URL(spec, srcDir).href}'`));
-    const mSess = await import(mFile.href);
-    const hm = harness();
-    const m1 = await send(mSess).then((x) => x, (e) => e);
-    const m2 = await send(mSess).then((x) => x, (e) => e);
-    hm.stop();
-    // `send` uses h's bundle; h's registry was stopped above, so the mutant's two operations are recorded in hm's.
-    check('MUTANT (the guard removed from sendSessionCalls) is caught: the second operation of the same permission is signed and sent while the first waits',
-      typeof m1?.userOpHash === 'string' && typeof m2?.userOpHash === 'string' && (await hm.records()).length === 2);
+    let made = 0;
+    const GUARD_LINE = '  const laneDecision = await assertAaLaneFree({ chain: record.chain, sender: record.account, key: spec.getNonceKey(), node, bundler });\n';
+    const FORGED_LINE = '  const laneDecision = { chain: record.chain, sender: record.account, key: spec.getNonceKey(), droppedOnLane: [] };\n';
+    const FUNNEL_REQUIREMENT = "  if (!laneDecisions.delete(lane)) throw new Error(t('aa.lanes.wrongPlace'));\n";
+    const GUARD_VERDICT = "  if (verdict.kind !== 'free') {\n";
+    /** A copy of aa.ts (with aa-submit.ts) with `pairs` applied, and a copy of sessions.ts with `sessPairs` applied, importing that aa.ts copy. */
+    const copies = async (pairs, sessPairs) => {
+      made += 1;
+      const aaUrl = writeModuleCopies({ root: ROOT, dir: mDir, prefix: `s${made}`, rel: 'src/wallet/aa.ts', pairs }).url;
+      const sessUrl = writeModuleCopies({ root: ROOT, dir: mDir, prefix: `s${made}`, rel: 'src/wallet/sessions.ts', pairs: sessPairs, links: { './aa.ts': aaUrl } }).url;
+      return { aaM: await import(aaUrl), sessM: await import(sessUrl) };
+    };
+    const block = async (name, run) => {
+      try {
+        await run();
+      } catch (e) {
+        check(`${name}: the mutant could be built and its checks run`, false, String(e && e.message));
+      }
+    };
+    /** Two operations of the permission on `sessM`, its registry kept by `aaM`; their outcomes and the registry's records. */
+    const twice = async ({ aaM, sessM }) => {
+      const hm = harness(aaM);
+      const sentBefore = h.sends();
+      const m1 = await send(sessM).then((x) => x, (e) => e);
+      const m2 = await send(sessM).then((x) => x, (e) => e);
+      hm.stop();
+      // `send` uses h's bundle; h's registry was stopped above, so the mutant's operations are recorded in hm's.
+      return { m1, m2, records: await hm.records(), sent: h.sends() - sentBefore, aaM };
+    };
+    await block('MUTANT 7a (sendSessionCalls without its guard, handing the funnel a decision of its own)', async () => {
+      const r = await twice(await copies([], [[GUARD_LINE, FORGED_LINE]]));
+      check('MUTANT 7a (sendSessionCalls without its guard, handing the funnel a decision of its own) is caught: the funnel refuses even the first operation on a free lane (aa.lanes.wrongPlace), nothing sent or recorded',
+        r.m1?.message === en['aa.lanes.wrongPlace'] && r.m2?.message === en['aa.lanes.wrongPlace'] && r.sent === 0 && r.records.length === 0, String(r.m1?.message));
+    });
+    await block("MUTANT 7b (the guard removed from sendSessionCalls and the funnel's requirement removed)", async () => {
+      const r = await twice(await copies([[FUNNEL_REQUIREMENT, '  laneDecisions.delete(lane);\n']], [[GUARD_LINE, FORGED_LINE]]));
+      check("MUTANT 7b (the guard removed from sendSessionCalls and the funnel's requirement removed) is caught: the second operation of the same permission is signed and sent while the first waits",
+        typeof r.m1?.userOpHash === 'string' && typeof r.m2?.userOpHash === 'string' && r.sent === 2 && r.records.length === 2, String(r.m2?.message));
+    });
+    await block('MUTANT 7c (the guard removed from the funnel: assertAaLaneFree issues a decision whatever the verdict)', async () => {
+      const r = await twice(await copies([[GUARD_VERDICT, '  if (false) {\n']], []));
+      check('MUTANT 7c (the guard removed from the funnel) is caught on the session path: the second operation of the same permission is signed and sent while the first waits (the step 2 refusal fails)',
+        typeof r.m1?.userOpHash === 'string' && typeof r.m2?.userOpHash === 'string' && r.sent === 2 && r.records.length === 2, String(r.m2?.message));
+    });
+    await block('the session scenario on unchanged copies', async () => {
+      // The same two operations on unchanged copies: the second is refused, so each mutant above fails only by its change.
+      const r = await twice(await copies([], []));
+      check('(the same two operations on unchanged copies of aa.ts and sessions.ts: the first is sent, the second refused by the guard)',
+        typeof r.m1?.userOpHash === 'string' && r.aaM.isAaLaneBusyError(r.m2) && r.m2.reason === 'busy' && r.sent === 1, String(r.m2?.message));
+    });
   }
 }
 

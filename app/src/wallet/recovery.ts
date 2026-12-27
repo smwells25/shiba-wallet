@@ -79,8 +79,11 @@ import {
   assertQuoteFeesMeetBundlerFloor,
   bundlerFeeFloor,
   claimQuoteForSubmission,
+  assertAaLaneFree,
   notifyAaOperationSent,
   quoteFeesOverFloor,
+  refuseUsedQuote,
+  registerAaQuoteLane,
   signedFeeGuard,
   submitWithPendingRecord,
   clearAllRecoveredAccounts,
@@ -97,6 +100,7 @@ import {
   type AaClientBundle,
   type AaGasEstimateSource,
   type AaGasMargin,
+  type AaLaneContext,
   type AaReceiptSummary,
   type AaSendQuote,
   type AaSentEvent,
@@ -2182,6 +2186,31 @@ function laneKeyOf(request: GuardianRecoveryRequest): bigint {
   return BigInt(request.nonce) >> 64n;
 }
 
+/**
+ * The lane a guardian recovery submission runs on, as the "an earlier
+ * operation is still waiting" guard reads it (aa.ts assertAaLaneFree): the
+ * recovered account on the request's guardian lane (laneKeyOf), with the node
+ * the lane's sequence is read from (the plain node: the submit client's
+ * nonce routing is not needed to read a lane by its own key) and the bundler
+ * the submission goes through. Only this phone's earlier submissions on that
+ * same lane (or an old record without a stored nonce for the account) can
+ * make the guard refuse.
+ */
+function guardianLaneOf(args: {
+  request: GuardianRecoveryRequest;
+  chainId: bigint;
+  node: JsonRpcTransport;
+  bundler: JsonRpcTransport;
+}): AaLaneContext {
+  return {
+    chain: eip155Caip2(args.chainId),
+    sender: args.request.account,
+    key: laneKeyOf(args.request),
+    node: args.node,
+    bundler: args.bundler,
+  };
+}
+
 /** The full EntryPoint nonce (key << 64 | sequence) of the request's lane right now. */
 async function readGuardianLaneNonce(
   node: JsonRpcTransport,
@@ -2699,6 +2728,12 @@ export async function prepareGuardianSubmission(args: {
       }),
     submitClient,
   );
+  // The lane of the submission, so that checkAaQuoteBeforeApproval runs the
+  // "an earlier operation is still waiting" guard for it before the device
+  // prompt (aa.ts registerAaQuoteLane), as it does for every quote made by
+  // prepareAaCalls. submitGuardianRecovery runs the guard again before the
+  // quote is claimed.
+  registerAaQuoteLane(quote, guardianLaneOf({ request, chainId: args.chainId, node: args.node, bundler: args.bundler }));
   return quote;
 }
 
@@ -2749,6 +2784,22 @@ export async function submitGuardianRecovery(args: {
   if (!same(args.signer.address, args.quote.submitter)) {
     throw new Error(`This recovery was prepared for guardian ${args.quote.submitter}. Nothing was signed.`);
   }
+  // A quote submitted before is refused as such first, as in aa.ts sendAa
+  // (the lane guard below would otherwise answer for it with the earlier
+  // operation it created).
+  refuseUsedQuote(args.quote);
+  // The "an earlier operation is still waiting" guard on the submission's
+  // own guardian lane (guardianLaneOf), before anything is signed and before
+  // the quote is claimed, so a refused quote stays usable: an AaLaneBusyError
+  // while an earlier submission of this phone on that lane still waits, or
+  // while one younger than the waiting age could not be checked (fail
+  // closed). The Approve a recovery screen already ran it before the device
+  // prompt (checkAaQuoteBeforeApproval, with the lane registered by
+  // prepareGuardianSubmission); this is the last line. Its answer is the lane
+  // decision submitWithPendingRecord requires.
+  const laneDecision = await assertAaLaneFree(
+    guardianLaneOf({ request: args.quote.request, chainId: args.chainId, node: args.node, bundler: args.bundler }),
+  );
   // The fee rules of aa.ts sendAa: one submission per quote, the quoted
   // fees exactly (re-checked against the bundler's floor now), and a worst
   // case no higher than the displayed one after the client re-estimates.
@@ -2767,6 +2818,7 @@ export async function submitGuardianRecovery(args: {
       kind: 'other',
       resend: null,
     },
+    laneDecision,
     (beforeSend) =>
       client.sendCalls(args.signer, [recoveryCall(args.quote.request)], fees, {
         beforeSign: signedFeeGuard(fees, args.quote.fee),

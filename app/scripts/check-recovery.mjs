@@ -1076,6 +1076,267 @@ console.log('check-recovery: recovery on a new wallet (no delay)');
 }
 
 // ---------------------------------------------------------------------------
+console.log('check-recovery: the "an earlier operation is still waiting" guard on the guardian submission');
+// ---------------------------------------------------------------------------
+// prepareGuardianSubmission registers the submission's lane (the recovered
+// account on the request's guardian lane) for the check before the device
+// prompt (aa.ts checkAaQuoteBeforeApproval), and submitGuardianRecovery runs
+// the guard (aa.ts assertAaLaneFree) before the quote is claimed; its answer
+// is the lane decision the funnel (submitWithPendingRecord) requires. Here:
+// the app's real pending registry over an in-memory store, registered as a
+// broadcast recorder, seeded with this phone's earlier submissions; a node
+// whose getNonce can fail and a bundler whose receipt and by-hash lookup are
+// set per case. MUTANTS, each a fresh copy of aa.ts (with aa-submit.ts) and a
+// copy of recovery.ts importing it; a mutant that cannot be built is one FAIL
+// line naming it.
+{
+  const { writeModuleCopies } = await import('./harness.mjs');
+  const { pendingUserOpBroadcastRecorder } = await import('../src/wallet/pending-transactions.ts');
+  const { en } = await import('../src/i18n/en.ts');
+  const realAa = await import('../src/wallet/aa.ts');
+  const realRec = await import('../src/wallet/recovery.ts');
+  const PKEY = 'shiba-wallet.pending-tx.v1';
+  const MIN = 60 * 1000;
+  const GKEY = guardianNonceKey();
+  const GKEY1 = guardianNonceKey(KERNEL_RECOVERY_MODULES, 1);
+
+  // One account with a 2-of-2, no-delay guardian set; guardian A's approval collected, guardian B submits.
+  const gnode = fakeGuardianNode();
+  gnode.add(ACCOUNT, { owner: OWNER_0, guardians: set2of2(0) });
+  const gstart = await prepareRecoveryStart(gnode, { chainId: CHAIN_ID, account: ACCOUNT, newOwner: newOwner.address });
+  const greview = await reviewRecoveryRequest(gnode, { text: encodeRecoveryRequestPayload(gstart.request), activeChainId: CHAIN_ID, guardianAddress: gA.address });
+  const gAdd = addApprovalToProgress({ chain: M, ownerIndex: 9, newOwner: newOwner.address, account: ACCOUNT, request: gstart.request, set: gstart.set, approvals: [], approveTxHash: null, metadata: null, createdAt: 1, updatedAt: 1 }, signRecoveryApproval(gA, greview).payload);
+  const greviewB = await reviewRecoveryRequest(gnode, { text: encodeRecoveryRequestPayload(gstart.request, gAdd.progress.approvals), activeChainId: CHAIN_ID, guardianAddress: gB.address });
+  const gApprovals = greviewB.approvals.map((a) => a.signature);
+  const REQ_NONCE = BigInt(gstart.request.nonce);
+  check('(the guardian scenario: the request is on guardian lane 0 at sequence 0, one approval collected)',
+    REQ_NONCE === GKEY << 64n && gApprovals.length === 1 && greviewB.invalidApprovals.length === 0);
+
+  /** A world: the node (getNonce can fail), a bundler (receipt and lookup set per case), a registry with `records`. */
+  const world = (records) => {
+    const ctl = { nodeFails: false, receipt: null, byHash: null };
+    const node = async (method, params) => {
+      if (ctl.nodeFails && method === 'eth_call' && same(params[0].to, ENTRYPOINT_V07) && params[0].data.startsWith(sel('getNonce(address,uint192)'))) {
+        throw new Error('RPC error -32000: node unavailable');
+      }
+      return gnode(method, params);
+    };
+    const inner = fakeBundler();
+    const bundler = async (method, params) => {
+      if (method === 'eth_getUserOperationReceipt') {
+        if (ctl.receipt === 'throw') throw new Error('fake bundler: receipt unavailable');
+        return ctl.receipt;
+      }
+      if (method === 'eth_getUserOperationByHash') {
+        if (ctl.byHash === 'throw') throw new Error('fake bundler: lookup unavailable');
+        return ctl.byHash;
+      }
+      return inner(method, params);
+    };
+    const map = new Map([[PKEY, JSON.stringify({ version: 1, records })]]);
+    const store = { getItem: async (k) => map.get(k) ?? null, setItem: async (k, v) => void map.set(k, v), removeItem: async (k) => void map.delete(k) };
+    const age = (ms) => {
+      const raw = JSON.parse(map.get(PKEY));
+      for (const r of raw.records) r.sentAt -= ms;
+      map.set(PKEY, JSON.stringify(raw));
+    };
+    const sends = () => inner.calls.filter((c) => c.method === 'eth_sendUserOperation').length;
+    const estimates = () => inner.calls.filter((c) => c.method === 'eth_estimateUserOperationGas').length;
+    return { ctl, node, bundler, inner, store, age, sends, estimates };
+  };
+  /** One earlier submission of this phone, young, on the given full nonce (or with no stored nonce: `nonce` null). */
+  const earlier = (hashByte, nonce, origin = 'other') => ({
+    kind: 'userop', chain: M, userOpHash: '0x' + hashByte.repeat(32), sender: ACCOUNT.toLowerCase(), owner: gB.address.toLowerCase(),
+    sentAt: Date.now() - 1000, resend: null, origin,
+    ...(nonce === null ? {} : { nonceKey: (nonce >> 64n).toString(), nonce: nonce.toString() }),
+  });
+  /** The quote prepared on `mods`, the answers of the check before the device prompt and of the submission, with what reached the bundler. */
+  const attempt = async (mods, w, { prepareOnly = false, afterPrepare = () => {} } = {}) => {
+    const off = mods.mAa.addAaBroadcastRecorder(pendingUserOpBroadcastRecorder(w.store));
+    try {
+      const quote = await mods.mRec.prepareGuardianSubmission({ node: w.node, bundler: w.bundler, chainId: CHAIN_ID, request: gstart.request, approvals: gApprovals, submitter: gB.address });
+      afterPrepare();
+      const estimatesBefore = w.estimates();
+      const sendsBefore = w.sends();
+      const atCheck = await caught(() => mods.mAa.checkAaQuoteBeforeApproval(w.bundler, quote));
+      const estimatesAtCheck = w.estimates() - estimatesBefore;
+      if (prepareOnly) return { quote, atCheck, estimatesAtCheck };
+      const atSubmit = await mods.mRec.submitGuardianRecovery({ quote, node: w.node, bundler: w.bundler, chainId: CHAIN_ID, signer: gB }).then(() => null, (e) => e);
+      return { quote, atCheck, atSubmit, estimatesAtCheck, sent: w.sends() - sendsBefore, busyAtCheck: mods.mAa.isAaLaneBusyError(atCheck), busyAtSubmit: mods.mAa.isAaLaneBusyError(atSubmit) };
+    } finally {
+      off();
+    }
+  };
+  /** The same quote submitted again on `mods` (after the earlier operation's state changed). */
+  const submitAgain = async (mods, w, quote) => {
+    const off = mods.mAa.addAaBroadcastRecorder(pendingUserOpBroadcastRecorder(w.store));
+    try {
+      const sendsBefore = w.sends();
+      const e = await mods.mRec.submitGuardianRecovery({ quote, node: w.node, bundler: w.bundler, chainId: CHAIN_ID, signer: gB }).then(() => null, (x) => x);
+      return { e, sent: w.sends() - sendsBefore, op: w.inner.lastOp };
+    } finally {
+      off();
+    }
+  };
+  /**
+   * A quote submitted once on a free lane (its own operation recorded by the funnel and still waiting: the lane
+   * unmoved, the bundler finding neither a receipt nor the operation), then the SAME quote at the check before the
+   * device prompt and at submitGuardianRecovery again. Also the lane's verdict then, to show the operation waits.
+   */
+  const usedAgain = async (mods) => {
+    const w = world([]);
+    const off = mods.mAa.addAaBroadcastRecorder(pendingUserOpBroadcastRecorder(w.store));
+    try {
+      const quote = await mods.mRec.prepareGuardianSubmission({ node: w.node, bundler: w.bundler, chainId: CHAIN_ID, request: gstart.request, approvals: gApprovals, submitter: gB.address });
+      const first = await mods.mRec.submitGuardianRecovery({ quote, node: w.node, bundler: w.bundler, chainId: CHAIN_ID, signer: gB }).then(() => null, (e) => e);
+      const firstSent = w.sends();
+      const verdict = await mods.mAa.checkAaLaneFree({ chain: M, sender: ACCOUNT, key: GKEY, node: w.node, bundler: w.bundler });
+      const atCheck = await caught(() => mods.mAa.checkAaQuoteBeforeApproval(w.bundler, quote));
+      const atSubmit = await mods.mRec.submitGuardianRecovery({ quote, node: w.node, bundler: w.bundler, chainId: CHAIN_ID, signer: gB }).then(() => null, (e) => e);
+      const used = (e) => e instanceof mods.mAa.AaFeeRoseError && e.reason === 'used' && e.message === mods.mAa.AA_QUOTE_ALREADY_USED;
+      return { first, firstSent, verdict, atCheck, atSubmit, againSent: w.sends() - firstSent, usedAtCheck: used(atCheck), usedAtSubmit: used(atSubmit), busyAtSubmit: mods.mAa.isAaLaneBusyError(atSubmit) };
+    } finally {
+      off();
+    }
+  };
+  const real = { mAa: realAa, mRec: realRec };
+  /** Runs one block of checks; a block that throws (a scenario that could not run, a mutant that could not be built) is one FAIL line naming it. */
+  const block = async (name, run) => {
+    try {
+      await run();
+    } catch (e) {
+      check(`${name}: the block could be run (the mutant built, the scenario completed)`, false, String(e && e.message));
+    }
+  };
+
+  // The lane registered for the check before the device prompt.
+  await block('guardian lane guard: the guardian lane registered', async () => {
+    const w = world([]);
+    const r = await attempt(real, w, { prepareOnly: true });
+    const lane = realAa.aaQuoteLane(r.quote);
+    check('prepareGuardianSubmission registers the submission\'s lane: the recovered account, on the request\'s guardian lane key, on this network',
+      lane !== undefined && lane !== null && lane.key === GKEY && same(lane.sender, ACCOUNT) && lane.chain === M, JSON.stringify(lane, (_k, v) => (typeof v === 'bigint' ? String(v) : v)));
+    check('…on a free lane the check before the device prompt passes (and asks for its pre-prompt estimate)', r.atCheck === null && r.estimatesAtCheck === 1, r.atCheck?.message);
+  });
+  // 1. Waiting: an earlier submission of this phone on the same guardian lane and nonce, young, the lane unmoved.
+  let waitingWorld = null;
+  let waitingQuote = null;
+  await block('guardian lane guard: waiting on the same guardian lane', async () => {
+    const w = world([earlier('e3', REQ_NONCE)]);
+    const r = await attempt(real, w);
+    check('an earlier submission of this phone waiting on the same guardian lane: refused at the check before the device prompt (AaLaneBusyError, busy, unsigned form), before the pre-prompt estimate',
+      r.busyAtCheck && r.atCheck.reason === 'busy' && r.atCheck.signed === false && r.estimatesAtCheck === 0, r.atCheck?.message);
+    check('…and refused again at submitGuardianRecovery (busy), nothing signed or sent',
+      r.busyAtSubmit && r.atSubmit.reason === 'busy' && r.sent === 0, r.atSubmit?.message);
+    const d1 = realAa.describeAaError(r.atCheck, { accountType: 'kernel-v3.3', deployed: true });
+    check('…described (as the Approve a recovery screen describes it, describeAaError) with the existing words: aa.lane.busyTitle and aa.lane.busy, no new sentence',
+      d1?.title === en['aa.lane.busyTitle'] && d1.detail.startsWith(`${en['aa.lane.busy']}`), JSON.stringify(d1));
+    waitingWorld = w;
+    waitingQuote = r.quote;
+  });
+  // 2. Held: eleven minutes later, the lane unmoved and the bundler still reporting it.
+  await block('guardian lane guard: held, then dropped', async () => {
+    waitingWorld.age(11 * MIN);
+    waitingWorld.ctl.byHash = { userOperation: {} };
+    const again = await submitAgain(real, waitingWorld, waitingQuote);
+    check('eleven minutes later, the bundler still reporting the earlier submission (held): the same quote is still refused (busy), nothing sent',
+      realAa.isAaLaneBusyError(again.e) && again.e.reason === 'busy' && again.sent === 0, again.e?.message);
+    // Dropped: the bundler no longer reports it. The quote refused twice was never claimed: it submits now.
+    waitingWorld.ctl.byHash = null;
+    const ok = await submitAgain(real, waitingWorld, waitingQuote);
+    check('…once the bundler no longer reports it (most likely dropped), the SAME quote submits: the refusals did not claim it; the operation goes out on the request\'s own nonce',
+      ok.e === null && ok.sent === 1 && BigInt(ok.op.nonce) === REQ_NONCE && ok.op.callData === gstart.request.callData, ok.e?.message);
+  });
+  // 3. Unchecked: the lane read and the receipt fail while the earlier submission is young: fail closed.
+  await block('guardian lane guard: unchecked (fail closed)', async () => {
+    const w = world([earlier('e4', REQ_NONCE)]);
+    // The reads fail after the quote is made (prepareGuardianSubmission reads the guardian lane's nonce itself).
+    const r = await attempt(real, w, {
+      afterPrepare: () => {
+        w.ctl.nodeFails = true;
+        w.ctl.receipt = 'throw';
+        w.ctl.byHash = 'throw';
+      },
+    });
+    check('the lane read and the receipt fail while the earlier submission is young: refused at both points as unchecked (fail closed), nothing sent',
+      r.busyAtCheck && r.atCheck.reason === 'unchecked' && r.busyAtSubmit && r.atSubmit.reason === 'unchecked' && r.sent === 0, `${r.atCheck?.message} / ${r.atSubmit?.message}`);
+    const d = realAa.describeAaError(r.atSubmit, { accountType: 'kernel-v3.3', deployed: true });
+    check('…described with the existing words (aa.lane.uncheckedTitle)', d?.title === en['aa.lane.uncheckedTitle'], JSON.stringify(d));
+  });
+  // 4. An old record without a stored nonce counts on every lane of its account.
+  await block('guardian lane guard: an old record without its nonce', async () => {
+    const w = world([earlier('e5', null, 'send')]);
+    const r = await attempt(real, w);
+    check('an earlier operation of this phone for the account recorded without its nonce (an old record), young: refused at both points',
+      r.busyAtCheck && r.busyAtSubmit && r.sent === 0, `${r.atCheck?.message} / ${r.atSubmit?.message}`);
+  });
+  // 5. Other lanes never block it.
+  await block('guardian lane guard: other lanes', async () => {
+    const w = world([earlier('e6', 1n), earlier('e7', GKEY1 << 64n)]);
+    const r = await attempt(real, w);
+    check('an earlier operation waiting on the account\'s root lane, or on another guardian lane (parallel key 1), does not block the submission: both points pass, sent once',
+      r.atCheck === null && r.atSubmit === null && r.sent === 1, `${r.atCheck?.message} / ${r.atSubmit?.message}`);
+  });
+
+  // 6. A quote submitted before, submitted again while its own operation still waits.
+  await block('guardian lane guard: a used quote again while its operation waits', async () => {
+    const r = await usedAgain(real);
+    check('(a guardian quote submitted once on a free lane: sent; its own operation then waits on the guardian lane, the lane busy)',
+      r.first === null && r.firstSent === 1 && r.verdict.kind === 'busy', r.first?.message);
+    check('the same guardian quote at the check before the device prompt while its own operation waits: the used-quote refusal (AA_QUOTE_ALREADY_USED, reason used), not the lane guard\'s',
+      r.usedAtCheck && !realAa.isAaLaneBusyError(r.atCheck), r.atCheck?.message);
+    check('the same guardian quote submitted again while its own operation waits: refused with the used-quote refusal (AA_QUOTE_ALREADY_USED, reason used, as claimQuoteForSubmission refused it before the lane guard), not the lane guard\'s busy refusal; nothing sent',
+      r.usedAtSubmit && !r.busyAtSubmit && r.againSent === 0, r.atSubmit?.message);
+  });
+
+  // Mutants.
+  const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  const GDIR = join(dirname(fileURLToPath(import.meta.url)), `.mutants-recovery-lane-${process.pid}`);
+  process.on('exit', () => rmSync(GDIR, { recursive: true, force: true }));
+  let made = 0;
+  const copies = async (aaPairs, recPairs) => {
+    made += 1;
+    const aaUrl = writeModuleCopies({ root: ROOT, dir: GDIR, prefix: `g${made}`, rel: 'src/wallet/aa.ts', pairs: aaPairs }).url;
+    const recUrl = writeModuleCopies({ root: ROOT, dir: GDIR, prefix: `g${made}`, rel: 'src/wallet/recovery.ts', pairs: recPairs, links: { './aa.ts': aaUrl } }).url;
+    return { mAa: await import(aaUrl), mRec: await import(recUrl) };
+  };
+  const REGISTRATION = '  registerAaQuoteLane(quote, guardianLaneOf({ request, chainId: args.chainId, node: args.node, bundler: args.bundler }));\n';
+  const SUBMIT_GUARD = '  const laneDecision = await assertAaLaneFree(\n    guardianLaneOf({ request: args.quote.request, chainId: args.chainId, node: args.node, bundler: args.bundler }),\n  );\n';
+  const SUBMIT_FORGED = '  const laneDecision = { ...guardianLaneOf({ request: args.quote.request, chainId: args.chainId, node: args.node, bundler: args.bundler }), droppedOnLane: [] };\n';
+  const GUARD_VERDICT = "  if (verdict.kind !== 'free') {\n";
+  const FUNNEL_REQUIREMENT = "  if (!laneDecisions.delete(lane)) throw new Error(t('aa.lanes.wrongPlace'));\n";
+  await block('the waiting scenario on unchanged copies', async () => {
+    const r = await attempt(await copies([], []), world([earlier('e8', REQ_NONCE)]));
+    check('(the waiting scenario on unchanged copies of aa.ts and recovery.ts: refused at both points, nothing sent)', r.busyAtCheck && r.busyAtSubmit && r.sent === 0, `${r.atCheck?.message} / ${r.atSubmit?.message}`);
+  });
+  await block('MUTANT (the guardian lane not registered for the check before the device prompt)', async () => {
+    const r = await attempt(await copies([], [[REGISTRATION, '']]), world([earlier('e9', REQ_NONCE)]));
+    check('MUTANT (the guardian lane not registered) is caught: the check before the device prompt passes while an earlier submission waits (the first refusal above fails)',
+      r.atCheck === null && r.busyAtSubmit, r.atCheck?.message);
+  });
+  await block('MUTANT (submitGuardianRecovery without its guard, a decision of its own)', async () => {
+    const r = await attempt(await copies([], [[SUBMIT_GUARD, SUBMIT_FORGED]]), world([]));
+    check('MUTANT (submitGuardianRecovery without its guard, handing the funnel a decision of its own) is caught: the funnel refuses it on a free lane (aa.lanes.wrongPlace), nothing sent',
+      r.atCheck === null && r.atSubmit?.message === en['aa.lanes.wrongPlace'] && r.sent === 0, r.atSubmit?.message);
+  });
+  await block("MUTANT (submitGuardianRecovery without its guard and the funnel's requirement removed)", async () => {
+    const r = await attempt(await copies([[FUNNEL_REQUIREMENT, '  laneDecisions.delete(lane);\n']], [[SUBMIT_GUARD, SUBMIT_FORGED]]), world([earlier('ea', REQ_NONCE)]));
+    check("MUTANT (submitGuardianRecovery without its guard and the funnel's requirement removed) is caught: the submission goes out while an earlier one waits (\"…refused again at submitGuardianRecovery\" fails)",
+      r.busyAtCheck && !r.busyAtSubmit && r.sent === 1, r.atSubmit?.message);
+  });
+  await block('MUTANT (refuseUsedQuote removed from submitGuardianRecovery)', async () => {
+    const r = await usedAgain(await copies([], [['  refuseUsedQuote(args.quote);\n', '']]));
+    check('MUTANT (refuseUsedQuote removed from submitGuardianRecovery) is caught: "the same guardian quote submitted again while its own operation waits: refused with the used-quote refusal …" fails (the lane guard answers busy first)',
+      r.first === null && !r.usedAtSubmit && r.busyAtSubmit && r.againSent === 0, r.atSubmit?.message);
+  });
+  await block('MUTANT (the guard removed from the funnel) on the guardian path', async () => {
+    const r = await attempt(await copies([[GUARD_VERDICT, '  if (false) {\n']], []), world([earlier('eb', REQ_NONCE)]));
+    check('MUTANT (the guard removed from the funnel) is caught on the guardian path: neither the check before the device prompt nor the submission refuses while an earlier submission waits',
+      r.atCheck === null && !r.busyAtSubmit && r.sent === 1, `${r.atCheck?.message} / ${r.atSubmit?.message}`);
+  });
+}
+
+// ---------------------------------------------------------------------------
 console.log('check-recovery: recovery with a delay (approveWithSig, countdown, final op)');
 // ---------------------------------------------------------------------------
 {

@@ -1666,8 +1666,9 @@ export async function sendSessionCalls(args: {
   // from elsewhere (a subscription key handed to the merchant, a dApp-held
   // key) is not seen; and, like every owner path, it lets an operation
   // through once the earlier record is older than LANE_WAITING_AGE_MS
-  // unless the bundler still reports it (./lanes.ts laneVerdict).
-  await assertAaLaneFree({ chain: record.chain, sender: record.account, key: spec.getNonceKey(), node, bundler });
+  // unless the bundler still reports it (./lanes.ts laneVerdict). Its answer
+  // is the lane decision submitWithPendingRecord requires.
+  const laneDecision = await assertAaLaneFree({ chain: record.chain, sender: record.account, key: spec.getNonceKey(), node, bundler });
   // No quote is shown for a session-key operation; the fees are read here,
   // with the same floor rule as every smart-account quote (aa.ts
   // quoteFeesOverFloor, which also meets a bundler's maxFeePerGas minimum).
@@ -1724,6 +1725,7 @@ export async function sendSessionCalls(args: {
       kind: sessionOperationKind(record.source),
       resend: null,
     },
+    laneDecision,
     (beforeSend) => client.sendCalls(sessionAccount, args.calls, fees, { beforeSend, preCheckedEstimate: preChecked }),
     args.spend ?? null,
   );

@@ -45,6 +45,16 @@
 //     the session key and the submission, and its lane; with the order's
 //     mutants. The behaviour is checked in check-sessions.mjs,
 //     check-recurring.mjs and check-dca.mjs.
+// 11. the lane decision submitWithPendingRecord requires: only an answer of
+//     assertAaLaneFree, once; the dropped operations it carries as data;
+//     readLaneSequence's refusal of a nonce for a different key, through the
+//     guard; with their mutants (the guard removed from the funnel, the
+//     requirement removed, a decision used twice, the dropped list emptied,
+//     the key refusal removed).
+//
+// A mutant that cannot be built, or a block of mutant checks that throws, is
+// one FAIL line naming the mutant (mutantBlock); the suite never ends with an
+// uncaught error from one.
 //
 // Run from the app directory:
 //
@@ -117,6 +127,22 @@ async function aaMutantMany(pairs) {
   mutantCount += 1;
   return import(writeModuleCopies({ root: APP_ROOT, dir: MUTANT_DIR, prefix: `m${mutantCount}`, rel: AA_REL, pairs }).url);
 }
+/**
+ * Runs one block of checks: a scenario, or the checks of one mutant. A
+ * scenario that throws (an operation refused where the block expected it to
+ * go out, say), a mutant that cannot be built (its anchor is gone, or the
+ * helper that writes it fails), or any other throw is one FAIL line naming the
+ * block, and the suite goes on to the next block and always reaches its
+ * summary instead of ending with an uncaught error.
+ */
+async function runBlock(name, run) {
+  try {
+    await run();
+  } catch (e) {
+    check(`${name}: the block could be run to its end (its scenario completed, any mutant built)`, false, String(e && e.message));
+  }
+}
+const mutantBlock = runBlock;
 /** aa.ts running on a mutant of lanes.ts. */
 async function aaOnMutantLanes(from, to) {
   const lanesUrl = writeMutant('src/wallet/lanes.ts', from, to);
@@ -255,7 +281,7 @@ const settle = (p) => p.then(() => null, (e) => e);
 // 1. The pure rules (lanes.ts)
 // ---------------------------------------------------------------------------
 console.log('check-lanes: 1. the pure rules (src/wallet/lanes.ts)');
-{
+await runBlock("the block opening with the check: a nonce splits into its key (upper 192 bits) and its sequence (lower 64 bits)", async () => {
   const full = (5n << 64n) | 9n;
   check('a nonce splits into its key (upper 192 bits) and its sequence (lower 64 bits)',
     lanes.laneKeyOfNonce(full) === 5n && lanes.sequenceOfNonce(full) === 9n && lanes.laneKeyOfNonce(7n) === 0n && lanes.sequenceOfNonce(7n) === 7n);
@@ -323,7 +349,7 @@ console.log('check-lanes: 1. the pure rules (src/wallet/lanes.ts)');
     V().kind === 'free' && V('included', 'place-used', 'moved-past', 'dropped', 'unchecked-old').kind === 'free');
   check('placeUsedByAnother: only with a stored nonce and the lane above it',
     lanes.placeUsedByAnother(rec(), 8n) && !lanes.placeUsedByAnother(rec(), 7n) && !lanes.placeUsedByAnother({}, 8n));
-}
+});
 
 // ---------------------------------------------------------------------------
 // 2. The guard end to end (aa.ts with the real pending registry)
@@ -334,7 +360,7 @@ const chain = fakeChain();
 chain.state.store = store;
 const stopRecorder = aa.addAaBroadcastRecorder(pending.pendingUserOpBroadcastRecorder(store));
 const bundle = bundleOn(chain);
-{
+await runBlock("the block opening with the check: a quote made by prepareAaCalls carries its lane (registered beside it): the root lane of i…", async () => {
   const q0 = await aa.prepareAaSend(bundle, owner.address, RECIPIENT, AMOUNT);
   check('a quote made by prepareAaCalls carries its lane (registered beside it): the root lane of its sender',
     aa.aaQuoteLane(q0)?.key === 0n && same(aa.aaQuoteLane(q0)?.sender ?? '', SENDER) && aa.aaQuoteLane(q0)?.chain === CHAIN);
@@ -345,9 +371,9 @@ const bundle = bundleOn(chain);
   const recs = opsIn(store);
   check('the first operation is recorded with the nonce it was signed for (key "0", nonce "7"), before it was handed over',
     recs.length === 1 && recs[0].nonceKey === '0' && recs[0].nonce === '7' && recs[0].userOpHash === r0.userOpHash.toLowerCase() && chain.state.sent.length === 1);
-}
+});
 let earlierHash = opsIn(store)[0]?.userOpHash ?? '';
-{
+await runBlock("the block opening with the check: a second operation while the first waits: refused at the check before the device prompt (A…", async () => {
   // The first is still waiting: the lane still reads 7, no receipt.
   const q1 = await aa.prepareAaSend(bundle, owner.address, RECIPIENT, AMOUNT + 1n);
   const estimatesBefore = chain.state.calls.filter((c) => c === 'bundler:eth_estimateUserOperationGas').length;
@@ -374,8 +400,8 @@ let earlierHash = opsIn(store)[0]?.userOpHash ?? '';
   const second = opsIn(store).find((r) => r.userOpHash === r1.userOpHash.toLowerCase());
   check('…sendAa sends it, recorded with the next nonce ("8")', chain.state.sent.length === 2 && second?.nonce === '8' && second?.nonceKey === '0');
   earlierHash = second?.userOpHash ?? '';
-}
-{
+});
+await runBlock("the block opening with the check: the lane and receipt reads fail while the earlier operation is young: refused (unchecked),…", async () => {
   // Fail closed while young, open after the waiting age.
   chain.state.sequence = 'throw';
   chain.state.receipt = 'throw';
@@ -404,8 +430,8 @@ let earlierHash = opsIn(store)[0]?.userOpHash ?? '';
   const signed = await settle(aa.assertAaLaneFree(lane, { signed: true }));
   check('the signed form (cold signing\'s Submit): only "Nothing was sent.", never "signed or sent"',
     aa.isAaLaneBusyError(signed) && signed.signed && signed.message.includes('Nothing was sent.') && !/signed or sent/i.test(signed.message));
-}
-{
+});
+await runBlock("the block opening with the check: another sender's lane: free, nothing read", async () => {
   // Another account, another network, another key, an unreadable registry.
   const before = chain.state.calls.length;
   check('another sender\'s lane: free, nothing read', (await aa.checkAaLaneFree({ ...aa.aaLaneOf(bundle, owner, OTHER_SENDER) })).kind === 'free' && chain.state.calls.length === before);
@@ -415,8 +441,8 @@ let earlierHash = opsIn(store)[0]?.userOpHash ?? '';
   const stopBroken = aa.addAaBroadcastRecorder(pending.pendingUserOpBroadcastRecorder(broken));
   check('a registry that cannot be read adds no record (the guard never claims one it has not read)', (await aa.checkAaLaneFree({ ...aa.aaLaneOf(bundle, owner, OTHER_SENDER) })).kind === 'free');
   stopBroken();
-}
-{
+});
+await runBlock("the block opening with the check: (the old-record fixture parses as a valid registry)", async () => {
   // An old record (stored before records carried a nonce).
   const oldStore = memStore();
   const now = Date.now();
@@ -431,7 +457,7 @@ let earlierHash = opsIn(store)[0]?.userOpHash ?? '';
   check('an old session-key record without a nonce: occupies no owner lane', (await aa.checkAaLaneFree(aa.aaLaneOf(bundle, owner, '0x' + '79'.repeat(20)))).kind === 'free');
   check('the old record eleven minutes later, the bundler does not report it: free', (await aa.checkAaLaneFree(aa.aaLaneOf(bundle, owner, OTHER_SENDER), now + 11 * MIN)).kind === 'free');
   stopOld();
-}
+});
 
 // ---------------------------------------------------------------------------
 // 3. The bundlers' refusals for the same cause (describeAaError)
@@ -471,7 +497,7 @@ stopRecorder();
 // 4. The guarded paths, by source
 // ---------------------------------------------------------------------------
 console.log('\ncheck-lanes: 4. where the guard runs (source)');
-{
+await runBlock("the block opening with the check: sendAa: the used-quote refusal, then the guard, then the claim, all before submitWithPendi…", async () => {
   const src = (rel) => readFileSync(join(APP_ROOT, rel), 'utf8');
   const body = (text, start, end) => {
     const a = text.indexOf(start);
@@ -506,7 +532,7 @@ console.log('\ncheck-lanes: 4. where the guard runs (source)');
   check('…mutant caught: the Send screen no longer reads the notice',
     ...mutantCaught(appSource, [{ node: (q) => callSites(q, screenParts(q, 'Send'), 'aaQuoteLaneNotice').filter((c) => c.args.join() === 'quote').map((c) => c.node),
       to: 'Promise.resolve(null as string | null)', what: "Send's aaQuoteLaneNotice(quote)" }], (t) => !laneNoticeOk(t)));
-}
+});
 
 // ---------------------------------------------------------------------------
 // 5. Mutants
@@ -529,26 +555,47 @@ async function secondRefused(mod, recorderModule = pending) {
     stop();
   }
 }
-{
+/**
+ * Send's check before the device prompt on `mod`: a first operation sent and still waiting (its recorder kept
+ * registered, so that the guard can read it), a second quote prepared; the check's answer (null when it passes).
+ */
+async function prePromptAnswer(mod) {
+  const st = memStore();
+  const ch = fakeChain();
+  ch.state.store = st;
+  const stop = mod.addAaBroadcastRecorder(pending.pendingUserOpBroadcastRecorder(st));
+  try {
+    const b = bundleOn(ch, mod);
+    await mod.sendAa(b, owner, await mod.prepareAaSend(b, owner.address, RECIPIENT, AMOUNT), { kind: 'send' });
+    const qb = await mod.prepareAaSend(b, owner.address, RECIPIENT, AMOUNT + 1n);
+    return await settle(mod.checkAaQuoteBeforeApproval(b.bundler, qb));
+  } finally {
+    stop();
+  }
+}
+await runBlock("the block opening with the check: (the scenario on the real modules: the second operation is refused, nothing sent)", async () => {
   const real = await secondRefused(aa);
   check('(the scenario on the real modules: the second operation is refused, nothing sent)', real.refused);
-}
-{
+  const pre = await prePromptAnswer(aa);
+  check('(the scenario on the real modules: Send\'s check before the device prompt refuses the second quote while the first waits)',
+    aa.isAaLaneBusyError(pre) && pre.signed === false, String(pre?.message));
+});
+await mutantBlock("M1: the occupancy comparison off by one (an equal sequence taken as moved past)", async () => {
   // M1: the occupancy comparison off by one (an equal sequence taken as moved past).
   const { aaM, lanesM } = await aaOnMutantLanes('return laneSequence > sequence;', 'return laneSequence >= sequence;');
   const r = await secondRefused(aaM);
   check('M1 caught: off by one, the second operation would go out on the waiting one\'s nonce (the end-to-end refusal above fails)', !r.refused);
   check('M1 caught by the pure rule too (equal must not be moved past)', lanesM.laneMovedPast(7n, 7n) === true);
-}
-{
+});
+await mutantBlock("M2: the dropped-age rule removed (a record never ages out of \"waiting\")", async () => {
   // M2: the dropped-age rule removed (a record never ages out of "waiting").
   const { lanesM } = await aaOnMutantLanes('return nowMs - record.sentAt < LANE_WAITING_AGE_MS;', 'return true;');
   const T = 100 * MIN;
   const old = { nonceKey: '0', nonce: '7', sentAt: T - 11 * MIN };
   check('M2 caught: without the age rule an eleven-minute-old record the bundler does not report stays "waiting" (the table above fails)',
     lanesM.laneRecordState(old, { laneSequence: 7n, bundlerReports: false }, T) === 'waiting');
-}
-{
+});
+await mutantBlock("M3: fail closed turned into fail open (an unchecked young record lets it through)", async () => {
   // M3: fail closed turned into fail open (an unchecked young record lets it through).
   const { aaM } = await aaOnMutantLanes(
     "  if (unchecked) return { kind: 'unchecked', record: unchecked.record, state: unchecked.state };\n",
@@ -565,22 +612,40 @@ async function secondRefused(mod, recorderModule = pending) {
   const e = await settle(aaM.assertAaLaneFree(aaM.aaLaneOf(b, owner, SENDER)));
   stop();
   check('M3 caught: fail open, a young record that could not be checked no longer refuses (the fail-closed check above fails)', e === null);
-}
-{
-  // M4: the guard removed from one path (sendAa).
-  // Slice p29-H: the anchor carries the quote's root lane (the mutant is unchanged: the guard removed).
-  const m = await importMutant('src/wallet/aa.ts', '  await assertAaLaneFree(aaLaneOf(bundle, owner, sender, quote.rootLane?.key));\n', '');
+});
+// M4: the guard removed from one path (sendAa). The funnel requires the guard's answer (aa-submit.ts
+// AaLaneDecision), so a sendAa without the guard must hand it something else: here a decision of its own making for
+// the same lane. The funnel refuses that before anything is recorded or sent (M4); only with the funnel's requirement
+// removed as well does the second operation reach the bundler while the first waits (M4c, the earlier M4).
+const SEND_AA_GUARD_LINE = '  const laneDecision = await assertAaLaneFree(aaLaneOf(bundle, owner, sender, quote.rootLane?.key));\n';
+const SEND_AA_FORGED_LINE = "  const laneDecision = { chain: eip155Caip2(bundle.chainId), sender, key: aaLaneOf(bundle, owner, sender, quote.rootLane?.key).key, droppedOnLane: [] };\n";
+const FUNNEL_REQUIREMENT = "  if (!laneDecisions.delete(lane)) throw new Error(t('aa.lanes.wrongPlace'));\n";
+await mutantBlock("M4: the guard removed from one path (sendAa)", async () => {
+  const m = await importMutant('src/wallet/aa.ts', SEND_AA_GUARD_LINE, SEND_AA_FORGED_LINE);
+  const st = memStore();
+  const ch = fakeChain();
+  ch.state.store = st;
+  const stop = m.addAaBroadcastRecorder(pending.pendingUserOpBroadcastRecorder(st));
+  const b = bundleOn(ch, m);
+  const e = await settle(m.sendAa(b, owner, await m.prepareAaSend(b, owner.address, RECIPIENT, AMOUNT), { kind: 'send' }));
+  stop();
+  check('M4 caught: sendAa handing the funnel a lane decision the guard did not make is refused by the funnel on a free lane (the first send of the end-to-end scenario fails): nothing recorded or sent',
+    e?.message === en['aa.lanes.wrongPlace'] && ch.state.sent.length === 0 && opsIn(st).length === 0, String(e?.message));
+});
+await mutantBlock("M4c: the guard removed from sendAa and the funnel's requirement removed", async () => {
+  const m = await aaMutantMany([[SEND_AA_GUARD_LINE, SEND_AA_FORGED_LINE], [FUNNEL_REQUIREMENT, '  laneDecisions.delete(lane);\n']]);
   const r = await secondRefused(m);
-  check('M4 caught: without the guard in sendAa the second operation reaches the bundler', !r.refused && r.chain.state.sent.length === 2);
-}
-{
+  check('M4c caught: without the guard in sendAa and without the funnel\'s requirement the second operation reaches the bundler', !r.refused && r.chain.state.sent.length === 2);
+});
+await mutantBlock("M4b: the guard removed from the check before approval", async () => {
   // M4b: the guard removed from the check before approval.
+  // The first operation's recorder stays registered while the check runs (prePromptAnswer), so that the guard could
+  // see it; the scenario's own copy (secondRefused) unregisters it before returning.
   const m = await importMutant('src/wallet/aa.ts', '  if (lane) await assertAaLaneFree(lane);\n', '');
-  const r = await secondRefused(m);
-  const e = await settle(m.checkAaQuoteBeforeApproval(r.bundle.bundler, r.qb));
+  const e = await prePromptAnswer(m);
   check('M4b caught: without it the check before the device prompt passes while the first waits', e === null);
-}
-{
+});
+await mutantBlock("M5: the record written without the nonce", async () => {
   // M5: the record written without the nonce.
   const pm = await importMutant('src/wallet/pending-transactions.ts', '    ...noncePairOf(event.nonce),\n', '');
   const r = await secondRefused(aa, pm);
@@ -590,8 +655,8 @@ async function secondRefused(mod, recorderModule = pending) {
   const v = await aa.checkAaLaneFree(aa.aaLaneOf(r.bundle, owner, SENDER));
   stop();
   check('M5 caught: without the nonce an included operation still blocks the lane while young (the "after inclusion" check above fails)', v.kind === 'busy');
-}
-{
+});
+await mutantBlock("M6: an old record ignored", async () => {
   // M6: an old record ignored.
   const { aaM } = await aaOnMutantLanes('  return !SESSION_KEY_ORIGINS.includes(record.origin ?? \'send\');\n', '  return false;\n');
   const oldStore = memStore();
@@ -603,8 +668,8 @@ async function secondRefused(mod, recorderModule = pending) {
   const v = await aaM.checkAaLaneFree(aaM.aaLaneOf(bundleOn(ch, aaM), owner, SENDER));
   stop();
   check('M6 caught: an old record ignored, the lane looks free while it may still wait (the old-record check above fails)', v.kind === 'free');
-}
-{
+});
+await mutantBlock("M7: each describeAaError mapping removed, one alternative at a time", async () => {
   // M7: each describeAaError mapping removed, one alternative at a time.
   const removals = [
     ['another useroperation with (the )?same sender and nonce is already being processed', 0],
@@ -621,18 +686,18 @@ async function secondRefused(mod, recorderModule = pending) {
     const r = refusalsMapped(m.describeAaError)[index];
     check(`M7 caught: the mapping for "${REFUSALS[index][0]}" removed, its check above fails`, r.ok === false);
   }
-}
-{
+});
+await mutantBlock("M8: a mapping that claims nothing was signed", async () => {
   // M8: a mapping that claims nothing was signed.
   const m = await importMutant('src/wallet/aa.ts', 'detail: `${t(hit.sentence)}\\n\\n', 'detail: `${t(hit.sentence)} Nothing was signed.\\n\\n');
   check('M8 caught: a refusal that says "Nothing was signed." fails every mapping check above', refusalsMapped(m.describeAaError).every((r) => r.ok === false));
-}
+});
 
 // ---------------------------------------------------------------------------
 // 6. Slice p29-H: parallel sends from the Send screen
 // ---------------------------------------------------------------------------
 console.log('\ncheck-lanes: 6a. slice p29-H: the pure rules (eligibility, allocation, reservations)');
-{
+await runBlock("the block opening with the check: the cap is four waiting operations per account, one per root lane (the engine's ROOT_LANE_…", async () => {
   check('the cap is four waiting operations per account, one per root lane (the engine\'s ROOT_LANE_COUNT)',
     lanes.MAX_WAITING_PER_ACCOUNT === 4 && ROOT_LANE_COUNT === 4);
   const base = { sendScreen: true, accountType: 'kernel-v3.3', deployed: true, eip7702Upgrade: false, sponsored: false, tokenGas: false, passkey: false, specHasOwnKey: false, cold: false };
@@ -767,7 +832,7 @@ console.log('\ncheck-lanes: 6a. slice p29-H: the pure rules (eligibility, alloca
       aa.aaResendNeedsSameWay({ sender: SENDER, nonceKey: PK, nonce: PK << 64n }, 0n)?.reason === 'resend-same-way' &&
       [1n, 2n, 3n].every((k) => aa.aaResendNeedsSameWay({ sender: SENDER, nonceKey: k, nonce: k << 64n }, 0n)?.reason === 'resend-same-way' &&
         aa.aaResendNeedsSameWay({ sender: SENDER, nonceKey: k, nonce: k << 64n }, PK)?.reason === 'resend-same-way'));
-}
+});
 
 console.log('\ncheck-lanes: 6b. slice p29-H: parallel sends end to end (aa.ts over a fake node and bundler, the real pending registry)');
 const LANES = { sendScreen: true };
@@ -819,7 +884,7 @@ async function fourThenFifth(mod = aa, pendingModule = pending) {
     env.stop();
   }
 }
-{
+await runBlock("the block opening with the check: four Send-screen sends while each earlier one waits: lanes 0, 1, 2, 3 in turn, nothing ref…", async () => {
   const r = await fourThenFifth();
   const [q0, q1, q2, q3] = r.quotes;
   check('four Send-screen sends while each earlier one waits: lanes 0, 1, 2, 3 in turn, nothing refused', r.keys.join() === '0,1,2,3' && r.errors.length === 0, `${r.keys.join()} ${r.errors.map((e) => e.message).join(' | ')}`);
@@ -857,8 +922,8 @@ async function fourThenFifth(mod = aa, pendingModule = pending) {
   check('all included: lane 0, no Review line, nothing set aside, the deposit counted as read',
     quiet.rootLane?.key === 0n && quiet.rootLane.alongsideWaiting === false && quiet.rootLane.depositAsZero === false && quiet.reservedForWaiting === undefined && aa.aaQuoteAlongsideNotice(quiet) === null);
   stop();
-}
-{
+});
+await runBlock("the block opening with the check: two quotes reviewed for lane 1; once the first is sent, the second is refused before the p…", async () => {
   // The lane is never switched silently: a second quote reviewed for the
   // same lane is refused once the first one took it.
   const env = parallelEnv();
@@ -876,8 +941,8 @@ async function fourThenFifth(mod = aa, pendingModule = pending) {
   } finally {
     env.stop();
   }
-}
-{
+});
+await runBlock("the block opening with the check: lane 0 with nothing waiting and a deposit that covers the fee: the deposit shown, no top-u…", async () => {
   // The deposit counted as zero (the engine's RootLaneOption.depositAsZero).
   const env = parallelEnv();
   env.chain.state.deposit = 10n ** 17n;
@@ -898,7 +963,7 @@ async function fourThenFifth(mod = aa, pendingModule = pending) {
   } finally {
     env.stop();
   }
-}
+});
 /** The balance scenario: 0.6 of 1 coin waits on lane 0, then a send of `second`; on `mod`. */
 async function reservedBalance(mod = aa, pendingModule = pending) {
   const env = parallelEnv(mod, pendingModule);
@@ -916,7 +981,7 @@ async function reservedBalance(mod = aa, pendingModule = pending) {
     env.stop();
   }
 }
-{
+await runBlock("the block opening with the check: 0.6 of 1 coin waiting: a send of 0.5 is refused before any estimate (the balance less the …", async () => {
   const r = await reservedBalance();
   // Slice p29-J: the amount in the network's own coin (every digit), then the exact wei. Written out here without the
   // app's formatter: 18 decimals, trailing zeros dropped.
@@ -935,8 +1000,8 @@ async function reservedBalance(mod = aa, pendingModule = pending) {
   check('…a send of 0.3 is quoted, on lane 1, with what is set aside on the quote', r.small.rootLane?.key === 1n && r.small.reservedForWaiting === r.reserved && r.small.senderBalance === BAL);
   check('Max leaves out what is set aside: the balance less the waiting amount and fee, less the fee of a 1-wei send on the same lane',
     r.max.amount === BAL - r.reserved - r.probe.fee, `${r.max.amount} vs ${BAL - r.reserved - r.probe.fee}`);
-}
-{
+});
+await runBlock("the block opening with the check: a quote that is not eligible (a SimpleAccount) gets no lane but has the waiting operations…", async () => {
   // Reservations of a quote that is not eligible, and their end.
   const env = parallelEnv();
   try {
@@ -958,8 +1023,8 @@ async function reservedBalance(mod = aa, pendingModule = pending) {
   } finally {
     env.stop();
   }
-}
-{
+});
+await runBlock("the block opening with the check: a token send stores the tokens it spends and its fee in the coin", async () => {
   // Token reservations.
   const env = parallelEnv();
   env.chain.state.tokenBalance = 1000n;
@@ -990,8 +1055,8 @@ async function reservedBalance(mod = aa, pendingModule = pending) {
   } finally {
     env.stop();
   }
-}
-{
+});
+await runBlock("the block opening with the check: while lane 0 waits, a Kernel quote made without the Send screen's option (every other path…", async () => {
   // Quotes that are not eligible behave exactly as before this slice.
   const env = parallelEnv();
   try {
@@ -1015,7 +1080,7 @@ async function reservedBalance(mod = aa, pendingModule = pending) {
   } finally {
     fresh.stop();
   }
-}
+});
 /** "Send again": lanes 0, 1 and 2 used, all eleven minutes old, the bundler holding 0 and 1 but not 2; then `then(env, records)`. */
 async function droppedLaneTwo(mod = aa, then) {
   const env = parallelEnv(mod);
@@ -1032,7 +1097,7 @@ async function droppedLaneTwo(mod = aa, then) {
     env.stop();
   }
 }
-{
+await runBlock("the block opening with the check: a dropped operation on lane 2 (lanes 0 and 1 held, lane 3 free): the next send reuses lane…", async () => {
   const r = await droppedLaneTwo(aa, async (env, records) => {
     const plain = await aa.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT, { lanes: LANES });
     const dropped = records.find((x) => x.nonceKey === '2');
@@ -1065,7 +1130,7 @@ async function droppedLaneTwo(mod = aa, then) {
   check('"Send again" once the dropped operation\'s place was used: refused before any estimate (exact English), nothing signed',
     aa.isAaLaneRefusalError(moved.e) && moved.e.reason === 'resend-moved' && moved.e.message === en['aa.lanes.resendMoved'] && moved.estimates === 0 &&
       en['aa.lanes.resendMoved'].endsWith('Nothing was signed or sent. Check Activity before you send it again.'));
-}
+});
 
 console.log('\ncheck-lanes: 7a. slice p29-J: the Review line of a send that takes a dropped operation\'s place');
 const TAKES_PLACE_EN = 'An earlier operation from this account, {hash}, listed under Pending on this phone in Activity, has not been included and is most likely dropped. This send takes its place in the account’s order, so only one of the two can be included: once this send is included, the earlier one can never be included.';
@@ -1100,7 +1165,7 @@ async function takesPlaceScenario(mod = aa) {
     return { dropped, plain, again, againNoHash, againOther, raced, racePre, raceSend, raceSent, fresh, sendErr, sentNonce };
   });
 }
-{
+await runBlock("the block opening with the check: a plain send reusing the dropped operation's lane: the quote says so and names that operat…", async () => {
   const r = await takesPlaceScenario();
   const want = TAKES_PLACE_EN.replace('{hash}', short(r.dropped.userOpHash));
   check('a plain send reusing the dropped operation\'s lane: the quote says so and names that operation (hash and nonce)',
@@ -1121,8 +1186,8 @@ async function takesPlaceScenario(mod = aa) {
     r.raceSend?.message === en['aa.lanes.wrongPlace'] && r.raceSent === 0, String(r.raceSend?.message));
   check('still dropped: the send goes out, signed for exactly the named operation\'s nonce',
     r.sendErr === null && r.fresh.rootLane?.takesPlaceOf !== null && r.sentNonce === BigInt(r.dropped.nonce), `${r.sendErr?.message} ${r.sentNonce}`);
-}
-{
+});
+await runBlock("the block opening with the check: no line on a free lane: four parallel sends, and an old record on lane 0 that could not be…", async () => {
   // No line on a free lane: nothing recorded, every lane of four parallel sends, and an old record that could not be
   // checked (unchecked-old counts as free) on lane 0.
   const four = await fourThenFifth();
@@ -1145,8 +1210,8 @@ async function takesPlaceScenario(mod = aa) {
   } finally {
     simple.stop();
   }
-}
-{
+});
+await runBlock("the block opening with the check: droppedPlaceTaken: only an operation of exactly the quote's nonce, the most recent one nam…", async () => {
   const D = (h, n) => ({ userOpHash: h, nonce: n });
   const a = H(0xa1);
   const b = H(0xb2);
@@ -1164,10 +1229,10 @@ async function takesPlaceScenario(mod = aa) {
   check('rootLaneSignGuard: a quote that takes a dropped operation\'s place is signed only for that nonce',
     throwsMsg(() => aa.rootLaneSignGuard(lane2, () => undefined)(op((2n << 64n) | 4n))) === en['aa.lanes.wrongPlace'] &&
       throwsMsg(() => aa.rootLaneSignGuard(lane2, () => undefined)(op((2n << 64n) | 3n))) === null);
-}
+});
 
 console.log('\ncheck-lanes: 6c. slice p29-H: where it is wired (source)');
-{
+await runBlock("the block opening with the check: the Send screen passes its lane option to exactly the owner smart-account quote and Max (f…", async () => {
   const src = (rel) => readFileSync(join(APP_ROOT, rel), 'utf8');
   const send = src('src/screens/SendScreen.tsx');
   // Asked of the Send screen's parts as structure, so these hold when the
@@ -1262,10 +1327,10 @@ console.log('\ncheck-lanes: 6c. slice p29-H: where it is wired (source)');
       aaSrc.includes('const feeGuard = signedFeeGuard(fees, quote.sponsored ? 0n : quote.fee);'));
   check('the pre-prompt comparison uses the signing limits with the deposit counted as zero for such a quote',
     aaSrc.includes('}, lane?.depositAsZero === true ? depositAsZeroSigningLimits(bundle.client) : bundle.client);'));
-}
+});
 
 console.log('\ncheck-lanes: 6d. slice p29-H: mutants');
-{
+await mutantBlock("MH1: the lowest free lane off by one", async () => {
   // MH1: the lowest free lane off by one.
   const { aaM, lanesM } = await aaOnMutantLanes(
     "  for (let i = 0; i < MAX_WAITING_PER_ACCOUNT; i++) {\n    if (classOf(i) === 'free')",
@@ -1274,8 +1339,8 @@ console.log('\ncheck-lanes: 6d. slice p29-H: mutants');
   const r = await fourThenFifth(aaM);
   check('MH1 caught: the lowest free lane off by one, the first send no longer goes on lane 0 (the "lanes 0, 1, 2, 3" check fails)', r.keys.join() !== '0,1,2,3', r.keys.join());
   check('MH1 caught by the allocation table too', lanesM.allocateRootLane(['free', 'free', 'free', 'free']).key !== 0n);
-}
-{
+});
+await mutantBlock("MH2: a dropped lane not preferred", async () => {
   // MH2: a dropped lane not preferred.
   const { aaM } = await aaOnMutantLanes(
     "    if (classOf(i) === 'dropped') return { kind: 'lane', key: BigInt(i), reusesDropped: true, othersWaiting: othersWaiting(i) };\n",
@@ -1283,33 +1348,33 @@ console.log('\ncheck-lanes: 6d. slice p29-H: mutants');
   );
   const key = await droppedLaneTwo(aaM, async (env) => (await aaM.prepareAaSend(env.kb, owner.address, RECIPIENT, AMOUNT, { lanes: LANES })).rootLane?.key);
   check('MH2 caught: without the dropped-first rule the next send takes free lane 3 and leaves the dropped one able to go through', key === 3n, String(key));
-}
-{
+});
+await mutantBlock("MH3: a cap of five", async () => {
   // MH3: a cap of five.
   const { aaM } = await aaOnMutantLanes('export const MAX_WAITING_PER_ACCOUNT = ROOT_LANE_COUNT;', 'export const MAX_WAITING_PER_ACCOUNT = ROOT_LANE_COUNT + 1;');
   const r = await fourThenFifth(aaM);
   check('MH3 caught: with a cap of five the fifth quote is not refused with the cap sentence (the "a fifth while four wait" check fails)',
     !(aaM.isAaLaneRefusalError(r.fifth) && r.fifth.reason === 'full'), String(r.fifth?.message));
-}
-{
+});
+await mutantBlock("MH4: the reservation left out of the balance check", async () => {
   // MH4: the reservation left out of the balance check.
   const m = await importMutant('src/wallet/aa.ts', '  const balance = availableAfterReservation(senderBalance, reserved.native);', '  const balance = senderBalance;');
   const r = await reservedBalance(m);
   check('MH4 caught: without the reservation in the balance check the 0.5 send is quoted while 0.6 waits', r.big === null || r.big?.name !== 'AaFundingError');
-}
-{
+});
+await mutantBlock("MH5: the reservation left out of Max", async () => {
   // MH5: the reservation left out of Max.
   const m = await importMutant('src/wallet/aa.ts', 'const available = availableAfterReservation(probe.senderBalance, probe.reservedForWaiting ?? 0n);', 'const available = probe.senderBalance;');
   const r = await reservedBalance(m);
   check('MH5 caught: without it Max offers the waiting operation\'s amount and fee again', r.max.amount === BAL - r.probe.fee);
-}
-{
+});
+await mutantBlock("MH5b: the reservation not stored with the record", async () => {
   // MH5b: the reservation not stored with the record.
   const pm = await importMutant('src/wallet/pending-transactions.ts', '    ...reservationOf(event.reserve),\n', '');
   const r = await reservedBalance(aa, pm);
   check('MH5b caught: a record without its reservation sets nothing aside (the 0.5 send is quoted)', r.big === null);
-}
-{
+});
+await mutantBlock("MH6: an ineligible send given a lane (every path treated as the Send screen's)", async () => {
   // MH6: an ineligible send given a lane (every path treated as the Send screen's).
   const m = await importMutant('src/wallet/aa.ts', '      sendScreen: options.lanes?.sendScreen === true,', '      sendScreen: true,');
   const env = parallelEnv(m);
@@ -1321,8 +1386,8 @@ console.log('\ncheck-lanes: 6d. slice p29-H: mutants');
   } finally {
     env.stop();
   }
-}
-{
+});
+await mutantBlock("MH6b: eligibility that ignores the account type", async () => {
   // MH6b: eligibility that ignores the account type.
   const { aaM } = await aaOnMutantLanes("    (f.accountType === 'kernel-v3.3' || f.accountType === 'kernel-7702') &&\n", '');
   const env = parallelEnv(aaM);
@@ -1333,8 +1398,8 @@ console.log('\ncheck-lanes: 6d. slice p29-H: mutants');
   } finally {
     env.stop();
   }
-}
-{
+});
+await mutantBlock("MH7: the estimate asked with lane 0's nonce at the quote", async () => {
   // MH7: the estimate asked with lane 0's nonce at the quote.
   const m = await importMutant('src/wallet/aa.ts',
     '  const nonce = lane !== null && lane.key !== ROOT_LANE_KEY ? await bundle.client.getNonce(owner, { rootLane: lane.key }) : nonceRead;',
@@ -1342,15 +1407,15 @@ console.log('\ncheck-lanes: 6d. slice p29-H: mutants');
   const r = await fourThenFifth(m);
   check('MH7 caught: the quote\'s estimate asked with lane 0\'s nonce for lanes 1 to 3 (the "lane\'s own nonce" check fails)',
     r.estimateKeys.slice(1).some((keys) => keys.some((k) => k === 0n)), JSON.stringify(r.estimateKeys.map((k) => k.map(String))));
-}
-{
+});
+await mutantBlock("MH7b: the same at the check before the device prompt", async () => {
   // MH7b: the same at the check before the device prompt.
   const m = await importMutant('src/wallet/aa.ts', '      bundle.client.getNonce(owner, lane !== null ? { rootLane: lane.key } : {}),', '      bundle.client.getNonce(owner),');
   const r = await fourThenFifth(m);
   check('MH7b caught: the pre-prompt estimate asked with lane 0\'s nonce (the same check fails)',
     r.estimateKeys.slice(1).some((keys) => keys.some((k) => k === 0n)), JSON.stringify(r.estimateKeys.map((k) => k.map(String))));
-}
-{
+});
+await mutantBlock("MH8: the deposit counted as read beside a waiting operation", async () => {
   // MH8: the deposit counted as read beside a waiting operation.
   const m = await importMutant('src/wallet/aa.ts', '  const deposit = lane?.depositAsZero === true ? 0n : depositRead;', '  const deposit = depositRead;');
   const env = parallelEnv(m);
@@ -1364,18 +1429,18 @@ console.log('\ncheck-lanes: 6d. slice p29-H: mutants');
   } finally {
     env.stop();
   }
-}
+});
 
 console.log('\ncheck-lanes: 7b. slice p29-J: mutants');
-{
+await mutantBlock("MJ1: the Review line shown for a free lane (the notice no longer asks whether the lane reuses a dropped place)", async () => {
   // MJ1: the Review line shown for a free lane (the notice no longer asks whether the lane reuses a dropped place).
   const m = await importMutant('src/wallet/aa.ts',
     "  if (!lane || lane.reusesDropped !== true || !lane.takesPlaceOf) return null;\n  return t('aa.lanes.takesDroppedPlace', { hash: shortUserOpHash(lane.takesPlaceOf.userOpHash) });",
     "  if (!lane) return null;\n  return t('aa.lanes.takesDroppedPlace', { hash: shortUserOpHash(lane.takesPlaceOf?.userOpHash ?? '') });");
   const r = await fourThenFifth(m);
   check('MJ1 caught: the line shown for a free lane (the "no line on a free lane" check fails)', r.quotes.some((q) => m.aaQuoteDroppedNotice(q) !== null));
-}
-{
+});
+await mutantBlock("MJ1b: the same through the planner: every record on the allocated lane that does not occupy it named, whatever the class", async () => {
   // MJ1b: the same through the planner: every record on the allocated lane that does not occupy it named, whatever the class.
   const m = await aaMutantMany([
     ["  const droppedOnLane = allocation.reusesDropped\n    ? states\n        .filter((s) => s.state === 'dropped' &&", "  const droppedOnLane = true\n    ? states\n        .filter((s) => s.state !== 'waiting' &&"],
@@ -1391,14 +1456,14 @@ console.log('\ncheck-lanes: 7b. slice p29-J: mutants');
   } finally {
     env.stop();
   }
-}
-{
+});
+await mutantBlock("MJ2: the line shown for \"Send again\" of that same operation", async () => {
   // MJ2: the line shown for "Send again" of that same operation.
   const m = await importMutant('src/wallet/aa.ts', '  const others = resendOf\n', '  const others = null\n');
   const r = await takesPlaceScenario(m);
   check('MJ2 caught: the line shown for "Send again" of the same operation (the "Send again … no line" check fails)', m.aaQuoteDroppedNotice(r.again) !== null);
-}
-{
+});
+await mutantBlock("MJ3: the line missing when a dropped lane is reused (allocation no longer says it reuses a dropped place)", async () => {
   // MJ3: the line missing when a dropped lane is reused (allocation no longer says it reuses a dropped place).
   const { aaM } = await aaOnMutantLanes(
     "    if (classOf(i) === 'dropped') return { kind: 'lane', key: BigInt(i), reusesDropped: true, othersWaiting: othersWaiting(i) };",
@@ -1407,14 +1472,14 @@ console.log('\ncheck-lanes: 7b. slice p29-J: mutants');
   const r = await takesPlaceScenario(aaM);
   check('MJ3 caught: the line missing when the dropped operation\'s lane is reused (the "plain send … names that operation" check fails)',
     r.plain.rootLane?.key === 2n && aaM.aaQuoteDroppedNotice(r.plain) === null);
-}
-{
+});
+await mutantBlock("MJ3b: the line missing because the quote never names the operation (no nonce match kept)", async () => {
   // MJ3b: the line missing because the quote never names the operation (no nonce match kept).
   const m = await importMutant('src/wallet/aa.ts', '  const samePlace = dropped.filter((d) => d.nonce === nonce);', '  const samePlace = dropped.filter((d) => d.nonce !== d.nonce);');
   const r = await takesPlaceScenario(m);
   check('MJ3b caught: the dropped operation never named (the same check fails)', m.aaQuoteDroppedNotice(r.plain) === null);
-}
-{
+});
+await mutantBlock("MJ4 / MJ5: the place not held at the check before the prompt, or at signing", async () => {
   // MJ4 / MJ5: the place not held at the check before the prompt, or at signing.
   const pre = await importMutant('src/wallet/aa.ts', "    if (takesPlaceOf !== null && nonceNow !== takesPlaceOf.nonce) throw new Error(t('aa.lanes.wrongPlace'));\n", '');
   const rp = await takesPlaceScenario(pre);
@@ -1422,8 +1487,8 @@ console.log('\ncheck-lanes: 7b. slice p29-J: mutants');
   const sign = await importMutant('src/wallet/aa.ts', "    if (lane.takesPlaceOf != null && op.nonce !== lane.takesPlaceOf.nonce) throw new Error(t('aa.lanes.wrongPlace'));\n", '');
   const rs = await takesPlaceScenario(sign);
   check('MJ5 caught: without the check at signing the raced quote is signed and sent for the next place (the "at sendAa" check fails)', rs.raceSent > 0);
-}
-{
+});
+await mutantBlock("MJ6: the token's amounts formatted with the wrong decimals (18 in place of the token's own)", async () => {
   // MJ6: the token's amounts formatted with the wrong decimals (18 in place of the token's own).
   const m = await importMutant('src/wallet/aa.ts', '.toLowerCase() ? options.token.decimals : null;', '.toLowerCase() ? 18 : null;');
   const env = parallelEnv(m);
@@ -1437,19 +1502,19 @@ console.log('\ncheck-lanes: 7b. slice p29-J: mutants');
   } finally {
     env.stop();
   }
-}
-{
+});
+await mutantBlock("MJ7: the coin's amount formatted with the wrong decimals (6 in place of the network entry's 18)", async () => {
   // MJ7: the coin's amount formatted with the wrong decimals (6 in place of the network entry's 18).
   const m = await importMutant('src/wallet/aa.ts', '  return `${exactAmountText(reserved, network.decimals)} ${network.symbol} (${reserved} wei)`;', '  return `${exactAmountText(reserved, 6)} ${network.symbol} (${reserved} wei)`;');
   const r = await reservedBalance(m);
   check('MJ7 caught: the coin\'s amount with the wrong decimals (the note check fails)', !r.big?.message.includes(`leaves out 0.6000`), String(r.big?.message).slice(-200));
-}
+});
 
 // ---------------------------------------------------------------------------
 // 8. Slice p31-3: a session revocation that another waiting operation cannot hold back
 // ---------------------------------------------------------------------------
 console.log('\ncheck-lanes: 8a. slice p31-3: the pure rules (eligibility of a revocation, the order it keeps)');
-{
+await runBlock("the block opening with the check: eligible: a self-paid session revocation from a deployed Kernel v3.3 account or an already…", async () => {
   const base = { sendScreen: false, revocation: true, accountType: 'kernel-v3.3', deployed: true, eip7702Upgrade: false, sponsored: false, tokenGas: false, passkey: false, specHasOwnKey: false, cold: false };
   check('eligible: a self-paid session revocation from a deployed Kernel v3.3 account or an already delegated EIP-7702 account',
     lanes.laneEligible(base) && lanes.laneEligible({ ...base, accountType: 'kernel-7702' }));
@@ -1482,7 +1547,7 @@ console.log('\ncheck-lanes: 8a. slice p31-3: the pure rules (eligibility of a re
       O('revoking', H(1), H(2)) === `{"kind":"lanes","after":"${H(2)}"}`);
   check('revocationOrder: an installation (or revocation) the record does not name keeps the revocation to lane 0',
     O('installing') === '{"kind":"lane-0"}' && O('failed') === '{"kind":"lane-0"}' && O('revoking', H(1)) === '{"kind":"lane-0"}');
-}
+});
 
 console.log('\ncheck-lanes: 8b. slice p31-3: revocations end to end (sessions.ts over aa.ts, a fake node and bundler, the real pending registry)');
 const PERM = (n) => '0x' + n.toString(16).padStart(8, '0');
@@ -1529,7 +1594,7 @@ async function revokeBesideWaitingSend(mod = aa, sessionsMod = sessions) {
     env.stop();
   }
 }
-{
+await runBlock("the block opening with the check: THE DEFECT, FIXED: a send waits on lane 0, and a session revocation is quoted on lane 1, b…", async () => {
   const r = await revokeBesideWaitingSend();
   check('THE DEFECT, FIXED: a send waits on lane 0, and a session revocation is quoted on lane 1, beside it (the deposit counted as zero), its estimate asked with lane 1\'s nonce',
     r.waiting?.nonceKey === '0' && r.quote.rootLane?.key === 1n && r.quote.rootLane.alongsideWaiting === true && r.quote.rootLane.depositAsZero === true &&
@@ -1537,8 +1602,8 @@ async function revokeBesideWaitingSend(mod = aa, sessionsMod = sessions) {
   check('…the check before the device prompt lets it through (no "an earlier operation is still waiting")', r.pre === null, String(r.pre?.message));
   check('…the confirm\'s line is the parallel send\'s (exact English), and neither revocation line shows',
     aa.aaQuoteAlongsideNotice(r.quote) === en['aa.lanes.alongside'] && sessions.revokeFollowsNotice(sessionRecord(), r.quote) === null && sessions.revokeDroppedNotice(r.quote) === null);
-}
-{
+});
+await runBlock("the block opening with the check: the revocation is signed and sent on lane 1 (its next sequence), and recorded with that la…", async () => {
   // Sent through revokeSession: on lane 1, recorded with its lane, and the phone-held key deleted once the bundler accepted it.
   const env = parallelEnv();
   try {
@@ -1558,8 +1623,8 @@ async function revokeBesideWaitingSend(mod = aa, sessionsMod = sessions) {
   } finally {
     env.stop();
   }
-}
-{
+});
+await runBlock("the block opening with the check: nothing waiting: the revocation goes out on lane 0 with no line, the deposit counted as re…", async () => {
   const env = parallelEnv();
   try {
     const q = await sessions.prepareSessionRevoke(env.kb, owner.address, sessionRecord());
@@ -1568,8 +1633,8 @@ async function revokeBesideWaitingSend(mod = aa, sessionsMod = sessions) {
   } finally {
     env.stop();
   }
-}
-{
+});
+await runBlock("the block opening with the check: two revocations sent one after the other while a send waits: lanes 1 and 2, never the same…", async () => {
   // Two revocations of two permissions, one after the other, while a send waits on lane 0.
   const env = parallelEnv();
   try {
@@ -1601,8 +1666,8 @@ async function revokeBesideWaitingSend(mod = aa, sessionsMod = sessions) {
   } finally {
     env2.stop();
   }
-}
-{
+});
+await runBlock("the block opening with the check: all four lanes waiting: the revocation is refused before any estimate with the cap sentenc…", async () => {
   // All four lanes hold a waiting operation.
   const env = parallelEnv();
   try {
@@ -1616,7 +1681,7 @@ async function revokeBesideWaitingSend(mod = aa, sessionsMod = sessions) {
   } finally {
     env.stop();
   }
-}
+});
 /** The installation waits on lane 0 and an unrelated send on lane 1; then the revocation of that permission. */
 async function revokeBehindWaitingInstall(mod = aa, sessionsMod = sessions) {
   const env = parallelEnv(mod);
@@ -1641,7 +1706,7 @@ async function revokeBehindWaitingInstall(mod = aa, sessionsMod = sessions) {
     env.stop();
   }
 }
-{
+await runBlock("the block opening with the check: THE EXCEPTION: the permission's installation waits on lane 0 (an unrelated send on lane 1,…", async () => {
   const r = await revokeBehindWaitingInstall();
   check('THE EXCEPTION: the permission\'s installation waits on lane 0 (an unrelated send on lane 1, lanes 2 and 3 free): the revocation is placed on lane 0, behind it, not on lane 2',
     r.install?.nonceKey === '0' && r.install.origin === 'session-setup' && r.other?.nonceKey === '1' && r.quote.rootLane?.key === 0n &&
@@ -1655,8 +1720,8 @@ async function revokeBehindWaitingInstall(mod = aa, sessionsMod = sessions) {
       r.notice === en['aa.lane.reviewNotice'] && r.quote.rootLane.alongsideWaiting === true);
   check('…once the installation is included: the revocation is allocated as a send\'s (lane 0, now free), with no line about the installation',
     r.after.rootLane?.key === 0n && r.after.rootLane.follows === null && sessions.revokeFollowsNotice(r.record, r.after) === null);
-}
-{
+});
+await runBlock("the block opening with the check: an installation waiting on lane 2 (constructed; lanes 0 and 1 also waiting, lane 3 free): …", async () => {
   // Can an installation wait on a lane other than 0 today? Every installation is quoted by prepareSessionInstall, which
   // passes no lane option (checked in 8c), so no. The rule does not depend on it: an operation of the same permission on
   // lane 2 (constructed here with the Send screen's option, which no installation uses) keeps the revocation on lane 2.
@@ -1698,8 +1763,8 @@ async function revokeBehindWaitingInstall(mod = aa, sessionsMod = sessions) {
   } finally {
     env.stop();
   }
-}
-{
+});
+await runBlock("the block opening with the check: an installation whose record this phone does not hold, or a record naming no installation:…", async () => {
   // The installation's lane is not known: its record is not in this phone's registry, or the record names no hash.
   const env = parallelEnv();
   try {
@@ -1714,7 +1779,7 @@ async function revokeBehindWaitingInstall(mod = aa, sessionsMod = sessions) {
   } finally {
     env.stop();
   }
-}
+});
 /**
  * A second revocation of the same permission: a send on lane 0 and the first revocation on lane 1, both dropped (eleven
  * minutes old, the bundler reports neither) or, with `held`, both still held by the bundler.
@@ -1739,7 +1804,7 @@ async function secondRevocation(mod = aa, sessionsMod = sessions, { held = false
     env.stop();
   }
 }
-{
+await runBlock("the block opening with the check: a second revocation of the same permission while the first one (lane 1) is most likely dro…", async () => {
   const r = await secondRevocation();
   check('a second revocation of the same permission while the first one (lane 1) is most likely dropped, and lane 0\'s send too: it takes the first one\'s place on lane 1, not lane 0',
     r.firstRec?.nonceKey === '1' && r.quote.rootLane?.key === 1n && r.quote.rootLane.reusesDropped === true && r.quote.rootLane.follows === null &&
@@ -1751,8 +1816,8 @@ async function secondRevocation(mod = aa, sessionsMod = sessions, { held = false
   check('the same while the bundler still holds the first revocation: placed behind it on lane 1, refused (busy), and the confirm says why (exact English)',
     h.quote.rootLane?.key === 1n && h.quote.rootLane.follows === h.firstRec.userOpHash && aa.isAaLaneBusyError(h.pre) && h.sentNonce === null &&
       sessions.revokeFollowsNotice(h.record, h.quote) === FOLLOWS_REVOCATION_EN.replace('{hash}', short(h.firstRec.userOpHash)));
-}
-{
+});
+await runBlock("the block opening with the check: not eligible, so on lane 0 and refused while lane 0 waits, as before: a SimpleAccount bund…", async () => {
   // Revocations that are not eligible keep to lane 0, exactly as before this slice.
   const env = parallelEnv();
   try {
@@ -1775,10 +1840,10 @@ async function secondRevocation(mod = aa, sessionsMod = sessions, { held = false
   } finally {
     fresh.stop();
   }
-}
+});
 
 console.log('\ncheck-lanes: 8c. slice p31-3: where it is wired (source)');
-{
+await runBlock("the block opening with the check: prepareSessionRevoke passes the revocation option only when revocationOrder allows lanes, …", async () => {
   const src = (rel) => readFileSync(join(APP_ROOT, rel), 'utf8');
   const sess = src('src/wallet/sessions.ts');
   check('prepareSessionRevoke passes the revocation option only when revocationOrder allows lanes, with the operation it must follow',
@@ -1798,39 +1863,39 @@ console.log('\ncheck-lanes: 8c. slice p31-3: where it is wired (source)');
     screen.includes('const followsNotice = revokeFollowsNotice(revokeTarget.record, q);') && screen.includes('const alongsideNotice = followsNotice ? null : aaQuoteAlongsideNotice(q);') &&
       screen.includes('const droppedNotice = revokeDroppedNotice(q);') && screen.includes('void aaQuoteLaneNotice(revokeQuote).then((text) => {') &&
       screen.includes('{droppedNotice ? <WarningBox>{droppedNotice}</WarningBox> : null}'));
-}
+});
 
 console.log('\ncheck-lanes: 8d. slice p31-3: mutants');
-{
+await mutantBlock("MR1: a revocation not eligible for lanes 1 to 3 (the defect back)", async () => {
   // MR1: a revocation not eligible for lanes 1 to 3 (the defect back).
   const { aaM } = await aaOnMutantLanes('    (f.sendScreen || f.revocation === true) &&\n', '    f.sendScreen &&\n');
   const sessM = await importMutant('src/wallet/sessions.ts', '', '', { './aa.ts': pathToFileURL(join(MUTANT_DIR, `m${mutantCount}-aa.ts`)).href });
   const r = await revokeBesideWaitingSend(aaM, sessM);
   check('MR1 caught: without the revocation\'s eligibility it stays on lane 0 and is refused (the "THE DEFECT, FIXED" check fails)', r.quote.rootLane === undefined && aaM.isAaLaneBusyError(r.pre));
-}
-{
+});
+await mutantBlock("MR2: the exception removed (the operation to follow ignored)", async () => {
   // MR2: the exception removed (the operation to follow ignored).
   const m = await importMutant('src/wallet/aa.ts', '  } else if (followKey !== null && (', '  } else if (false && followKey !== null && (');
   const sessM = await importMutant('src/wallet/sessions.ts', '', '', { './aa.ts': pathToFileURL(join(MUTANT_DIR, `m${mutantCount}-aa.ts`)).href });
   const r = await revokeBehindWaitingInstall(m, sessM);
   check('MR2 caught: without the exception the revocation goes out on lane 2 beside its waiting installation (the "THE EXCEPTION" check fails)', r.quote.rootLane?.key === 2n && r.pre === null, String(r.quote.rootLane?.key));
-}
-{
+});
+await mutantBlock("MR3: a dropped earlier operation treated as one that can never be included", async () => {
   // MR3: a dropped earlier operation treated as one that can never be included.
   const { aaM } = await aaOnMutantLanes("  return !(state === 'included' || state === 'moved-past' || state === 'place-used');", "  return !(state === 'included' || state === 'moved-past' || state === 'place-used' || state === 'dropped');");
   const sessM = await importMutant('src/wallet/sessions.ts', '', '', { './aa.ts': pathToFileURL(join(MUTANT_DIR, `m${mutantCount}-aa.ts`)).href });
   const r = await secondRevocation(aaM, sessM);
   check('MR3 caught: a dropped first revocation no longer followed, the second takes lane 0\'s dropped send\'s place instead (the "takes the first one\'s place" check fails)', r.quote.rootLane?.key === 0n, String(r.quote.rootLane?.key));
-}
-{
+});
+await mutantBlock("MR4: a second revocation that names no earlier revocation", async () => {
   // MR4: a second revocation that names no earlier revocation.
   const sessM = await importMutant('src/wallet/sessions.ts',
     "      return record.revokeUserOpHash ? { kind: 'lanes', after: record.revokeUserOpHash } : { kind: 'lane-0' };",
     "      return { kind: 'lanes', after: null };");
   const r = await secondRevocation(aa, sessM, { held: true });
   check('MR4 caught: the second revocation goes out on lane 2 beside the first, still held (the "placed behind it on lane 1" check fails)', r.quote.rootLane?.key === 2n && r.pre === null, String(r.quote.rootLane?.key));
-}
-{
+});
+await mutantBlock("MR5: an installation of unknown lane treated as no installation at all", async () => {
   // MR5: an installation of unknown lane treated as no installation at all.
   const m = await importMutant('src/wallet/aa.ts', '    if (own === null || !rootKeys(own.key)) eligible = false;\n    else followKey = own.key;', '    if (own !== null && rootKeys(own.key)) followKey = own.key;');
   const sessM = await importMutant('src/wallet/sessions.ts', '', '', { './aa.ts': pathToFileURL(join(MUTANT_DIR, `m${mutantCount}-aa.ts`)).href });
@@ -1842,7 +1907,7 @@ console.log('\ncheck-lanes: 8d. slice p31-3: mutants');
   } finally {
     env.stop();
   }
-}
+});
 
 console.log('\ncheck-lanes: 9. slice p33-15b: "Send again" held to the earlier operation\'s own place on every owner route');
 // A key that is not a root lane, as a passkey's is (any key above 3 behaves the same here).
@@ -1886,7 +1951,7 @@ async function p15Quote(mod, route, pin, setup) {
   }
 }
 const p15Json = (q) => JSON.stringify(q, (_k, v) => (typeof v === 'bigint' ? `${v}n` : v instanceof Uint8Array ? toHex(v) : v));
-{
+await runBlock("the block opening with the check: a lane-0 \"Send again\" on each route, the lane's nonce still the pin's: quoted, estimated …", async () => {
   for (const route of P15_ROUTES) {
     const same = await p15Quote(aa, route, 'lane-0');
     check(`a lane-0 "Send again" on ${route[0]}, the lane's nonce still the pin's: quoted, estimated and held to exactly that key and nonce`,
@@ -1911,8 +1976,8 @@ const p15Json = (q) => JSON.stringify(q, (_k, v) => (typeof v === 'bigint' ? `${
     check(`a lane-2 "Send again" on ${route[0]}: refused 'resend-same-way' before any estimate, as before this slice`,
       aa.isAaLaneRefusalError(l2.error) && l2.error.reason === 'resend-same-way' && l2.estimates.length === 0, String(l2.error?.message));
   }
-}
-{
+});
+await runBlock("the block opening with the check: no pin, ${route[0]}: the same requests in the same order and the same quote as at f66a560", async () => {
   // No pin: every owner route quotes exactly as at f66a560. The request sequence and the quote (bigints written out) were
   // recorded by running these same scenarios on the sources of f66a560, before this slice; the check also passes there.
   const P15_NO_PIN_AT_F66A560 = {
@@ -1945,8 +2010,8 @@ const p15Json = (q) => JSON.stringify(q, (_k, v) => (typeof v === 'bigint' ? `${
       `${got[route[0]].calls}\n${got[route[0]].quote}`);
   }
   if (process.env.P15_RECORD === '1') console.log(`P15_NO_PIN_RECORD ${JSON.stringify(got)}`);
-}
-{
+});
+await runBlock("the block opening with the check: a SimpleAccount \"Send again\" quoted, then the lane moves before Approve: refused 'resend-m…", async () => {
   // The checks before signing: the quote was made under the pin, then the lane moves before Approve.
   const env = parallelEnv();
   try {
@@ -1972,8 +2037,8 @@ const p15Json = (q) => JSON.stringify(q, (_k, v) => (typeof v === 'bigint' ? `${
   } finally {
     env.stop();
   }
-}
-{
+});
+await runBlock("the block opening with the check: the lane moves after sendAa's read and before the operation is signed: the signing guard r…", async () => {
   // The lane moves between sendAa's own read and the operation the engine builds: the signing guard refuses it.
   const env = parallelEnv();
   try {
@@ -1988,8 +2053,8 @@ const p15Json = (q) => JSON.stringify(q, (_k, v) => (typeof v === 'bigint' ? `${
   } finally {
     env.stop();
   }
-}
-{
+});
+await runBlock("the block opening with the check: a quote whose pin names another key than the one it would be signed on: sendAa refuses 're…", async () => {
   // A quote carrying a pin on another key (assembled any other way): sendAa refuses it before anything is signed.
   const env = parallelEnv();
   try {
@@ -2014,8 +2079,8 @@ const p15Json = (q) => JSON.stringify(q, (_k, v) => (typeof v === 'bigint' ? `${
     aa.isAaLaneRefusalError(wrongKey) && wrongKey.reason === 'resend-same-way' && aa.isAaLaneRefusalError(wrongNonce) && wrongNonce.reason === 'resend-moved' &&
       innerFirst?.message === 'fee guard' && throwsErr(() => aa.resendPinSignGuard(pin, () => undefined)(op(7n))) === null &&
       typeof aa.resendPinSignGuard === 'function' && aa.resendPinSignGuard(undefined, okGuardP15) === okGuardP15);
-}
-{
+});
+await runBlock("the block opening with the check: the two sentences used for the new cases, English and Spanish, are the existing ones", async () => {
   // Both sentences say what happened in every new case (read once here; no new string): the earlier operation's
   // place was used since ("moved"), and this route could not take its place ("same way": another fee payment or signer).
   check('the two sentences used for the new cases, English and Spanish, are the existing ones',
@@ -2023,7 +2088,7 @@ const p15Json = (q) => JSON.stringify(q, (_k, v) => (typeof v === 'bigint' ? `${
       en['aa.lanes.resendSameWay'].startsWith('Prepared this way (another fee payment or another signer), this send could not take the place of the dropped operation') &&
       es['aa.lanes.resendMoved']?.includes('ese lugar en el orden de la cuenta se ha usado desde entonces') === true &&
       es['aa.lanes.resendSameWay']?.startsWith('Preparado de esta forma (otro pago de la comisión u otro firmante), este envío no podría ocupar el lugar de la operación descartada') === true);
-}
+});
 
 console.log('\ncheck-lanes: 9b. slice p33-15b: mutants');
 try {
@@ -2054,7 +2119,7 @@ try {
 //     sits in the source, on which lane, and the order's mutants.
 // ---------------------------------------------------------------------------
 console.log('\ncheck-lanes: 10. slice p33-15d: the guard on the session-key paths (source)');
-{
+await runBlock("the block opening with the check: sendSessionCalls: the guard runs once, after the endpoint's chain check (and the local spe…", async () => {
   const sessSrc = readFileSync(join(APP_ROOT, 'src/wallet/sessions.ts'), 'utf8');
   const GUARD = 'await assertAaLaneFree({ chain: record.chain, sender: record.account, key: spec.getNonceKey(), node, bundler });';
   const sendBodyOf = (text) => {
@@ -2086,20 +2151,166 @@ console.log('\ncheck-lanes: 10. slice p33-15d: the guard on the session-key path
     specKey === nonceKeyOf(PID) && specKey === nonceKeyOf(PID, { mode: 'default', parallelKey: 0 }) && specKey >= BigInt(ROOT_LANE_COUNT));
   check('the existing words: the refusal reaches a session path through describeAaError (aa.lane.busy), and sessions.ts adds no sentence of its own for it',
     !/lane\.busy|still waiting to be included/.test(sendBodyOf(sessSrc)));
-  // Mutants of the order (the source predicate must reject each).
-  const moved = (from, to) => {
-    if (!sessSrc.includes(from)) throw new Error(`mutation anchor not found in sessions.ts: ${from.slice(0, 60)}`);
-    return sessSrc.replace(from, to);
+  // Mutants of the order (the source predicate must reject each). Each replacement's anchor must be found; a
+  // mutant that cannot be built is a FAIL line naming it.
+  const strictReplace = (text, from, to) => {
+    if (!text.includes(from)) throw new Error(`mutation anchor not found in sessions.ts: ${from.slice(0, 60)}`);
+    return text.replace(from, to);
   };
-  const guardLine = `  ${GUARD}\n`;
-  check('mutant caught: the guard removed', !guardOrderOk(moved(guardLine, '')));
-  check('mutant caught: the guard moved after the key is read',
-    !guardOrderOk(moved(guardLine, '').replace('  const keyBytes = toBytes(stored);\n', `  const keyBytes = toBytes(stored);\n${guardLine}`)));
-  check('mutant caught: the guard moved after the fees are read',
-    !guardOrderOk(moved(guardLine, '').replace('  const fees = quoteFeesOverFloor(suggested, floor);\n', `  const fees = quoteFeesOverFloor(suggested, floor);\n${guardLine}`)));
-  check('mutant caught: the guard moved before the chain check',
-    !guardOrderOk(moved(guardLine, '').replace('  const reported = await nodeClient.chainId();\n', `${guardLine}  const reported = await nodeClient.chainId();\n`)));
+  const guardLine = `  const laneDecision = ${GUARD}\n`;
+  const orderMutant = (name, build) => {
+    let text;
+    try {
+      text = build();
+    } catch (e) {
+      check(`${name}: the mutant could be built`, false, String(e && e.message));
+      return;
+    }
+    check(name, !guardOrderOk(text));
+  };
+  const without = () => strictReplace(sessSrc, guardLine, '');
+  orderMutant('mutant caught: the guard removed', without);
+  orderMutant('mutant caught: the guard moved after the key is read',
+    () => strictReplace(without(), '  const keyBytes = toBytes(stored);\n', `  const keyBytes = toBytes(stored);\n${guardLine}`));
+  orderMutant('mutant caught: the guard moved after the fees are read',
+    () => strictReplace(without(), '  const fees = quoteFeesOverFloor(suggested, floor);\n', `  const fees = quoteFeesOverFloor(suggested, floor);\n${guardLine}`));
+  orderMutant('mutant caught: the guard moved before the chain check',
+    () => strictReplace(without(), '  const reported = await nodeClient.chainId();\n', `${guardLine}  const reported = await nodeClient.chainId();\n`));
+});
+
+// ---------------------------------------------------------------------------
+// 11. The lane decision the funnel requires (aa-submit.ts AaLaneDecision):
+//     submitWithPendingRecord accepts only an answer of assertAaLaneFree, once;
+//     the decision's data (droppedOnLane); readLaneSequence's refusal of a
+//     nonce for another key, through the guard; with their mutants. Each
+//     caller's own checks of the guard live in its suite (check-passkeys,
+//     check-cold-aa, check-sessions, check-recovery); Send's two paths are
+//     sections 2, 5 and 11 here.
+// ---------------------------------------------------------------------------
+console.log('\ncheck-lanes: 11. the lane decision the funnel requires (aa-submit.ts)');
+/** A lane on which nothing is recorded: the guard answers free without a read. */
+const unreadLane = (mod = aa) => ({ chain: CHAIN, sender: OTHER_SENDER, key: 0n, node: async () => { throw new Error('no read expected'); }, bundler: async () => { throw new Error('no read expected'); } });
+/** The funnel's answer to `decision` (any value), with what it did: whether `submit` ran and what was recorded. */
+async function funnelGiven(mod, decision) {
+  const st = memStore();
+  const stop = mod.addAaBroadcastRecorder(pending.pendingUserOpBroadcastRecorder(st));
+  let submitted = 0;
+  const base = { chain: CHAIN, sender: OTHER_SENDER, owner: owner.address, kind: 'send', resend: null, bundler: async () => null };
+  const e = await settle(mod.submitWithPendingRecord(base, decision, async () => {
+    submitted += 1;
+    return { userOpHash: H(0xd1), userOp: { sender: OTHER_SENDER, nonce: 1n } };
+  }));
+  stop();
+  return { refused: e?.message === en['aa.lanes.wrongPlace'], error: e, submitted, recorded: opsIn(st).length };
 }
+const refusedCleanly = (r) => r.refused && r.submitted === 0 && r.recorded === 0;
+await mutantBlock("11: the decision and the funnel's refusals", async () => {
+  const d = await aa.assertAaLaneFree(unreadLane());
+  check('assertAaLaneFree on a free lane resolves with a frozen decision naming the lane asked about (chain, sender, key) and no dropped operation',
+    Object.isFrozen(d) && Object.isFrozen(d.droppedOnLane) && d.chain === CHAIN && d.sender === OTHER_SENDER && d.key === 0n && d.droppedOnLane.length === 0);
+  const none = await funnelGiven(aa, undefined);
+  check('the funnel refuses a submission without a lane decision (aa.lanes.wrongPlace), before submit runs and before anything is recorded', refusedCleanly(none), String(none.error?.message));
+  const forged = await funnelGiven(aa, { ...d });
+  check('the funnel refuses a copy of a decision (same fields, not made by the guard), before submit runs and before anything is recorded', refusedCleanly(forged), String(forged.error?.message));
+  const first = await funnelGiven(aa, d);
+  check('the funnel accepts a decision made by the guard: submit runs once', first.error === null && first.submitted === 1, String(first.error?.message));
+  const again = await funnelGiven(aa, d);
+  check('the funnel refuses a decision already used by one submission, before submit runs and before anything is recorded', refusedCleanly(again), String(again.error?.message));
+  const literal = await funnelGiven(aa, Object.freeze({ chain: CHAIN, sender: OTHER_SENDER, key: 0n, droppedOnLane: Object.freeze([]) }));
+  check('the funnel refuses a frozen literal shaped like a decision', refusedCleanly(literal), String(literal.error?.message));
+});
+/** A first send recorded on lane 0 at nonce 7, aged by eleven minutes, the lane unmoved and the bundler not reporting it: 'dropped'. The decision for the lane then. */
+async function droppedDecision(mod = aa) {
+  const st = memStore();
+  const ch = fakeChain();
+  ch.state.store = st;
+  const stop = mod.addAaBroadcastRecorder(pending.pendingUserOpBroadcastRecorder(st));
+  try {
+    const b = bundleOn(ch, mod);
+    await mod.sendAa(b, owner, await mod.prepareAaSend(b, owner.address, RECIPIENT, AMOUNT), { kind: 'send' });
+    ageRecords(st, 11 * MIN);
+    ch.state.byHash = null;
+    ch.state.receipt = null;
+    const decision = await mod.assertAaLaneFree(mod.aaLaneOf(b, owner, SENDER, 0n));
+    return { decision, records: opsIn(st) };
+  } finally {
+    stop();
+  }
+}
+await mutantBlock('11: the dropped operations in the decision', async () => {
+  const { decision, records } = await droppedDecision();
+  const hash = records[0]?.userOpHash?.toLowerCase();
+  check('the decision carries, as data, this phone\'s operation on the lane read as dropped, with its full nonce (key 0, nonce 7)',
+    records.length === 1 && decision.droppedOnLane.length === 1 && decision.droppedOnLane[0].userOpHash === hash && decision.droppedOnLane[0].nonce === 7n);
+  const named = aa.droppedPlaceTaken(decision.droppedOnLane, 7n, null);
+  check('droppedPlaceTaken names, from the decision\'s data, the dropped operation an operation at nonce 7 takes the place of (and none at nonce 8)',
+    named?.userOpHash === hash && named?.nonce === 7n && aa.droppedPlaceTaken(decision.droppedOnLane, 8n, null) === null);
+});
+/** A node that answers EntryPoint.getNonce, for any key asked, with sequence 8 on key 9 (a nonce for a different key). */
+const otherKeyNode = (ch) => async (method, params) => {
+  if (method === 'eth_call' && same(params[0].to, ENTRYPOINT_V07) && params[0].data.startsWith(sel('getNonce(address,uint192)'))) {
+    return '0x' + ((9n << 64n) | 8n).toString(16);
+  }
+  return ch.node(method, params);
+};
+/** A young record at nonce 7 on lane 0, then the guard asked with a node whose getNonce answers for key 9 (sequence 8), the bundler finding neither a receipt nor the operation. */
+async function otherKeyGuard(mod = aa) {
+  const st = memStore();
+  const ch = fakeChain();
+  ch.state.store = st;
+  const stop = mod.addAaBroadcastRecorder(pending.pendingUserOpBroadcastRecorder(st));
+  try {
+    const b = bundleOn(ch, mod);
+    await mod.sendAa(b, owner, await mod.prepareAaSend(b, owner.address, RECIPIENT, AMOUNT), { kind: 'send' });
+    const lane = { ...mod.aaLaneOf(b, owner, SENDER, 0n), node: otherKeyNode(ch) };
+    const direct = await mod.readLaneSequence(lane.node, SENDER, 0n).then((v) => v, (e) => e);
+    const e = await settle(mod.assertAaLaneFree(lane));
+    return { direct, e, isBusy: mod.isAaLaneBusyError(e) };
+  } finally {
+    stop();
+  }
+}
+await mutantBlock("11: readLaneSequence's key refusal through the guard", async () => {
+  const r = await otherKeyGuard();
+  check('readLaneSequence refuses a nonce for a different key ("EntryPoint.getNonce returned a nonce for a different key")',
+    r.direct?.message === 'EntryPoint.getNonce returned a nonce for a different key', String(r.direct?.message));
+  check('through the guard: a young operation whose lane read answers for another key (sequence 8 on key 9) is not taken as moved past: refused (the lane read counted as failed), not let through',
+    r.isBusy && r.e.signed === false, String(r.e?.message));
+});
+// Mutants of the decision.
+await mutantBlock('F1: the guard removed from the funnel (assertAaLaneFree issues a decision whatever the verdict)', async () => {
+  const m = await aaMutantMany([["  if (verdict.kind !== 'free') {\n", '  if (false) {\n']]);
+  const r = await secondRefused(m);
+  check('F1 caught by Send\'s submission (sendAa): the second operation reaches the bundler while the first waits (the end-to-end refusal fails)',
+    !r.refused && r.chain.state.sent.length === 2);
+  const pre = await prePromptAnswer(m);
+  check('F1 caught by Send\'s check before the device prompt (checkAaQuoteBeforeApproval): it passes while an earlier operation waits', pre === null);
+});
+await mutantBlock("F2: the funnel's requirement removed (any value taken as a decision)", async () => {
+  const m = await aaMutantMany([[FUNNEL_REQUIREMENT, '  laneDecisions.delete(lane);\n']]);
+  const none = await funnelGiven(m, undefined);
+  const forged = await funnelGiven(m, { chain: CHAIN, sender: OTHER_SENDER, key: 0n, droppedOnLane: [] });
+  check('F2 caught: without the requirement a submission without a decision, or with a forged one, reaches submit (the refusals above fail)',
+    none.submitted === 1 && forged.submitted === 1);
+});
+await mutantBlock('F3: a decision usable more than once', async () => {
+  const m = await aaMutantMany([[FUNNEL_REQUIREMENT, "  if (!laneDecisions.has(lane)) throw new Error(t('aa.lanes.wrongPlace'));\n"]]);
+  const d = await m.assertAaLaneFree(unreadLane());
+  const first = await funnelGiven(m, d);
+  const again = await funnelGiven(m, d);
+  check('F3 caught: a used decision is accepted a second time (the single-use refusal above fails)', first.submitted === 1 && again.submitted === 1);
+});
+await mutantBlock('F4: the dropped operations left out of the decision', async () => {
+  const m = await aaMutantMany([[".filter((s) => s.state === 'dropped' && recordLaneNonce(s.record) !== null)\n", '.filter(() => false)\n']]);
+  const { decision } = await droppedDecision(m);
+  check('F4 caught: the decision carries no dropped operation (the droppedOnLane check above fails)', decision.droppedOnLane.length === 0);
+});
+await mutantBlock("RS: readLaneSequence's refusal of a nonce for a different key removed", async () => {
+  const m = await aaMutantMany([["  if (laneKeyOfNonce(nonce) !== key) throw new Error('EntryPoint.getNonce returned a nonce for a different key');\n", '']]);
+  const r = await otherKeyGuard(m);
+  check('RS caught: the other key\'s sequence 8 is read as lane 0 having moved past nonce 7 and the guard lets the operation through (both checks above fail)',
+    r.direct === 8n && r.e === null, String(r.direct));
+});
 
 console.log(`\ncheck-lanes: ${passed} passed, ${failed} failed (${mutantCount} mutant files)`);
 if (failed > 0) process.exit(1);

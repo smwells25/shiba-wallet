@@ -1197,7 +1197,7 @@ console.log('check-dca: phase 20 item 0 finding 8 (a review never started leaves
 // ---------------------------------------------------------------------------
 console.log('check-dca: slice p33-15d: the lane guard on a recurring swap');
 {
-  const { addAaBroadcastRecorder, isAaLaneBusyError } = await import('../src/wallet/aa.ts');
+  const { addAaBroadcastRecorder, isAaLaneBusyError, AaLaneBusyError } = await import('../src/wallet/aa.ts');
   const { pendingUserOpBroadcastRecorder, parseRegistry } = await import('../src/wallet/pending-transactions.ts');
   const n15 = fakeNode();
   const b15 = fakeBundler({ receipt: { success: true, receipt: { transactionHash: TX_HASH } } });
@@ -1243,7 +1243,9 @@ console.log('check-dca: slice p33-15d: the lane guard on a recurring swap');
     dcaAttemptLine(d.outcome, d.detail, d.cause) === `Last swap attempt refused: ${EN_TABLE['aa.lane.busy']}` &&
       !/could not be reached|connection/i.test(dcaAttemptLine(d.outcome, d.detail, d.cause)));
   // The guard's other form (an earlier operation too young to be taken as dropped could not be checked) is a refusal by the wallet too.
-  const unchecked = new second.constructor('unchecked', second.earlier);
+  // Built from the guard's own class (not from the refusal above, which a broken guard may not have made), so a
+  // failure above stays a FAIL line and this check still runs.
+  const unchecked = new AaLaneBusyError('unchecked', second?.earlier ?? records()[0]?.userOpHash ?? `0x${'00'.repeat(32)}`);
   const du = describeDcaSwapError(unchecked, { accountType: 'kernel-v3.3', symbol: 'test ETH' }, describeSendError);
   check('p33-15d: the guard\'s "could not be checked" form is described in its own words too (aa.lane.uncheckedTitle, aa.lane.unchecked), outcome "refused", and the card line carries it',
     isAaLaneBusyError(unchecked) && unchecked.reason === 'unchecked' && du.title === EN_TABLE['aa.lane.uncheckedTitle'] && du.detail.startsWith(`${EN_TABLE['aa.lane.unchecked']}\n\n`) && du.outcome === 'refused' &&

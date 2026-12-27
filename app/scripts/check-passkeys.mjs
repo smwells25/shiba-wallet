@@ -873,6 +873,89 @@ console.log('check-passkeys: passkey-signed operation (the owner key is never us
     check('slice p29-G: a record waiting on the root lane does not block the passkey\'s lane', !aaMod.isAaLaneBusyError(rootOnly), rootOnly?.message);
   }
 
+  // The lane decision the funnel requires (aa.ts AaLaneDecision, submitWithPendingRecord) on the passkey path.
+  // MUTANTS, each with a fresh copy of aa.ts (with aa-submit.ts) and a copy of passkeys.ts importing it:
+  //  - the guard removed from the funnel (assertAaLaneFree issues a decision whatever the verdict): the waiting
+  //    operation above no longer refuses at the check before approval nor at sendPasskeyCalls;
+  //  - sendPasskeyCalls without its guard, handing the funnel a decision of its own: with `listAs` the funnel
+  //    refuses it even on a free lane; without `listAs` (no funnel) the waiting operation is no longer refused.
+  // A mutant that cannot be built is one FAIL line naming it.
+  {
+    const pendingMod = await import('../src/wallet/pending-transactions.ts');
+    const { en } = await import('../src/i18n/en.ts');
+    const PKEY = 'shiba-wallet.pending-tx.v1';
+    const seededOn = (key) => {
+      const map = new Map([[PKEY, JSON.stringify({ version: 1, records: [{ kind: 'userop', chain: CHAIN, userOpHash: '0x' + 'e2'.repeat(32), sender: ACCOUNT.toLowerCase(), owner: OWNER_0.toLowerCase(), sentAt: Date.now() - 1000, resend: null, origin: 'send', nonceKey: key.toString(), nonce: ((key << 64n) | (1n << 62n)).toString() }] })]]);
+      return { getItem: async (k) => map.get(k) ?? null, setItem: async (k, v) => void map.set(k, v), removeItem: async (k) => void map.delete(k) };
+    };
+    const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+    const LDIR = join(dirname(fileURLToPath(import.meta.url)), `.mutants-passkeys-lane-${process.pid}`);
+    process.on('exit', () => rmSync(LDIR, { recursive: true, force: true }));
+    let made = 0;
+    const copies = async (aaPairs, pkPairs) => {
+      made += 1;
+      const aaUrl = writeModuleCopies({ root: ROOT, dir: LDIR, prefix: `l${made}`, rel: 'src/wallet/aa.ts', pairs: aaPairs }).url;
+      const pkUrl = writeModuleCopies({ root: ROOT, dir: LDIR, prefix: `l${made}`, rel: 'src/wallet/passkeys.ts', pairs: pkPairs, links: { './aa.ts': aaUrl } }).url;
+      return { mAa: await import(aaUrl), mPk: await import(pkUrl) };
+    };
+    const block = async (name, run) => {
+      try {
+        await run();
+      } catch (e) {
+        check(`${name}: the mutant could be built and its checks run`, false, String(e && e.message));
+      }
+    };
+    /** The waiting-operation scenario of slice p29-G on the copies: the answers at the check before approval and at sendPasskeyCalls (without listAs). */
+    const waiting = async ({ mAa, mPk }) => {
+      const mb = mPk.createPasskeyBundle(bundle, record, makePasskeyAssert(auth, record));
+      const mq = await mPk.preparePasskeyCalls(mb, calls);
+      const off = mAa.addAaBroadcastRecorder(pendingMod.pendingUserOpBroadcastRecorder(seededOn(webAuthnNonceKey())));
+      const before = bundler.sends();
+      try {
+        const atCheck = await caught(() => mAa.checkAaQuoteBeforeApproval(mb.bundler, mq));
+        const atSend = await caught(() => mPk.sendPasskeyCalls(mb, mq));
+        return { atCheck, atSend, busyAtCheck: mAa.isAaLaneBusyError(atCheck), busyAtSend: mAa.isAaLaneBusyError(atSend), sent: bundler.sends() - before };
+      } finally {
+        off();
+      }
+    };
+    /** A free passkey lane, sendPasskeyCalls with `listAs` (through the funnel): its answer and what reached the bundler. */
+    const freeWithListAs = async ({ mPk }) => {
+      const listAs = { chain: CHAIN, sender: ACCOUNT, owner: OWNER_0, bundler, kind: 'other', resend: null };
+      const mb = mPk.createPasskeyBundle(bundle, record, makePasskeyAssert(auth, record));
+      const mq = await mPk.preparePasskeyCalls(mb, calls);
+      const before = bundler.sends();
+      const getsNow = auth.calls.get;
+      const e = await caught(() => mPk.sendPasskeyCalls(mb, mq, listAs));
+      return { e, sent: bundler.sends() - before, prompts: auth.calls.get - getsNow };
+    };
+    const GUARD_VERDICT = "  if (verdict.kind !== 'free') {\n";
+    const PK_GUARD = '  const laneDecision = await assertAaLaneFree(aaLaneOf(bundle, bundle.passkey.spec.signer, quote.sender));\n';
+    const PK_FORGED = '  const laneDecision = { chain: eip155Caip2(bundle.chainId), sender: quote.sender, key: aaLaneOf(bundle, bundle.passkey.spec.signer, quote.sender).key, droppedOnLane: [] };\n';
+    await block('the passkey scenarios on unchanged copies', async () => {
+      const control = await copies([], []);
+      const w = await waiting(control);
+      check('(the passkey scenarios on unchanged copies of aa.ts and passkeys.ts: the waiting operation refuses at both points, nothing sent)',
+        w.busyAtCheck && w.busyAtSend && w.sent === 0, `${w.atCheck?.message} / ${w.atSend?.message}`);
+      const f = await freeWithListAs(control);
+      check('(…and on a free lane, sendPasskeyCalls with listAs goes through the funnel: sent once)', f.e === null && f.sent === 1, f.e?.message);
+    });
+    await block('MUTANT (the guard removed from the funnel) on the passkey path', async () => {
+      const w = await waiting(await copies([[GUARD_VERDICT, '  if (false) {\n']], []));
+      check('MUTANT (the guard removed from the funnel) is caught on the passkey path: "slice p29-G: an earlier operation waiting on the passkey lane refuses at the check before approval and at sendPasskeyCalls" fails (neither point refuses)',
+        !w.busyAtCheck && !w.busyAtSend && w.atCheck === null, `${w.atCheck?.message} / ${w.atSend?.message}`);
+    });
+    await block('MUTANT (sendPasskeyCalls without its guard, a decision of its own)', async () => {
+      const m = await copies([], [[PK_GUARD, PK_FORGED]]);
+      const f = await freeWithListAs(m);
+      check('MUTANT (sendPasskeyCalls without its guard, handing the funnel a decision of its own) is caught with listAs: the funnel refuses it on a free lane (aa.lanes.wrongPlace) before the passkey prompt, nothing sent',
+        f.e?.message === en['aa.lanes.wrongPlace'] && f.sent === 0 && f.prompts === 0, f.e?.message);
+      const w = await waiting(m);
+      check('MUTANT (sendPasskeyCalls without its guard) is caught without listAs: "slice p29-G: … refuses … at sendPasskeyCalls" fails (the operation goes out while the earlier one waits)',
+        w.busyAtCheck && !w.busyAtSend && w.sent === 1, `${w.atCheck?.message} / ${w.atSend?.message}`);
+    });
+  }
+
   // Phase 28 item 1: the passkey quote carries the pre-prompt estimate of its
   // own stub operation (passkeys.ts preparePasskeyCalls → aa.ts
   // carryPrePromptEstimate), so checkAaQuoteBeforeApproval refuses a zero

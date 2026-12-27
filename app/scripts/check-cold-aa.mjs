@@ -741,6 +741,100 @@ console.log('check-cold-aa: Submit while an earlier operation of this phone wait
 }
 
 // ===========================================================================
+console.log('check-cold-aa: the lane decision the funnel requires (aa.ts AaLaneDecision, submitWithPendingRecord)');
+// ===========================================================================
+// MUTANTS, each a fresh copy of aa.ts (with aa-submit.ts) and a copy of cold-aa.ts importing it:
+//  - the guard removed from the funnel (assertAaLaneFree issues a decision whatever the verdict): the lower place
+//    still waiting no longer refuses at Submit, and Show no longer refuses;
+//  - submitColdAa without its guard, handing the funnel a decision of its own: the funnel refuses it even on a free
+//    lane; with the funnel's requirement removed as well, the lower place still waiting no longer refuses.
+// A mutant that cannot be built is one FAIL line naming it.
+{
+  const PKEY = 'shiba-wallet.pending-tx.v1';
+  const seeded = (nonce) => {
+    const st = memoryStore();
+    st.setItem(PKEY, JSON.stringify({ version: 1, records: [{ kind: 'userop', chain: 'eip155:11155111', userOpHash: '0x' + 'e1'.repeat(32), sender: SENDER.toLowerCase(), owner: OWNER.toLowerCase(), sentAt: Date.now() - 1000, resend: null, origin: 'send', nonceKey: '0', nonce: nonce.toString() }] }));
+    return st;
+  };
+  const copies = (aaPairs, caPairs) => {
+    mutantCount += 1;
+    const aaUrl = writeModuleCopies({ root: APP_ROOT, dir: MUTANT_DIR, prefix: `m${mutantCount}`, rel: 'src/wallet/aa.ts', pairs: aaPairs }).url;
+    const caUrl = writeModuleCopies({ root: APP_ROOT, dir: MUTANT_DIR, prefix: `m${mutantCount}`, rel: 'src/wallet/cold-aa.ts', pairs: caPairs, links: { './aa.ts': aaUrl } }).url;
+    return Promise.all([import(aaUrl), import(caUrl)]).then(([mAa, mCa]) => ({ mAa, mCa }));
+  };
+  const block = async (name, run) => {
+    try {
+      await run();
+    } catch (e) {
+      check(`${name}: the mutant could be built and its checks run`, false, String(e && e.message));
+    }
+  };
+  /** The "lower place still waits" scenario at Submit on the copies. */
+  const lowerWaiting = async ({ mAa, mCa }, rid) => {
+    const w = world({ nonce: 4n });
+    const bundle = bundleFor(w);
+    const quote = await mCa.quoteColdAa(bundle, OWNER, NATIVE);
+    const request = await mCa.prepareColdAaRequest({ bundle, owner: OWNER, quote, nowSeconds: NOW, nativeSymbol: 'test ETH', requestId: RID(rid) });
+    w.state.nonce = 3n;
+    const offRec = mAa.addAaBroadcastRecorder(pending.pendingUserOpBroadcastRecorder(seeded(3n)));
+    const e = await rejection(() => mCa.submitColdAa({ bundle, request, quote, signatureText: signAs(ownerKey, request), nowSeconds: NOW }));
+    offRec();
+    return { e, busy: mAa.isAaLaneBusyError(e), sends: w.state.sends.length };
+  };
+  /** Show while an operation waits on the root lane, on the copies. */
+  const showWaiting = async ({ mAa, mCa }, rid) => {
+    const w = world({ nonce: 4n });
+    const bundle = bundleFor(w);
+    const quote = await mCa.quoteColdAa(bundle, OWNER, NATIVE);
+    const offRec = mAa.addAaBroadcastRecorder(pending.pendingUserOpBroadcastRecorder(seeded(4n)));
+    const e = await rejection(() => mCa.prepareColdAaRequest({ bundle, owner: OWNER, quote, nowSeconds: NOW, nativeSymbol: 'test ETH', requestId: RID(rid) }));
+    offRec();
+    return { e, busy: mAa.isAaLaneBusyError(e) };
+  };
+  /** Submit on a free lane, on the copies. */
+  const freeSubmit = async ({ mCa }, rid) => {
+    const w = world({ nonce: 4n });
+    const bundle = bundleFor(w);
+    const quote = await mCa.quoteColdAa(bundle, OWNER, NATIVE);
+    const request = await mCa.prepareColdAaRequest({ bundle, owner: OWNER, quote, nowSeconds: NOW, nativeSymbol: 'test ETH', requestId: RID(rid) });
+    const e = await rejection(() => mCa.submitColdAa({ bundle, request, quote, signatureText: signAs(ownerKey, request), nowSeconds: NOW }));
+    return { e, sends: w.state.sends.length };
+  };
+  const GUARD_VERDICT = "  if (verdict.kind !== 'free') {\n";
+  const FUNNEL_REQUIREMENT = "  if (!laneDecisions.delete(lane)) throw new Error(t('aa.lanes.wrongPlace'));\n";
+  const CA_GUARD = '    laneDecision = await assertAaLaneFree(\n      { chain: eip155Caip2(bundle.chainId), sender: request.sender, key: ROOT_LANE_KEY, node: bundle.node, bundler: bundle.bundler },\n      { signed: true },\n    );\n';
+  const CA_FORGED = '    laneDecision = { chain: eip155Caip2(bundle.chainId), sender: request.sender, key: ROOT_LANE_KEY, droppedOnLane: [] };\n';
+  const wrongPlace = (await import('../src/i18n/en.ts')).en['aa.lanes.wrongPlace'];
+  await block('the cold scenarios on unchanged copies', async () => {
+    const control = await copies([], []);
+    const low = await lowerWaiting(control, 41);
+    const show = await showWaiting(control, 42);
+    const free = await freeSubmit(control, 43);
+    check('(the cold scenarios on unchanged copies of aa.ts and cold-aa.ts: the lower place waiting refuses at Submit, Show refuses, a free lane submits once)',
+      low.busy && low.sends === 0 && show.busy && free.e === null && free.sends === 1, `${low.e?.message} / ${show.e?.message} / ${free.e?.message}`);
+  });
+  await block('MUTANT (the guard removed from the funnel) on the cold path', async () => {
+    const m = await copies([[GUARD_VERDICT, '  if (false) {\n']], []);
+    const low = await lowerWaiting(m, 44);
+    check('MUTANT (the guard removed from the funnel) is caught on the cold path: "an earlier operation at a lower place still waits: refused (AaLaneBusyError, the signed form), nothing sent" fails',
+      !low.busy, low.e?.message);
+    const show = await showWaiting(m, 45);
+    check('MUTANT (the guard removed from the funnel) is caught at Show: "Show refuses while an earlier operation waits on the root lane (no request is made)" fails',
+      !show.busy && show.e === null, show.e?.message);
+  });
+  await block('MUTANT (submitColdAa without its guard, a decision of its own)', async () => {
+    const free = await freeSubmit(await copies([], [[CA_GUARD, CA_FORGED]]), 46);
+    check('MUTANT (submitColdAa without its guard, handing the funnel a decision of its own) is caught: the funnel refuses it on a free lane (aa.lanes.wrongPlace), nothing sent',
+      free.e?.message === wrongPlace && free.sends === 0, free.e?.message);
+  });
+  await block("MUTANT (submitColdAa without its guard and the funnel's requirement removed)", async () => {
+    const low = await lowerWaiting(await copies([[FUNNEL_REQUIREMENT, '  laneDecisions.delete(lane);\n']], [[CA_GUARD, CA_FORGED]]), 47);
+    check("MUTANT (submitColdAa without its guard and the funnel's requirement removed) is caught: \"an earlier operation at a lower place still waits: refused …\" fails",
+      !low.busy, low.e?.message);
+  });
+}
+
+// ===========================================================================
 console.log('check-cold-aa: zero signing, zero secure-store reads');
 // ===========================================================================
 {

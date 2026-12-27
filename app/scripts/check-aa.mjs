@@ -104,6 +104,16 @@ import { EVM_CHAIN_ID, describeSendError, minimumFeeRehearsalArmed, setMinimumFe
 import { addAaOperationSentListener } from '../src/wallet/aa.ts';
 // Pass p28-emu2: which estimate an accepted operation's gas limits came from.
 import { aaGasEstimateField, aaGasStandInSentence, aaGasStandInUsed, submitWithPendingRecord } from '../src/wallet/aa.ts';
+// The funnel takes, for each submission, the lane guard's answer (aa-submit.ts AaLaneDecision, made by
+// assertAaLaneFree and accepted once). The checks that call submitWithPendingRecord directly ask the guard about a
+// lane on which nothing is recorded, so the answer comes without a single read; `mod` is the module (or mutant copy)
+// whose funnel will take it.
+import { assertAaLaneFree } from '../src/wallet/aa.ts';
+const NO_READ = async () => {
+  throw new Error('no read expected');
+};
+const laneDecision = (mod = { assertAaLaneFree }) =>
+  mod.assertAaLaneFree({ chain: 'eip155:999999', sender: '0x' + 'de'.repeat(20), key: 0n, node: NO_READ, bundler: NO_READ });
 import { statedFeeMinimumScope as aaStatedFeeMinimumScope } from '../src/wallet/aa.ts';
 import { loadPendingRegistry, pendingUserOpRecorder } from '../src/wallet/pending-transactions.ts';
 import { formatUnits, parseUnits } from '../src/wallet/balances.ts';
@@ -1325,7 +1335,7 @@ stopAaState();
       return answer;
     },
   });
-  const direct = await submitWithPendingRecord(base({ userOperation: { sender: SENDER } }), async (beforeSend) => {
+  const direct = await submitWithPendingRecord(base({ userOperation: { sender: SENDER } }), await laneDecision(), async (beforeSend) => {
     await beforeSend(fakeOp, deviceHash);
     throw new Error('RPC error -32602: AA25 invalid account nonce (eth_sendUserOperation)');
   }).then((r) => r, (e) => e);
@@ -1334,7 +1344,7 @@ stopAaState();
     directOk(direct) && lookupsSeen.length === 1 && lookupsSeen[0].method === 'eth_getUserOperationByHash' &&
       lookupsSeen[0].params[0] === deviceHash && opsIn(store.map.get(KEY)).some((r) => r.userOpHash === deviceHash), direct?.message ?? JSON.stringify(direct ?? null, (_k, v) => (typeof v === 'bigint' ? String(v) : v)));
   const engineResult = { userOpHash: `0x${'5c'.repeat(32)}`, userOp: fakeOp, gasEstimateSource: 'send-time' };
-  const answered = await submitWithPendingRecord(base(() => { throw new Error('no lookup expected'); }), async (beforeSend) => {
+  const answered = await submitWithPendingRecord(base(() => { throw new Error('no lookup expected'); }), await laneDecision(), async (beforeSend) => {
     await beforeSend({ ...fakeOp, nonce: 7n }, `0x${'5c'.repeat(32)}`);
     return engineResult;
   }).then((r) => r, (e) => e);
@@ -1352,18 +1362,18 @@ stopAaState();
       m3Error = e;
     }
     const m3Base = { ...base(null), bundler: async () => ({ userOperation: { sender: SENDER } }) };
-    const m3Direct = m3 && (await m3.submitWithPendingRecord(m3Base, async (beforeSend) => {
+    const m3Direct = m3 && (await m3.submitWithPendingRecord(m3Base, await laneDecision(m3), async (beforeSend) => {
       await beforeSend(fakeOp, deviceHash);
       throw new Error('RPC error -32602: AA25 invalid account nonce (eth_sendUserOperation)');
     }).then((r) => r, (e) => e));
     check('M-F3 caught: the fabricated result restored fails the check "submitWithPendingRecord, found" above',
       m3 !== null && !directOk(m3Direct), m3Error ? `the mutant could not be built: ${m3Error.message}` : JSON.stringify(m3Direct ?? null, (_k, v) => (typeof v === 'bigint' ? String(v) : v)));
   }
-  const beforeHook = await submitWithPendingRecord(base(() => { throw new Error('no lookup expected'); }), async () => {
+  const beforeHook = await submitWithPendingRecord(base(() => { throw new Error('no lookup expected'); }), await laneDecision(), async () => {
     throw new Error('estimate failed');
   }).then(() => null, (e) => e);
   check('…a failure before the hook makes no lookup (nothing was handed over)', beforeHook?.message === 'estimate failed' && lookupsSeen.length === 1);
-  const throwing = await submitWithPendingRecord(base(() => { throw new Error('lookup exploded'); }), async (beforeSend) => {
+  const throwing = await submitWithPendingRecord(base(() => { throw new Error('lookup exploded'); }), await laneDecision(), async (beforeSend) => {
     await beforeSend({ ...fakeOp, nonce: 6n }, `0x${'5b'.repeat(32)}`);
     throw new Error('refused');
   }).then(() => null, (e) => e);
@@ -3801,13 +3811,13 @@ await (async () => {
     // submitWithPendingRecord directly: only an accepted result with gasEstimateSource 'pre-checked' is remembered;
     // a refused one, a 'send-time' one and one without the field (the cold-signing submit) never are; at most 64.
     const base = { chain: 'eip155:11155111', sender: owner.address, owner: owner.address, bundler: async () => null, kind: 'other', resend: null };
-    await submitWithPendingRecord(base, async () => ({ userOpHash: hashP28(0xd1), gasEstimateSource: 'send-time' }));
-    await submitWithPendingRecord(base, async () => ({ userOpHash: hashP28(0xd2) }));
-    await submitWithPendingRecord(base, async () => { throw new Error('refused'); }).catch(() => null);
+    await submitWithPendingRecord(base, await laneDecision(), async () => ({ userOpHash: hashP28(0xd1), gasEstimateSource: 'send-time' }));
+    await submitWithPendingRecord(base, await laneDecision(), async () => ({ userOpHash: hashP28(0xd2) }));
+    await submitWithPendingRecord(base, await laneDecision(), async () => { throw new Error('refused'); }).catch(() => null);
     check('pass p28-emu2: submitWithPendingRecord remembers neither a "send-time" result nor one without the field',
       !aaGasStandInUsed(hashP28(0xd1)) && !aaGasStandInUsed(hashP28(0xd2)));
     const many = Array.from({ length: 70 }, (_, i) => '0x' + (0xe000 + i).toString(16).padStart(64, '0'));
-    for (const h of many) await submitWithPendingRecord(base, async () => ({ userOpHash: h, gasEstimateSource: 'pre-checked' }));
+    for (const h of many) await submitWithPendingRecord(base, await laneDecision(), async () => ({ userOpHash: h, gasEstimateSource: 'pre-checked' }));
     check('pass p28-emu2: …remembers each "pre-checked" result, the last 64 only (memory bound)',
       many.slice(6).every((h) => aaGasStandInUsed(h)) && many.slice(0, 6).every((h) => !aaGasStandInUsed(h)));
   }
@@ -3849,7 +3859,7 @@ await (async () => {
       'wallet/aa.ts': ['const submitted = await submitWithPendingRecord(', TAKES_SOURCE, '...aaGasEstimateField(gasEstimateSource),', 'return { userOpHash, gasEstimateSource };'],
       'wallet/sessions.ts': ['const submitted = await submitWithPendingRecord(', TAKES_SOURCE, '...aaGasEstimateField(gasEstimateSource),', 'return { userOpHash, client, gasEstimateSource };'],
       'wallet/recovery.ts': ['const submitted = await submitWithPendingRecord(', TAKES_SOURCE, '...aaGasEstimateField(gasEstimateSource),', 'return { userOpHash, client, gasEstimateSource };'],
-      'wallet/passkeys.ts': ['const submitted = listAs ? await submitWithPendingRecord(listAs, submit, spend ?? null) : ({ accepted: \'answer\', result: await submit() } as const);', TAKES_SOURCE, 'return { userOpHash, signature: userOp.signature, gasEstimateSource };'],
+      'wallet/passkeys.ts': ['const submitted = listAs ? await submitWithPendingRecord(listAs, laneDecision, submit, spend ?? null) : ({ accepted: \'answer\', result: await submit() } as const);', TAKES_SOURCE, 'return { userOpHash, signature: userOp.signature, gasEstimateSource };'],
       'screens/PasskeyScreen.tsx': ['const { userOpHash, gasEstimateSource } = await sendPasskeyCalls(t.pbundle, t.quote, {', '...aaGasEstimateField(gasEstimateSource),'],
       // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this row on purpose.
       'screens/SendScreen.tsx': ['const { userOpHash, gasEstimateSource } = await sendPasskeyCalls(', 'rememberUserOperation(quote, userOpHash, gasEstimateSource);', '...aaGasEstimateField(gasEstimateSource),'],

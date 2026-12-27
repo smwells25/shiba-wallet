@@ -328,7 +328,10 @@ console.log('\ncheck-direct-revoke: 2. when it is offered (and that nothing else
   // End to end through aa.ts: four sends wait, the revocation quote is refused with 'full' → lanes-full.
   const env = lanesEnv();
   try {
-    for (let i = 0; i < 4; i++) await sendOne(env, 1000n + BigInt(i));
+    // Each send is expected to go out on its own lane (0 to 3); one refused is a FAIL naming it, not an uncaught error.
+    const refused = [];
+    for (let i = 0; i < 4; i++) refused.push(await errOf(sendOne(env, 1000n + BigInt(i))));
+    check('(end to end: the four sends go out on the Send screen\'s lanes 0 to 3, none refused)', refused.every((e) => e === null), refused.map((e) => e?.message ?? 'sent').join(' | '));
     const e = await errOf(sessions.prepareSessionRevoke(env.kb, owner.address, sessionRecord({ account: LANES_SENDER })));
     check('end to end: four operations waiting, prepareSessionRevoke refused (AaLaneRefusalError full) → the card offers the direct transaction ("lanes-full")',
       aa.isAaLaneRefusalError(e) && sessions.directRevokeTriggerOfQuoteError(e, { bundlerConfigured: true }) === 'lanes-full', String(e?.message));
@@ -337,8 +340,10 @@ console.log('\ncheck-direct-revoke: 2. when it is offered (and that nothing else
   }
   const three = lanesEnv();
   try {
-    for (let i = 0; i < 3; i++) await sendOne(three, 2000n + BigInt(i));
-    const q = await sessions.prepareSessionRevoke(three.kb, owner.address, sessionRecord({ account: LANES_SENDER }));
+    const refused3 = [];
+    for (let i = 0; i < 3; i++) refused3.push(await errOf(sendOne(three, 2000n + BigInt(i))));
+    check('(…the three sends go out on lanes 0 to 2, none refused)', refused3.every((e) => e === null), refused3.map((e) => e?.message ?? 'sent').join(' | '));
+    const q = await sessions.prepareSessionRevoke(three.kb, owner.address, sessionRecord({ account: LANES_SENDER })).then((x) => x, (e) => e);
     check('…three waiting: the revocation is quoted on the free lane through the bundler, so nothing is offered', q.rootLane?.key === 3n, JSON.stringify(q.rootLane, (k, v) => (typeof v === 'bigint' ? v.toString() : v)));
   } finally {
     three.stop();

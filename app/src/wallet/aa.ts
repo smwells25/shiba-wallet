@@ -168,6 +168,7 @@ export type {
   AaBroadcastRecorder,
   AaSubmission,
   AaLaneContext,
+  AaLaneDecision,
   AaResendPin,
   AaSendScreenLanes,
   AaQuoteRootLane,
@@ -5182,8 +5183,9 @@ export function refuseUsedQuote(quote: object): void {
 
 /**
  * The lane each quote will be sent on, registered where the quote is made
- * (prepareAaCalls, ./token-gas.ts; ./passkeys.ts carries it to the passkey
- * quote), so checkAaQuoteBeforeApproval runs the guard before the device
+ * (prepareAaCalls, ./token-gas.ts, ./recovery.ts prepareGuardianSubmission;
+ * ./passkeys.ts carries it to the passkey quote), so
+ * checkAaQuoteBeforeApproval runs the guard before the device
  * prompt without any screen passing the lane. Beside the quote, not in it,
  * like the pre-prompt estimates.
  */
@@ -5359,7 +5361,8 @@ function reservedBalanceNote(reserved: bigint, chainId: bigint): string {
  * Phase 29 item 2 (slice p29-G): right after the 'used' check, for a quote
  * whose lane was registered when it was made (registerAaQuoteLane:
  * prepareAaCalls, and through it every sendAa quote, the passkey quote and
- * the off-line signer's request at Show; ./token-gas.ts's USDC-fee quotes),
+ * the off-line signer's request at Show; ./token-gas.ts's USDC-fee quotes;
+ * the guardian recovery submission, ./recovery.ts prepareGuardianSubmission),
  * the "an earlier operation is still waiting" guard (assertAaLaneFree): an
  * AaLaneBusyError, nothing signed, while an operation of this phone still
  * occupies that lane or one younger than the waiting age could not be
@@ -5525,7 +5528,8 @@ export async function sendAa(
   // Slice p29-H: on the quote's own root lane when it has one, so a send that
   // took the lane after this quote was reviewed makes the guard refuse it
   // (the user reviews again; the lane is never switched silently).
-  await assertAaLaneFree(aaLaneOf(bundle, owner, sender, quote.rootLane?.key));
+  // Its answer is the lane decision submitWithPendingRecord requires.
+  const laneDecision = await assertAaLaneFree(aaLaneOf(bundle, owner, sender, quote.rootLane?.key));
   const lane = quote.rootLane;
   if (lane !== undefined && (quote.tokenGas || quote.sponsored || quote.passkey || bundle.spec.getNonceKey)) {
     // Never reached through prepareAaCalls (such a quote is not eligible);
@@ -5572,6 +5576,7 @@ export async function sendAa(
         resend: meta.resend ?? null,
         ...aaReserveField(quote),
       },
+      laneDecision,
       (beforeSend) =>
         client.sendCalls(owner, quote.calls, fees, {
           beforeSign: resendPinSignGuard(quote.resendPin, lane ? rootLaneSignGuard(lane, feeGuard) : feeGuard),

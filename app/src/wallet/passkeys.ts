@@ -1604,9 +1604,10 @@ export async function sendPasskeyCalls(
   // the passkey prompt (which runs inside sendCalls) and before the quote is
   // claimed, like sendAa's. The callers already ran it through
   // checkAaQuoteBeforeApproval; this is the last line. A quote submitted
-  // before is refused as such first.
+  // before is refused as such first. Its answer is the lane decision
+  // submitWithPendingRecord requires (with `listAs`).
   refuseUsedQuote(quote);
-  await assertAaLaneFree(aaLaneOf(bundle, bundle.passkey.spec.signer, quote.sender));
+  const laneDecision = await assertAaLaneFree(aaLaneOf(bundle, bundle.passkey.spec.signer, quote.sender));
   // Slice p33-15b: a "Send again" quote goes out only on the pin's own key
   // (this passkey's) and only while that key's nonce is still the pin's,
   // checked before the claim and the passkey prompt; the signing guard below
@@ -1633,7 +1634,7 @@ export async function sendPasskeyCalls(
     });
   // `spend` (with `listAs` only): counted against the spending limits before
   // the broadcast (./broadcast-spend.ts), as submitWithPendingRecord describes.
-  const submitted = listAs ? await submitWithPendingRecord(listAs, submit, spend ?? null) : ({ accepted: 'answer', result: await submit() } as const);
+  const submitted = listAs ? await submitWithPendingRecord(listAs, laneDecision, submit, spend ?? null) : ({ accepted: 'answer', result: await submit() } as const);
   // Found by the bundler's lookup after an error answer (aa.ts
   // submitWithPendingRecord): the device's userOpHash and the signed
   // operation the hook received, whose signature is the passkey's; there is

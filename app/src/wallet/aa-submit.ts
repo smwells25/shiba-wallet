@@ -7,7 +7,9 @@
  *    session-key, guardian-recovery, passkey and cold-signing submissions
  *    call it), with the before-broadcast recorders it calls, the channel that
  *    reports an accepted operation, and the memory of the operations whose
- *    gas limits came from the pre-checked estimate;
+ *    gas limits came from the pre-checked estimate. It requires a lane
+ *    decision (AaLaneDecision), which only the lane guard makes, so no
+ *    submission can reach the bundler without the guard having run for it;
  *  - the lane guard (checkAaLaneFree, assertAaLaneFree) and the reads it makes
  *    of this phone's pending records, of the EntryPoint and of the bundler;
  *  - planAaQuoteLanes, which places a quote on a lane of its account, and the
@@ -365,6 +367,36 @@ export type AaSubmission<T> =
   | { accepted: 'found-after-error'; userOpHash: string; userOp: UserOperation };
 
 /**
+ * The lane guard's answer for one operation (assertAaLaneFree), which
+ * submitWithPendingRecord requires. Only assertAaLaneFree makes one, after it
+ * found the lane free, and the funnel accepts each one once, so every
+ * submission is preceded by its own run of the guard. Each caller runs the
+ * guard at its own place in its order of checks (before the quote is claimed,
+ * so a refused quote stays usable), and hands the answer to the funnel; the
+ * screens with a device prompt run the guard before the prompt as well
+ * (checkAaQuoteBeforeApproval, for a quote whose lane was registered).
+ *
+ * `chain`, `sender` and `key` are the lane the guard was asked about.
+ * `droppedOnLane` is what the guard read on the way, given to every caller as
+ * data: this phone's operations on that lane in state 'dropped' (most likely
+ * dropped, yet still includable until another operation takes their place),
+ * each with its full nonce, oldest first. An operation signed for one of
+ * those nonces takes that operation's place in the account's order
+ * (droppedPlaceTaken names which). Only the Send screen and the revocation
+ * confirm say so to the user, from the reads made for their quote
+ * (aaQuoteDroppedNotice); nothing shows this field.
+ */
+export interface AaLaneDecision {
+  readonly chain: string;
+  readonly sender: string;
+  readonly key: bigint;
+  readonly droppedOnLane: readonly DroppedOnLane[];
+}
+
+/** The decisions assertAaLaneFree made that no submission has used yet. */
+const laneDecisions = new WeakSet<AaLaneDecision>();
+
+/**
  * Runs one smart-account submission with the pending record written BEFORE
  * eth_sendUserOperation (phase 23 item 8). `submit` receives the engine's
  * beforeSend hook (SmartAccountClient.sendCalls / submitPreparedUserOperation),
@@ -424,12 +456,20 @@ export type AaSubmission<T> =
  * `gasEstimateSource` and it is 'pre-checked', the accepted userOpHash is
  * remembered (aaGasStandInUsed), so the screen that shows the result can say
  * so. Nothing else about the submission depends on it.
+ *
+ * `lane` is the lane guard's answer for this operation (AaLaneDecision, made
+ * by assertAaLaneFree and not used before). Anything else (none, a copy, an
+ * answer already used) is refused before anything else happens, with the
+ * sentence of an operation that is not for its reviewed place
+ * ('aa.lanes.wrongPlace'): nothing is recorded, counted or handed over.
  */
 export async function submitWithPendingRecord<T>(
   base: AaOperationBase,
+  lane: AaLaneDecision,
   submit: (beforeSend: (op: UserOperation, userOpHash: string) => Promise<void>) => Promise<T>,
   spend: BroadcastSpend | null = null,
 ): Promise<AaSubmission<T>> {
+  if (!laneDecisions.delete(lane)) throw new Error(t('aa.lanes.wrongPlace'));
   let announced: {
     event: AaOperationSentEvent;
     op: UserOperation;
@@ -624,9 +664,23 @@ export async function checkAaLaneFree(
   lane: AaLaneContext,
   nowMs: number = Date.now(),
 ): Promise<LaneVerdict<PendingUserOpRecord>> {
+  return (await readLane(lane, nowMs)).verdict;
+}
+
+/**
+ * checkAaLaneFree's reads and verdict, with the state of each of this phone's
+ * records on `lane` (oldest first) that the verdict was taken from;
+ * assertAaLaneFree also keeps the records in state 'dropped'. No network
+ * request at all when the registry lists nothing on the lane.
+ */
+async function readLane(
+  lane: AaLaneContext,
+  nowMs: number,
+): Promise<{ verdict: LaneVerdict<PendingUserOpRecord>; states: { record: PendingUserOpRecord; state: LaneRecordState }[] }> {
   const records = await phoneRecordsOnLane(lane);
-  if (records.length === 0) return { kind: 'free' };
-  return laneVerdict(await readRecordStates(lane, records, nowMs));
+  if (records.length === 0) return { verdict: { kind: 'free' }, states: [] };
+  const states = await readRecordStates(lane, records, nowMs);
+  return { verdict: laneVerdict(states), states };
 }
 
 /**
@@ -743,15 +797,31 @@ export function isAaLaneBusyError(error: unknown): error is AaLaneBusyError {
 /**
  * Refuses, with an AaLaneBusyError, an operation for `lane` while an earlier
  * operation of this phone still occupies it, or while one younger than the
- * waiting age could not be checked (checkAaLaneFree). Resolves otherwise.
+ * waiting age could not be checked (checkAaLaneFree). Otherwise resolves with
+ * the lane decision submitWithPendingRecord requires for the operation
+ * (AaLaneDecision), which carries this phone's records on the lane that the
+ * reads found 'dropped'.
  */
 export async function assertAaLaneFree(
   lane: AaLaneContext,
   options: { signed?: boolean; nowMs?: number } = {},
-): Promise<void> {
-  const verdict = await checkAaLaneFree(lane, options.nowMs ?? Date.now());
-  if (verdict.kind === 'free') return;
-  throw new AaLaneBusyError(verdict.kind, verdict.record.userOpHash, options.signed === true, verdict.record.nonce ?? null);
+): Promise<AaLaneDecision> {
+  const { verdict, states } = await readLane(lane, options.nowMs ?? Date.now());
+  if (verdict.kind !== 'free') {
+    throw new AaLaneBusyError(verdict.kind, verdict.record.userOpHash, options.signed === true, verdict.record.nonce ?? null);
+  }
+  const decision: AaLaneDecision = Object.freeze({
+    chain: lane.chain,
+    sender: lane.sender,
+    key: lane.key,
+    droppedOnLane: Object.freeze(
+      states
+        .filter((s) => s.state === 'dropped' && recordLaneNonce(s.record) !== null)
+        .map((s) => ({ userOpHash: s.record.userOpHash.toLowerCase(), nonce: BigInt(s.record.nonce!) })),
+    ),
+  });
+  laneDecisions.add(decision);
+  return decision;
 }
 
 // ---------------------------------------------------------------------------

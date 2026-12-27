@@ -32,6 +32,14 @@
 // Each rule is shown to catch a planted mutant. A mutant that cannot be built
 // (its anchor is gone) is a FAIL line, never a silent pass.
 //
+// Changes made on purpose after the move are named, one by one, in the lists
+// CHANGED_AFTER_THE_MOVE below (an export or a declaration added, a piece of
+// module state added, the text of a declaration changed, each with what
+// changed and why). The rules allow exactly those: a listed change of text is
+// given as the edits that turn the text now back into the text before, so
+// every other character of a listed declaration is still checked against the
+// record; and a listed change that is no longer in the code is reported too.
+//
 //   export PATH="$HOME/.nvm/versions/node/v24.21.0/bin:$PATH"
 //   node scripts/check-aa-split.mjs
 //
@@ -80,6 +88,67 @@ const MOVED = [
 ];
 const MOVED_SET = new Set(MOVED);
 const FOR_AA = ['ethCall', 'planAaQuoteLanes'];
+
+/**
+ * CHANGED_AFTER_THE_MOVE: what changed on purpose in the two files after the
+ * move, by name. Everything not named here is held to the record of aa.ts
+ * before the move by the rules below.
+ *
+ * The lane decision: submitWithPendingRecord (the funnel every smart-account
+ * submission goes through) requires the lane guard's answer for the
+ * operation, which only assertAaLaneFree makes and the funnel accepts once,
+ * so no caller can submit without the guard having run for it.
+ */
+/** Exports aa.ts gained: name → the declaration's file, its kind (exportOrigin), and why. */
+const ADDED_EXPORTS = {
+  AaLaneDecision: { file: SUB, kind: 'interface', why: 'the type of the lane guard\'s answer, which callers hold between the guard and the funnel (cold-aa.ts declares a variable of it)' },
+};
+/** Top-level declarations that did not exist in aa.ts before: name → its file and why. */
+const ADDED_DECLARATIONS = {
+  AaLaneDecision: { file: SUB, why: 'the lane guard\'s answer that the funnel requires' },
+  laneDecisions: { file: SUB, why: 'the answers assertAaLaneFree made that no submission has used yet (module state, below)' },
+  readLane: { file: SUB, why: 'the guard\'s reads and verdict together with the records\' states, shared by checkAaLaneFree and assertAaLaneFree so the guard reads once' },
+};
+/** Module-level state that did not exist before: name → the file that makes it, once. */
+const ADDED_STATE = {
+  laneDecisions: SUB,
+};
+/**
+ * Declarations whose text changed: name → why, and the edits [now, before]
+ * that turn the normalized text now (moved-code.mjs declarationText) back
+ * into the text before the move. Each `now` must be found in the text, and
+ * the text with every edit undone must have the recorded sha256.
+ */
+const CHANGED_TEXT = {
+  submitWithPendingRecord: {
+    why: 'takes the lane decision as its second argument and refuses, before anything is recorded, one that assertAaLaneFree did not make or that was used before',
+    edits: [
+      ['base: AaOperationBase, lane: AaLaneDecision, submit:', 'base: AaOperationBase, submit:'],
+      ["{ if (!laneDecisions.delete(lane)) throw new Error(t('aa.lanes.wrongPlace')); let announced", '{ let announced'],
+    ],
+  },
+  checkAaLaneFree: {
+    why: 'its reads and verdict moved into readLane, which assertAaLaneFree shares; it answers the verdict as before',
+    edits: [
+      ['{ return (await readLane(lane, nowMs)).verdict; }',
+        "{ const records = await phoneRecordsOnLane(lane); if (records.length === 0) return { kind: 'free' }; return laneVerdict(await readRecordStates(lane, records, nowMs)); }"],
+    ],
+  },
+  assertAaLaneFree: {
+    why: 'resolves with the lane decision (and the records it read as dropped) instead of nothing; refuses exactly as before',
+    edits: [
+      ["Promise<AaLaneDecision> { const { verdict, states } = await readLane(lane, options.nowMs ?? Date.now()); if (verdict.kind !== 'free') { throw new AaLaneBusyError(verdict.kind, verdict.record.userOpHash, options.signed === true, verdict.record.nonce ?? null); } const decision: AaLaneDecision = Object.freeze({ chain: lane.chain, sender: lane.sender, key: lane.key, droppedOnLane: Object.freeze(states .filter((s) => s.state === 'dropped' && recordLaneNonce(s.record) !== null) .map((s) => ({ userOpHash: s.record.userOpHash.toLowerCase(), nonce: BigInt(s.record.nonce!) }))), }); laneDecisions.add(decision); return decision; }",
+        "Promise<void> { const verdict = await checkAaLaneFree(lane, options.nowMs ?? Date.now()); if (verdict.kind === 'free') return; throw new AaLaneBusyError(verdict.kind, verdict.record.userOpHash, options.signed === true, verdict.record.nonce ?? null); }"],
+    ],
+  },
+  sendAa: {
+    why: 'keeps the guard\'s answer and hands it to the funnel',
+    edits: [
+      ['refuseUsedQuote(quote); const laneDecision = await assertAaLaneFree(', 'refuseUsedQuote(quote); await assertAaLaneFree('],
+      ['...aaReserveField(quote), }, laneDecision, (beforeSend) =>', '...aaReserveField(quote), }, (beforeSend) =>'],
+    ],
+  },
+};
 
 // ---------------------------------------------------------------------------
 // Reading a file's top-level statements
@@ -202,7 +271,7 @@ if (process.argv[2] === '--record') {
 
 const BEFORE = JSON.parse(readFileSync(FIXTURE_FILE, 'utf8'));
 const BEFORE_DECLARED = BEFORE.declarations.map(([n]) => n);
-const homeOf = (name) => (MOVED_SET.has(name) ? SUB : AA);
+const homeOf = (name) => (MOVED_SET.has(name) ? SUB : Object.hasOwn(ADDED_DECLARATIONS, name) ? ADDED_DECLARATIONS[name].file : AA);
 
 // ---------------------------------------------------------------------------
 // The rules, each a function of a source query so that it can run on a mutant
@@ -214,9 +283,19 @@ function exportProblems(q) {
   const now = exportedNames(q, AA);
   const before = Object.keys(BEFORE.exports).sort();
   const lost = before.filter((n) => !now.includes(n));
-  const added = now.filter((n) => !before.includes(n));
+  const added = now.filter((n) => !before.includes(n) && !Object.hasOwn(ADDED_EXPORTS, n));
   if (lost.length > 0) out.push(`aa.ts no longer exports ${lost.join(', ')}`);
   if (added.length > 0) out.push(`aa.ts now also exports ${added.join(', ')}`);
+  // The listed additions: exported, from the listed file, of the listed kind, and the same binding as that file's.
+  for (const [name, { file, kind }] of Object.entries(ADDED_EXPORTS)) {
+    if (!now.includes(name)) {
+      out.push(`${name} is listed as an export aa.ts gained, but aa.ts does not export it`);
+      continue;
+    }
+    const origin = exportOrigin(q, AA, name);
+    if (origin === null || origin.rel !== file || origin.kind !== kind) out.push(`aa.ts exports ${name} from ${json(origin)}, not the ${kind} listed in ${file}`);
+    else if (!same(origin, exportOrigin(q, file, name))) out.push(`aa.ts's ${name} is not ${file}'s ${name}`);
+  }
   for (const name of before) {
     if (lost.includes(name)) continue;
     const origin = exportOrigin(q, AA, name);
@@ -255,6 +334,13 @@ function copyProblems(q) {
   const count = (list, n) => list.filter((x) => x === n).length;
   for (const name of new Set([...BEFORE_DECLARED, ...inAa, ...inSub])) {
     const expected = count(BEFORE_DECLARED, name);
+    if (expected === 0 && Object.hasOwn(ADDED_DECLARATIONS, name)) {
+      // A listed addition: declared once, in its listed file only.
+      const file = ADDED_DECLARATIONS[name].file;
+      const [here, there] = file === SUB ? [inSub, inAa] : [inAa, inSub];
+      if (count(here, name) !== 1 || count(there, name) !== 0) out.push(`${name}, listed as added in ${file}, is declared ${count(here, name)} times there and ${count(there, name)} times in the other file`);
+      continue;
+    }
     if (expected === 0) {
       out.push(`${name} is declared in ${inAa.includes(name) ? 'aa.ts' : 'aa-submit.ts'} but was not declared in aa.ts before`);
       continue;
@@ -264,9 +350,12 @@ function copyProblems(q) {
     if (count(here, name) !== expected) out.push(`${name} is declared ${count(here, name)} times in ${home} (${expected} before)`);
     if (count(there, name) > 0) out.push(`${name} is also declared in ${home === SUB ? AA : SUB} (a second copy)`);
   }
+  for (const [name, { file }] of Object.entries(ADDED_DECLARATIONS)) {
+    if (!inAa.includes(name) && !inSub.includes(name)) out.push(`${name} is listed as a declaration added in ${file}, but neither file declares it`);
+  }
   const order = (list, keep) => list.filter((n) => keep(n));
   if (!same(order(inSub, (n) => MOVED_SET.has(n)), order(BEFORE_DECLARED, (n) => MOVED_SET.has(n)))) out.push('aa-submit.ts declares the moved names in another order than aa.ts did');
-  if (!same(order(inAa, (n) => !MOVED_SET.has(n)), order(BEFORE_DECLARED, (n) => !MOVED_SET.has(n)))) out.push('aa.ts declares its remaining names in another order than before');
+  if (!same(order(inAa, (n) => !MOVED_SET.has(n) && !Object.hasOwn(ADDED_DECLARATIONS, n)), order(BEFORE_DECLARED, (n) => !MOVED_SET.has(n)))) out.push('aa.ts declares its remaining names in another order than before');
   out.push(...[...otherStatements(q, AA), ...otherStatements(q, SUB)].map((w) => `${w} is a statement that is neither a declaration nor an import or export`));
   // A moved name that aa.ts did not export is named in aa.ts only where aa.ts imports it.
   const aaImports = new Set(q.imports(AA).map((i) => i.local));
@@ -286,7 +375,11 @@ function copyProblems(q) {
   return out;
 }
 
-/** Rule 3a: every declaration has its text from before. */
+/**
+ * Rule 3a: every declaration has its text from before; one listed in
+ * CHANGED_TEXT has it once its listed edits are undone (each edit must be
+ * found in the text now).
+ */
 function textProblems(q) {
   const out = [];
   for (const [name, hash] of BEFORE.declarations) {
@@ -297,7 +390,24 @@ function textProblems(q) {
       out.push(String(e.message));
       continue;
     }
+    if (Object.hasOwn(CHANGED_TEXT, name)) {
+      let undone = now;
+      let missing = false;
+      for (const [after, before] of CHANGED_TEXT[name].edits) {
+        if (!undone.includes(after)) {
+          out.push(`the change listed for ${name} is not in its text: ${after.slice(0, 80)}`);
+          missing = true;
+          continue;
+        }
+        undone = undone.replace(after, before);
+      }
+      if (!missing && sha(undone) !== hash) out.push(`${name} in ${homeOf(name)} differs from its text before the move beyond the changes listed for it`);
+      continue;
+    }
     if (sha(now) !== hash) out.push(`${name} in ${homeOf(name)} differs from its text before the move`);
+  }
+  for (const name of Object.keys(CHANGED_TEXT)) {
+    if (!BEFORE_DECLARED.includes(name)) out.push(`${name} is listed as changed but was not declared before`);
   }
   return out;
 }
@@ -334,7 +444,13 @@ function stateProblems(q) {
     const n = (home === SUB ? inSub : inAa).filter((x) => x === name).length;
     if (n !== 1) out.push(`the state ${name} is made ${n} times in ${home}`);
   }
+  for (const [name, file] of Object.entries(ADDED_STATE)) {
+    const n = (file === SUB ? inSub : inAa).filter((x) => x === name).length;
+    const elsewhere = (file === SUB ? inAa : inSub).filter((x) => x === name).length;
+    if (n !== 1 || elsewhere !== 0) out.push(`the state ${name}, listed as added in ${file}, is made ${n} times there and ${elsewhere} times in the other file`);
+  }
   for (const name of [...inAa, ...inSub]) {
+    if (Object.hasOwn(ADDED_STATE, name)) continue;
     if (!BEFORE.state.includes(name)) out.push(`${name} is new module state`);
     else if (inAa.includes(name) && inSub.includes(name)) out.push(`the state ${name} is made in both files`);
   }
@@ -394,21 +510,21 @@ console.log('check-aa-split: the names aa.ts exports, the declarations and the i
   const before = Object.keys(BEFORE.exports).length;
   const movedExported = MOVED.filter((n) => n in BEFORE.exports).length;
   const e = guarded(() => exportProblems(q));
-  check(`aa.ts exports exactly the ${before} names it exported before (fixture of 6594166), each of its kind; the ${movedExported} moved ones are aa-submit.ts's declarations, the other ${before - movedExported} aa.ts's own`,
+  check(`aa.ts exports exactly the ${before} names it exported before (fixture of 6594166), each of its kind, and the ${Object.keys(ADDED_EXPORTS).length} listed additions (${Object.keys(ADDED_EXPORTS).join(', ')}); the ${movedExported} moved ones are aa-submit.ts's declarations, the other ${before - movedExported} aa.ts's own`,
     e.length === 0, e.join('; '));
   const f = guarded(() => functionProblems(q));
   const fnCount = Object.values(BEFORE.exports).filter((k) => k === 'function').length;
   check(`findExported through aa.ts reaches, for each of the ${fnCount} exported functions, the function findFunction finds in its file`, f.length === 0, f.join('; '));
   const c = guarded(() => copyProblems(q));
-  check(`each of the ${BEFORE.declarations.length} declarations exists once, in its file (${MOVED.length} in aa-submit.ts), in its earlier order; aa.ts names no moved private name it does not import`,
+  check(`each of the ${BEFORE.declarations.length} declarations exists once, in its file (${MOVED.length} in aa-submit.ts), in its earlier order, and so does each of the ${Object.keys(ADDED_DECLARATIONS).length} listed additions (${Object.keys(ADDED_DECLARATIONS).join(', ')}); aa.ts names no moved private name it does not import`,
     c.length === 0, c.join('; '));
   const t = guarded(() => textProblems(q));
-  check(`every declaration, moved or not, has its text from before the move (sha256 of the normalized text)`, t.length === 0, t.join('; '));
+  check(`every declaration, moved or not, has its text from before the move (sha256 of the normalized text); the ${Object.keys(CHANGED_TEXT).length} listed as changed (${Object.keys(CHANGED_TEXT).join(', ')}) have it once their listed edits are undone`, t.length === 0, t.join('; '));
   const i = guarded(() => importProblems(q));
   check('every name aa.ts and aa-submit.ts import is the export aa.ts imported under that name before (or a moved name from aa-submit.ts), and no earlier import is lost',
     i.length === 0, i.join('; '));
   const s = guarded(() => stateProblems(q));
-  check(`each of the ${BEFORE.state.length} pieces of module state is made once, in one file: ${BEFORE.state.map((n) => `${n} (${homeOf(n) === SUB ? 'aa-submit.ts' : 'aa.ts'})`).join(', ')}`,
+  check(`each of the ${BEFORE.state.length} pieces of module state is made once, in one file: ${BEFORE.state.map((n) => `${n} (${homeOf(n) === SUB ? 'aa-submit.ts' : 'aa.ts'})`).join(', ')}; and the listed addition${Object.keys(ADDED_STATE).length === 1 ? '' : 's'} ${Object.entries(ADDED_STATE).map(([n, f]) => `${n} (${f === SUB ? 'aa-submit.ts' : 'aa.ts'})`).join(', ')}`,
     s.length === 0, s.join('; '));
   const y = guarded(() => cycleProblems(q));
   check('aa-submit.ts takes only types from aa.ts (whole `import type` statements), its run-time closure does not contain aa.ts, and no other app file imports it',
@@ -459,6 +575,23 @@ console.log('check-aa-split: the names aa.ts exports, the declarations and the i
   caught('another file importing aa-submit.ts directly (sessions.ts)', cycleProblems, /sessions\.ts:\d+ imports aa-submit\.ts directly/,
     overlayMutant('direct import', 'src/wallet/sessions.ts', "from './aa.ts';", "from './aa.ts';\nimport { shortUserOpHash as _s } from './aa-submit.ts';"));
   caught('a statement that runs at load time added to aa-submit.ts', copyProblems, /neither a declaration nor an import/, q.withOverlay({ [SUB]: `${subText}\nbroadcastRecorders.clear();\n` }));
+
+  // The lists of changes made on purpose allow those changes only.
+  caught('an unlisted change inside a declaration listed as changed (submitWithPendingRecord forgetting records it did not create)', textProblems,
+    /submitWithPendingRecord in src\/wallet\/aa-submit\.ts differs from its text before the move beyond the changes listed/,
+    overlayMutant('unlisted change in a listed declaration', SUB, "        if (state !== 'created') continue;\n", "        if (state === 'failed') continue;\n"));
+  caught('a listed change no longer in the code (sendAa not handing its lane decision to the funnel)', textProblems, /the change listed for sendAa is not in its text/,
+    overlayMutant('listed change gone', AA, '      laneDecision,\n      (beforeSend) =>\n        client.sendCalls(owner, quote.calls, fees, {', '      (beforeSend) =>\n        client.sendCalls(owner, quote.calls, fees, {'));
+  caught('an unlisted declaration and module state added to aa-submit.ts (a second registry of lane decisions)', copyProblems, /shadowDecisions is declared in aa-submit\.ts but was not declared in aa\.ts before/,
+    q.withOverlay({ [SUB]: `${subText}\nconst shadowDecisions = new WeakSet<object>();\n` }));
+  caught('…the same mutant, seen by the state rule', stateProblems, /shadowDecisions is new module state/,
+    q.withOverlay({ [SUB]: `${subText}\nconst shadowDecisions = new WeakSet<object>();\n` }));
+  caught('an unlisted export added to aa.ts (a value of its own)', exportProblems, /aa\.ts now also exports extraExportedName/,
+    q.withOverlay({ [AA]: `${aaText}\nexport const extraExportedName = 1;\n` }));
+  caught('a listed export no longer exported (AaLaneDecision dropped from aa.ts\'s type re-export)', exportProblems, /AaLaneDecision is listed as an export aa\.ts gained, but aa\.ts does not export it/,
+    overlayMutant('listed export gone', AA, '  AaLaneContext,\n  AaLaneDecision,\n', '  AaLaneContext,\n'));
+  caught('a listed addition declared in the wrong file (readLane in aa.ts as well)', copyProblems, /readLane, listed as added in src\/wallet\/aa-submit\.ts, is declared 1 times there and 1 times in the other file/,
+    q.withOverlay({ [AA]: `${aaText}\nfunction readLane(): void {}\n` }));
 }
 
 // ---------------------------------------------------------------------------
@@ -479,6 +612,17 @@ async function runtimeProblems(aa, sub) {
   }
   const calls = [];
   const record = { kind: 'userop', chain: LANE_CHAIN, userOpHash: '0xaa00', sender: SENDER, owner: OWNER, sentAt: Date.now() };
+  // The funnel requires the lane guard's answer: asked through aa.ts before the recorder below lists anything, so the
+  // lane is free and nothing is read; the funnel of aa-submit.ts must accept it (one registry of answers).
+  const offline = async () => {
+    throw new Error('offline');
+  };
+  let decision = null;
+  try {
+    decision = await aa.assertAaLaneFree({ chain: LANE_CHAIN, sender: SENDER, key: 0n, node: offline, bundler: offline });
+  } catch (e) {
+    out.push(`the guard through aa.ts refused a lane on which nothing is recorded: ${e && e.message}`);
+  }
   const off = aa.addAaBroadcastRecorder({
     record: async (e) => {
       calls.push(`record ${e.userOpHash}`);
@@ -496,11 +640,14 @@ async function runtimeProblems(aa, sub) {
   });
   try {
     const base = { chain: LANE_CHAIN, sender: SENDER, owner: OWNER, bundler: async () => null, kind: 'send', resend: null };
-    const answer = await sub.submitWithPendingRecord(base, async (beforeSend) => {
+    const answer = await sub.submitWithPendingRecord(base, decision, async (beforeSend) => {
       await beforeSend({ nonce: 7n }, '0xaa00');
       return { userOpHash: '0xAA01', gasEstimateSource: 'pre-checked' };
+    }).catch((e) => {
+      out.push(`aa-submit.ts's funnel refused the lane decision made through aa.ts: ${e && e.message}`);
+      return null;
     });
-    if (answer?.accepted !== 'answer') out.push(`the funnel answered ${json(answer)}`);
+    if (answer !== null && answer?.accepted !== 'answer') out.push(`the funnel answered ${json(answer)}`);
     if (!calls.includes('record 0xaa00')) out.push(`a recorder registered through aa.ts was not called by aa-submit.ts's funnel (${json(calls)})`);
     if (aa.aaGasStandInUsed('0xaa01') !== true) out.push('the stand-in the funnel remembered is not seen by aa.ts\'s aaGasStandInUsed');
     await aa.settleAaOperationIncluded(LANE_CHAIN, '0xaa01');
@@ -537,7 +684,7 @@ console.log('check-aa-split: one instance of the state, loaded under Node');
   }
   if (aa && sub) {
     const p = await runtimeProblems(aa, sub);
-    check('every moved value aa.ts exports is aa-submit.ts\'s own object; a recorder and a listener registered through aa.ts are the ones the funnel, the stand-in memory, settle and the guard\'s reads use; a quote\'s lane stays aa.ts\'s',
+    check('every moved value aa.ts exports is aa-submit.ts\'s own object; a recorder and a listener registered through aa.ts are the ones the funnel, the stand-in memory, settle and the guard\'s reads use; a lane decision made through aa.ts is one the funnel accepts; a quote\'s lane stays aa.ts\'s',
       p.length === 0, p.join('; '));
 
     const loader = mutantLoader({ root: APP_ROOT, tag: 'aa-split' });
@@ -568,6 +715,10 @@ console.log('check-aa-split: one instance of the state, loaded under Node');
     await runtimeMutant('the stand-in memory kept twice (aaGasStandInUsed reading a second set)', [
       ['const gasStandInHashes = new Set<string>();', 'const gasStandInHashes = new Set<string>();\nconst shadowHashes = new Set<string>();'],
       ['gasStandInHashes.has(userOpHash.toLowerCase())', 'shadowHashes.has(userOpHash.toLowerCase())'],
+    ]);
+    await runtimeMutant('the lane decisions kept twice (assertAaLaneFree adding to a second set the funnel never reads)', [
+      ['const laneDecisions = new WeakSet<AaLaneDecision>();', 'const laneDecisions = new WeakSet<AaLaneDecision>();\nconst shadowDecisions = new WeakSet<AaLaneDecision>();'],
+      ['  laneDecisions.add(decision);', '  shadowDecisions.add(decision);'],
     ]);
     await runtimeMutant('the guard reading its records from a second registry', [
       ['const broadcastRecorders = new Set<AaBroadcastRecorder>();', 'const broadcastRecorders = new Set<AaBroadcastRecorder>();\nconst shadowRecorders = new Set<AaBroadcastRecorder>();'],

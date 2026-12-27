@@ -81,6 +81,7 @@ import {
   signedFeeGuard,
   type AaClientBundle,
   type AaErc20Target,
+  type AaLaneDecision,
   type AaSendQuote,
   type AaSubmission,
   type MaxAaReservation,
@@ -561,8 +562,10 @@ export async function submitColdAa(args: {
   // When the waiting operation holds this request's own nonce, the request
   // is dead once that one is included: refused with COLD_AA_SAME_PLACE (back
   // to the form) instead of "submit again once it is included".
+  // Its answer is the lane decision submitWithPendingRecord requires.
+  let laneDecision: AaLaneDecision;
   try {
-    await assertAaLaneFree(
+    laneDecision = await assertAaLaneFree(
       { chain: eip155Caip2(bundle.chainId), sender: request.sender, key: ROOT_LANE_KEY, node: bundle.node, bundler: bundle.bundler },
       { signed: true },
     );
@@ -586,6 +589,7 @@ export async function submitColdAa(args: {
         kind: 'cold-aa',
         resend: null,
       },
+      laneDecision,
       (beforeSend) =>
         submitColdUserOpRequest(bundle.client, request, args.signatureText, {
           nowSeconds: args.nowSeconds,
