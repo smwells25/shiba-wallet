@@ -318,4 +318,12 @@ export const REPO_SCRIPTS = {
   // scanner is started under the offline guard, so it cannot read a secrets
   // folder from here.
   'scripts/githooks/check-secret-scan.mjs': { kind: 'offline', summary: 'counts' },
+  // The CI runner's offline guard (scripts/ci/offline-guard.mjs): every way
+  // a guarded process could read, list, stat, open, watch, copy, move,
+  // change or load what is inside a `.dev-wallet` folder, by every function
+  // of node:fs and node:fs/promises and every form of path, refused or left
+  // out of listings, against a stand-in folder of that name made in a
+  // temporary folder; and that nothing else is hidden. The probe prints only
+  // whether each call was refused, never what a call returned.
+  'scripts/ci/check-offline-guard.mjs': { kind: 'offline', summary: 'counts' },
 };
