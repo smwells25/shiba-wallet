@@ -7,6 +7,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { typeScale } from '../theme-tokens';
 import { ScrollView } from '../components/ScrollView';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { formatAssetId } from '@shiba-wallet/core';
@@ -565,11 +566,11 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   sectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: typeScale.title3.fontSize,
+    fontWeight: typeScale.title3.fontWeight,
   },
   hint: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
   },
   tokenRow: {
@@ -585,14 +586,14 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   tokenSymbol: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: typeScale.headline.fontSize,
+    fontWeight: typeScale.headline.fontWeight,
   },
   tokenName: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
   },
   tokenAddress: {
-    fontSize: 12,
+    fontSize: typeScale.caption.fontSize,
     fontVariant: ['tabular-nums'],
   },
   rowButtons: {
@@ -607,10 +608,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingVertical: 10,
     paddingHorizontal: 12,
-    fontSize: 14,
+    fontSize: typeScale.body.fontSize,
   },
   error: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
   },
   previewCard: {
@@ -620,11 +621,11 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   previewTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: typeScale.headline.fontSize,
+    fontWeight: typeScale.headline.fontWeight,
   },
   previewMeta: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
   },
   manualBlock: {
     gap: 10,
@@ -637,8 +638,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   untrackedTag: {
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: typeScale.tag.fontSize,
+    fontWeight: typeScale.tag.fontWeight,
     letterSpacing: 0.6,
   },
 });

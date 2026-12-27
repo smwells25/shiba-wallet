@@ -1,5 +1,6 @@
 import React, { useCallback, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { typeScale } from '../theme-tokens';
 import { ScrollView } from '../components/ScrollView';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -231,7 +232,7 @@ export function InsightsScreen({ navigation }: Props) {
 const styles = StyleSheet.create({
   content: { padding: 24, gap: 24 },
   section: { gap: 10 },
-  sectionTitle: { fontSize: 18, fontWeight: '700' },
-  line: { fontSize: 15, lineHeight: 21 },
-  hint: { fontSize: 13, lineHeight: 19 },
+  sectionTitle: { fontSize: typeScale.title3.fontSize, fontWeight: typeScale.title3.fontWeight },
+  line: { fontSize: typeScale.body.fontSize, lineHeight: 21 },
+  hint: { fontSize: typeScale.footnote.fontSize, lineHeight: 19 },
 });

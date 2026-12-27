@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
+import { typeScale } from '../theme-tokens';
 import { Button } from '../components';
 import { shareTextFile } from '../components/RecordFileActions';
 import { useI18n } from '../i18n/useI18n';
@@ -389,13 +390,13 @@ function PnlPanel({
 
 const styles = StyleSheet.create({
   section: { gap: 10 },
-  sectionTitle: { fontSize: 18, fontWeight: '700' },
-  hint: { fontSize: 13, lineHeight: 19 },
+  sectionTitle: { fontSize: typeScale.title3.fontSize, fontWeight: typeScale.title3.fontWeight },
+  hint: { fontSize: typeScale.footnote.fontSize, lineHeight: 19 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   chip: { flexGrow: 1, flexBasis: '40%', minWidth: 140, paddingVertical: 10 },
   card: { borderRadius: 12, borderWidth: 1, padding: 14, gap: 8 },
   figure: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
-  figureLabel: { fontSize: 14 },
-  figureText: { fontSize: 14, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  figureLabel: { fontSize: typeScale.callout.fontSize },
+  figureText: { fontSize: typeScale.callout.fontSize, fontWeight: '600', fontVariant: ['tabular-nums'] },
   exportBlock: { gap: 6, marginTop: 4 },
 });

@@ -9,6 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { typeScale } from '../theme-tokens';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { OwnedNft } from '@shiba-wallet/chains-evm';
@@ -422,19 +423,19 @@ const styles = StyleSheet.create({
   padded: { padding: 24, gap: 14 },
   list: { padding: 16, gap: 8 },
   headerBlock: { gap: 8, marginBottom: 4 },
-  networkLine: { fontSize: 13 },
-  body: { fontSize: 15, lineHeight: 22 },
-  hint: { fontSize: 13, lineHeight: 19 },
+  networkLine: { fontSize: typeScale.footnote.fontSize },
+  body: { fontSize: typeScale.body.fontSize, lineHeight: 22 },
+  hint: { fontSize: typeScale.footnote.fontSize, lineHeight: 19 },
   spamToggle: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  spamLabel: { fontSize: 14, flex: 1 },
+  spamLabel: { fontSize: typeScale.callout.fontSize, flex: 1 },
   groupHeader: { marginTop: 12, gap: 2 },
-  groupTitle: { fontSize: 17, fontWeight: '700' },
-  groupMeta: { fontSize: 12 },
-  spamNote: { fontSize: 12, lineHeight: 17, marginTop: 2 },
+  groupTitle: { fontSize: typeScale.title3.fontSize, fontWeight: typeScale.title3.fontWeight },
+  groupMeta: { fontSize: typeScale.caption.fontSize },
+  spamNote: { fontSize: typeScale.caption.fontSize, lineHeight: 17, marginTop: 2 },
   tileRow: { flexDirection: 'row', gap: 10 },
   tile: { flex: 1, gap: 4 },
   tileImage: { width: '100%', aspectRatio: 1, borderRadius: 10 },
-  tileName: { fontSize: 13, fontWeight: '600' },
-  tileMeta: { fontSize: 12 },
+  tileName: { fontSize: typeScale.footnote.fontSize, fontWeight: '600' },
+  tileMeta: { fontSize: typeScale.caption.fontSize },
   footer: { gap: 12, marginTop: 16 },
 });

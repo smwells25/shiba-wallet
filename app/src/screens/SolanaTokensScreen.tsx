@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Text, TextInput, View } from 'react-native';
+import { typeScale } from '../theme-tokens';
 import { ScrollView } from '../components/ScrollView';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useFocusEffect } from '@react-navigation/native';
@@ -395,18 +396,18 @@ export function SolanaTokensScreen({ navigation }: Props) {
 const styles = StyleSheet.create({
   content: { padding: 24, gap: 28 },
   section: { gap: 12 },
-  sectionTitle: { fontSize: 18, fontWeight: '700' },
-  hint: { fontSize: 13, lineHeight: 19 },
+  sectionTitle: { fontSize: typeScale.title3.fontSize, fontWeight: typeScale.title3.fontWeight },
+  hint: { fontSize: typeScale.footnote.fontSize, lineHeight: 19 },
   tokenRow: { flexDirection: 'row', alignItems: 'center', borderRadius: 12, borderWidth: 1, padding: 14, gap: 12 },
   tokenInfo: { flex: 1, gap: 3 },
-  tokenSymbol: { fontSize: 16, fontWeight: '700' },
-  tokenName: { fontSize: 13 },
-  tokenAddress: { fontSize: 12, fontVariant: ['tabular-nums'] },
+  tokenSymbol: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight },
+  tokenName: { fontSize: typeScale.footnote.fontSize },
+  tokenAddress: { fontSize: typeScale.caption.fontSize, fontVariant: ['tabular-nums'] },
   rowButtons: { gap: 6 },
   rowButton: { paddingVertical: 8, paddingHorizontal: 12 },
-  input: { borderRadius: 10, borderWidth: 1, paddingVertical: 10, paddingHorizontal: 12, fontSize: 14 },
+  input: { borderRadius: 10, borderWidth: 1, paddingVertical: 10, paddingHorizontal: 12, fontSize: typeScale.body.fontSize },
   previewCard: { borderRadius: 12, borderWidth: 1, padding: 14, gap: 10 },
-  previewTitle: { fontSize: 16, fontWeight: '700' },
+  previewTitle: { fontSize: typeScale.headline.fontSize, fontWeight: typeScale.headline.fontWeight },
   manualBlock: { gap: 10 },
   previewButtons: { flexDirection: 'row', gap: 10 },
   previewButton: { flex: 1 },

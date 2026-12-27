@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
+import { typeScale } from '../theme-tokens';
 import { ScrollView } from '../components/ScrollView';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { formatAssetId } from '@shiba-wallet/core';
@@ -349,11 +350,11 @@ export function SolanaTokenSendScreen({ navigation, route }: Props) {
 const styles = StyleSheet.create({
   content: { padding: 24, gap: 14 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 18, fontWeight: '700' },
-  hint: { fontSize: 13, lineHeight: 19 },
-  mono: { fontSize: 12, fontVariant: ['tabular-nums'] },
+  title: { fontSize: typeScale.title3.fontSize, fontWeight: typeScale.title3.fontWeight },
+  hint: { fontSize: typeScale.footnote.fontSize, lineHeight: 19 },
+  mono: { fontSize: typeScale.caption.fontSize, fontVariant: ['tabular-nums'] },
   row: { gap: 2 },
-  rowLabel: { fontSize: 12 },
-  rowValue: { fontSize: 14 },
-  input: { borderRadius: 10, borderWidth: 1, paddingVertical: 10, paddingHorizontal: 12, fontSize: 14 },
+  rowLabel: { fontSize: typeScale.caption.fontSize },
+  rowValue: { fontSize: typeScale.callout.fontSize },
+  input: { borderRadius: 10, borderWidth: 1, paddingVertical: 10, paddingHorizontal: 12, fontSize: typeScale.body.fontSize },
 });

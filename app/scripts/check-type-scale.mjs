@@ -67,12 +67,26 @@ const json = (v) => JSON.stringify(v);
  * step's size) to the headline step, and the inputs (a style given to a
  * TextInput, rule 5), from 14 (the callout step's size) or 16 to the body
  * step. Every other row moves only sizes that are no step's size.
+ *
+ * One row is not the table's: 'modal title at 17'. The table moves modal and
+ * sheet titles of 17 to title2 (20), which is 3 dp, over the table's own limit
+ * of 2 dp; the CTO decided on 2026-12-27 that Activity's modal title at 17
+ * goes to title3 (18) instead. The row says so in `departs`, and `only` names
+ * the one place it may move, so that it is not taken for the table's row.
  */
 const TABLE_ROWS = {
   'section title': { from: [17], to: 'title3', movesStepSizes: false },
   'success title': { from: [22, 26], to: 'title1', movesStepSizes: false },
   'card title': { from: [15], to: 'headline', movesStepSizes: true },
   input: { from: [14, 16], to: 'body', movesStepSizes: true },
+  tag: { from: [10, 11], to: 'tag', movesStepSizes: false },
+  'modal title at 17': {
+    from: [17],
+    to: 'title3',
+    movesStepSizes: false,
+    departs: 'not the table\'s row: the table moves a modal title of 17 to title2 (20), 3 dp, over its own limit of 2 dp; title3 (18) is 1 dp',
+    only: ['src/screens/ActivityScreen.tsx styles.modalTitle'],
+  },
 };
 
 /**
@@ -92,6 +106,12 @@ const SNAPPED = [
   'src/screens/ApprovalsScreen.tsx styles.sectionTitle 17 -> 18 (title3)',
   'src/screens/ApprovalsScreen.tsx styles.successTitle 22 -> 24 (title1)',
   'src/screens/UpgradeAccountScreen.tsx styles.successTitle 22 -> 24 (title1)',
+  'src/screens/ActivityScreen.tsx styles.modalTitle 17 -> 18 (title3)',
+  'src/screens/ActivityScreen.tsx styles.chipText 10 -> 11 (tag)',
+  'src/screens/NftsScreen.tsx styles.groupTitle 17 -> 18 (title3)',
+  'src/screens/TokensScreen.tsx styles.input 14 -> 15 (body)',
+  'src/screens/SolanaTokensScreen.tsx styles.input 14 -> 15 (body)',
+  'src/screens/SolanaTokenSendScreen.tsx styles.input 14 -> 15 (body)',
 ];
 
 const FILES = LIST.batches.flatMap((b) => b.files);
@@ -308,6 +328,7 @@ function listProblems(list, scale) {
     else {
       if (!row.from.includes(p.before.fontSize)) out.push(`${name}: the row "${p.row}" does not move ${p.before.fontSize}`);
       if (p.step !== row.to) out.push(`${name}: the row "${p.row}" moves to ${row.to}, not ${p.step}`);
+      if (row.only && !row.only.includes(name)) out.push(`${name}: the row "${p.row}" moves only ${row.only.join(', ')} (${row.departs})`);
     }
     const stepSize = sizes.includes(p.before.fontSize);
     if (stepSize && !(row && row.movesStepSizes)) out.push(`${name}: ${p.before.fontSize} is a step's size and was moved to ${p.now.fontSize}`);
@@ -654,6 +675,19 @@ treeMutant('a place handed into a component this rule cannot follow (Swap\'s hin
   'contentContainerStyle={styles.content}>', 'contentContainerStyle={[styles.content, styles.hint]}>',
   (q) => inputProblems(q, LIST, scale), /SwapScreen\.tsx styles\.hint is handed to <ScrollView contentContainerStyle> at .*: <ScrollView> could not be followed/);
 
+// The lists.
+const ACTIVITY = 'src/screens/ActivityScreen.tsx';
+treeMutant('a number written again for a moved size (Activity\'s status chip 10)', ACTIVITY,
+  '  chipText: {\n    fontSize: typeScale.tag.fontSize,', '  chipText: {\n    fontSize: 10,', (q) => literalProblems(q, scale), /ActivityScreen\.tsx:\d+ \(styles\.chipText\): fontSize written as 10$/);
+treeMutant('a number written again, seen by the shared scan (Tokens\' input 14)', 'src/screens/TokensScreen.tsx',
+  '    paddingHorizontal: 12,\n    fontSize: typeScale.body.fontSize,', '    paddingHorizontal: 12,\n    fontSize: 14,', scanProblems, /TokensScreen\.tsx:\d+ \(input\): fontSize 14$/);
+treeMutant('Activity\'s unavailable mark named by another step (title1)', ACTIVITY,
+  '  unavailableMark: {\n    fontSize: typeScale.display.fontSize,', '  unavailableMark: {\n    fontSize: typeScale.title1.fontSize,',
+  (q) => placeProblems(q, LIST), /ActivityScreen\.tsx:\d+ styles\.unavailableMark names title1; the list says display/);
+treeMutant('the Solana send form\'s recipient TextInput given the hint style', 'src/screens/SolanaTokenSendScreen.tsx',
+  'style={[styles.input, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card }]}', 'style={[styles.hint, { color: theme.text, borderColor: theme.controlBorder, backgroundColor: theme.card }]}',
+  (q) => inputProblems(q, LIST, scale), /SolanaTokenSendScreen\.tsx styles\.hint is given to <TextInput style> at src\/screens\/SolanaTokenSendScreen\.tsx:\d+ and is drawn at 13 \(footnote\), not at the body step/);
+
 // The scale itself changed: a copy of the tokens module.
 {
   const loader = mutantLoader({ root: APP_ROOT, tag: 'type-scale' });
@@ -677,6 +711,8 @@ treeMutant('a place handed into a component this rule cannot follow (Swap\'s hin
   await scaleMutant('the caption step made smaller (12 to 11), which moves the deposit note\'s label', /AaDepositNote\.tsx styles\.label is drawn at 11 \(typeScale\.caption\); the list says 12/, '  caption: { fontSize: 12 },', '  caption: { fontSize: 11 },');
   await scaleMutant('the title1 step made smaller (24 to 22), which moves Approvals\' success title', /ApprovalsScreen\.tsx styles\.successTitle is drawn at 22 \(typeScale\.title1\); the list says 24/, '  title1: { fontSize: 24, fontWeight: fontWeight.bold },', '  title1: { fontSize: 22, fontWeight: fontWeight.bold },');
   await scaleMutant('the title3 step made smaller (18 to 17), which moves the Sessions title', /SessionsScreen\.tsx styles\.title is drawn at 17 \(typeScale\.title3\); the list says 18/, '  title3: { fontSize: 18, fontWeight: fontWeight.bold },', '  title3: { fontSize: 17, fontWeight: fontWeight.bold },');
+  await scaleMutant('the tag step made smaller (11 to 10), which moves Activity\'s status chips', /ActivityScreen\.tsx styles\.chipText is drawn at 10 \(typeScale\.tag\); the list says 11/, '  tag: { fontSize: 11, fontWeight: fontWeight.bold },', '  tag: { fontSize: 10, fontWeight: fontWeight.bold },');
+  await scaleMutant('the display step made smaller (32 to 30), which moves Activity\'s unavailable mark', /ActivityScreen\.tsx styles\.unavailableMark is drawn at 30 \(typeScale\.display\); the list says 32/, '  display: { fontSize: 32, fontWeight: fontWeight.bold },', '  display: { fontSize: 30, fontWeight: fontWeight.bold },');
   await scaleMutant('the bodyStrong step drawn bold (600 to 700)', /styles\.summary is drawn at weight 700; the list says 600/, '  bodyStrong: { fontSize: 16, fontWeight: fontWeight.semibold },', '  bodyStrong: { fontSize: 16, fontWeight: fontWeight.bold },');
 }
 
@@ -800,6 +836,35 @@ treeMutant('a place handed into a component this rule cannot follow (Swap\'s hin
     if (!p) return false;
     p.step = 'title2';
     p.now.fontSize = 20;
+  });
+  listMutant('the departing modal-title row taken for another place (NFTs\' group title)', /NftsScreen\.tsx styles\.groupTitle: the row "modal title at 17" moves only src\/screens\/ActivityScreen\.tsx styles\.modalTitle \(not the table's row/, (c) => {
+    const p = at(c, 'src/screens/NftsScreen.tsx', 'styles.groupTitle');
+    if (!p) return false;
+    p.row = 'modal title at 17';
+  });
+  listMutant('Activity\'s modal title recorded at the table\'s title2 (20), 3 dp', /ActivityScreen\.tsx styles\.modalTitle: moved by 3 dp, more than 2/, (c) => {
+    const p = at(c, ACTIVITY, 'styles.modalTitle');
+    if (!p) return false;
+    p.step = 'title2';
+    p.now.fontSize = 20;
+  });
+  listMutant('…the same, seen as a move to another step than its row\'s', /ActivityScreen\.tsx styles\.modalTitle: the row "modal title at 17" moves to title3, not title2/, (c) => {
+    const p = at(c, ACTIVITY, 'styles.modalTitle');
+    if (!p) return false;
+    p.step = 'title2';
+    p.now.fontSize = 20;
+  });
+  listMutant('Activity\'s chip move with its row taken away', /ActivityScreen\.tsx styles\.chipText: moved from 10 to 11 without a row of the table/, (c) => {
+    const p = at(c, ACTIVITY, 'styles.chipText');
+    if (!p) return false;
+    delete p.row;
+  });
+  listMutant('the tag row on a size it does not move (Activity\'s row time 12 recorded as moved to tag 11)', /ActivityScreen\.tsx styles\.rowTime: the row "tag" does not move 12/, (c) => {
+    const p = at(c, ACTIVITY, 'styles.rowTime');
+    if (!p) return false;
+    p.row = 'tag';
+    p.step = 'tag';
+    p.now.fontSize = 11;
   });
 }
 

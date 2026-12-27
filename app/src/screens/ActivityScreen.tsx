@@ -15,6 +15,7 @@ import {
   View,
   type ViewToken,
 } from 'react-native';
+import { typeScale } from '../theme-tokens';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { HistoryEntry } from '@shiba-wallet/core';
@@ -1379,7 +1380,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   noteText: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 18,
   },
   noteAction: {
@@ -1387,7 +1388,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   noteActionText: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     fontWeight: '600',
   },
   notesDamaged: {
@@ -1397,7 +1398,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   notesDamagedText: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
   },
   exportBlock: {
@@ -1405,7 +1406,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   exportNote: {
-    fontSize: 12,
+    fontSize: typeScale.caption.fontSize,
     lineHeight: 17,
   },
   modalBackdrop: {
@@ -1421,15 +1422,15 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   modalTitle: {
-    fontSize: 17,
-    fontWeight: '700',
+    fontSize: typeScale.title3.fontSize,
+    fontWeight: typeScale.title3.fontWeight,
   },
   modalLabel: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     fontWeight: '600',
   },
   modalHint: {
-    fontSize: 12,
+    fontSize: typeScale.caption.fontSize,
     lineHeight: 17,
   },
   noteInput: {
@@ -1437,7 +1438,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingVertical: 10,
     paddingHorizontal: 12,
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
     minHeight: 80,
     textAlignVertical: 'top',
   },
@@ -1450,26 +1451,26 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dirGlyph: {
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: typeScale.title3.fontSize,
+    fontWeight: typeScale.title3.fontWeight,
   },
   rowBody: {
     flex: 1,
     gap: 2,
   },
   rowTitle: {
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
     fontWeight: '600',
   },
   rowSentence: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 18,
   },
   rowTime: {
-    fontSize: 12,
+    fontSize: typeScale.caption.fontSize,
   },
   rowFee: {
-    fontSize: 12,
+    fontSize: typeScale.caption.fontSize,
     fontVariant: ['tabular-nums'],
   },
   rowRight: {
@@ -1478,12 +1479,12 @@ const styles = StyleSheet.create({
     maxWidth: 150,
   },
   amount: {
-    fontSize: 15,
+    fontSize: typeScale.body.fontSize,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
   amountSymbol: {
-    fontSize: 12,
+    fontSize: typeScale.caption.fontSize,
   },
   chips: {
     flexDirection: 'row',
@@ -1496,11 +1497,11 @@ const styles = StyleSheet.create({
     paddingVertical: 1,
   },
   chipText: {
-    fontSize: 10,
+    fontSize: typeScale.tag.fontSize,
     fontWeight: '600',
   },
   note: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
     lineHeight: 19,
     textAlign: 'center',
   },
@@ -1516,14 +1517,14 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
   },
   networkLine: {
-    fontSize: 13,
+    fontSize: typeScale.footnote.fontSize,
   },
   addressLine: {
-    fontSize: 12,
+    fontSize: typeScale.caption.fontSize,
     fontVariant: ['tabular-nums'],
   },
   unavailableMark: {
-    fontSize: 32,
+    fontSize: typeScale.display.fontSize,
   },
   retry: {
     minWidth: 140,
@@ -1534,7 +1535,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   loadMore: {
-    fontSize: 14,
+    fontSize: typeScale.callout.fontSize,
     fontWeight: '600',
     paddingVertical: 4,
   },
