@@ -13,6 +13,11 @@
 //                                   `const name = function ...`, or `const name =
 //                                   useCallback(fn, deps)` (also memo and forwardRef);
 //                                   throws when it is missing or ambiguous
+//   findExported(rel, name)         the function a module exports under a name, also when
+//                                   it is defined in another file behind re-exports
+//                                   (`export { x } from`, `export *`, an import exported
+//                                   again); reach, reachCheckRows, movedCallMutants and
+//                                   boundaryRow take it as their entry with { exported: true }
 //   calls(fn) / callsInOrder(fn)    the calls inside a function, in the order they
 //                                   appear in the text, plain (`signWith`) and member
 //                                   (`importedKeyVault.read`) calls
@@ -48,6 +53,14 @@
 //   jsxElementsWithin(el, tag)      the elements of a tag inside another element
 //   parentElement(el)               the JSX element that contains another
 //   scanTree(dir, visit)            every .ts and .tsx file under a folder
+//   catalogText(key, lang, params)  the sentence a string-table key shows (src/i18n/en.ts and
+//                                   es.ts read by structure, with the app's English fallback);
+//                                   catalogEntry, and the inverses catalogKeys (exact text)
+//                                   and catalogMatches (a sentence with its placeholders filled)
+//   styleLiterals(paths, opts)      every style object that sets a size property (fontSize,
+//                                   lineHeight, fontWeight, padding*, margin*, gap, radii) to
+//                                   a literal; colourLiterals(paths, opts) every colour literal;
+//                                   literalSummary and countBaselineRows report and pin them
 //
 // Paths are POSIX paths relative to the root (for the default instance, the
 // app folder: 'src/components/WcApprovalSheet.tsx'). A query can also be made
@@ -91,6 +104,49 @@ export const BUILT_IN_GLOBALS = new Set(['JSON', 'Math', 'Number', 'String', 'Bo
 export const GLOBAL_OBJECTS = new Set(['globalThis', 'global', 'window', 'self']);
 /** The extensions tried, in this order, for a relative import written without one. */
 const RESOLVE_SUFFIXES = ['', '.ts', '.tsx', '/index.ts', '/index.tsx'];
+
+/** The string tables: for each language, the file and the name of the const it exports (src/i18n/index.ts reads the same two). */
+export const CATALOG_TABLES = Object.freeze({ en: { rel: 'src/i18n/en.ts', name: 'en' }, es: { rel: 'src/i18n/es.ts', name: 'es' } });
+/** A `{name}` placeholder, exactly as src/i18n/index.ts's placeholdersOf and fill() recognise one. */
+const PLACEHOLDER = /\{([A-Za-z][A-Za-z0-9]*)\}/g;
+/** The style properties whose literal values the token slices replace (see styleLiterals). */
+export const STYLE_LITERAL_PROPERTIES = /^(fontSize|lineHeight|fontWeight|(padding|margin)(Top|Bottom|Left|Right|Horizontal|Vertical|Start|End)?|gap|rowGap|columnGap|border(TopLeft|TopRight|BottomLeft|BottomRight|TopStart|TopEnd|BottomStart|BottomEnd)?Radius)$/;
+/** A JSX attribute or object property that holds styles: `style`, or a name ending in `Style` (`contentContainerStyle`). */
+const STYLE_PROP = /^(style|[A-Za-z_$][A-Za-z0-9_$]*Style)$/;
+/** A property or JSX attribute whose value is a colour: `color`, or a name ending in `Color` (with React Native's `…ColorAndroid`). */
+export const COLOUR_PROPERTY = /^(color|[A-Za-z_$][A-Za-z0-9_$]*Color(Android|IOS)?)$/;
+/** A string written as a colour: #rgb, #rgba, #rrggbb, #rrggbbaa, rgb(…), rgba(…), hsl(…), hsla(…). */
+export const COLOUR_TEXT = /^(#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(rgba?|hsla?)\([^)]*\))$/;
+
+/** Fills `{name}` placeholders as src/i18n/index.ts's fill() does: a name with no own property in params is left as written. */
+export function fillTemplate(template, params) {
+  if (!params) return template;
+  return template.replace(PLACEHOLDER, (whole, name) => (Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : whole));
+}
+
+/** A RegExp matching a whole sentence made from `template`, each placeholder any non-empty text (a repeated name the same text), and the names in group order. */
+function templateMatcher(template) {
+  const names = [];
+  let source = '';
+  let last = 0;
+  for (const m of template.matchAll(PLACEHOLDER)) {
+    source += template.slice(last, m.index).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const i = names.indexOf(m[1]);
+    if (i >= 0) source += `\\${i + 1}`;
+    else {
+      names.push(m[1]);
+      source += '([\\s\\S]+?)';
+    }
+    last = m.index + m[0].length;
+  }
+  source += template.slice(last).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return { re: new RegExp(`^${source}$`), names };
+}
+
+/** A style value as a summary key: a number as String() writes it, a string in double quotes. */
+function shownValue(v) {
+  return typeof v === 'number' ? String(v) : JSON.stringify(v);
+}
 
 const printer = ts.createPrinter({ removeComments: true, newLine: ts.NewLineKind.LineFeed });
 
@@ -418,6 +474,134 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
       throw new Error(`source-query: function ${name} is defined ${found.length} times in ${r} (lines ${found.map((d) => d.line).join(', ')}); name the enclosing function with { within }`);
     }
     return found[0];
+  }
+
+  /** Whether a top-level statement of `rel` is marked `export` and declares `name` (a function, variable, class or enum; not `export default`). */
+  function exportsLocally(rel, name) {
+    for (const st of parse(rel).statements) {
+      const mods = st.modifiers ?? [];
+      if (!mods.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) || mods.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword)) continue;
+      if ((ts.isFunctionDeclaration(st) || ts.isClassDeclaration(st) || ts.isEnumDeclaration(st)) && st.name && st.name.text === name) return true;
+      if (ts.isVariableStatement(st) && st.declarationList.declarations.some((d) => boundNames(d.name).includes(name))) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Every binding that module `rel` exports under `wanted`, as
+   * [{ binding, via }] (`binding` as resolveName gives it; `via` the files
+   * passed through, `rel` first). Unlike resolveExport, which reach() uses and
+   * which takes the first answer, this keeps every candidate a star export
+   * gives, so that findExported can refuse an ambiguous name, and it counts a
+   * local name only when the file really exports it.
+   */
+  function exportCandidates(rel, wanted, via, seen) {
+    const key = `${rel}|${wanted}`;
+    if (seen.has(key)) return [];
+    seen.add(key);
+    const sf = parse(rel);
+    const stars = [];
+    // A name the file imports and then exports (`import { a } from './x'; export { a as b }`).
+    const viaImport = (local) => {
+      const imp = imports(rel).find((i) => i.local === local && !i.typeOnly);
+      return imp ? exportImport(rel, imp.module, imp.imported, via, seen) : null;
+    };
+    for (const st of sf.statements) {
+      if (ts.isExportDeclaration(st)) {
+        if (st.isTypeOnly) continue;
+        const from = st.moduleSpecifier && ts.isStringLiteralLike(st.moduleSpecifier) ? st.moduleSpecifier.text : null;
+        const clause = st.exportClause;
+        if (!clause) {
+          if (from !== null) stars.push(from);
+        } else if (ts.isNamespaceExport(clause)) {
+          if (clause.name.text === wanted && from !== null) return exportImport(rel, from, '*', via, seen);
+        } else {
+          for (const el of clause.elements) {
+            if (el.isTypeOnly || el.name.text !== wanted) continue;
+            const local = (el.propertyName ?? el.name).text;
+            if (from !== null) return exportImport(rel, from, local, via, seen);
+            return viaImport(local) ?? [{ binding: resolveName(rel, local, null), via }];
+          }
+        }
+      } else if (wanted === 'default') {
+        if (ts.isFunctionDeclaration(st) && st.modifiers?.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword)) {
+          const named = st.name ? defsOf(rel).functions.get(st.name.text)?.find((x) => x.node === st) : null;
+          return [{ binding: { kind: 'functions', defs: [named ?? makeDef(rel, 'default', st, st, [])] }, via }];
+        }
+        if (ts.isExportAssignment(st) && !st.isExportEquals) {
+          const e = skipOuter(st.expression);
+          if (e && ts.isIdentifier(e)) return viaImport(e.text) ?? [{ binding: resolveName(rel, e.text, null), via }];
+          const fn = functionValue(e);
+          return [{ binding: fn ? { kind: 'functions', defs: [makeDef(rel, 'default', fn, st, [])] } : { kind: 'unknown' }, via }];
+        }
+      }
+    }
+    if (wanted === 'default') return [];
+    if (exportsLocally(rel, wanted)) return [{ binding: resolveName(rel, wanted, null), via }];
+    // `export * from` never re-exports `default`, and a local export hides a starred one of the same name.
+    return stars.flatMap((from) => exportImport(rel, from, wanted, via, seen));
+  }
+
+  /** The candidates for `imported` of the module `spec` names from `fromRel` (see exportCandidates). */
+  function exportImport(fromRel, spec, imported, via, seen) {
+    if (!spec.startsWith('.')) return [{ binding: { kind: 'package', module: spec, imported }, via }];
+    const target = resolveModule(fromRel, spec);
+    if (target === null) return [{ binding: { kind: 'unresolved', module: posix.join(posix.dirname(fromRel), spec) }, via }];
+    if (imported === '*') return [{ binding: { kind: 'namespace', rel: target }, via: [...via, target] }];
+    return exportCandidates(target, imported, [...via, target], seen);
+  }
+
+  /**
+   * The function that the module `rel` exports under `name`, wherever it is
+   * defined: in `rel` itself (`export function name`, `export const name =
+   * …`), or behind a re-export, followed through any number of files:
+   * `export { name } from './x'`, `export { other as name } from './x'`,
+   * `export * from './x'`, and a name imported and then exported (`import {
+   * a } from './x'; export { a as name }`); `name` 'default' asks for the
+   * default export. Returns the definition as findFunction does, plus
+   * `exportedAs` (the name asked for) and `via` (the files passed through,
+   * `rel` first and the defining file last).
+   *
+   * So a check can keep naming a function by the file that has always
+   * exported it after the function moves into another file behind a
+   * re-export. Throws, as findFunction does, when nothing is exported under
+   * the name (a function the file defines but does not export, or only
+   * imports, counts as not exported), when the name is ambiguous (two star
+   * exports give two different bindings; a star export of a package counts
+   * as one, since the package's names are not known here), when it is
+   * re-exported from a package or names no file, when it is not a function
+   * (an object, a class, a namespace), and when it is defined more than once
+   * in its file.
+   */
+  function findExported(rel, name) {
+    const r = normalizeRel(rel);
+    parse(r);
+    const found = exportCandidates(r, name, [r], new Set());
+    // Two paths to the same function (a diamond of star exports) are one binding.
+    const distinct = [];
+    for (const c of found) {
+      const node = c.binding.kind === 'functions' && c.binding.defs.length === 1 ? c.binding.defs[0].node : null;
+      if (node !== null && distinct.some((d) => d.binding.kind === 'functions' && d.binding.defs.length === 1 && d.binding.defs[0].node === node)) continue;
+      distinct.push(c);
+    }
+    const describe = (c) => {
+      const b = c.binding;
+      if (b.kind === 'package') return `the package ${b.module}`;
+      if (b.kind === 'functions') return b.defs.map((d) => `${d.rel}:${d.line}`).join(', ');
+      return `${b.kind}${b.rel ? ` ${b.rel}` : b.module ? ` ${b.module}` : ''}`;
+    };
+    if (distinct.length === 0) throw new Error(`source-query: ${r} exports no function ${name}`);
+    if (distinct.length > 1) {
+      throw new Error(`source-query: the export ${name} of ${r} is ambiguous: star exports give ${distinct.map(describe).join(' and ')}`);
+    }
+    const { binding, via } = distinct[0];
+    if (binding.kind === 'package') throw new Error(`source-query: the export ${name} of ${r} comes from the package ${binding.module}, which is not followed`);
+    if (binding.kind === 'unresolved') throw new Error(`source-query: the export ${name} of ${r} comes from ${binding.module}, which names no file`);
+    if (binding.kind !== 'functions') throw new Error(`source-query: the export ${name} of ${r} is not a function this helper can find (${describe(distinct[0])})`);
+    if (binding.defs.length > 1) {
+      throw new Error(`source-query: the export ${name} of ${r} is defined ${binding.defs.length} times in ${binding.defs[0].rel} (lines ${binding.defs.map((d) => d.line).join(', ')})`);
+    }
+    return { ...binding.defs[0], exportedAs: name, via };
   }
 
   function nodeOf(target) {
@@ -1048,11 +1232,22 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
    * variable is not listed: it is data, or a function that something calls,
    * and that call is itself listed where it happens.
    *
-   * Throws when the entry is not found (see findFunction), so the answer can
-   * never be empty by mistake.
+   * With `exported: true` the entry is the function `rel` exports under
+   * `name`, found by findExported (through re-exports), instead of a function
+   * `rel` defines itself; `within` cannot be combined with it.
+   *
+   * Throws when the entry is not found (see findFunction and findExported),
+   * so the answer can never be empty by mistake.
    */
-  function reach(rel, name, { within = null, stopAt = [], followReferences = true } = {}) {
-    return reachFrom(findFunction(rel, name, { within }), { stopAt, followReferences });
+  function reach(rel, name, { within = null, stopAt = [], followReferences = true, exported = false } = {}) {
+    return reachFrom(entryFunction(rel, name, { within, exported }), { stopAt, followReferences });
+  }
+
+  /** The entry of reach(): findExported(rel, name) when `exported`, else findFunction(rel, name, { within }). */
+  function entryFunction(rel, name, { within = null, exported = false } = {}) {
+    if (!exported) return findFunction(rel, name, { within });
+    if (within !== null) throw new Error('source-query: { exported } and { within } cannot be combined: an export is a top-level name');
+    return findExported(rel, name);
   }
 
   /**
@@ -1472,8 +1667,9 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
    * `name` (or, when `name` is null, at the end of the file), and
    * `importLine` put before the file's first statement. For a check's
    * mutant: a call moved out of an entry into a new file and called from the
-   * entry. An arrow function with an expression body gets a block. Throws
-   * when the function is not found.
+   * entry. An arrow function with an expression body gets a block. `name`
+   * may also be a definition found by findFunction or findExported, which
+   * must then be one of `rel` itself. Throws when the function is not found.
    */
   function withCallInjected(rel, name, { importLine = '', statement, within = null }) {
     const r = normalizeRel(rel);
@@ -1483,9 +1679,10 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
     if (importLine) edits.push({ at: sf.statements.length > 0 ? sf.statements[0].getStart(sf) : 0, insert: `${importLine}\n` });
     if (name === null) edits.push({ at: text.length, insert: `\n${statement}\n` });
     else {
-      const fn = findFunction(r, name, { within }).node;
+      if (typeof name !== 'string' && name.rel !== r) throw new Error(`source-query: the function ${name.name} is defined in ${name.rel}, not in ${r}`);
+      const fn = typeof name === 'string' ? findFunction(r, name, { within }).node : nodeOf(name);
       const body = fn.body;
-      if (!body) throw new Error(`source-query: function ${name} in ${r} has no body`);
+      if (!body) throw new Error(`source-query: function ${typeof name === 'string' ? name : name.name} in ${r} has no body`);
       if (ts.isBlock(body)) edits.push({ at: body.getStart(sf) + 1, insert: `\n${statement}\n` });
       else {
         edits.push({ at: body.getStart(sf), insert: `{\n${statement}\nreturn (` });
@@ -1495,6 +1692,305 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
     let out = text;
     for (const e of edits.sort((a, b) => b.at - a.at)) out = out.slice(0, e.at) + e.insert + out.slice(e.at);
     return out;
+  }
+
+  // -------------------------------------------------------------------------
+  // The string tables (src/i18n/en.ts and es.ts), read by structure
+  // -------------------------------------------------------------------------
+
+  const catalogCache = new Map();
+  /**
+   * One string table as Map key -> { text, line }, read from the object
+   * literal of its exported const (`export const en = { … } as const`). Every
+   * entry must be a property with a string key and a string literal value:
+   * anything else (a spread, a computed key, a value that is a name, a call
+   * or a template with a substitution) throws, as does a key written twice,
+   * so a check can never be answered from part of a table.
+   */
+  function catalogTable(lang) {
+    if (!Object.hasOwn(CATALOG_TABLES, lang)) throw new Error(`source-query: no string table for the language "${lang}" (known: ${Object.keys(CATALOG_TABLES).join(', ')})`);
+    if (catalogCache.has(lang)) return catalogCache.get(lang);
+    const { rel, name } = CATALOG_TABLES[lang];
+    const sf = parse(rel);
+    let object = null;
+    for (const st of sf.statements) {
+      if (!ts.isVariableStatement(st) || !st.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) continue;
+      const d = st.declarationList.declarations.find((x) => ts.isIdentifier(x.name) && x.name.text === name);
+      if (!d) continue;
+      const init = skipOuter(d.initializer);
+      if (!init || !ts.isObjectLiteralExpression(init)) throw new Error(`source-query: the string table ${name} of ${rel} is not an object literal`);
+      object = init;
+    }
+    if (object === null) throw new Error(`source-query: ${rel} exports no string table ${name}`);
+    const table = new Map();
+    for (const p of object.properties) {
+      const where = `${rel}:${lineOf(p)}`;
+      if (!ts.isPropertyAssignment(p) || !(ts.isStringLiteralLike(p.name) || ts.isIdentifier(p.name))) {
+        throw new Error(`source-query: the string table entry at ${where} is not a plain property with a string key`);
+      }
+      const value = skipOuter(p.initializer);
+      if (!value || !ts.isStringLiteralLike(value)) throw new Error(`source-query: the string table entry ${p.name.text} at ${where} is not a string literal`);
+      if (table.has(p.name.text)) throw new Error(`source-query: the string table entry ${p.name.text} is written twice in ${rel} (lines ${table.get(p.name.text).line}, ${lineOf(p)})`);
+      table.set(p.name.text, { text: value.text, line: lineOf(p) });
+    }
+    catalogCache.set(lang, table);
+    return table;
+  }
+
+  /**
+   * The entry `key` in every table: { key, en, es, lines } where a language
+   * whose table lacks the entry has null, and `lines` gives each table's line.
+   * Throws when the English table lacks the key: t() cannot name such a key
+   * (its parameter's type is the English table's keys).
+   */
+  function catalogEntry(key) {
+    const out = { key, lines: {} };
+    for (const lang of Object.keys(CATALOG_TABLES)) {
+      const e = catalogTable(lang).get(key);
+      out[lang] = e ? e.text : null;
+      out.lines[lang] = e ? e.line : null;
+    }
+    if (out.en === null) throw new Error(`source-query: no string-table entry ${key} in ${CATALOG_TABLES.en.rel}`);
+    return out;
+  }
+
+  /**
+   * The sentence the key `key` shows in `lang`, as the app's lookup
+   * (translateFrom in src/i18n/index.ts) gives it: the entry of that
+   * language's table when the table has one, even an empty string, else the
+   * English entry. Placeholders: without `params` the template is returned
+   * with its `{name}` placeholders as written; with `params` they are filled
+   * as the app's fill() does (a `{name}` with no own property in params is
+   * left as written; a parameter the template does not name is ignored).
+   * Throws for a key the English table lacks and for an unknown language.
+   *
+   * An entry whose English a screen shows from an engine value (a sentence
+   * exported by packages/*, translated by exact match) is read from the table
+   * like any other: whether the engine's text still equals it is not checked
+   * here (check-i18n ties those entries to the engine's values).
+   */
+  function catalogText(key, lang = 'en', params = undefined) {
+    const entry = catalogEntry(key);
+    if (!Object.hasOwn(CATALOG_TABLES, lang)) catalogTable(lang);
+    const own = entry[lang];
+    const template = typeof own === 'string' ? own : entry.en;
+    return params === undefined ? template : fillTemplate(template, params);
+  }
+
+  /** The English table's keys in table order (the keys t() can be called with). */
+  function catalogKeysAll() {
+    return [...catalogTable('en').keys()];
+  }
+
+  /**
+   * The keys whose sentence in `lang` (with the English fallback, as
+   * catalogText gives it) is exactly `text`, placeholders compared as
+   * written, in table order. Empty when none is.
+   */
+  function catalogKeys(text, lang = 'en') {
+    return catalogKeysAll().filter((k) => catalogText(k, lang) === text);
+  }
+
+  const matcherCache = new Map();
+  /**
+   * The keys whose sentence in `lang` matches `sentence` as a whole with each
+   * `{name}` placeholder standing for any non-empty text (a name used twice
+   * must stand for the same text both times): [{ key, params }] in table
+   * order, `params` holding the text each placeholder stood for. A sentence
+   * with no placeholder matches only itself. When a sentence can be split in
+   * more than one way, `params` is the split that gives the earlier
+   * placeholders the shortest text.
+   */
+  function catalogMatches(sentence, lang = 'en') {
+    const out = [];
+    for (const key of catalogKeysAll()) {
+      const template = catalogText(key, lang);
+      const cacheKey = `${lang}|${key}|${template}`;
+      if (!matcherCache.has(cacheKey)) matcherCache.set(cacheKey, templateMatcher(template));
+      const { re, names } = matcherCache.get(cacheKey);
+      const m = re.exec(sentence);
+      if (!m) continue;
+      const params = {};
+      names.forEach((n, i) => {
+        params[n] = m[i + 1];
+      });
+      out.push({ key, params });
+    }
+    return out;
+  }
+
+  // -------------------------------------------------------------------------
+  // Style literals
+  // -------------------------------------------------------------------------
+
+  /** Whether `rel` is one of `exclude` (a file, or a folder and everything under it). */
+  function excluded(rel, exclude) {
+    return exclude.some((x) => {
+      const e = normalizeRel(x).replace(/\/$/, '');
+      return rel === e || rel.startsWith(`${e}/`);
+    });
+  }
+
+  /** The source files under `paths` (folders or single files), less `exclude`, sorted and without repeats. */
+  function filesUnder(paths, exclude) {
+    const list = new Set();
+    for (const p of Array.isArray(paths) ? paths : [paths]) {
+      const files = SOURCE_FILE.test(p) && !DECLARATION_FILE.test(p) ? (exists(p) ? [normalizeRel(p)] : []) : scanTree(p);
+      for (const f of files) if (!excluded(f, exclude)) list.add(f);
+    }
+    return [...list].sort();
+  }
+
+  /**
+   * Where a value sits, for the style scans: 'StyleSheet.create' (inside the
+   * argument of a `StyleSheet.create(…)` call), 'style prop' (inside a JSX
+   * attribute, or an object property, named `style` or `…Style`, such as
+   * `contentContainerStyle`, or the props of createElement), 'jsx attribute'
+   * (inside any other JSX attribute, such as `color="…"`), or 'other' (any
+   * other object, such as a plain const or a function's return value).
+   */
+  function styleContextOf(node) {
+    let nearest = null;
+    for (let p = node.parent; p; p = p.parent) {
+      if (ts.isCallExpression(p) && /(^|\.)StyleSheet\.create$/.test(dottedName(p.expression) ?? '') && p.arguments.some((a) => isAncestor(a, node))) return 'StyleSheet.create';
+      if (nearest === null && ts.isJsxAttribute(p)) nearest = STYLE_PROP.test(p.name.getText(p.getSourceFile())) ? 'style prop' : 'jsx attribute';
+      if (nearest === null && ts.isPropertyAssignment(p) && p.initializer && isAncestor(p.initializer, node) && STYLE_PROP.test(propertyNameText(p.name) ?? '')) nearest = 'style prop';
+    }
+    return nearest ?? 'other';
+  }
+
+  /**
+   * The literals an expression can evaluate to, through `as`, parentheses,
+   * the branches of `c ? a : b` and both sides of `a ?? b` and `a || b` (the
+   * right side of `a && b`): [{ node, value, form }], `form` 'literal' when
+   * the expression is the literal itself, 'conditional' when it is one of the
+   * values a conditional or a logical operator can give. A literal is a
+   * number (also negative), a string, or a template without substitutions.
+   */
+  function literalsOf(expr, form = 'literal') {
+    const e = skipOuter(expr);
+    if (!e) return [];
+    if (ts.isNumericLiteral(e)) return [{ node: e, value: Number(e.text), form }];
+    if (ts.isPrefixUnaryExpression(e) && ts.isNumericLiteral(e.operand) &&
+      (e.operator === ts.SyntaxKind.MinusToken || e.operator === ts.SyntaxKind.PlusToken)) {
+      return [{ node: e, value: (e.operator === ts.SyntaxKind.MinusToken ? -1 : 1) * Number(e.operand.text), form }];
+    }
+    if (ts.isStringLiteralLike(e)) return [{ node: e, value: e.text, form }];
+    if (ts.isConditionalExpression(e)) return [...literalsOf(e.whenTrue, 'conditional'), ...literalsOf(e.whenFalse, 'conditional')];
+    if (ts.isBinaryExpression(e)) {
+      const op = e.operatorToken.kind;
+      if (op === ts.SyntaxKind.QuestionQuestionToken || op === ts.SyntaxKind.BarBarToken) return [...literalsOf(e.left, 'conditional'), ...literalsOf(e.right, 'conditional')];
+      if (op === ts.SyntaxKind.AmpersandAmpersandToken) return literalsOf(e.right, 'conditional');
+    }
+    return [];
+  }
+
+  /** The key of a style object's own property, also a quoted one; null for a computed key. */
+  const styleKeyOf = (p) => (ts.isPropertyAssignment(p) ? propertyNameText(p.name) : null);
+
+  /** The name of the style an object literal is (`box` in `StyleSheet.create({ box: { … } })`), or null. */
+  function styleNameOf(object) {
+    const p = object.parent;
+    return p && ts.isPropertyAssignment(p) && p.initializer === object ? propertyNameText(p.name) : null;
+  }
+
+  /**
+   * Every place under `paths` (a folder, a file, or a list of them; less the
+   * files and folders in `exclude`) where an object literal sets one of the
+   * style `properties` (a RegExp tested on the key; default
+   * STYLE_LITERAL_PROPERTIES: fontSize, lineHeight, fontWeight, padding*,
+   * margin*, gap, rowGap, columnGap, borderRadius and the corner radii) to a
+   * literal (see literalsOf): in StyleSheet.create, in an inline
+   * `style={{…}}` (also inside an array or a conditional), in createElement's
+   * props and in any other object, each row saying which (see
+   * styleContextOf). Type positions are skipped. A value that is a name, a
+   * member, a call or a computation is not a literal and is not listed.
+   *
+   * Rows: { rel, line, property, value, shown, form, context, style }, in
+   * file and text order; `shown` is the value as a summary key (a number as
+   * written by String(), a string in double quotes, so 600 and "600" differ);
+   * `style` is the name of the StyleSheet entry or the property that holds
+   * the object, or null.
+   */
+  function styleLiterals(paths, { properties = STYLE_LITERAL_PROPERTIES, exclude = [] } = {}) {
+    const out = [];
+    for (const rel of filesUnder(paths, exclude)) {
+      walk(parse(rel), (n) => {
+        if (ts.isTypeNode(n) || ts.isTypeAliasDeclaration(n) || ts.isInterfaceDeclaration(n)) return false;
+        if (!ts.isObjectLiteralExpression(n)) return true;
+        for (const p of n.properties) {
+          const key = styleKeyOf(p);
+          if (key === null || !properties.test(key)) continue;
+          for (const lit of literalsOf(p.initializer)) {
+            out.push({ rel, line: lineOf(lit.node), property: key, value: lit.value, shown: shownValue(lit.value), form: lit.form,
+              context: styleContextOf(n), style: styleNameOf(n) });
+          }
+        }
+        return true;
+      });
+    }
+    return out;
+  }
+
+  /**
+   * Every colour literal under `paths` (less `exclude`): a string in the code
+   * (not in a type, an import or export specifier, a property key, or JSX
+   * text) that is written as a colour (`#rgb`, `#rgba`, `#rrggbb`,
+   * `#rrggbbaa`, `rgb(…)`, `rgba(…)`, `hsl(…)`, `hsla(…)`) wherever it
+   * stands, and any string literal (such as 'white' or 'transparent') that
+   * is the value, directly or through a conditional (see literalsOf), of a
+   * property or a JSX attribute whose name is a colour (`color`,
+   * `backgroundColor`, `placeholderTextColor`, `underlineColorAndroid`; see
+   * COLOUR_PROPERTY). Rows: { rel, line, property, value, shown, why,
+   * context }, `property` being the colour property or attribute it is the
+   * value of (null for a colour text elsewhere, such as in an array), `why`
+   * 'colour text' or 'colour property'.
+   */
+  function colourLiterals(paths, { exclude = [] } = {}) {
+    const out = [];
+    for (const rel of filesUnder(paths, exclude)) {
+      const seen = new Set();
+      const add = (node, property, why) => {
+        if (seen.has(node)) return;
+        seen.add(node);
+        out.push({ rel, line: lineOf(node), property, value: node.text, shown: shownValue(node.text), why, context: styleContextOf(node) });
+      };
+      walk(parse(rel), (n) => {
+        if (ts.isTypeNode(n) || ts.isTypeAliasDeclaration(n) || ts.isInterfaceDeclaration(n) || ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) return false;
+        let name = null;
+        let value = null;
+        if (ts.isPropertyAssignment(n)) {
+          name = propertyNameText(n.name);
+          value = n.initializer;
+        } else if (ts.isJsxAttribute(n) && n.initializer) {
+          name = n.name.getText(n.getSourceFile());
+          value = ts.isJsxExpression(n.initializer) ? n.initializer.expression : n.initializer;
+        }
+        if (name !== null && value && COLOUR_PROPERTY.test(name)) {
+          for (const lit of literalsOf(value)) if (typeof lit.value === 'string') add(lit.node, name, 'colour property');
+        }
+        if (ts.isStringLiteralLike(n) && COLOUR_TEXT.test(n.text)) {
+          const p = n.parent;
+          const isKey = p && (ts.isPropertyAssignment(p) || ts.isPropertyDeclaration(p) || ts.isMethodDeclaration(p)) && p.name === n;
+          if (!isKey) add(n, colourPropertyOf(n), 'colour text');
+        }
+        return true;
+      });
+    }
+    return out.sort((a, b) => (a.rel === b.rel ? a.line - b.line : a.rel < b.rel ? -1 : 1));
+  }
+
+  /** The colour property or attribute whose value (through conditionals) a string is, or null. */
+  function colourPropertyOf(node) {
+    let e = node;
+    while (e.parent && (ts.isParenthesizedExpression(e.parent) || ts.isAsExpression(e.parent) || ts.isConditionalExpression(e.parent) ||
+      (ts.isBinaryExpression(e.parent) && [ts.SyntaxKind.QuestionQuestionToken, ts.SyntaxKind.BarBarToken, ts.SyntaxKind.AmpersandAmpersandToken].includes(e.parent.operatorToken.kind)) ||
+      ts.isJsxExpression(e.parent))) e = e.parent;
+    const p = e.parent;
+    let name = null;
+    if (p && ts.isPropertyAssignment(p) && p.initializer === e) name = propertyNameText(p.name);
+    else if (p && ts.isJsxAttribute(p) && p.initializer === e) name = p.name.getText(p.getSourceFile());
+    return name !== null && COLOUR_PROPERTY.test(name) ? name : null;
   }
 
   // -------------------------------------------------------------------------
@@ -1659,6 +2155,7 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
     imports,
     resolveModule,
     findFunction,
+    findExported,
     calls,
     callsInOrder,
     reach,
@@ -1672,6 +2169,13 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
     namesIn,
     usesOf,
     withCallInjected,
+    catalogEntry,
+    catalogText,
+    catalogKeys,
+    catalogMatches,
+    catalogAllKeys: catalogKeysAll,
+    styleLiterals,
+    colourLiterals,
     jsxElements,
     jsxElementsIn,
     jsxElementsWithin,
@@ -1789,23 +2293,38 @@ export function reachAudit(result, { forbidden, forbiddenFile = null, ignore = (
  * global; `call(name)` writes the forbidden expression with the name it is
  * given. Returns { direct, moved, renamed, passed }, each a map of path to
  * text.
+ *
+ * With `exported: true` the entry is the function `rel` exports under
+ * `entry` (findExported): the mutants change the file that defines it, which
+ * may be another file behind a re-export, and the new file sits next to that
+ * one. A relative `from` is still written as seen from `rel`'s folder; it is
+ * rewritten for the defining file's folder.
  */
-export function movedCallMutants(q, { rel, entry, within = null, forbidden }) {
-  const dir = posix.dirname(normalizeRel(rel));
+export function movedCallMutants(q, { rel, entry, within = null, exported = false, forbidden }) {
+  const def = exported && entry !== null ? q.findExported(rel, entry) : null;
+  if (def !== null && within !== null) throw new Error('source-query: { exported } and { within } cannot be combined: an export is a top-level name');
+  const home = def !== null ? def.rel : normalizeRel(rel);
+  const dir = posix.dirname(home);
   const helperRel = `${dir}/moved-call-mutant.ts`;
-  const importOf = (local) => (forbidden.global ? '' : `import { ${forbidden.name === local ? local : `${forbidden.name} as ${local}`} } from '${forbidden.from}';\n`);
+  let from = forbidden.from;
+  if (def !== null && typeof from === 'string' && from.startsWith('.')) {
+    const target = posix.normalize(posix.join(posix.dirname(normalizeRel(rel)), from));
+    from = posix.relative(dir, target);
+    if (!from.startsWith('.')) from = `./${from}`;
+  }
+  const importOf = (local) => (forbidden.global ? '' : `import { ${forbidden.name === local ? local : `${forbidden.name} as ${local}`} } from '${from}';\n`);
   const plainName = forbidden.global ?? forbidden.name;
   const helper = (local) => {
     const alias = forbidden.global && local !== plainName ? `const ${local} = ${plainName};\n` : '';
     return `${importOf(local)}${alias}export function movedCall(): unknown {\n  return ${forbidden.call(local)};\n}\n`;
   };
-  const inject = (statement, importLine) => q.withCallInjected(rel, entry, { importLine, statement, within });
+  const inject = (statement, importLine) => q.withCallInjected(home, def ?? entry, { importLine, statement, within });
   const useHelper = "import { movedCall } from './moved-call-mutant';";
   return {
-    direct: { [rel]: inject(`void (${forbidden.call(plainName)});`, importOf(plainName).trim()) },
-    moved: { [rel]: inject('movedCall();', useHelper), [helperRel]: helper(plainName) },
-    renamed: { [rel]: inject('movedCall();', useHelper), [helperRel]: helper('renamedForMutant') },
-    passed: { [rel]: inject('setTimeout(movedCall, 0);', useHelper), [helperRel]: helper(plainName) },
+    direct: { [home]: inject(`void (${forbidden.call(plainName)});`, importOf(plainName).trim()) },
+    moved: { [home]: inject('movedCall();', useHelper), [helperRel]: helper(plainName) },
+    renamed: { [home]: inject('movedCall();', useHelper), [helperRel]: helper('renamedForMutant') },
+    passed: { [home]: inject('setTimeout(movedCall, 0);', useHelper), [helperRel]: helper(plainName) },
   };
 }
 
@@ -1837,12 +2356,17 @@ const MUTANT_WORDS = {
  * is defined. The caller says why in a comment, and should add a row of its
  * own showing that the boundary is used (see boundaryRow).
  *
+ * `exported: true` names the entry as the function `rel` exports under
+ * `entry` (reach's `exported`, findExported), so the rule keeps naming it by
+ * the file that exports it when it is defined behind a re-export; the
+ * mutants then change the defining file (see movedCallMutants).
+ *
  * `label` starts every row's name. A query that throws fails its row; it
  * never passes.
  */
-export function reachCheckRows(q, { label, rel, entry = null, within = null, stopAt = [], forbidden, forbiddenFile = null, keepPackages = [], mutant, expected, listName }) {
-  const run = (qq) => (entry === null ? qq.reachModule(rel, { stopAt }) : qq.reach(rel, entry, { within, stopAt }));
-  const where = entry === null ? `anything ${rel} runs` : `${entry} (${rel})`;
+export function reachCheckRows(q, { label, rel, entry = null, within = null, exported = false, stopAt = [], forbidden, forbiddenFile = null, keepPackages = [], mutant, expected, listName }) {
+  const run = (qq) => (entry === null ? qq.reachModule(rel, { stopAt }) : qq.reach(rel, entry, { within, stopAt, exported }));
+  const where = entry === null ? `anything ${rel} runs` : exported ? `${entry} (exported by ${rel})` : `${entry} (${rel})`;
   const rows = [];
   try {
     const v = reachAudit(run(q), { forbidden, forbiddenFile, ignore: (e) => q.cannotHide(e, { keepPackages }), expected });
@@ -1858,7 +2382,7 @@ export function reachCheckRows(q, { label, rel, entry = null, within = null, sto
     const named = Array.isArray(mutant) ? ` (${spec.global ?? spec.name})` : '';
     let mutants;
     try {
-      mutants = movedCallMutants(q, { rel, entry, within, forbidden: spec });
+      mutants = movedCallMutants(q, { rel, entry, within, exported, forbidden: spec });
     } catch (e) {
       rows.push([`${label}: mutants built${named}`, false, `threw: ${e && e.message}`]);
       continue;
@@ -1950,11 +2474,12 @@ export const moved = renamedForMutant;
  * call of signWith followed by a step inside WalletContext.tsx). The forbidden names reached without the boundary are
  * found again WITH it by the check's first row, so a path that avoids the
  * boundary fails there; this row says that the boundary is what keeps them out.
+ * `exported` names the entry as reachCheckRows's does.
  */
-export function boundaryRow(q, { label, rel, entry = null, within = null, forbidden, boundary, through }) {
+export function boundaryRow(q, { label, rel, entry = null, within = null, exported = false, forbidden, boundary, through }) {
   const name = `${label}: the boundary ${boundary} is used (without it a forbidden name is reached, and only through it)`;
   try {
-    const r = entry === null ? q.reachModule(rel) : q.reach(rel, entry, { within });
+    const r = entry === null ? q.reachModule(rel) : q.reach(rel, entry, { within, exported });
     const hits = r.names.filter((n) => forbidden(n));
     const bad = hits.filter((n) => !through(r.pathTo(n) ?? []));
     return [name, hits.length > 0 && bad.length === 0,
@@ -1977,3 +2502,54 @@ export function blindSpotList(id, file = join(APP_ROOT, 'scripts', 'fixtures', '
 
 /** The query over the app's own sources (app/), shared by the suites that import it. */
 export const appSource = createSourceQuery();
+
+/**
+ * A summary of the rows of styleLiterals or colourLiterals: { total,
+ * byProperty, byContext }. byProperty maps each property ('(none)' for a
+ * colour text that is no property's value) to { total, values }, `values`
+ * being [shown, count] pairs, the most frequent first (ties by key); byContext
+ * maps each context to its count.
+ */
+export function literalSummary(rows) {
+  const byProperty = {};
+  const byContext = {};
+  for (const r of rows) {
+    const prop = r.property ?? '(none)';
+    byProperty[prop] ??= { total: 0, counts: new Map() };
+    byProperty[prop].total += 1;
+    byProperty[prop].counts.set(r.shown, (byProperty[prop].counts.get(r.shown) ?? 0) + 1);
+    byContext[r.context] = (byContext[r.context] ?? 0) + 1;
+  }
+  const out = {};
+  for (const prop of Object.keys(byProperty).sort()) {
+    const values = [...byProperty[prop].counts].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+    out[prop] = { total: byProperty[prop].total, values };
+  }
+  return { total: rows.length, byProperty: out, byContext };
+}
+
+/** A literalSummary as text, one line per property: `fontSize 448: 13 ×120, 12 ×80, …`. */
+export function literalSummaryText(summary) {
+  const lines = [`total ${summary.total} (${Object.entries(summary.byContext).sort().map(([c, n]) => `${c} ${n}`).join(', ')})`];
+  for (const [prop, s] of Object.entries(summary.byProperty)) lines.push(`${prop} ${s.total}: ${s.values.map(([v, n]) => `${v} ×${n}`).join(', ')}`);
+  return lines.join('\n');
+}
+
+/**
+ * The rows of a count that may only go down, as [name, ok, detail]: one row
+ * per key of `baseline` and of `counts` (the counts found now; a key missing
+ * from either is 0). A row holds when the count equals the baseline. A count
+ * above it fails (something was added); a count below it fails too, asking
+ * for the baseline to be lowered to the new count, so that every fall is
+ * recorded on purpose and the freed room cannot be taken again unseen.
+ * `lower` says how to lower it (a command or a file to edit).
+ */
+export function countBaselineRows({ label, counts, baseline, lower }) {
+  const keys = [...new Set([...Object.keys(baseline), ...Object.keys(counts)])].sort();
+  return keys.map((k) => {
+    const now = counts[k] ?? 0;
+    const was = baseline[k] ?? 0;
+    const why = now > was ? `rose from ${was} to ${now}: a literal was added (use a token instead)` : now < was ? `fell from ${was} to ${now}: lower the baseline to ${now} (${lower})` : '';
+    return [`${label}: ${k} is ${was}, the baseline, and may only go down`, now === was, why];
+  });
+}

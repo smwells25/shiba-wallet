@@ -2,10 +2,10 @@
 // lets a check ask about the app's source by structure instead of by exact
 // text.
 //
-// Every check here runs against small source texts written below (an
-// in-memory tree: a screen, a few wallet modules, a barrel file), never
-// against the app's own files, so the suite says what the helper does and not
-// what the app holds. The fixtures plant the situations the helper exists
+// The checks of the helper's rules run against small source texts written
+// below (in-memory trees: a screen, a few wallet modules, a barrel file), so
+// they say what the helper does and not what the app holds. The fixtures plant
+// the situations the helper exists
 // for: a forbidden call moved out of a handler into a helper file and then
 // into a second one (reach must still find it, and say by which path), the
 // same handler without it (it must not), a missing entry (it must throw), a
@@ -20,7 +20,24 @@
 // cannotHide leaves out only what it says, that reachAudit reports a name
 // added to or gone from a reviewed list, and that the other helpers
 // (reachModule, importClosure, dynamicLoads, scriptsNotScanned, namesIn,
-// usesOf, withCallInjected, movedCallMutants) answer as documented.
+// usesOf, withCallInjected, movedCallMutants) answer as documented. Further
+// trees hold a module that re-exports in every form (findExported), two string
+// tables in the shape of src/i18n/en.ts and es.ts (catalogText and its
+// inverses), and styles written in every form the app writes them (the style
+// and colour scans).
+//
+// A second part runs the newer queries on the app's own tree, where the app
+// itself is the reference: findExported against findFunction on aa.ts and a
+// real re-export in recovery.ts; catalogText against the app's own lookup
+// (src/i18n/index.ts, loaded under Node) for every key in both languages; the
+// style scans against a plain text search. It also pins the BASELINE of style
+// and colour literals (scripts/fixtures/style-literals-baseline.json): each
+// count by property must equal the file, so a literal added anywhere in scope
+// fails, and a slice that removes literals lowers the file on purpose:
+//
+//   node scripts/check-source-query.mjs --style-summary          (prints the scans, by property and value)
+//   node scripts/check-source-query.mjs --lower-style-baseline   (writes the counts found now; refuses a rise
+//                                                                 unless --allow-rise is given too)
 //
 // Then the helper itself is mutated: each mutant is a copy of
 // source-query.mjs with one rule broken, imported from a scratch folder that
@@ -33,8 +50,69 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import ts from 'typescript';
 import { check, failed, passed } from './harness.mjs';
 import * as real from './source-query.mjs';
+import * as I18N from '../src/i18n/index.ts';
+import { en as EN_TABLE } from '../src/i18n/en.ts';
+import { es as ES_TABLE } from '../src/i18n/es.ts';
+
+// ---------------------------------------------------------------------------
+// The baseline of the style literals, and the two commands that read it
+// ---------------------------------------------------------------------------
+
+// The scope of the baseline. Sizes: the app's code outside src/ui and src/theme-tokens.ts, the homes of the shared
+// components and the tokens, where literals belong. Colours: the app's code outside src/theme-palette.ts, the
+// palette. Changing a scope is a change of the rule and is reviewed as one.
+const STYLE_SCOPE = { paths: ['src', 'App.tsx', 'index.ts'], exclude: ['src/ui', 'src/theme-tokens.ts'] };
+const COLOUR_SCOPE = { paths: ['src', 'App.tsx', 'index.ts'], exclude: ['src/theme-palette.ts'] };
+const STYLE_BASELINE_FILE = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'style-literals-baseline.json');
+const LOWER_COMMAND = 'run `node scripts/check-source-query.mjs --lower-style-baseline` in app/, which rewrites scripts/fixtures/style-literals-baseline.json';
+
+/** The source files of a scope: its folders and files, less its exclusions. */
+function scopeFiles(q, scope) {
+  const out = new Set();
+  for (const p of scope.paths) for (const f of /\.tsx?$/.test(p) ? (q.exists(p) ? [p] : []) : q.scanTree(p)) out.add(f);
+  return [...out].filter((f) => !scope.exclude.some((x) => f === x || f.startsWith(`${x}/`))).sort();
+}
+
+/** The counts the baseline pins: style literals by property, colour literals by property ('(none)' for a colour text that is no property's value). */
+function styleCounts(q) {
+  const byProperty = (rows) => {
+    const out = {};
+    for (const r of rows) out[r.property ?? '(none)'] = (out[r.property ?? '(none)'] ?? 0) + 1;
+    return Object.fromEntries(Object.entries(out).sort(([a], [b]) => (a < b ? -1 : 1)));
+  };
+  return {
+    sizes: byProperty(q.styleLiterals(STYLE_SCOPE.paths, { exclude: STYLE_SCOPE.exclude })),
+    colours: byProperty(q.colourLiterals(COLOUR_SCOPE.paths, { exclude: COLOUR_SCOPE.exclude })),
+  };
+}
+
+// `--style-summary` prints what the scans find, by property and by value; `--lower-style-baseline` writes the counts
+// found now into the baseline file, and refuses when a count would rise unless `--allow-rise` is given too (a rise is
+// a deliberate decision of the reviewer, never a side effect). Neither runs the checks.
+if (process.argv.includes('--style-summary') || process.argv.includes('--lower-style-baseline')) {
+  const q = real.appSource;
+  console.log(`Style literals of ${STYLE_SCOPE.paths.join(', ')}, outside ${STYLE_SCOPE.exclude.join(' and ')}:`);
+  console.log(real.literalSummaryText(real.literalSummary(q.styleLiterals(STYLE_SCOPE.paths, { exclude: STYLE_SCOPE.exclude }))));
+  console.log('');
+  console.log(`Colour literals of ${COLOUR_SCOPE.paths.join(', ')}, outside ${COLOUR_SCOPE.exclude.join(' and ')}:`);
+  console.log(real.literalSummaryText(real.literalSummary(q.colourLiterals(COLOUR_SCOPE.paths, { exclude: COLOUR_SCOPE.exclude }))));
+  if (process.argv.includes('--lower-style-baseline')) {
+    const now = styleCounts(q);
+    const was = JSON.parse(readFileSync(STYLE_BASELINE_FILE, 'utf8'));
+    const rises = ['sizes', 'colours'].flatMap((part) => Object.entries(now[part]).filter(([k, n]) => n > (was[part][k] ?? 0)).map(([k, n]) => `${part} ${k}: ${was[part][k] ?? 0} -> ${n}`));
+    if (rises.length > 0 && !process.argv.includes('--allow-rise')) {
+      console.log(`\nNOT WRITTEN: these counts would rise (give --allow-rise as well to write them on purpose): ${rises.join('; ')}`);
+      process.exit(1);
+    }
+    writeFileSync(STYLE_BASELINE_FILE, `${JSON.stringify({ about: was.about, sizes: now.sizes, colours: now.colours }, null, 2)}\n`);
+    console.log(`\nWritten: ${STYLE_BASELINE_FILE}${rises.length > 0 ? ` (with rises: ${rises.join('; ')})` : ''}`);
+  }
+  process.exit(0);
+}
+const STYLE_BASELINE = JSON.parse(readFileSync(STYLE_BASELINE_FILE, 'utf8'));
 
 // ---------------------------------------------------------------------------
 // The fixture tree
@@ -385,6 +463,130 @@ const CTX_FILES = {
   'src/wallet/LockContext.tsx': CTX_LOCK,
   'src/wallet/secret.ts': `export function readSecret(x: number) {\n  return x;\n}\n`,
   'src/screens/Screen.tsx': CTX_SCREEN,
+};
+
+// A fourth tree for findExported: a module (aa.ts) that defines some of its
+// exports and re-exports the others in every form, the files behind it, and
+// barrels around it (two hops, a cycle, a diamond, a default export).
+const EXP_AA = `import { moved as movedLocal } from './aa-moved';
+import { notReexported } from './aa-quote';
+export { submit } from './aa-submit';
+export { quote as priceQuote } from './aa-quote';
+export { partFn } from './parts/aa-part';
+export * from './aa-star';
+export * from './aa-star2';
+export { movedLocal as moved };
+export { pkgThing } from 'some-package';
+export { lostThing } from './aa-lost';
+export * as quotes from './aa-quote';
+export function local() {
+  return helperOnly();
+}
+function hidden() {
+  return 2;
+}
+function helperOnly() {
+  return notReexported();
+}
+export const vaultObject = { read() {} };
+export class Engine {}
+export function twice(): void {}
+export function twice(): void {}
+export function shadowed() {
+  return 1;
+}
+export function holder() {
+  function shadowed() {
+    return 2;
+  }
+  return shadowed();
+}
+`;
+
+const EXP_FILES = {
+  'src/wallet/aa.ts': EXP_AA,
+  'src/wallet/aa-submit.ts': `import { signWith } from './keys';\nexport function submit() {\n  return signWith(1);\n}\n`,
+  'src/wallet/keys.ts': `export function signWith(x: number) {\n  return x;\n}\n`,
+  'src/wallet/aa-quote.ts': `export const quote = () => 1;\nexport function notReexported() {\n  return 0;\n}\n`,
+  'src/wallet/aa-star.ts': `export function starred() {\n  return secret();\n}\nexport function dup() {}\nfunction secret() {}\nexport { starred as starAlias };\n`,
+  'src/wallet/aa-star2.ts': `export function dup() {}\n`,
+  'src/wallet/aa-moved.ts': `export function moved() {\n  return 3;\n}\n`,
+  'src/wallet/parts/aa-part.ts': `export function partFn() {\n  return 4;\n}\n`,
+  'src/wallet/barrel.ts': `export * from './aa';\n`,
+  'src/wallet/cyc-a.ts': `export * from './cyc-b';\n`,
+  'src/wallet/cyc-b.ts': `export * from './cyc-a';\n`,
+  'src/wallet/dia.ts': `export * from './aa-star';\nexport * from './dia-b';\nexport * from './dia-c';\n`,
+  'src/wallet/dia-c.ts': `export { starAlias as starred } from './aa-star';\n`,
+  'src/wallet/reexp-hidden.ts': `import { hiddenThere } from './aa-hidden';\nexport { hiddenThere };\n`,
+  'src/wallet/aa-hidden.ts': `function hiddenThere() {\n  return 7;\n}\nexport const other = 1;\n`,
+  'src/wallet/dia-b.ts': `export * from './aa-star';\n`,
+  'src/wallet/def.ts': `export default function main() {\n  return 5;\n}\n`,
+  'src/wallet/def2.ts': `import main from './def';\nexport default main;\n`,
+  'src/wallet/pkgstar.ts': `export * from 'pkg-star';\nexport * from './aa-moved';\n`,
+  'src/wallet/localwins.ts': `export * from './aa-star';\nexport function starred() {\n  return 6;\n}\n`,
+};
+
+// A fifth tree for the string tables: an English and a Spanish table in the
+// shape of src/i18n/en.ts and es.ts.
+const CAT_EN = `/** The English table. */
+export const en = {
+  // ---- a section ----
+  'common.cancel': 'Cancel',
+  'inbox.link': 'Inbox ({count} unread)',
+  'pair.twice': '{a} and {a} again, then {b}',
+  'only.english': 'Only in English',
+  'quote.escaped': 'It\\'s "here"',
+  same1: 'Same',
+  'same.two': 'Same',
+  'empty.spanish': 'Not empty',
+} as const;
+`;
+const CAT_ES = `import type { StringId } from './index.ts';
+
+export const es: Readonly<Partial<Record<StringId, string>>> = {
+  'common.cancel': 'Cancelar',
+  'inbox.link': 'Bandeja ({count} sin leer)',
+  'pair.twice': '{a} y {a} otra vez, luego {b}',
+  'quote.escaped': 'Está "aquí"',
+  same1: 'Igual',
+  'same.two': 'Igual',
+  'empty.spanish': '',
+};
+`;
+const CAT_FILES = { 'src/i18n/en.ts': CAT_EN, 'src/i18n/es.ts': CAT_ES };
+
+// A sixth tree for the style scans: styles in every form the app writes them,
+// with things that must not be counted beside them.
+const STYLED = `import { createElement } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+export function Styled({ big, theme }: { big: boolean; theme: { lh: number; c: string } }) {
+  return (
+    <View style={[styles.box, { gap: 8, padding: big ? 12 : 16 }]}>
+      <Text style={{ fontSize: 13, color: '#ff0000', lineHeight: theme.lh }}>x</Text>
+      <ActivityIndicator color="white" size="large" />
+      <ScrollView contentContainerStyle={{ paddingBottom: 24 }} />
+      <Text style={{ color: big ? theme.c : 'transparent', margin: theme.lh * 2 }}>y</Text>
+    </View>
+  );
+}
+
+const header = { marginTop: -4, fontWeight: '600' as const };
+const styles = StyleSheet.create({
+  box: { borderRadius: 10, paddingHorizontal: 12, backgroundColor: 'rgba(0, 0, 0, 0.5)', borderWidth: 1 },
+  title: { fontSize: 18, fontWeight: 'bold', margin: 0, 'marginTop': 2 },
+});
+export const Created = () => createElement(Text, { style: [styles.title, { fontSize: 11 }] }, 'x');
+type Look = { color: '#123456'; fontSize: 99 };
+const notAColour = 'issue #12';
+const brand = ['#f7931a', 'hsl(30, 50%, 50%)'];
+// fontSize: 77 in a comment, and color: '#abcdef'
+export { header, brand, notAColour };
+`;
+const STY_FILES = {
+  'src/screens/Styled.tsx': STYLED,
+  'src/ui/Kept.tsx': `import { StyleSheet } from 'react-native';\nexport const s = StyleSheet.create({ a: { fontSize: 15, color: '#fff' } });\n`,
+  'src/theme-tokens.ts': `export const type = { body: { fontSize: 15 } };\n`,
 };
 
 /** The 1-based line of the first occurrence of `needle` in `text`. */
@@ -911,6 +1113,164 @@ async function runChecks(lib, record) {
       "import React, { createContext, useCallback, useMemo } from 'react';\nimport { useContext } from 'other-context';")));
   guard('context, not resolved: the default given to createContext holds a function of that name', () =>
     unresolvedSign(variant('createContext<Value | null>(null)', 'createContext<Value | null>({ signWith: (x: number) => x, status: \'\' })')));
+
+  // findExported: a function named by the file that exports it
+  const x = lib.createSourceQuery({ files: EXP_FILES });
+  const AA = 'src/wallet/aa.ts';
+  const at = (d) => `${d.rel}:${d.line} ${d.name}`;
+  guard('findExported: a function the file itself exports is the one findFunction finds (the same node, via the file alone)', () => {
+    const e = x.findExported(AA, 'local');
+    return e.node === x.findFunction(AA, 'local').node && e.rel === AA && JSON.stringify(e.via) === JSON.stringify([AA]) && e.exportedAs === 'local';
+  });
+  guard('findExported: export { name } from a file is followed into that file (submit is aa-submit.ts\'s, via aa.ts then aa-submit.ts)', () => {
+    const e = x.findExported(AA, 'submit');
+    return at(e) === 'src/wallet/aa-submit.ts:2 submit' && JSON.stringify(e.via) === JSON.stringify([AA, 'src/wallet/aa-submit.ts']);
+  }, () => JSON.stringify(x.findExported(AA, 'submit').via));
+  guard('findExported: a renamed re-export (export { quote as priceQuote }) is the original function under its own name, exported as the name asked for', () => {
+    const e = x.findExported(AA, 'priceQuote');
+    return at(e) === 'src/wallet/aa-quote.ts:1 quote' && e.exportedAs === 'priceQuote';
+  }, () => at(x.findExported(AA, 'priceQuote')));
+  guard('findExported: export * from a file is followed (starred is aa-star.ts\'s)', () => at(x.findExported(AA, 'starred')) === 'src/wallet/aa-star.ts:1 starred');
+  guard('findExported: a name imported and then exported (import { moved as movedLocal }; export { movedLocal as moved }), when its own file exports it', () =>
+    at(x.findExported(AA, 'moved')) === 'src/wallet/aa-moved.ts:1 moved' && throwsWith(() => x.findExported('src/wallet/reexp-hidden.ts', 'hiddenThere'), /reexp-hidden\.ts exports no function hiddenThere/));
+  guard('findExported: a function the file defines but does not export, and one it only imports, are not exports: both throw', () =>
+    throwsWith(() => x.findExported(AA, 'hidden'), /src\/wallet\/aa\.ts exports no function hidden/) &&
+      throwsWith(() => x.findExported(AA, 'notReexported'), /exports no function notReexported/) && x.findFunction(AA, 'hidden').name === 'hidden');
+  guard('findExported: a name two star exports give differently is refused as ambiguous, and so is one a package\'s star export may give', () =>
+    throwsWith(() => x.findExported(AA, 'dup'), /export dup of src\/wallet\/aa\.ts is ambiguous: .*aa-star\.ts.* and .*aa-star2\.ts/) &&
+      throwsWith(() => x.findExported('src/wallet/pkgstar.ts', 'moved'), /ambiguous: .*the package pkg-star/));
+  guard('findExported: two paths to the same function (a diamond of star exports, one through an alias) are one binding, and a local export hides a starred one', () =>
+    at(x.findExported('src/wallet/dia.ts', 'starred')) === 'src/wallet/aa-star.ts:1 starred' &&
+      at(x.findExported('src/wallet/localwins.ts', 'starred')) === 'src/wallet/localwins.ts:2 starred');
+  guard('findExported: through two barrels (barrel.ts, then aa.ts, then aa-submit.ts)', () => {
+    const e = x.findExported('src/wallet/barrel.ts', 'submit');
+    return at(e) === 'src/wallet/aa-submit.ts:2 submit' && JSON.stringify(e.via) === JSON.stringify(['src/wallet/barrel.ts', AA, 'src/wallet/aa-submit.ts']);
+  });
+  guard('findExported: a re-export from a package, or from a file that does not exist, throws naming it', () =>
+    throwsWith(() => x.findExported(AA, 'pkgThing'), /comes from the package some-package/) &&
+      throwsWith(() => x.findExported(AA, 'lostThing'), /comes from src\/wallet\/aa-lost, which names no file/));
+  guard('findExported: an export that is not a function (an object, a class, a namespace) throws', () =>
+    throwsWith(() => x.findExported(AA, 'vaultObject'), /is not a function/) && throwsWith(() => x.findExported(AA, 'Engine'), /is not a function/) &&
+      throwsWith(() => x.findExported(AA, 'quotes'), /is not a function .*namespace src\/wallet\/aa-quote\.ts/));
+  guard('findExported: a function defined twice in its file throws, listing both lines', () =>
+    throwsWith(() => x.findExported(AA, 'twice'), new RegExp(`defined 2 times in src/wallet/aa\\.ts \\(lines ${lineIn(EXP_AA, 'export function twice')}, ${lineIn(EXP_AA, 'export function twice') + 1}\\)`)));
+  guard('findExported: a cycle of star exports ends, and the missing name throws', () => throwsWith(() => x.findExported('src/wallet/cyc-a.ts', 'nothing'), /exports no function nothing/));
+  guard('findExported: the default export, also one imported and exported again', () =>
+    at(x.findExported('src/wallet/def.ts', 'default')) === 'src/wallet/def.ts:1 main' && at(x.findExported('src/wallet/def2.ts', 'default')) === 'src/wallet/def.ts:1 main');
+  guard('findExported: the top-level export is found where findFunction refuses the name for a same-named nested function', () =>
+    at(x.findExported(AA, 'shadowed')) === `${AA}:${lineIn(EXP_AA, 'export function shadowed')} shadowed` && throwsWith(() => x.findFunction(AA, 'shadowed'), /defined 2 times/));
+  guard('reach { exported }: the entry is found through the re-export and followed (submit reaches signWith); without it the barrel defines no submit and reach throws', () => {
+    const r = x.reach(AA, 'submit', { exported: true });
+    return r.has('signWith') && r.functions[0] === 'src/wallet/aa-submit.ts:2 submit' && throwsWith(() => x.reach(AA, 'submit'), /function submit not found in src\/wallet\/aa\.ts/);
+  });
+  guard('reach { exported }: combined with { within } it throws', () => throwsWith(() => x.reach(AA, 'submit', { exported: true, within: 'x' }), /cannot be combined/));
+  const signFromAa = { name: 'signWith', from: './keys', call: (n) => `${n}(1)` };
+  guard('reachCheckRows { exported }: a rule names partFn by aa.ts, which re-exports it from parts/; all six rows hold', () => {
+    const rows = lib.reachCheckRows(x, { label: 'L', rel: AA, entry: 'partFn', exported: true, forbidden: (n) => n === 'signWith', mutant: signFromAa, expected: [], listName: 'x' });
+    return rows.length === 6 && rows.every((r) => r[1]) && rows[0][0].includes('partFn (exported by src/wallet/aa.ts)');
+  }, () => JSON.stringify(lib.reachCheckRows(x, { label: 'L', rel: AA, entry: 'partFn', exported: true, forbidden: (n) => n === 'signWith', mutant: signFromAa, expected: [], listName: 'x' }).filter((r) => !r[1])));
+  guard('movedCallMutants { exported }: the mutants change the defining file in its own folder, and the forbidden import is rewritten for that folder (./keys from aa.ts is ../keys from parts/)', () => {
+    const m = lib.movedCallMutants(x, { rel: AA, entry: 'partFn', exported: true, forbidden: signFromAa });
+    return Object.keys(m.moved).sort().join() === 'src/wallet/parts/aa-part.ts,src/wallet/parts/moved-call-mutant.ts' &&
+      m.moved['src/wallet/parts/moved-call-mutant.ts'].startsWith("import { signWith } from '../keys';") && m.direct['src/wallet/parts/aa-part.ts'].includes("from '../keys'") &&
+      !(AA in m.moved);
+  }, () => JSON.stringify(lib.movedCallMutants(x, { rel: AA, entry: 'partFn', exported: true, forbidden: signFromAa })));
+  guard('boundaryRow { exported }: the boundary of a rule named through the re-export is found', () =>
+    lib.boundaryRow(x, { label: 'L', rel: AA, entry: 'submit', exported: true, forbidden: (n) => n === 'signWith', boundary: 'signWith', through: (p) => p.some((s) => s.startsWith('src/wallet/aa-submit.ts:')) })[1]);
+  guard('withCallInjected: a definition found by findExported is changed in its own file; given another file it throws', () => {
+    const def = x.findExported(AA, 'partFn');
+    return x.withCallInjected('src/wallet/parts/aa-part.ts', def, { statement: 'moved();' }).includes('export function partFn() {\nmoved();\n') &&
+      throwsWith(() => x.withCallInjected(AA, def, { statement: 'moved();' }), /defined in src\/wallet\/parts\/aa-part\.ts, not in src\/wallet\/aa\.ts/);
+  });
+
+  // The string tables, read by structure
+  const k = lib.createSourceQuery({ files: CAT_FILES });
+  guard('catalogText: the English and the Spanish sentence of a key, read from the tables by structure, escapes decoded', () =>
+    k.catalogText('common.cancel') === 'Cancel' && k.catalogText('common.cancel', 'es') === 'Cancelar' && k.catalogText('quote.escaped') === 'It\'s "here"' &&
+      k.catalogText('same1', 'es') === 'Igual');
+  guard('catalogText: a key the Spanish table lacks shows the English sentence, as the app\'s translateFrom does; catalogEntry says the Spanish is missing', () => {
+    const e = k.catalogEntry('only.english');
+    return k.catalogText('only.english', 'es') === 'Only in English' && e.es === null && e.en === 'Only in English' && e.lines.en === lineIn(CAT_EN, "'only.english'") && e.lines.es === null;
+  });
+  guard('catalogText: an empty Spanish entry is shown as it is, not replaced by the English (translateFrom falls back only when there is no entry)', () =>
+    k.catalogText('empty.spanish', 'es') === '' && k.catalogEntry('empty.spanish').es === '');
+  guard('catalogText: without params the placeholders are as written; with params each is filled, a missing one stays as written, an unknown one is ignored', () =>
+    k.catalogText('inbox.link') === 'Inbox ({count} unread)' && k.catalogText('inbox.link', 'es', { count: 3 }) === 'Bandeja (3 sin leer)' &&
+      k.catalogText('pair.twice', 'en', { a: 'x', other: 'y' }) === 'x and x again, then {b}' && k.catalogText('inbox.link', 'en', {}) === 'Inbox ({count} unread)');
+  guard('catalogText: a key the English table lacks, and an unknown language, throw', () =>
+    throwsWith(() => k.catalogText('no.such.key'), /no string-table entry no\.such\.key in src\/i18n\/en\.ts/) && throwsWith(() => k.catalogText('common.cancel', 'fr'), /no string table for the language "fr"/));
+  guard('catalogKeys: every key whose sentence is the text (two share "Same"), in Spanish with the English fallback, none for an unknown text', () =>
+    JSON.stringify(k.catalogKeys('Same')) === '["same1","same.two"]' && JSON.stringify(k.catalogKeys('Cancelar', 'es')) === '["common.cancel"]' &&
+      JSON.stringify(k.catalogKeys('Only in English', 'es')) === '["only.english"]' && k.catalogKeys('Cancelar').length === 0 && k.catalogKeys('Nothing').length === 0);
+  guard('catalogMatches: a filled sentence names its key and what each placeholder stood for; a name used twice must stand for the same text', () => {
+    const m = k.catalogMatches('Bandeja (3 sin leer)', 'es');
+    return JSON.stringify(m) === '[{"key":"inbox.link","params":{"count":"3"}}]' &&
+      JSON.stringify(k.catalogMatches('x and x again, then y')) === '[{"key":"pair.twice","params":{"a":"x","b":"y"}}]' &&
+      k.catalogMatches('x and z again, then y').length === 0 && JSON.stringify(k.catalogMatches('Cancel')) === '[{"key":"common.cancel","params":{}}]';
+  }, () => JSON.stringify([k.catalogMatches('Bandeja (3 sin leer)', 'es'), k.catalogMatches('x and z again, then y')]));
+  const catVariant = (from, to) => k.withOverlay({ 'src/i18n/en.ts': CAT_EN.replace(from, to) });
+  guard('catalogText: an entry that is not a string literal, a spread, or a key written twice makes the table unreadable (it throws, never answers from part of it)', () =>
+    throwsWith(() => catVariant("'only.english': 'Only in English',", "'only.english': ONLY,").catalogText('common.cancel'), /only\.english at src\/i18n\/en\.ts:\d+ is not a string literal/) &&
+      throwsWith(() => catVariant("  same1: 'Same',", '  ...more,\n  same1: \'Same\',').catalogText('common.cancel'), /is not a plain property/) &&
+      throwsWith(() => catVariant("  same1: 'Same',", "  same1: 'Same',\n  'same1': 'Again',").catalogText('common.cancel'), /same1 is written twice/));
+
+  // Style literals
+  const s = lib.createSourceQuery({ files: STY_FILES });
+  const SR = 'src/screens/Styled.tsx';
+  const L = (needle) => lineIn(STYLED, needle);
+  const rowText = (r) => `${r.line} ${r.property} ${r.shown} ${r.context} ${r.form}`;
+  const styleRows = (opts) => s.styleLiterals('src', opts).filter((r) => r.rel === SR).map(rowText).sort();
+  const wantStyle = [
+    `${L('<View style')} gap 8 style prop literal`, `${L('<View style')} padding 12 style prop conditional`, `${L('<View style')} padding 16 style prop conditional`,
+    `${L('fontSize: 13')} fontSize 13 style prop literal`, `${L('<ScrollView')} paddingBottom 24 style prop literal`,
+    `${L('const header')} marginTop -4 other literal`, `${L('const header')} fontWeight "600" other literal`,
+    `${L('box:')} borderRadius 10 StyleSheet.create literal`, `${L('box:')} paddingHorizontal 12 StyleSheet.create literal`,
+    `${L('title:')} fontSize 18 StyleSheet.create literal`, `${L('title:')} fontWeight "bold" StyleSheet.create literal`, `${L('title:')} margin 0 StyleSheet.create literal`,
+    `${L('title:')} marginTop 2 StyleSheet.create literal`, `${L('export const Created')} fontSize 11 style prop literal`,
+  ].sort();
+  guard('styleLiterals: every literal of the named properties, in StyleSheet.create, inline style={{…}} (also in an array), contentContainerStyle, createElement\'s props and a plain object, each with its context', () =>
+    JSON.stringify(styleRows({ exclude: ['src/ui', 'src/theme-tokens.ts'] })) === JSON.stringify(wantStyle),
+  () => JSON.stringify(styleRows({ exclude: ['src/ui', 'src/theme-tokens.ts'] })));
+  guard('styleLiterals: a name, a member or a computation is not a literal; a property outside the set (borderWidth), a type and a comment are not read', () => {
+    const rows = s.styleLiterals(SR);
+    return !rows.some((r) => r.property === 'lineHeight' || r.property === 'borderWidth' || r.value === 99 || r.value === 77) && !rows.some((r) => r.property === 'margin' && r.line === L('margin: theme.lh'));
+  });
+  guard('styleLiterals: both branches of a conditional are listed; a negative number and a string ("600" as const) keep their values; a quoted key counts; the StyleSheet entry is named', () => {
+    const rows = s.styleLiterals(SR);
+    const pad = rows.filter((r) => r.property === 'padding').map((r) => r.value);
+    return JSON.stringify(pad) === '[12,16]' && rows.some((r) => r.value === -4) && rows.some((r) => r.value === '600' && r.shown === '"600"') &&
+      rows.some((r) => r.property === 'marginTop' && r.value === 2 && r.style === 'title') && rows.find((r) => r.property === 'borderRadius').style === 'box';
+  });
+  guard('styleLiterals: { exclude } leaves out a folder and a file; without it both are scanned', () =>
+    s.styleLiterals('src', { exclude: ['src/ui', 'src/theme-tokens.ts'] }).length === 14 && s.styleLiterals('src').length === 16 &&
+      s.styleLiterals('src', { exclude: ['src/ui/'] }).length === 15 && s.styleLiterals(['src', 'src/theme-tokens.ts'], { exclude: ['src/ui'] }).length === 15,
+  () => JSON.stringify([s.styleLiterals('src', { exclude: ['src/ui', 'src/theme-tokens.ts'] }).length, s.styleLiterals('src').length]));
+  guard('styleLiterals: { properties } narrows the scan (fontSize only)', () =>
+    JSON.stringify(s.styleLiterals(SR, { properties: /^fontSize$/ }).map((r) => r.value)) === '[13,18,11]', () => JSON.stringify(s.styleLiterals(SR, { properties: /^fontSize$/ })));
+  const colourRows = (opts) => s.colourLiterals('src', opts).map((r) => `${r.rel}:${r.line} ${r.property} ${r.shown} ${r.why} ${r.context}`);
+  guard('colourLiterals: a colour written as text anywhere, and any string a colour property or attribute takes (white, transparent through a conditional); not a type, a comment or a text that only contains a #', () =>
+    JSON.stringify(colourRows({ exclude: ['src/ui'] })) === JSON.stringify([
+      `${SR}:${L('<Text style={{ fontSize')} color "#ff0000" colour property style prop`,
+      `${SR}:${L('<ActivityIndicator')} color "white" colour property jsx attribute`,
+      `${SR}:${L("'transparent'")} color "transparent" colour property style prop`,
+      `${SR}:${L('box:')} backgroundColor "rgba(0, 0, 0, 0.5)" colour property StyleSheet.create`,
+      `${SR}:${L('const brand')} null "#f7931a" colour text other`,
+      `${SR}:${L('const brand')} null "hsl(30, 50%, 50%)" colour text other`,
+    ]) && s.colourLiterals('src').length === 7,
+  () => JSON.stringify(colourRows({ exclude: ['src/ui'] })));
+  guard('literalSummary: totals by property and by context; values most frequent first, 600 and "600" told apart', () => {
+    const sum = lib.literalSummary(s.styleLiterals('src'));
+    const fs = sum.byProperty.fontSize;
+    const fw = lib.literalSummary([{ property: 'fontWeight', shown: '600', context: 'c' }, { property: 'fontWeight', shown: '"600"', context: 'c' }, { property: 'fontWeight', shown: '"600"', context: 'c' }]);
+    return sum.total === 16 && fs.total === 5 && JSON.stringify(fs.values) === '[["15",2],["11",1],["13",1],["18",1]]' && sum.byContext['StyleSheet.create'] === 7 &&
+      sum.byContext['style prop'] === 6 && sum.byContext.other === 3 && JSON.stringify(fw.byProperty.fontWeight.values) === '[["\\"600\\"",2],["600",1]]';
+  }, () => JSON.stringify(lib.literalSummary(s.styleLiterals('src'))));
+  guard('countBaselineRows: an equal count holds; a rise fails saying a literal was added; a fall fails asking for the baseline to be lowered; a key missing from either side counts as 0', () => {
+    const rows = lib.countBaselineRows({ label: 'B', counts: { a: 3, b: 1, c: 2, e: 1 }, baseline: { a: 3, b: 2, c: 1, d: 0 }, lower: 'the command' });
+    const by = Object.fromEntries(rows.map((r) => [r[0].split(': ')[1].split(' ')[0], r]));
+    return rows.length === 5 && by.a[1] && by.d[1] && !by.b[1] && /fell from 2 to 1: lower the baseline to 1 \(the command\)/.test(by.b[2]) &&
+      !by.c[1] && /rose from 1 to 2: a literal was added/.test(by.c[2]) && !by.e[1] && /rose from 0 to 1/.test(by.e[2]);
+  }, () => JSON.stringify(lib.countBaselineRows({ label: 'B', counts: { a: 3, b: 1, c: 2, e: 1 }, baseline: { a: 3, b: 2, c: 1, d: 0 }, lower: 'the command' })));
 }
 
 // ---------------------------------------------------------------------------
@@ -923,6 +1283,164 @@ await runChecks(real, check);
 // The default instance reads the app's own sources.
 check('appSource: the default query reads app/ (it finds src/ui/switch-colors.ts\'s switchColors)',
   real.appSource.findFunction('src/ui/switch-colors.ts', 'switchColors').name === 'switchColors');
+
+// ---------------------------------------------------------------------------
+// The new queries on the app's own tree
+// ---------------------------------------------------------------------------
+
+console.log('');
+console.log('check-source-query: findExported, the string tables and the style scans on the app\'s own tree');
+const app = real.appSource;
+/** Runs a check whose body may throw; a throw fails it with the message. */
+const realCheck = (name, fn, detail = () => '') => {
+  let ok = false;
+  let why = '';
+  try {
+    ok = Boolean(fn());
+    if (!ok) why = String(detail());
+  } catch (e) {
+    why = `threw: ${e && e.message}`;
+  }
+  check(name, ok, why);
+};
+
+// findExported: recovery.ts re-exports three functions from recovery-text.ts, the form the split of aa.ts will take.
+realCheck('findExported (app): formatDuration, which src/wallet/recovery.ts re-exports, is found in recovery-text.ts, via both files; findFunction on recovery.ts finds nothing', () => {
+  const e = app.findExported('src/wallet/recovery.ts', 'formatDuration');
+  let plain = null;
+  try {
+    plain = app.findFunction('src/wallet/recovery.ts', 'formatDuration');
+  } catch {
+    plain = null;
+  }
+  return e.rel === 'src/wallet/recovery-text.ts' && e.name === 'formatDuration' && JSON.stringify(e.via) === '["src/wallet/recovery.ts","src/wallet/recovery-text.ts"]' && plain === null;
+});
+realCheck('reach { exported } (app): from recovery.ts\'s re-export, formatDuration reaches what it reaches from its own file', () => {
+  const a = app.reach('src/wallet/recovery.ts', 'formatDuration', { exported: true });
+  const b = app.reach('src/wallet/recovery-text.ts', 'formatDuration');
+  return JSON.stringify(a.names) === JSON.stringify(b.names) && JSON.stringify(a.functions) === JSON.stringify(b.functions);
+});
+{
+  // Every function aa.ts defines and exports itself: findExported must answer exactly as findFunction does, so a pin
+  // can move to findExported before the split. As functions move out behind re-exports the list shrinks; the
+  // in-memory checks above say what findExported does for a re-exported one.
+  const AA_REL = 'src/wallet/aa.ts';
+  const names = [];
+  for (const st of app.parse(AA_REL).statements) {
+    const exported = st.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+    if (!exported) continue;
+    if (ts.isFunctionDeclaration(st) && st.name && st.body) names.push(st.name.text);
+    else if (ts.isVariableStatement(st)) {
+      for (const d of st.declarationList.declarations) {
+        const init = d.initializer;
+        if (ts.isIdentifier(d.name) && init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init))) names.push(d.name.text);
+      }
+    }
+  }
+  const differ = [];
+  for (const n of names) {
+    let same = false;
+    try {
+      same = app.findExported(AA_REL, n).node === app.findFunction(AA_REL, n).node;
+    } catch (e) {
+      differ.push(`${n}: ${e && e.message}`);
+      continue;
+    }
+    if (!same) differ.push(n);
+  }
+  check(`findExported (app): for each of the ${names.length} functions src/wallet/aa.ts exports itself, findExported gives the function findFunction gives`,
+    differ.length === 0, JSON.stringify(differ));
+}
+
+// The string tables: catalogText must answer as the app's own lookup does.
+{
+  const keys = app.catalogAllKeys();
+  const enKeys = Object.keys(EN_TABLE);
+  check(`catalogText (app): the English table read by structure has the same ${keys.length} keys, in the same order, as the module the app loads`,
+    JSON.stringify(keys) === JSON.stringify(enKeys) && keys.length > 3000, `${keys.length} read, ${enKeys.length} loaded`);
+  const mismatch = [];
+  for (const key of keys) {
+    for (const lang of ['en', 'es']) {
+      if (app.catalogText(key, lang) !== I18N.translateIn(lang, key)) mismatch.push(`${lang} ${key}`);
+      const names = I18N.placeholdersOf(EN_TABLE[key]);
+      if (names.length > 0) {
+        // Every placeholder filled but the last, which stays as written: fill()'s rule for a missing parameter, too.
+        const params = Object.fromEntries(names.slice(0, -1).map((n, i) => [n, `<${n}-${i}>`]));
+        if (app.catalogText(key, lang, params) !== I18N.translateIn(lang, key, params)) mismatch.push(`${lang} ${key} with params`);
+      }
+    }
+  }
+  check(`catalogText (app): for all ${keys.length} keys, in English and in Spanish, with and without params, the sentence is the one the app's translateIn gives (src/i18n/index.ts loaded under Node)`,
+    mismatch.length === 0, mismatch.slice(0, 10).join('; '));
+  const missingEs = keys.filter((key) => app.catalogEntry(key).es === null);
+  check(`catalogEntry (app): ${missingEs.length} keys have no Spanish entry, the same keys es.ts lacks as loaded`,
+    JSON.stringify(missingEs) === JSON.stringify(enKeys.filter((key) => !Object.hasOwn(ES_TABLE, key))), JSON.stringify(missingEs.slice(0, 10)));
+  // With an entry taken out of es.ts (an overlay), both readings fall back to the English in the same way.
+  const KEY = 'common.cancel';
+  const esText = app.text('src/i18n/es.ts');
+  const line = esText.split('\n').find((l) => l.startsWith(`  '${KEY}':`));
+  const without = app.withOverlay({ 'src/i18n/es.ts': esText.replace(`${line}\n`, '') });
+  const esWithout = { ...ES_TABLE };
+  delete esWithout[KEY];
+  realCheck(`catalogText (app): with ${KEY} taken out of es.ts, its Spanish is the English, as translateFrom gives it with that table`, () =>
+    typeof line === 'string' && without.catalogEntry(KEY).es === null && without.catalogText(KEY, 'es') === EN_TABLE[KEY] &&
+      without.catalogText(KEY, 'es') === I18N.translateFrom({ en: EN_TABLE, es: esWithout }, 'es', KEY) && app.catalogText(KEY, 'es') !== EN_TABLE[KEY]);
+  const wrong = keys.filter((key) => I18N.placeholdersOf(EN_TABLE[key]).length === 0).filter((key) => {
+    const found = app.catalogKeys(EN_TABLE[key]);
+    return found.length !== 1 || found[0] !== key || I18N.idOfEnglish(EN_TABLE[key]) !== key;
+  });
+  check('catalogKeys (app): every English entry without a placeholder names exactly its own key, as the app\'s idOfEnglish does', wrong.length === 0, wrong.slice(0, 10).join(', '));
+  realCheck('catalogMatches (app): a filled sentence ("Inbox (3 unread)") names inbox.link with count 3', () =>
+    app.catalogMatches('Inbox (3 unread)').some((m) => m.key === 'inbox.link' && m.params.count === '3'));
+}
+
+// The style scans: the baseline of the literals the token slices will replace, which may only go down.
+{
+  const counts = styleCounts(app);
+  for (const row of real.countBaselineRows({ label: 'style literals outside src/ui and src/theme-tokens.ts', counts: counts.sizes, baseline: STYLE_BASELINE.sizes, lower: LOWER_COMMAND })) check(...row);
+  for (const row of real.countBaselineRows({ label: 'colour literals outside src/theme-palette.ts', counts: counts.colours, baseline: STYLE_BASELINE.colours, lower: LOWER_COMMAND })) check(...row);
+  // A plain text search for `property: literal` must find nothing the structural scan misses.
+  const rows = app.styleLiterals(STYLE_SCOPE.paths, { exclude: STYLE_SCOPE.exclude });
+  const found = new Set(rows.map((r) => `${r.rel}:${r.line}:${r.property}`));
+  const missed = [];
+  const TEXT_LITERAL = /\b([A-Za-z]+)\s*:\s*(-?\d+(?:\.\d+)?|'[^']*'|"[^"]*")/g;
+  for (const rel of scopeFiles(app, STYLE_SCOPE)) {
+    app.text(rel).split('\n').forEach((text, i) => {
+      if (/^\s*(\/\/|\*)/.test(text)) return;
+      for (const m of text.matchAll(TEXT_LITERAL)) if (real.STYLE_LITERAL_PROPERTIES.test(m[1]) && !found.has(`${rel}:${i + 1}:${m[1]}`)) missed.push(`${rel}:${i + 1} ${m[0]}`);
+    });
+  }
+  check(`styleLiterals (app): a plain text search for "property: literal" outside comments finds none of the ${rows.length} that the scan misses`, missed.length === 0, missed.slice(0, 10).join('; '));
+  // A colour written as a quoted string that is not a row must sit inside a longer string (an SVG in the in-app browser's script).
+  const colourRows = app.colourLiterals(COLOUR_SCOPE.paths, { exclude: COLOUR_SCOPE.exclude });
+  const colourAt = new Set(colourRows.map((r) => `${r.rel}:${r.line}`));
+  const COLOUR_QUOTED = /(['"`])(#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(?:rgba?|hsla?)\([^)'"`]*\))\1/g;
+  const inside = [];
+  const unexplained = [];
+  for (const rel of scopeFiles(app, COLOUR_SCOPE)) {
+    const strings = app.namesIn(rel).strings;
+    app.text(rel).split('\n').forEach((text, i) => {
+      if (/^\s*(\/\/|\*)/.test(text)) return;
+      for (const m of text.matchAll(COLOUR_QUOTED)) {
+        if (colourAt.has(`${rel}:${i + 1}`)) continue;
+        if (strings.some((st) => st.line === i + 1 && st.text !== m[2] && st.text.includes(m[2]))) inside.push(`${rel}:${i + 1}`);
+        else unexplained.push(`${rel}:${i + 1} ${m[0]}`);
+      }
+    });
+  }
+  check(`colourLiterals (app): every colour a text search finds in quotes is one of the ${colourRows.length} rows, or sits inside a longer string (${inside.length} today: ${[...new Set(inside)].join(', ')})`,
+    unexplained.length === 0, unexplained.slice(0, 10).join('; '));
+  // The baseline check catches a literal added in a new screen, and does not count one added under src/ui.
+  const added = (rel) => styleCounts(app.withOverlay({ [rel]: "import { Text } from 'react-native';\nexport const M = () => <Text style={{ fontSize: 13, color: '#123456' }}>m</Text>;\n" }));
+  realCheck('style literals (app, mutant): a new screen with an inline fontSize and colour raises both counts above the baseline, so its rows fail; the same file under src/ui changes no size count', () => {
+    const inScreens = added('src/screens/StyleMutantScreen.tsx');
+    const inUi = added('src/ui/StyleMutant.tsx');
+    const rowsFail = (c) => real.countBaselineRows({ label: 'm', counts: c.sizes, baseline: STYLE_BASELINE.sizes, lower: '' }).some((r) => !r[1]) &&
+      real.countBaselineRows({ label: 'm', counts: c.colours, baseline: STYLE_BASELINE.colours, lower: '' }).some((r) => !r[1]);
+    return inScreens.sizes.fontSize === counts.sizes.fontSize + 1 && inScreens.colours.color === (counts.colours.color ?? 0) + 1 && rowsFail(inScreens) &&
+      JSON.stringify(inUi.sizes) === JSON.stringify(counts.sizes);
+  });
+}
 
 // ---------------------------------------------------------------------------
 // Mutants of the helper: each one must make at least one check above fail
@@ -996,7 +1514,8 @@ const MUTANTS = [
   ['an inline function called at once is listed as computed', 'notFollowed: a function written inline',
     '!ts.isArrowFunction(callee) && !ts.isFunctionExpression(callee)) {', 'true) {'],
   ['an object literal handed on as a value is not followed', 'reach: an object literal handed on', "if (b.kind === 'object') followMembers(def, b, step);", ''],
-  ['a name in stopAt is not listed', 'notFollowed: a name in stopAt', "skip(def, c.node, c.name, 'stopped by stopAt');", 'void 0;'],
+  ['a name in stopAt is not listed', 'notFollowed: a name in stopAt', "if (names.some((n) => stop.has(n))) skip(def, c.node, c.name, 'stopped by stopAt');",
+    'if (names.some((n) => stop.has(n))) void 0;'],
   ['reachModule starts from one statement, not the whole file', 'reachModule:', "node: sf, line: 1 }", 'node: sf.statements[sf.statements.length - 1], line: 1 }'],
   ['cannotHide ignores keepPackages', 'cannotHide 1', 'return !keepPackages.some((p) => String(entry.module).startsWith(p));', 'return true;'],
   ['cannotHide leaves out every global, fetch too', 'cannotHide 2', "if (b && b.kind === 'global' && BUILT_IN_GLOBALS.has(root)) return true;", "if (b && b.kind === 'global') return true;"],
@@ -1013,8 +1532,8 @@ const MUTANTS = [
   ['importClosure does not list dynamic loads', 'importClosure: packages, dynamic', 'dynamic.push(...dynamicLoadsOf(r));', ''],
   ['namesIn sees no strings', 'namesIn:', 'strings.push({ text: n.text, line: lineOf(n) });', ''],
   ['usesOf loses the call a name is handed to', 'usesOf:', "out.push({ line, kind: 'argument', callee: dottedName(p.expression) });", "out.push({ line, kind: 'value' });"],
-  ['movedCallMutants\' renamed mutant keeps the name', 'movedCallMutants: the new file sits next to the entry', "renamed: { [rel]: inject('movedCall();', useHelper), [helperRel]: helper('renamedForMutant') },",
-    "renamed: { [rel]: inject('movedCall();', useHelper), [helperRel]: helper(plainName) },"],
+  ['movedCallMutants\' renamed mutant keeps the name', 'movedCallMutants: the new file sits next to the entry', "renamed: { [home]: inject('movedCall();', useHelper), [helperRel]: helper('renamedForMutant') },",
+    "renamed: { [home]: inject('movedCall();', useHelper), [helperRel]: helper(plainName) },"],
   ['movedCallMutants\' passed mutant calls the function', 'movedCallMutants: the new file sits next to the entry', "inject('setTimeout(movedCall, 0);', useHelper)", "inject('movedCall();', useHelper)"],
   ['a variable set to a plain name does not say so', 'movedCallMutants: for a global', '...(plain ? { init: plain } : {}),', ''],
   ['scriptsNotScanned misses .cjs files', 'scriptsNotScanned:', 'const OTHER = /\\.(jsx?|mjs|cjs)$/;', 'const OTHER = /\\.(jsx?|mjs)$/;'],
@@ -1053,7 +1572,7 @@ const MUTANTS = [
     'const specs = [Array.isArray(mutant) ? mutant[0] : mutant];'],
   ['reachCheckRows does not use forbiddenFile for its mutants', 'reachCheckRows: forbiddenFile is used for the mutants',
     'caught = reachAudit(run(q.withOverlay(overlay)), { forbidden, forbiddenFile }).hits.length > 0;', 'caught = reachAudit(run(q.withOverlay(overlay)), { forbidden }).hits.length > 0;'],
-  ['reachCheckRows ignores stopAt', 'reachCheckRows: { stopAt } is a boundary', 'qq.reach(rel, entry, { within, stopAt })', 'qq.reach(rel, entry, { within })'],
+  ['reachCheckRows ignores stopAt', 'reachCheckRows: { stopAt } is a boundary', 'qq.reach(rel, entry, { within, stopAt, exported })', 'qq.reach(rel, entry, { within, exported })'],
   ['boundaryRow passes when nothing forbidden is reached at all', 'boundaryRow: a path that does not go through', 'hits.length > 0 && bad.length === 0,', 'bad.length === 0,'],
   ['boundaryRow does not look at the path', 'boundaryRow: a path that does not go through', 'const bad = hits.filter((n) => !through(r.pathTo(n) ?? []));', 'const bad = [];'],
   // Values taken from a React context
@@ -1089,14 +1608,76 @@ const MUTANTS = [
     'if (parts.length === 1) return true;'],
   ['a default value that holds a function of that name is ignored', 'context, not resolved: the default given to createContext',
     'if (value.fallback && mayHoldFunction(value.fallback, prop)) return null;', ''],
+  // findExported, and the entries named through it
+  ['findExported does not follow star exports', 'findExported: export * from a file is followed',
+    'return stars.flatMap((from) => exportImport(rel, from, wanted, via, seen));', 'return [];'],
+  ['a renamed re-export is looked up under its new name', 'findExported: a renamed re-export',
+    'if (from !== null) return exportImport(rel, from, local, via, seen);', 'if (from !== null) return exportImport(rel, from, wanted, via, seen);'],
+  ['a function the file defines but does not export counts as exported', 'findExported: a function the file defines but does not export',
+    'if (exportsLocally(rel, wanted)) return', 'if (true) return'],
+  ['an imported name exported again is resolved without asking whether its own file exports it', 'findExported: a name imported and then exported',
+    'return viaImport(local) ?? [{ binding: resolveName(rel, local, null), via }];', 'return [{ binding: resolveName(rel, local, null), via }];'],
+  ['an ambiguous star export is not refused', 'findExported: a name two star exports give differently', 'if (distinct.length > 1) {', 'if (distinct.length > 99) {'],
+  ['two paths to the same function count as two bindings', 'findExported: two paths to the same function',
+    'if (node !== null && distinct.some(', 'if (false && distinct.some('],
+  ['a re-export from a package is not named as such', 'findExported: a re-export from a package', "if (binding.kind === 'package') throw", "if (false) throw"],
+  ['an export defined twice in its file is not refused', 'findExported: a function defined twice', 'if (binding.defs.length > 1) {', 'if (binding.defs.length > 99) {'],
+  ['reach ignores { exported }', 'reach { exported }: the entry is found', 'if (!exported) return findFunction(rel, name, { within });', 'return findFunction(rel, name, { within });'],
+  ['movedCallMutants does not rewrite the forbidden import for the defining file\'s folder', 'movedCallMutants { exported }', 'from = posix.relative(dir, target);', 'from = forbidden.from;'],
+  ['movedCallMutants changes the exporting file instead of the defining one', 'movedCallMutants { exported }',
+    'const home = def !== null ? def.rel : normalizeRel(rel);', 'const home = normalizeRel(rel);'],
+  ['reachCheckRows builds its mutants without { exported }', 'reachCheckRows { exported }',
+    'movedCallMutants(q, { rel, entry, within, exported, forbidden: spec })', 'movedCallMutants(q, { rel, entry, within, forbidden: spec })'],
+  ['reachCheckRows reaches from the entry without { exported }', 'reachCheckRows { exported }',
+    ': qq.reach(rel, entry, { within, stopAt, exported }));', ': qq.reach(rel, entry, { within, stopAt }));'],
+  ['boundaryRow ignores { exported }', 'boundaryRow { exported }', 'q.reach(rel, entry, { within, exported });', 'q.reach(rel, entry, { within });'],
+  ['withCallInjected changes a file that does not define the function it is given', 'withCallInjected: a definition found by findExported',
+    "if (typeof name !== 'string' && name.rel !== r) throw", 'if (false) throw'],
+  // The string tables
+  ['a key the Spanish table lacks shows nothing', 'catalogText: a key the Spanish table lacks', "const template = typeof own === 'string' ? own : entry.en;", 'const template = own;'],
+  ['an empty Spanish entry is replaced by the English', 'catalogText: an empty Spanish entry', "const template = typeof own === 'string' ? own : entry.en;", 'const template = own ? own : entry.en;'],
+  ['a placeholder with no parameter is filled with "undefined"', 'catalogText: without params the placeholders',
+    '(Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : whole)', 'String(params[name])'],
+  ['a placeholder used twice may stand for two texts', 'catalogMatches: a filled sentence', 'const i = names.indexOf(m[1]);', 'const i = -1;'],
+  ['an entry that is not a string literal is read anyway', 'catalogText: an entry that is not a string literal',
+    'if (!value || !ts.isStringLiteralLike(value)) throw', 'if (!value) throw'],
+  ['a key written twice is read anyway', 'catalogText: an entry that is not a string literal', 'if (table.has(p.name.text)) throw', 'if (false) throw'],
+  ['catalogKeys compares the English whatever the language', 'catalogKeys:', 'catalogKeysAll().filter((k) => catalogText(k, lang) === text)', 'catalogKeysAll().filter((k) => catalogText(k) === text)'],
+  ['an entry\'s escapes are not decoded', 'catalogText: the English and the Spanish sentence',
+    'table.set(p.name.text, { text: value.text, line: lineOf(p) });', 'table.set(p.name.text, { text: value.getText().slice(1, -1), line: lineOf(p) });'],
+  // Style and colour literals
+  ['the branches of a conditional are not read', 'styleLiterals: both branches of a conditional', 'if (ts.isConditionalExpression(e)) return [', 'if (false) return ['],
+  ['a negative number is not a literal', 'styleLiterals: both branches of a conditional',
+    'if (ts.isPrefixUnaryExpression(e) && ts.isNumericLiteral(e.operand) &&', 'if (false &&'],
+  ['{ exclude } is ignored', 'styleLiterals: { exclude }', 'for (const f of files) if (!excluded(f, exclude)) list.add(f);', 'for (const f of files) list.add(f);'],
+  ['{ exclude } leaves out a file but not a folder', 'styleLiterals: { exclude }', 'return rel === e || rel.startsWith(`${e}/`);', 'return rel === e;'],
+  ['contentContainerStyle is not a style prop', 'styleLiterals: every literal of the named properties',
+    'const STYLE_PROP = /^(style|[A-Za-z_$][A-Za-z0-9_$]*Style)$/;', 'const STYLE_PROP = /^style$/;'],
+  ['StyleSheet.create is not recognised', 'styleLiterals: every literal of the named properties', '/(^|\\.)StyleSheet\\.create$/.test(', '/^never$/.test('],
+  ['createElement\'s style property is not a style prop', 'styleLiterals: every literal of the named properties',
+    'if (nearest === null && ts.isPropertyAssignment(p) && p.initializer', 'if (false && ts.isPropertyAssignment(p) && p.initializer'],
+  ['the padding and margin variants are not in the set', 'styleLiterals: every literal of the named properties',
+    '(padding|margin)(Top|Bottom|Left|Right|Horizontal|Vertical|Start|End)?', '(padding|margin)(Top)?'],
+  ['a quoted style key is not read', 'styleLiterals: both branches of a conditional',
+    'const styleKeyOf = (p) => (ts.isPropertyAssignment(p) ? propertyNameText(p.name) : null);', 'const styleKeyOf = (p) => (ts.isPropertyAssignment(p) && ts.isIdentifier(p.name) ? p.name.text : null);'],
+  ['a colour in a type is counted', 'colourLiterals:',
+    'if (ts.isTypeNode(n) || ts.isTypeAliasDeclaration(n) || ts.isInterfaceDeclaration(n) || ts.isImportDeclaration(n)', 'if (ts.isImportDeclaration(n)'],
+  ['a named colour a colour property takes is not counted', 'colourLiterals:',
+    "for (const lit of literalsOf(value)) if (typeof lit.value === 'string') add(lit.node, name, 'colour property');", 'void value;'],
+  ['a six-digit hex colour is not a colour text', 'colourLiterals:', '[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|', '[0-9a-fA-F]{3,4}|'],
+  ['hsl() is not a colour text', 'colourLiterals:', '(rgba?|hsla?)', '(rgba?)'],
+  ['the summary does not put the most frequent value first', 'literalSummary:', '.sort((a, b) => b[1] - a[1] ||', '.sort((a, b) => 0 ||'],
+  ['a count below its baseline passes', 'countBaselineRows:', 'may only go down`, now === was, why];', 'may only go down`, now <= was, why];'],
 ];
 
 console.log('');
 console.log('check-source-query: mutants of the helper');
 for (const [label, expected, from, to] of MUTANTS) {
-  // A mutation that was not made proves nothing: a missing anchor fails here.
-  if (!HELPER.includes(from)) {
-    check(`mutant caught: ${label}`, false, `mutation anchor not found in source-query.mjs: ${from}`);
+  // A mutation that was not made proves nothing: a missing anchor fails here. An anchor written more than once would
+  // mutate only its first place, which may not be the rule the mutant names, so it fails too.
+  const places = HELPER.split(from).length - 1;
+  if (places !== 1) {
+    check(`mutant caught: ${label}`, false, `mutation anchor ${places === 0 ? 'not found' : `found ${places} times`} in source-query.mjs: ${from}`);
     continue;
   }
   const failing = [];

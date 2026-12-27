@@ -1,0 +1,32 @@
+{
+  "about": "The number of style literals (sizes: fontSize, lineHeight, fontWeight, padding*, margin*, gap, radii) outside src/ui and src/theme-tokens.ts, and of colour literals outside src/theme-palette.ts, by property, as scripts/check-source-query.mjs counts them with source-query.mjs's styleLiterals and colourLiterals. Each count may only go down: the suite fails when a count differs from the one here, in either direction. A slice that removes literals lowers the counts with `node scripts/check-source-query.mjs --lower-style-baseline` (run in app/), which refuses to raise any count unless --allow-rise is given as well.",
+  "sizes": {
+    "borderRadius": 116,
+    "borderTopLeftRadius": 2,
+    "borderTopRightRadius": 2,
+    "columnGap": 2,
+    "fontSize": 436,
+    "fontWeight": 195,
+    "gap": 252,
+    "lineHeight": 128,
+    "marginBottom": 3,
+    "marginHorizontal": 1,
+    "marginLeft": 3,
+    "marginRight": 6,
+    "marginTop": 34,
+    "padding": 120,
+    "paddingBottom": 16,
+    "paddingHorizontal": 58,
+    "paddingLeft": 1,
+    "paddingTop": 5,
+    "paddingVertical": 60,
+    "rowGap": 2
+  },
+  "colours": {
+    "(none)": 6,
+    "backgroundColor": 9,
+    "borderColor": 2,
+    "color": 6,
+    "shadowColor": 1
+  }
+}
