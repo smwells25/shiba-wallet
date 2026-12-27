@@ -984,6 +984,69 @@ console.log('check-recovery: recovery on a new wallet (no delay)');
     const mOver = await caught(() => checkAaQuoteBeforeApproval(gb3, mq2));
     check('MUTANT (the guardian quote without the margin) is caught: its fee is the bare worst case and a growth of 417 gas is refused (the real module accepts it)',
       mq2.fee === 41_638n * mq2.maxFeePerGas && mOver instanceof AaFeeRoseError && mOver.reason === 'gas', mOver?.message);
+
+    // submitGuardianRecovery's reading of how the bundler accepted the operation (aa.ts submitWithPendingRecord's
+    // AaSubmission): after an error answer to eth_sendUserOperation, the bundler's lookup by the device's userOpHash
+    // finds it → accepted under that hash and announced once, with no gasEstimateSource and no gasEstimate on the
+    // event (no engine result says which estimate the gas limits came from); null → the error unchanged, nothing
+    // announced. Each choice has a mutant of recovery.ts that fails the check named for it.
+    const subMutants = mutantLoader({ root: resolve(dirname(fileURLToPath(import.meta.url)), '..'), tag: 'recovery-submission' });
+    const errorThenLookup = async (recoveryModule, lookupAnswer) => {
+      const inner = fakeBundler();
+      const lookups = [];
+      const answering = async (method, params) => {
+        if (method === 'eth_sendUserOperation') throw new Error('RPC error -32602: AA25 invalid account nonce (eth_sendUserOperation)');
+        if (method === 'eth_getUserOperationByHash') {
+          lookups.push(params[0]);
+          return lookupAnswer;
+        }
+        return inner(method, params);
+      };
+      const events = [];
+      const off = addAaOperationSentListener((e) => void events.push(e));
+      try {
+        const sq = await recoveryModule.prepareGuardianSubmission({ node, bundler: answering, chainId: CHAIN_ID, request: progress.request, approvals: approvalsB, submitter: gB.address });
+        const result = await recoveryModule.submitGuardianRecovery({ quote: sq, node, bundler: answering, chainId: CHAIN_ID, signer: gB }).then((x) => x, (e) => ({ error: e }));
+        return { result, events, lookups };
+      } catch (e) {
+        return { result: { error: e }, events, lookups };
+      } finally {
+        off();
+      }
+    };
+    const FOUND = { userOperation: { sender: ACCOUNT }, entryPoint: ENTRYPOINT_V07 };
+    const foundOk = (r) =>
+      r.lookups.length === 1 && r.result?.userOpHash === r.lookups[0] && r.result.gasEstimateSource === undefined &&
+      JSON.stringify(Object.keys(r.result)) === '["userOpHash","client","gasEstimateSource"]' &&
+      r.events.length === 1 && r.events[0].userOpHash === r.lookups[0] && r.events[0].kind === 'other' && !('gasEstimate' in r.events[0]);
+    const refusedOk = (r) => /AA25/.test(r.result?.error?.message ?? '') && r.lookups.length === 1 && r.events.length === 0;
+    const detail = (r) => `${r.result?.error?.message ?? 'no error'} lookups=${r.lookups.length} events=${r.events.length} gasEstimateSource=${r.result?.gasEstimateSource}`;
+    const NAME_FOUND = 'submitGuardianRecovery, found after an error answer: the device userOpHash, gasEstimateSource undefined, one operation-sent event with no gasEstimate key';
+    const NAME_REFUSED = 'submitGuardianRecovery, an error answer and a null lookup: the error unchanged, nothing announced';
+    const realRec = { prepareGuardianSubmission, submitGuardianRecovery };
+    const gFound = await errorThenLookup(realRec, FOUND);
+    check(NAME_FOUND, foundOk(gFound), detail(gFound));
+    const gRefused = await errorThenLookup(realRec, null);
+    check(NAME_REFUSED, refusedOk(gRefused), detail(gRefused));
+    // A mutant of recovery.ts run against one case; a failure to build or load it is the check's own failure line.
+    const caughtBy = async (name, pairs, lookupAnswer, ok) => {
+      let r;
+      try {
+        r = await errorThenLookup(await subMutants.mutate('src/wallet/recovery.ts', pairs), lookupAnswer);
+      } catch (e) {
+        check(name, false, `the mutant could not be run: ${e?.message ?? e}`);
+        return;
+      }
+      check(name, !ok(r), detail(r));
+    };
+    await caughtBy(`MUTANT (the pre-checked stand-in claimed for an operation found after an error answer) is caught: "${NAME_FOUND}" fails`,
+      [["  const gasEstimateSource = submitted.accepted === 'answer' ? submitted.result.gasEstimateSource : undefined;\n",
+        "  const gasEstimateSource = submitted.accepted === 'answer' ? submitted.result.gasEstimateSource : 'pre-checked';\n"]],
+      FOUND, foundOk);
+    await caughtBy(`MUTANT (an operation found after an error answer treated as refused) is caught: "${NAME_FOUND}" fails`,
+      [["  const userOpHash = submitted.accepted === 'answer' ? submitted.result.userOpHash : submitted.userOpHash;\n",
+        "  if (submitted.accepted !== 'answer') throw new Error('refused');\n  const userOpHash = submitted.result.userOpHash;\n"]],
+      FOUND, foundOk);
   }
 
   // After inclusion: attach only after the on-chain owner check.

@@ -706,6 +706,82 @@ console.log('check-sessions: session-signed operation (owner never involved)');
 }
 
 // ---------------------------------------------------------------------------
+console.log('check-sessions: sendSessionCalls reads how the bundler accepted the operation (aa.ts AaSubmission)');
+// ---------------------------------------------------------------------------
+// An error answer to eth_sendUserOperation, then the bundler's lookup by the
+// device's userOpHash (aa.ts submitWithPendingRecord): found → the operation
+// is accepted under that hash and announced once, with no gasEstimateSource
+// and no gasEstimate on the event, since no engine result says which estimate
+// the gas limits came from; null → a refusal: the error unchanged and nothing
+// announced. Each choice has a mutant of sessions.ts that fails the check
+// named for it.
+{
+  const allowed = sessionTestCall(grant.calls[0]);
+  const mutants = mutantLoader({ root: resolve(dirname(fileURLToPath(import.meta.url)), '..'), tag: 'sessions-submission' });
+  const errorThenLookup = async (sessionsModule, lookupAnswer) => {
+    const inner = fakeBundler({ receipt: null });
+    const lookups = [];
+    const answering = async (method, params) => {
+      if (method === 'eth_sendUserOperation') throw new Error('RPC error -32602: AA25 invalid account nonce (eth_sendUserOperation)');
+      if (method === 'eth_getUserOperationByHash') {
+        lookups.push(params[0]);
+        return lookupAnswer;
+      }
+      return inner(method, params);
+    };
+    const events = [];
+    const off = addAaOperationSentListener((e) => void events.push(e));
+    try {
+      const result = await sessionsModule
+        .sendSessionCalls({ bundle: { node, bundler: answering, chainId: CHAIN_ID }, record: installRecord, calls: [allowed], vault, now: NOW })
+        .then((x) => x, (e) => ({ error: e }));
+      return { result, events, lookups };
+    } catch (e) {
+      return { result: { error: e }, events, lookups };
+    } finally {
+      off();
+    }
+  };
+  const FOUND = { userOperation: { sender: installRecord.account }, entryPoint: ENTRYPOINT_V07 };
+  const foundOk = (r) =>
+    r.lookups.length === 1 && r.result?.userOpHash === r.lookups[0] && r.result.gasEstimateSource === undefined &&
+    JSON.stringify(Object.keys(r.result)) === '["userOpHash","client","gasEstimateSource"]' &&
+    r.events.length === 1 && r.events[0].userOpHash === r.lookups[0] && r.events[0].kind === 'session-op' && !('gasEstimate' in r.events[0]);
+  const refusedOk = (r) => /AA25/.test(r.result?.error?.message ?? '') && r.lookups.length === 1 && r.events.length === 0;
+  const detail = (r) => `${r.result?.error?.message ?? 'no error'} lookups=${r.lookups.length} events=${r.events.length} gasEstimateSource=${r.result?.gasEstimateSource}`;
+  const NAME_FOUND = 'sendSessionCalls, found after an error answer: the device userOpHash, gasEstimateSource undefined, one operation-sent event with no gasEstimate key';
+  const NAME_REFUSED = 'sendSessionCalls, an error answer and a null lookup: the error unchanged, nothing announced (an operation is announced only after the bundler accepted it)';
+  const real = { sendSessionCalls };
+  const found = await errorThenLookup(real, FOUND);
+  check(NAME_FOUND, foundOk(found), detail(found));
+  const refused = await errorThenLookup(real, null);
+  check(NAME_REFUSED, refusedOk(refused), detail(refused));
+  // A mutant of sessions.ts run against one case; a failure to build or load it is the check's own failure line.
+  const caughtBy = async (name, pairs, lookupAnswer, ok) => {
+    let r;
+    try {
+      r = await errorThenLookup(await mutants.mutate('src/wallet/sessions.ts', pairs), lookupAnswer);
+    } catch (e) {
+      check(name, false, `the mutant could not be run: ${e?.message ?? e}`);
+      return;
+    }
+    check(name, !ok(r), detail(r));
+  };
+  await caughtBy(`MUTANT (the pre-checked stand-in claimed for an operation found after an error answer) is caught: "${NAME_FOUND}" fails`,
+    [["  const gasEstimateSource = submitted.accepted === 'answer' ? submitted.result.gasEstimateSource : undefined;\n",
+      "  const gasEstimateSource = submitted.accepted === 'answer' ? submitted.result.gasEstimateSource : 'pre-checked';\n"]],
+    FOUND, foundOk);
+  await caughtBy(`MUTANT (an operation found after an error answer treated as refused) is caught: "${NAME_FOUND}" fails`,
+    [["  const userOpHash = submitted.accepted === 'answer' ? submitted.result.userOpHash : submitted.userOpHash;\n",
+      "  if (submitted.accepted !== 'answer') throw new Error('refused');\n  const userOpHash = submitted.result.userOpHash;\n"]],
+    FOUND, foundOk);
+  await caughtBy(`MUTANT (the operation announced from the send hook, before the bundler answered) is caught: "${NAME_REFUSED}" fails`,
+    [["(beforeSend) => client.sendCalls(sessionAccount, args.calls, fees, { beforeSend, preCheckedEstimate: preChecked }),",
+      "(beforeSend) => client.sendCalls(sessionAccount, args.calls, fees, { beforeSend: async (op, h) => { notifyAaOperationSent({ chain: record.chain, userOpHash: h, sender: record.account, owner: record.owner, bundler: bundle.bundler, sentAt: Date.now(), kind: sessionOperationKind(record.source), resend: null }); await beforeSend(op, h); }, preCheckedEstimate: preChecked }),"]],
+    null, refusedOk);
+}
+
+// ---------------------------------------------------------------------------
 console.log('check-sessions: slice p33-15d: the lane guard on a session key\'s operations (the permission\'s own nonce lane)');
 // ---------------------------------------------------------------------------
 // Every session-key operation goes through sendSessionCalls, which now runs
@@ -1396,12 +1472,8 @@ console.log('check-sessions: revoke and progress copy (phase 12 rehearsal findin
   // registry as 'session-setup' (every sendAa on the screen names its kind).
   check('Sessions: every owner-signed submit (installs, revokes) passes kind session-setup to sendAa',
     (screen.match(/sendAa\(sendBundle, signer, q, \{ kind: 'session-setup' \}\)/g) ?? []).length === 4 && !/sendAa\([^)]*\bq\)\)/.test(screen));
-  const sessSrcK = readFileSync(new URL('../src/wallet/sessions.ts', import.meta.url), 'utf8');
-  check('sendSessionCalls announces the operation only after the bundler accepted it',
-    // The bounded-broadcast follow-ups added the spend (counted before the
-    // broadcast) as submitWithPendingRecord's third argument; the order is the same.
-    // Phase 28 item 1: the pre-prompt estimate is passed as the stand-in (the pin changed in place).
-    /\(beforeSend\) => client\.sendCalls\(sessionAccount, args\.calls, fees, \{ beforeSend, preCheckedEstimate: preChecked \}\),\s*args\.spend \?\? null,\s*\);\s*\/\/[^\n]*\n\s*\/\/[^\n]*\n\s*notifyAaOperationSent\(\{/.test(sessSrcK));
+  // "sendSessionCalls announces the operation only after the bundler accepted it" is checked by behaviour in the
+  // section on how sendSessionCalls reads the bundler's acceptance (a refusal announces nothing; its mutant).
   const subInstall = screen.slice(screen.indexOf('const onSubInstall = async'), screen.indexOf('const onShowKey = async'));
   check('the subscription install reports progress kind "subscription"; the screen title comes from sessionProgressTitle',
     /setProgress\(\{\s*kind: p\.mode === 'recurring' \? 'recurring' : 'subscription',/.test(subInstall) && /\{sessionProgressTitle\(progress\.kind\)\}/.test(screen) && !/\{what\} sent to the bundler/.test(screen));

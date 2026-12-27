@@ -117,7 +117,7 @@ import {
   signHashWithPasskey,
 } from '../src/wallet/passkeys.ts';
 import { KERNEL_ACCOUNT_0, OWNER_0, TEST_MNEMONIC, decodeKernelExecute, fakeKernelNode, fromRpcOp, memoryStore } from './fakes-kernel.mjs';
-import { check, failed, passed } from './harness.mjs';
+import { check, failed, mutantLoader, passed } from './harness.mjs';
 import { appSource, packageLoadRows } from './source-query.mjs';
 
 async function caught(fn) {
@@ -364,9 +364,16 @@ function hashingBundler({ receipt = { success: true, receipt: { transactionHash:
     }
     if (method === 'eth_sendUserOperation') {
       transport.lastOp = params[0];
+      // An error answer, only when a check sets one (the operation still reached the bundler).
+      if (transport.sendError) throw new Error(transport.sendError);
       return toHex(getUserOpHash(fromRpcOp(params[0]), ENTRYPOINT_V07, CHAIN_ID));
     }
     if (method === 'eth_getUserOperationReceipt') return receipt;
+    // The lookup by hash, only when a check sets its answer.
+    if (method === 'eth_getUserOperationByHash' && transport.lookupAnswer !== undefined) {
+      transport.lookups.push(params[0]);
+      return transport.lookupAnswer;
+    }
     // A Pimlico-style fee floor, only when a check sets one.
     if (method === 'pimlico_getUserOperationGasPrice' && transport.floor != null) {
       return { standard: { maxPriorityFeePerGas: '0x' + transport.floor.toString(16) } };
@@ -376,6 +383,9 @@ function hashingBundler({ receipt = { success: true, receipt: { transactionHash:
   transport.calls = calls;
   transport.floor = null;
   transport.estimateOverride = null;
+  transport.sendError = null;
+  transport.lookupAnswer = undefined;
+  transport.lookups = [];
   transport.sends = () => calls.filter((c) => c.method === 'eth_sendUserOperation').length;
   return transport;
 }
@@ -949,6 +959,79 @@ console.log('check-passkeys: passkey-signed operation (the owner key is never us
         isImpossibleGasEstimateError(e) && bundler.sends() === sendsB, e?.message);
     }
   }
+  // sendPasskeyCalls' reading of how the bundler accepted the operation when it is recorded first (`listAs`, aa.ts
+  // submitWithPendingRecord's AaSubmission). Accepted: the bundler's userOpHash, the envelope that went on the wire,
+  // and the engine's gasEstimateSource. After an error answer to eth_sendUserOperation, found by the bundler's lookup
+  // of the device's userOpHash: that hash, the envelope of the signed operation the hook received (the same one that
+  // went on the wire), and gasEstimateSource undefined (no engine result says which estimate was used). Each choice
+  // has a mutant of passkeys.ts that fails the check named for it.
+  {
+    const listAs = { chain: CHAIN, sender: ACCOUNT, owner: OWNER_0, bundler, kind: 'other', resend: null };
+    const run = async (mod, mode) => {
+      const out = { result: null, lookups: [], wire: null };
+      bundler.lookups = [];
+      if (mode === 'found') {
+        bundler.sendError = 'RPC error -32602: AA25 invalid account nonce (eth_sendUserOperation)';
+        bundler.lookupAnswer = { userOperation: { sender: ACCOUNT }, entryPoint: ENTRYPOINT_V07 };
+      }
+      try {
+        const mb = mod.createPasskeyBundle(bundle, record, makePasskeyAssert(auth, record));
+        const mq = await mod.preparePasskeyCalls(mb, calls);
+        out.result = await mod.sendPasskeyCalls(mb, mq, listAs).then((x) => x, (e) => ({ error: e }));
+        out.wire = bundler.lastOp;
+      } catch (e) {
+        out.result = { error: e };
+      } finally {
+        bundler.sendError = null;
+        bundler.lookupAnswer = undefined;
+        out.lookups = bundler.lookups;
+      }
+      return out;
+    };
+    const keysOk = (r) => JSON.stringify(Object.keys(r.result ?? {})) === '["userOpHash","signature","gasEstimateSource"]';
+    const wireSignatureOk = (r) => r.result?.signature instanceof Uint8Array && r.wire !== null && toHex(r.result.signature) === r.wire.signature.toLowerCase();
+    const answerOk = (r) =>
+      r.lookups.length === 0 && r.result?.userOpHash === toHex(getUserOpHash(fromRpcOp(r.wire), ENTRYPOINT_V07, CHAIN_ID)) &&
+      wireSignatureOk(r) && r.result.gasEstimateSource === 'send-time' && keysOk(r);
+    const foundOk = (r) =>
+      r.lookups.length === 1 && r.result?.userOpHash === r.lookups[0] && wireSignatureOk(r) && r.result.gasEstimateSource === undefined && keysOk(r);
+    const detail = (r) => `${r.result?.error?.message ?? 'no error'} lookups=${r.lookups.length} gasEstimateSource=${r.result?.gasEstimateSource}`;
+    const NAME_ANSWER = 'sendPasskeyCalls with listAs, accepted: the bundler\'s userOpHash, the envelope that went on the wire, gasEstimateSource "send-time"';
+    const NAME_FOUND = 'sendPasskeyCalls with listAs, found after an error answer: the device userOpHash, the envelope of the signed operation, gasEstimateSource undefined';
+    const realPk = { createPasskeyBundle, preparePasskeyCalls, sendPasskeyCalls };
+    const answered = await run(realPk, 'answer');
+    check(NAME_ANSWER, answerOk(answered), detail(answered));
+    const found = await run(realPk, 'found');
+    check(NAME_FOUND, foundOk(found), detail(found));
+    const pkMutants = mutantLoader({ root: resolve(dirname(fileURLToPath(import.meta.url)), '..'), tag: 'passkeys-submission' });
+    const caughtBy = async (name, pairs, mode, ok) => {
+      let r;
+      try {
+        r = await run(await pkMutants.mutate('src/wallet/passkeys.ts', pairs), mode);
+      } catch (e) {
+        check(name, false, `the mutant could not be run: ${e?.message ?? e}`);
+        return;
+      }
+      check(name, !ok(r), detail(r));
+    };
+    await caughtBy(`MUTANT (the pre-checked stand-in claimed for an operation found after an error answer) is caught: "${NAME_FOUND}" fails`,
+      [["  const gasEstimateSource = submitted.accepted === 'answer' ? submitted.result.gasEstimateSource : undefined;\n",
+        "  const gasEstimateSource = submitted.accepted === 'answer' ? submitted.result.gasEstimateSource : 'pre-checked';\n"]],
+      'found', foundOk);
+    await caughtBy(`MUTANT (an operation found after an error answer treated as refused) is caught: "${NAME_FOUND}" fails`,
+      [["  const userOpHash = submitted.accepted === 'answer' ? submitted.result.userOpHash : submitted.userOpHash;\n",
+        "  if (submitted.accepted !== 'answer') throw new Error('refused');\n  const userOpHash = submitted.result.userOpHash;\n"]],
+      'found', foundOk);
+    await caughtBy(`MUTANT (no envelope for an operation found after an error answer) is caught: "${NAME_FOUND}" fails`,
+      [["  const userOp = submitted.accepted === 'answer' ? submitted.result.userOp : submitted.userOp;\n",
+        "  const userOp = submitted.accepted === 'answer' ? submitted.result.userOp : { signature: new Uint8Array(0) };\n"]],
+      'found', foundOk);
+    await caughtBy(`MUTANT (the engine's gasEstimateSource dropped for an accepted operation) is caught: "${NAME_ANSWER}" fails`,
+      [["  const gasEstimateSource = submitted.accepted === 'answer' ? submitted.result.gasEstimateSource : undefined;\n",
+        "  const gasEstimateSource = undefined;\n"]],
+      'answer', answerOk);
+  }
+
   // Phase 29 item 1 (a): the pre-prompt comparison counts the passkey client's
   // padding. A fresh estimate whose preVerificationGas grew by 4,759 (the
   // margin) is inside the margin unpadded but, padded ×1.15, 5,473 gas above

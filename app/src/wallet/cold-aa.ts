@@ -82,6 +82,7 @@ import {
   type AaClientBundle,
   type AaErc20Target,
   type AaSendQuote,
+  type AaSubmission,
   type MaxAaReservation,
 } from './aa.ts';
 import { formatUnits } from './balances.ts';
@@ -574,9 +575,9 @@ export async function submitColdAa(args: {
   const guard = signedFeeGuard(fees, quote.fee);
   // Listed in the pending registry before it is handed to the bundler
   // (phase 23 item 8); kept when the bundler does not answer in time.
-  let result: { userOpHash: string; userOp: UserOperation };
+  let submitted: AaSubmission<{ userOpHash: string; userOp: UserOperation }>;
   try {
-    result = await submitWithPendingRecord(
+    submitted = await submitWithPendingRecord(
       {
         chain: eip155Caip2(bundle.chainId),
         sender: request.sender,
@@ -600,6 +601,11 @@ export async function submitColdAa(args: {
     if (isBroadcastOutcomeUnknown(error)) outcomeUnknownRequests.add(request.requestId);
     throw error;
   }
+  // Found by the bundler's lookup after an error answer (aa.ts
+  // submitWithPendingRecord): the device's userOpHash and the signed
+  // operation the hook received stand in for the engine's result, which
+  // carries exactly those two.
+  const result = submitted.accepted === 'answer' ? submitted.result : { userOpHash: submitted.userOpHash, userOp: submitted.userOp };
   forgetSmartAccountAddress(request.sender);
   notifyAaOperationSent({
     chain: eip155Caip2(bundle.chainId),

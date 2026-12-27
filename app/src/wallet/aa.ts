@@ -5007,6 +5007,19 @@ export function aaGasStandInSentence(): string {
 }
 
 /**
+ * How submitWithPendingRecord's operation was accepted:
+ *  - 'answer': the bundler accepted it; `result` is the submission's own
+ *    result (the engine's, with the bundler's userOpHash);
+ *  - 'found-after-error': the bundler answered with an error, and its lookup
+ *    by the device's userOpHash then found the operation. Only that hash and
+ *    the signed operation the beforeSend hook received are known; there is
+ *    no submission result.
+ */
+export type AaSubmission<T> =
+  | { accepted: 'answer'; result: T }
+  | { accepted: 'found-after-error'; userOpHash: string; userOp: UserOperation };
+
+/**
  * Runs one smart-account submission with the pending record written BEFORE
  * eth_sendUserOperation (phase 23 item 8). `submit` receives the engine's
  * beforeSend hook (SmartAccountClient.sendCalls / submitPreparedUserOperation),
@@ -5032,10 +5045,12 @@ export function aaGasStandInSentence(): string {
  *    accepted. Found (any object, as the pending card's Check status reads
  *    it, pending-transactions.ts checkUserOperation): the operation counts as
  *    accepted; the records stay, the spend is re-keyed as for an acceptance,
- *    and `{ userOpHash, userOp }` (the device's hash and the signed operation
- *    the hook received) is returned in place of the engine's result, with no
- *    `gasEstimateSource` (which estimate the gas limits came from is not
- *    known here, so the pre-checked stand-in sentence is not shown for it).
+ *    and the answer is `{ accepted: 'found-after-error', userOpHash, userOp }`
+ *    (the device's hash and the signed operation the hook received). There
+ *    is no submission result on this path, so nothing the engine's result
+ *    would carry (such as `gasEstimateSource`, which estimate the gas limits
+ *    came from) is known, and the type makes every caller say what it uses
+ *    in its place.
  *    Null, or a lookup that failed or ran out of time: a refusal as before,
  *    because a bundler's null proves nothing either way (ERC-7769 lets it
  *    answer null for an operation still in its mempool) and no bundler
@@ -5045,8 +5060,11 @@ export function aaGasStandInSentence(): string {
  *  - a failure before the hook (estimate, fee checks, signing): nothing was
  *    recorded, nothing to undo.
  *
- * Recording is best effort, as before: a recorder that fails or throws
- * counts as 'failed' and never stops the submission.
+ * An accepted operation is answered `{ accepted: 'answer', result }` with
+ * `submit`'s own result.
+ *
+ * Recording is best effort: a recorder that fails or throws counts as
+ * 'failed' and never stops the submission.
  *
  * `spend`, when given, is what the operation counts against the app's
  * spending limits (./broadcast-spend.ts): counted in the same hook, under the
@@ -5064,16 +5082,16 @@ export function aaGasStandInSentence(): string {
  */
 export async function submitWithPendingRecord<T>(
   base: AaOperationBase,
-  submit: (beforeSend: (op: unknown, userOpHash: string) => Promise<void>) => Promise<T>,
+  submit: (beforeSend: (op: UserOperation, userOpHash: string) => Promise<void>) => Promise<T>,
   spend: BroadcastSpend | null = null,
-): Promise<T> {
+): Promise<AaSubmission<T>> {
   let announced: {
     event: AaOperationSentEvent;
-    op: unknown;
+    op: UserOperation;
     states: RecorderState[];
     spendStates: BroadcastSpendStates;
   } | null = null;
-  const beforeSend = async (op: unknown, userOpHash: string): Promise<void> => {
+  const beforeSend = async (op: UserOperation, userOpHash: string): Promise<void> => {
     // Slice p29-G: the nonce the operation was signed for, from the signed
     // operation itself (the engine's BeforeSendHook passes the complete
     // UserOperation, whose `nonce` is a bigint), so the record knows its lane.
@@ -5101,7 +5119,7 @@ export async function submitWithPendingRecord<T>(
   try {
     result = await submit(beforeSend);
   } catch (error) {
-    const done = announced as { event: AaOperationSentEvent; op: unknown; states: RecorderState[]; spendStates: BroadcastSpendStates } | null;
+    const done = announced as { event: AaOperationSentEvent; op: UserOperation; states: RecorderState[]; spendStates: BroadcastSpendStates } | null;
     if (done) {
       if (isBroadcastOutcomeUnknown(error)) {
         // The spend stays counted: the operation may have gone through.
@@ -5123,7 +5141,7 @@ export async function submitWithPendingRecord<T>(
       if (lookup.state === 'found') {
         // Accepted: the records stay, the spend is the accepted operation's.
         await spendAccepted(spend, done.event.userOpHash, done.event.userOpHash, done.spendStates);
-        return { userOpHash: done.event.userOpHash, userOp: done.op } as unknown as T;
+        return { accepted: 'found-after-error', userOpHash: done.event.userOpHash, userOp: done.op };
       }
       await releaseSpendAfterRefusal(spend, done.event.userOpHash, done.spendStates);
       for (const [recorder, state] of done.states) {
@@ -5137,7 +5155,7 @@ export async function submitWithPendingRecord<T>(
     }
     throw error;
   }
-  const done = announced as { event: AaOperationSentEvent; op: unknown; states: RecorderState[]; spendStates: BroadcastSpendStates } | null;
+  const done = announced as { event: AaOperationSentEvent; op: UserOperation; states: RecorderState[]; spendStates: BroadcastSpendStates } | null;
   const returned = (result as { userOpHash?: unknown } | null)?.userOpHash;
   if (done) {
     await spendAccepted(spend, done.event.userOpHash, typeof returned === 'string' ? returned : done.event.userOpHash, done.spendStates);
@@ -5145,7 +5163,7 @@ export async function submitWithPendingRecord<T>(
   if ((result as { gasEstimateSource?: unknown } | null)?.gasEstimateSource === 'pre-checked' && typeof returned === 'string') {
     rememberGasStandIn(returned);
   }
-  return result;
+  return { accepted: 'answer', result };
 }
 
 /**
@@ -6510,7 +6528,9 @@ export function rootLaneSignGuard(lane: AaQuoteRootLane, feeGuard: (op: UserOper
  * bundler-issued userOpHash — inclusion is asynchronous; poll with
  * waitForAaReceipt — and, since pass p28-emu2, which estimate the signed
  * gas limits came from (AaGasEstimateSource; also remembered for
- * aaGasStandInUsed and put on the operation-sent event).
+ * aaGasStandInUsed and put on the operation-sent event; undefined for an
+ * operation the bundler's lookup found after an error answer, see
+ * submitWithPendingRecord).
  *
  * Fees (the 2026-10-04 refusal after the biometric prompt): the operation
  * is signed with exactly the quoted fees, never raised. Before signing,
@@ -6537,7 +6557,7 @@ export async function sendAa(
   owner: DerivedAccount,
   quote: AaSendQuote,
   meta: AaSendMeta = { kind: 'other' },
-): Promise<{ userOpHash: string; gasEstimateSource: AaGasEstimateSource }> {
+): Promise<{ userOpHash: string; gasEstimateSource: AaGasEstimateSource | undefined }> {
   if (quote.passkey) {
     throw new Error('This operation was prepared for the passkey signer. Nothing was signed; review it again.');
   }
@@ -6625,7 +6645,7 @@ export async function sendAa(
     const feeGuard = signedFeeGuard(fees, quote.sponsored ? 0n : quote.fee);
     // Listed in the pending registry before it is handed to the bundler
     // (phase 23 item 8): an answer that never comes leaves it listed.
-    const { userOpHash, gasEstimateSource } = await submitWithPendingRecord(
+    const submitted = await submitWithPendingRecord(
       {
         chain: eip155Caip2(bundle.chainId),
         sender,
@@ -6655,6 +6675,11 @@ export async function sendAa(
       learnStatedFeeMinimum(bundle, quote, error);
       throw error;
     });
+    // An operation found by the lookup after an error answer has no engine
+    // result: it goes on under the device's userOpHash, and which estimate its
+    // gas limits came from is not known, so no stand-in note is claimed for it.
+    const userOpHash = submitted.accepted === 'answer' ? submitted.result.userOpHash : submitted.userOpHash;
+    const gasEstimateSource = submitted.accepted === 'answer' ? submitted.result.gasEstimateSource : undefined;
     // The deploying operation changes "not deployed yet": re-read next time.
     forgetSmartAccountAddress(sender);
     notifyAaSent({ bundle, owner: { address: owner.address, path: owner.path }, quote, userOpHash });

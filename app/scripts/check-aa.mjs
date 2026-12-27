@@ -1203,6 +1203,67 @@ stopAaState();
     a.b.seen.find((x) => x.method === 'eth_sendUserOperation')?.countedAtSend.length === 2 && (await countedFor(a.hash ?? '#')).length === 2);
   check('…no stand-in note is claimed for it (gasEstimateSource not known on this path)', a.result?.gasEstimateSource === undefined);
 
+  // sendAa's own reading of submitWithPendingRecord's answer: an operation found by the lookup after an error
+  // answer goes on under the device's userOpHash (the hash looked up), with no gasEstimateSource and no gasEstimate
+  // on its operation-sent event; the result keeps its two keys. Each choice has a mutant of aa.ts that fails it.
+  const foundRun = async (mod) => {
+    const inner = fakeBundler({});
+    const lookups = [];
+    const bundler = async (method, params) => {
+      if (method === 'eth_sendUserOperation') throw new Error('RPC error -32602: AA25 invalid account nonce (eth_sendUserOperation)');
+      if (method === 'eth_getUserOperationByHash') {
+        lookups.push(params[0]);
+        return { userOperation: { sender: SENDER }, entryPoint: ENTRYPOINT_V07 };
+      }
+      return inner(method, params);
+    };
+    const node = fakeNode({ nonce: 100n + BigInt(laneMoves++) });
+    const events = [];
+    const off = mod.addAaOperationSentListener((e) => void events.push(e));
+    try {
+      const fbundle = mod.createAaClient({
+        nodeUrl: 'https://node.example',
+        bundlerUrl: 'https://bundler.example',
+        factory: FACTORY_INPUT,
+        transportFor: (url) => (url === 'https://node.example' ? node : bundler),
+      });
+      const q = await mod.prepareAaSend(fbundle, owner.address, RECIPIENT, AMOUNT + 30n + BigInt(laneMoves));
+      const result = await mod.sendAa(fbundle, owner, q, { kind: 'send' }).then((r) => r, (e) => ({ error: e }));
+      return { result, events, lookups };
+    } catch (e) {
+      return { result: { error: e }, events, lookups };
+    } finally {
+      off();
+    }
+  };
+  const foundOk = (r) =>
+    r.lookups.length === 1 && r.result?.userOpHash === r.lookups[0] && r.result.gasEstimateSource === undefined &&
+    JSON.stringify(Object.keys(r.result)) === '["userOpHash","gasEstimateSource"]' &&
+    r.events.length === 1 && r.events[0].userOpHash === r.lookups[0] && !('gasEstimate' in r.events[0]);
+  const foundDetail = (r) => `${r.result?.error?.message ?? JSON.stringify(r.result ?? null)} lookups=${r.lookups.length} events=${r.events.length}`;
+  const realFound = await foundRun({ addAaOperationSentListener, createAaClient, prepareAaSend, sendAa: sendAaReal });
+  check('sendAa, found after an error answer: the device userOpHash, gasEstimateSource undefined, one operation-sent event with no gasEstimate key',
+    foundOk(realFound), foundDetail(realFound));
+  // A mutant of aa.ts, run through foundRun; a failure to build or load it is the check's own failure line.
+  const foundMutant = async (name, from, to) => {
+    let r;
+    try {
+      const aaText = readFileSync(new URL('../src/wallet/aa.ts', import.meta.url), 'utf8');
+      if (!aaText.includes(from)) throw new Error(`mutation anchor not found: ${from}`);
+      r = await foundRun(await importMutant('src/wallet/aa.ts', aaText.replace(from, to)));
+    } catch (e) {
+      check(name, false, `the mutant could not be run: ${e?.message ?? e}`);
+      return;
+    }
+    check(name, !foundOk(r), foundDetail(r));
+  };
+  await foundMutant('M-F1 caught: sendAa claiming the pre-checked stand-in for an operation found after an error answer fails the check "sendAa, found after an error answer"',
+    "    const gasEstimateSource = submitted.accepted === 'answer' ? submitted.result.gasEstimateSource : undefined;\n",
+    "    const gasEstimateSource = submitted.accepted === 'answer' ? submitted.result.gasEstimateSource : 'pre-checked';\n");
+  await foundMutant('M-F2 caught: sendAa treating an operation found after an error answer as refused fails the check "sendAa, found after an error answer"',
+    "    const userOpHash = submitted.accepted === 'answer' ? submitted.result.userOpHash : submitted.userOpHash;\n",
+    "    if (submitted.accepted !== 'answer') throw new Error('refused');\n    const userOpHash = submitted.result.userOpHash;\n");
+
   // An HTTP 4xx answer, then found: accepted too.
   const a2 = await run(11n, () => ({ status: 409 }), () => ({ result: { userOperation: { sender: SENDER } } }));
   check('an HTTP 409 answer, then found by its hash: accepted, listed, counted once',
@@ -1254,8 +1315,9 @@ stopAaState();
     /AA25/.test(tErr?.message ?? '') && tErr?.name !== 'BroadcastOutcomeUnknownError' && !opsIn(store.map.get(KEY)).some((r) => r.userOpHash === tHash) &&
       (await countedFor(tHash ?? '#')).length === 0);
 
-  // submitWithPendingRecord itself: the result in place of the engine's when found (the shape cold-aa.ts and
-  // passkeys.ts read: userOpHash and the signed userOp the hook received).
+  // submitWithPendingRecord itself: what it answers when the lookup found the operation (the device's userOpHash
+  // and the signed userOp the hook received, marked as found after an error, never dressed as the submission's
+  // own result), and when the bundler accepted it (the submission's own result, untouched).
   const fakeOp = { sender: SENDER, nonce: 5n, signature: '0x1234' };
   const deviceHash = `0x${'5a'.repeat(32)}`;
   const lookupsSeen = [];
@@ -1271,9 +1333,38 @@ stopAaState();
     await beforeSend(fakeOp, deviceHash);
     throw new Error('RPC error -32602: AA25 invalid account nonce (eth_sendUserOperation)');
   }).then((r) => r, (e) => e);
-  check('submitWithPendingRecord, found: returns { userOpHash, userOp } from the hook, after one eth_getUserOperationByHash',
-    direct?.userOpHash === deviceHash && direct.userOp === fakeOp && lookupsSeen.length === 1 && lookupsSeen[0].method === 'eth_getUserOperationByHash' &&
-      lookupsSeen[0].params[0] === deviceHash && opsIn(store.map.get(KEY)).some((r) => r.userOpHash === deviceHash));
+  const directOk = (d) => d?.accepted === 'found-after-error' && d.userOpHash === deviceHash && d.userOp === fakeOp && JSON.stringify(Object.keys(d)) === '["accepted","userOpHash","userOp"]';
+  check('submitWithPendingRecord, found: answers { accepted: "found-after-error", userOpHash, userOp } from the hook (no submission result), after one eth_getUserOperationByHash',
+    directOk(direct) && lookupsSeen.length === 1 && lookupsSeen[0].method === 'eth_getUserOperationByHash' &&
+      lookupsSeen[0].params[0] === deviceHash && opsIn(store.map.get(KEY)).some((r) => r.userOpHash === deviceHash), direct?.message ?? JSON.stringify(direct ?? null, (_k, v) => (typeof v === 'bigint' ? String(v) : v)));
+  const engineResult = { userOpHash: `0x${'5c'.repeat(32)}`, userOp: fakeOp, gasEstimateSource: 'send-time' };
+  const answered = await submitWithPendingRecord(base(() => { throw new Error('no lookup expected'); }), async (beforeSend) => {
+    await beforeSend({ ...fakeOp, nonce: 7n }, `0x${'5c'.repeat(32)}`);
+    return engineResult;
+  }).then((r) => r, (e) => e);
+  check('submitWithPendingRecord, accepted: answers { accepted: "answer", result } with the submission\'s own result (the same object), no lookup',
+    answered?.accepted === 'answer' && answered.result === engineResult && JSON.stringify(Object.keys(answered)) === '["accepted","result"]' && lookupsSeen.length === 1,
+    answered?.message);
+  {
+    // M-F3: the fabricated result restored (the found operation dressed as the submission's own result).
+    let m3 = null;
+    let m3Error = null;
+    try {
+      const aaText = readFileSync(new URL('../src/wallet/aa.ts', import.meta.url), 'utf8');
+      const from = "        return { accepted: 'found-after-error', userOpHash: done.event.userOpHash, userOp: done.op };\n";
+      if (!aaText.includes(from)) throw new Error(`mutation anchor not found: ${from}`);
+      m3 = await importMutant('src/wallet/aa.ts', aaText.replace(from, "        return { accepted: 'answer', result: { userOpHash: done.event.userOpHash, userOp: done.op } as unknown as T };\n"));
+    } catch (e) {
+      m3Error = e;
+    }
+    const m3Base = { ...base(null), bundler: async () => ({ userOperation: { sender: SENDER } }) };
+    const m3Direct = m3 && (await m3.submitWithPendingRecord(m3Base, async (beforeSend) => {
+      await beforeSend(fakeOp, deviceHash);
+      throw new Error('RPC error -32602: AA25 invalid account nonce (eth_sendUserOperation)');
+    }).then((r) => r, (e) => e));
+    check('M-F3 caught: the fabricated result restored fails the check "submitWithPendingRecord, found" above',
+      m3 !== null && !directOk(m3Direct), m3Error ? `the mutant could not be built: ${m3Error.message}` : JSON.stringify(m3Direct ?? null, (_k, v) => (typeof v === 'bigint' ? String(v) : v)));
+  }
   const beforeHook = await submitWithPendingRecord(base(() => { throw new Error('no lookup expected'); }), async () => {
     throw new Error('estimate failed');
   }).then(() => null, (e) => e);
@@ -3770,11 +3861,13 @@ await (async () => {
   // note and the pending card show the sentence only for the stand-in.
   {
     const src = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
+    const TAKES_SOURCE = "const gasEstimateSource = submitted.accepted === 'answer' ? submitted.result.gasEstimateSource : undefined;";
     const callers = {
-      'wallet/aa.ts': ['const { userOpHash, gasEstimateSource } = await submitWithPendingRecord(', '...aaGasEstimateField(gasEstimateSource),', 'return { userOpHash, gasEstimateSource };'],
-      'wallet/sessions.ts': ['const { userOpHash, gasEstimateSource } = await submitWithPendingRecord(', '...aaGasEstimateField(gasEstimateSource),', 'return { userOpHash, client, gasEstimateSource };'],
-      'wallet/recovery.ts': ['const { userOpHash, gasEstimateSource } = await submitWithPendingRecord(', '...aaGasEstimateField(gasEstimateSource),', 'return { userOpHash, client, gasEstimateSource };'],
-      'wallet/passkeys.ts': ['const { userOpHash, userOp, gasEstimateSource } = listAs ? await submitWithPendingRecord(listAs, submit, spend ?? null) : await submit();', 'return { userOpHash, signature: userOp.signature, gasEstimateSource };'],
+      // The submission's answer is read by its kind (aa.ts AaSubmission): the source comes from the engine's result.
+      'wallet/aa.ts': ['const submitted = await submitWithPendingRecord(', TAKES_SOURCE, '...aaGasEstimateField(gasEstimateSource),', 'return { userOpHash, gasEstimateSource };'],
+      'wallet/sessions.ts': ['const submitted = await submitWithPendingRecord(', TAKES_SOURCE, '...aaGasEstimateField(gasEstimateSource),', 'return { userOpHash, client, gasEstimateSource };'],
+      'wallet/recovery.ts': ['const submitted = await submitWithPendingRecord(', TAKES_SOURCE, '...aaGasEstimateField(gasEstimateSource),', 'return { userOpHash, client, gasEstimateSource };'],
+      'wallet/passkeys.ts': ['const submitted = listAs ? await submitWithPendingRecord(listAs, submit, spend ?? null) : ({ accepted: \'answer\', result: await submit() } as const);', TAKES_SOURCE, 'return { userOpHash, signature: userOp.signature, gasEstimateSource };'],
       'screens/PasskeyScreen.tsx': ['const { userOpHash, gasEstimateSource } = await sendPasskeyCalls(t.pbundle, t.quote, {', '...aaGasEstimateField(gasEstimateSource),'],
       // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this row on purpose.
       'screens/SendScreen.tsx': ['const { userOpHash, gasEstimateSource } = await sendPasskeyCalls(', 'rememberUserOperation(quote, userOpHash, gasEstimateSource);', '...aaGasEstimateField(gasEstimateSource),'],

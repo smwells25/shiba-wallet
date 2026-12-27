@@ -617,6 +617,72 @@ console.log('check-cold-aa: a submission with no answer from the bundler (phase 
 }
 
 // ===========================================================================
+console.log('check-cold-aa: an error answer, then the operation found by its hash (aa.ts AaSubmission)');
+// ===========================================================================
+// After an error answer to eth_sendUserOperation, the bundler's lookup by the
+// device's userOpHash finds the operation (aa.ts submitWithPendingRecord):
+// submitColdAa answers with that hash and the signed operation the hook
+// received (the one that went on the wire), and announces it once as
+// 'cold-aa'. Each choice has a mutant of cold-aa.ts that fails the check.
+{
+  const run = async (mod, rid) => {
+    const w = world();
+    const lookups = [];
+    const answering = async (method, params) => {
+      if (method === 'eth_sendUserOperation') {
+        w.state.sends.push(params[0]);
+        throw new Error('RPC error -32602: AA25 invalid account nonce (eth_sendUserOperation)');
+      }
+      if (method === 'eth_getUserOperationByHash') {
+        lookups.push(params[0]);
+        return { userOperation: { sender: SENDER }, entryPoint: ENTRYPOINT_V07 };
+      }
+      return w.bundler(method, params);
+    };
+    w.transportFor = (url) => (url === BUNDLER_URL ? answering : w.node);
+    const events = [];
+    const off = aa.addAaOperationSentListener((ev) => void events.push(ev));
+    try {
+      const { bundle, quote } = await quoted(w);
+      const request = await mod.prepareColdAaRequest({ bundle, owner: OWNER, quote, nowSeconds: NOW, nativeSymbol: 'test ETH', requestId: RID(rid) });
+      const result = await mod.submitColdAa({ bundle, request, quote, signatureText: signAs(ownerKey, request), nowSeconds: NOW }).then((x) => x, (e) => ({ error: e }));
+      return { result, events, lookups, request, wire: w.state.sends };
+    } catch (e) {
+      return { result: { error: e }, events, lookups, request: null, wire: w.state.sends };
+    } finally {
+      off();
+    }
+  };
+  const hex = (bytes) => '0x' + Buffer.from(bytes ?? []).toString('hex');
+  const foundOk = (r) =>
+    r.lookups.length === 1 && r.wire.length === 1 && r.request !== null &&
+    r.result?.userOpHash === r.lookups[0] && r.lookups[0].toLowerCase() === r.request.userOpHash.toLowerCase() &&
+    r.result.userOp instanceof Object && hex(r.result.userOp.signature) === r.wire[0].signature.toLowerCase() &&
+    JSON.stringify(Object.keys(r.result)) === '["userOpHash","userOp"]' &&
+    r.events.length === 1 && r.events[0].kind === 'cold-aa' && r.events[0].userOpHash === r.lookups[0];
+  const detail = (r) => `${r.result?.error?.message ?? 'no error'} lookups=${r.lookups.length} sends=${r.wire.length} events=${r.events.length}`;
+  const NAME_FOUND = 'submitColdAa, found after an error answer: the device userOpHash and the signed operation that went on the wire, announced once as cold-aa';
+  const found = await run(ca, 31);
+  check(NAME_FOUND, foundOk(found), detail(found));
+  const caughtBy = async (name, from, to, rid) => {
+    let r;
+    try {
+      r = await run(await mutant('src/wallet/cold-aa.ts', from, to), rid);
+    } catch (e) {
+      check(name, false, `the mutant could not be run: ${e?.message ?? e}`);
+      return;
+    }
+    check(name, !foundOk(r), detail(r));
+  };
+  await caughtBy(`MUTANT (an operation found after an error answer treated as refused) is caught: "${NAME_FOUND}" fails`,
+    "  const result = submitted.accepted === 'answer' ? submitted.result : { userOpHash: submitted.userOpHash, userOp: submitted.userOp };\n",
+    "  if (submitted.accepted !== 'answer') throw new Error('refused');\n  const result = submitted.result;\n", 32);
+  await caughtBy(`MUTANT (the found operation answered without its signature) is caught: "${NAME_FOUND}" fails`,
+    "{ userOpHash: submitted.userOpHash, userOp: submitted.userOp }",
+    "{ userOpHash: submitted.userOpHash, userOp: { ...submitted.userOp, signature: new Uint8Array(0) } }", 33);
+}
+
+// ===========================================================================
 console.log('check-cold-aa: Submit while an earlier operation of this phone waits (slice p29-G)');
 // ===========================================================================
 {

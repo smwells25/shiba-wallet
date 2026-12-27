@@ -29,6 +29,7 @@ import {
   type PasskeyValidatorState,
   type SmartAccountSpec,
   type UserOpSigningContext,
+  type UserOperation,
   type WebAuthnAssertion,
 } from '@shiba-wallet/chains-evm';
 import type { DerivedAccount } from '@shiba-wallet/core';
@@ -1591,7 +1592,7 @@ export async function sendPasskeyCalls(
   quote: AaSendQuote,
   listAs?: AaOperationBase,
   spend?: BroadcastSpend,
-): Promise<{ userOpHash: string; signature: Uint8Array; gasEstimateSource: AaGasEstimateSource }> {
+): Promise<{ userOpHash: string; signature: Uint8Array; gasEstimateSource: AaGasEstimateSource | undefined }> {
   assertFeatureAllowed('passkeys', eip155Caip2(bundle.chainId));
   if (!quote.passkey) throw new Error('This operation was not prepared for the passkey signer. Nothing was signed.');
   if (!same(quote.sender, bundle.passkey.record.account)) {
@@ -1621,7 +1622,7 @@ export async function sendPasskeyCalls(
   claimQuoteForSubmission(quote);
   const fees = { maxFeePerGas: quote.maxFeePerGas, maxPriorityFeePerGas: quote.maxPriorityFeePerGas };
   await assertQuoteFeesMeetBundlerFloor(bundle.bundler, fees);
-  const submit = (beforeSend?: (op: unknown, userOpHash: string) => Promise<void>) =>
+  const submit = (beforeSend?: (op: UserOperation, userOpHash: string) => Promise<void>) =>
     bundle.client.sendCalls(bundle.passkey.spec.signer, quote.calls, fees, {
       beforeSign: resendPinSignGuard(quote.resendPin, signedFeeGuard(fees, quote.sponsored ? 0n : quote.fee)),
       ...(beforeSend ? { beforeSend } : {}),
@@ -1632,7 +1633,14 @@ export async function sendPasskeyCalls(
     });
   // `spend` (with `listAs` only): counted against the spending limits before
   // the broadcast (./broadcast-spend.ts), as submitWithPendingRecord describes.
-  const { userOpHash, userOp, gasEstimateSource } = listAs ? await submitWithPendingRecord(listAs, submit, spend ?? null) : await submit();
+  const submitted = listAs ? await submitWithPendingRecord(listAs, submit, spend ?? null) : ({ accepted: 'answer', result: await submit() } as const);
+  // Found by the bundler's lookup after an error answer (aa.ts
+  // submitWithPendingRecord): the device's userOpHash and the signed
+  // operation the hook received, whose signature is the passkey's; there is
+  // no engine result to say which estimate the gas limits came from.
+  const userOpHash = submitted.accepted === 'answer' ? submitted.result.userOpHash : submitted.userOpHash;
+  const userOp = submitted.accepted === 'answer' ? submitted.result.userOp : submitted.userOp;
+  const gasEstimateSource = submitted.accepted === 'answer' ? submitted.result.gasEstimateSource : undefined;
   // Pass p28-emu2: which estimate the signed gas limits came from, for the
   // callers' own announcements (aaGasEstimateField). Without `listAs` it is
   // not remembered for aaGasStandInUsed (no caller sends without it).

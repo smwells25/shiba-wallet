@@ -2744,7 +2744,7 @@ export async function submitGuardianRecovery(args: {
   bundler: JsonRpcTransport;
   chainId: bigint;
   signer: DerivedAccount;
-}): Promise<{ userOpHash: string; client: SmartAccountClient; gasEstimateSource: AaGasEstimateSource }> {
+}): Promise<{ userOpHash: string; client: SmartAccountClient; gasEstimateSource: AaGasEstimateSource | undefined }> {
   assertFeatureAllowed('guardians', eip155Caip2(args.chainId));
   if (!same(args.signer.address, args.quote.submitter)) {
     throw new Error(`This recovery was prepared for guardian ${args.quote.submitter}. Nothing was signed.`);
@@ -2758,7 +2758,7 @@ export async function submitGuardianRecovery(args: {
   const client = guardianSubmitClient(args);
   // Listed in the pending registry before it is handed to the bundler
   // (phase 23 item 8); kept when the bundler does not answer in time.
-  const { userOpHash, gasEstimateSource } = await submitWithPendingRecord(
+  const submitted = await submitWithPendingRecord(
     {
       chain: eip155Caip2(args.chainId),
       sender: args.quote.request.account,
@@ -2776,6 +2776,11 @@ export async function submitGuardianRecovery(args: {
         ...(aaPreCheckedEstimateFor(args.quote) ? { preCheckedEstimate: aaPreCheckedEstimateFor(args.quote) } : {}),
       }),
   );
+  // Found by the bundler's lookup after an error answer: the device's
+  // userOpHash, and no engine result to say which estimate the gas limits
+  // came from (aa.ts submitWithPendingRecord).
+  const userOpHash = submitted.accepted === 'answer' ? submitted.result.userOpHash : submitted.userOpHash;
+  const gasEstimateSource = submitted.accepted === 'answer' ? submitted.result.gasEstimateSource : undefined;
   // Accepted by the bundler (eth_sendUserOperation returned a hash): the
   // pending-operation registry records it under the guardian's own account,
   // exactly once, so Activity's pending card lists it with "Check status".

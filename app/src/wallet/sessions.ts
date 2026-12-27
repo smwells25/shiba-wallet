@@ -1577,7 +1577,7 @@ export async function sendSessionCalls(args: {
    * the broadcast (./broadcast-spend.ts): recurring payments and swaps.
    */
   spend?: BroadcastSpend;
-}): Promise<{ userOpHash: string; client: SmartAccountClient; gasEstimateSource: AaGasEstimateSource }> {
+}): Promise<{ userOpHash: string; client: SmartAccountClient; gasEstimateSource: AaGasEstimateSource | undefined }> {
   const { record, bundle } = args;
   // Mainnet readiness: using a session key is refused where session keys
   // are not allowed (revoking one never is), before the vault is read.
@@ -1715,7 +1715,7 @@ export async function sendSessionCalls(args: {
   }
   // Listed in the pending registry before it is handed to the bundler
   // (phase 23 item 8); kept when the bundler does not answer in time.
-  const { userOpHash, gasEstimateSource } = await submitWithPendingRecord(
+  const submitted = await submitWithPendingRecord(
     {
       chain: record.chain,
       sender: record.account,
@@ -1727,6 +1727,11 @@ export async function sendSessionCalls(args: {
     (beforeSend) => client.sendCalls(sessionAccount, args.calls, fees, { beforeSend, preCheckedEstimate: preChecked }),
     args.spend ?? null,
   );
+  // Found by the bundler's lookup after an error answer: the device's
+  // userOpHash, and no engine result to say which estimate the gas limits
+  // came from (aa.ts submitWithPendingRecord).
+  const userOpHash = submitted.accepted === 'answer' ? submitted.result.userOpHash : submitted.userOpHash;
+  const gasEstimateSource = submitted.accepted === 'answer' ? submitted.result.gasEstimateSource : undefined;
   // Accepted by the bundler: the pending-operation registry records it
   // (phase 20 item 3), exactly once, never for a refused operation.
   notifyAaOperationSent({
