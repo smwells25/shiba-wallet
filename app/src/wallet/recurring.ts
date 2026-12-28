@@ -110,7 +110,7 @@ import { periodText } from './period-text.ts';
  * OS-scheduled task whose timing the OS decides, and a product decision on
  * how a payment may be sent without the user present (today every payment
  * follows a confirmation). Reminders exist (see WHO SENDS); sending does
- * not. See RECURRING_LATER_SLICE_NOTE.
+ * not. The form's reminders note (the table's 'sessions.recurring.reminders') says so.
  */
 
 /** The SessionRecord source of a recurring payment. */
@@ -119,77 +119,9 @@ export const RECURRING_SOURCE = 'recurring' as const;
 // ---------------------------------------------------------------------------
 // User-facing sentences
 // ---------------------------------------------------------------------------
-
-export const RECURRING_FORM_INTRO =
-  'Pays one recipient up to a fixed amount once per period from your smart account, until the payments ' +
-  'run out or you revoke. A new payment key is created on this phone and never leaves it; your account ' +
-  'enforces the limits on-chain.';
-
-/** Shown on the form, the review and every recurring-payment card. */
-export const RECURRING_WHILE_OPEN_NOTE =
-  'Payments are sent only while this wallet is open. When one is due, the wallet shows it on this screen ' +
-  '(and in a banner when you open the app) and sends it only after you confirm. Nothing is sent in the ' +
-  'background or while the wallet is closed. A payment missed while the wallet was closed is not lost: ' +
-  'your account allows it to be sent later, until the end date.';
-
-/**
- * The prompts of a payment, stated exactly. The system prompt's title is
- * the vault's session-key read prompt (storage.ts PROMPTS.sessionKeyRead,
- * pinned by scripts/check-recurring.mjs).
- */
-export const RECURRING_PAY_PROMPT_NOTE =
-  'You confirm each payment in the wallet. The payment key signs it, not your account key, so your ' +
-  'recovery phrase is never opened for it. If the payment key is protected by biometrics (it is when your ' +
-  'recovery phrase was protected at set-up), the phone also asks once: "Use the session key".';
-
-/** Judgement (phase 15 item 1): the app-only spending check runs before each payment; see payRecurringPayment. */
-export const RECURRING_SPENDING_NOTE =
-  'Your spending limits (this app only) are checked before each payment, by the payment amount: a payment ' +
-  'that would go over a limit is not sent. The network fee of a recurring payment is not counted against ' +
-  'limits; the fee budget caps it on-chain.';
-
-/**
- * The short form of RECURRING_WHILE_OPEN_NOTE above the recurring cards.
- * Finding 5 of the development-build pass (2026-10-10): it used to end
- * "Nothing runs in the background.", which became false once reminders
- * existed (a reminder can arrive while the wallet is closed); what stays
- * true is that no payment is ever sent in the background.
- */
-export const RECURRING_CARD_NOTE =
-  'Sent only while this wallet is open, and only after you confirm each payment; no payment is ever sent in ' +
-  'the background. With reminders on (Settings → Privacy → Notifications), this phone can remind you when a ' +
-  'payment falls due, even while the wallet is closed; the payment still waits for you.';
-
-export const RECURRING_START_NOTE =
-  'The schedule starts when you tap Start recurring payment, not when this screen opened: the dates above ' +
-  'move forward by the time you spend here, and the final dates are shown once the bundler accepts the ' +
-  'set-up. The first payment is due right away.';
-
-/** GrantReview's key-holder phrase ("Session key (held by …)"): one parenthesis only. */
-export const RECURRING_KEY_HOLDER_TEXT = 'this phone’s secure storage only, never shown or exported';
-
-export const RECURRING_KEY_STATUS_TEXT =
-  'Payment key on this phone only (never shown or exported); deleted from this phone when you revoke.';
-export const RECURRING_KEY_GONE_TEXT = 'Payment key no longer on this phone, so this wallet cannot send payments for it.';
-
-export const RECURRING_AUDIT_NOTE =
-  'Recurring payments use ZeroDev’s ECDSASigner, CallPolicy v0.0.4, TimestampPolicy, GasPolicy and ' +
-  'RateLimitPolicy. No published security audit names these modules, so treat recurring payments as ' +
-  'experimental with real funds.';
-
-/**
- * Reminders versus sending (form note; the module header has the detail).
- * Finding 5 of the development-build pass: the old note said notifications
- * would need a development build; reminders now exist and were proven in the
- * wallet's own build, while Expo Go refuses their channels
- * (notifications.ts NOTIFICATIONS_EXPO_GO_TEXT).
- */
-export const RECURRING_LATER_SLICE_NOTE =
-  'Reminders: with "Remind me when something is due" on (Settings → Privacy → Notifications), this phone ' +
-  'shows a reminder when a payment falls due, even while the wallet is closed. Reminders need the wallet’s ' +
-  'own build of the app; they do not work inside Expo Go. A reminder never sends anything: sending while the ' +
-  'wallet is closed would need a decision on whether a payment may ever go out without you confirming it, so ' +
-  'this version always asks you first.';
+// A recurring payment's sentences (the form, review and card notes, the key status lines, the reminders note) live
+// in the string table (src/i18n/en.ts and es.ts), and the screens read them by key. What this module hands on in
+// English (a due state's reason, the confirmation dialog's message) is made with translateIn('en', ...).
 
 export function recurringFeeBudgetHint(nativeSymbol: string): string {
   return (
@@ -197,10 +129,6 @@ export function recurringFeeBudgetHint(nativeSymbol: string): string {
     'total on-chain, including what anyone holding the payment key could spend on fees.'
   );
 }
-
-export const RECURRING_COMPLETED_TEXT =
-  'No more payments can be sent. Revoke it to remove the permission from your account (the payment key is ' +
-  'deleted from this phone too); it is then forgotten here.';
 
 // ---------------------------------------------------------------------------
 // Names, grant and review
@@ -438,13 +366,10 @@ export function recurringDueState(record: SessionRecord, status: SubscriptionSta
   if (record.localStatus === 'revoking' || record.localStatus === 'revoked') {
     return { kind: 'not-ready', reason: 'This recurring payment was revoked.' };
   }
-  if (!record.keyHeld) return { kind: 'not-ready', reason: RECURRING_KEY_GONE_TEXT };
+  if (!record.keyHeld) return { kind: 'not-ready', reason: translateIn('en', 'recurring.key.goneNow') };
   if (status.kind === 'unknown') return { kind: 'unknown', reason: status.reason };
   return dueFromChainState(status.state, subscriptionPeriodCount(termsOf(record)), now);
 }
-
-/** Shown on a recurring swap's card when its key is no longer on this phone. */
-export const DCA_KEY_GONE_TEXT = 'Swap key no longer on this phone, so this wallet cannot send swaps for it.';
 
 /**
  * The due state of one recurring SWAP (./dca.ts) from its on-chain status:
@@ -458,7 +383,7 @@ export function dcaDueState(record: SessionRecord, status: SubscriptionStatus, n
   if (record.localStatus === 'revoking' || record.localStatus === 'revoked') {
     return { kind: 'not-ready', reason: 'This recurring swap was revoked.' };
   }
-  if (!record.keyHeld) return { kind: 'not-ready', reason: DCA_KEY_GONE_TEXT };
+  if (!record.keyHeld) return { kind: 'not-ready', reason: translateIn('en', 'dca.key.goneNow') };
   if (status.kind === 'unknown') return { kind: 'unknown', reason: status.reason };
   return dueFromChainState(status.state, dcaTermsOf(record).count, now);
 }
@@ -908,12 +833,12 @@ export function recurringConfirmMessage(
   const payee = context.payeeName ? `${context.payeeName} (${plan.terms.merchant})` : plan.terms.merchant;
   const extra =
     plan.due.openSlots > 1 ? ` ${plan.due.openSlots} payments are due; this sends one of them.` : '';
-  // Who signs is said once, by RECURRING_PAY_PROMPT_NOTE at the end (finding
+  // Who signs is said once, by the prompts sentence at the end (finding
   // 5 of the 2026-10-09 rehearsal: the dialog used to say it twice).
   return (
     `Send ${amount} to ${payee} from your smart account ${plan.record.account}.${extra} The network fee ` +
     'comes from your smart account and counts against the fee budget ' +
-    `(${formatBaseUnits(plan.due.feeBudgetLeftWei, 18)} ${context.nativeSymbol} left). ${RECURRING_PAY_PROMPT_NOTE}`
+    `(${formatBaseUnits(plan.due.feeBudgetLeftWei, 18)} ${context.nativeSymbol} left). ${translateIn('en', 'sessions.recurring.payPrompt')}`
   );
 }
 

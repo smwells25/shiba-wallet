@@ -1368,7 +1368,7 @@ console.log('check-ui-containers: bringing the record up to date (--update-recor
     (r) => (r.status === 'nothing' && r.unchanged ? null : said(r)));
 
   // A child changed: the footnote of the balance preview's card.
-  const CHILD = [[BALANCE, '{localize(PREVIEW_FOOTNOTE)}</Text>\n    </Card>', '{localize(PREVIEW_TITLE)}</Text>\n    </Card>']];
+  const CHILD = [[BALANCE, "{t('preview.footnote')}</Text>\n    </Card>", "{t('preview.title')}</Text>\n    </Card>"]];
   const firstCard = (CURRENT[BALANCE] ?? []).findIndex((site) => site.kind === 'card');
   updateCase('an update with only a child changed, and no flag, prints exactly that site and rewrites exactly that hash', CHILD, [], (r) => {
     if (r.status !== 'written') return said(r);
@@ -1445,7 +1445,7 @@ console.log('check-ui-containers: bringing the record up to date (--update-recor
     [BALANCE, "import type { CardLayout } from '../ui/card-style';", "import { cardStyle, type CardLayout } from '../ui/card-style';"],
     [BALANCE, 'export function BalanceChangePreview({', 'export function OtherPanel({'],
     [BALANCE, '<Card layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>', '<Pressable onPress={onOther} style={[cardStyle({ borderRadius: 3, padding: 5, gap: 7 }), { opacity: 0.5 }]}>'],
-    [BALANCE, '{localize(PREVIEW_FOOTNOTE)}</Text>\n    </Card>', '{localize(PREVIEW_TITLE)}</Text>\n    </Pressable>'],
+    [BALANCE, "{t('preview.footnote')}</Text>\n    </Card>", "{t('preview.title')}</Text>\n    </Pressable>"],
   ];
   const ELEMENT_ATTRIBUTES_STYLE = ['--accept-element-changes', '--accept-attribute-changes', '--accept-style-changes'];
   updateCase('a site replaced by an unrelated one is printed as one site changed in its element, attributes, style and children (not as one gone and one added)', REPLACED, ELEMENT_ATTRIBUTES_STYLE,

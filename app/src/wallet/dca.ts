@@ -194,60 +194,9 @@ export const DCA_ESTIMATE_RESERVATION_GAS = 8_000_000n;
 // ---------------------------------------------------------------------------
 // User-facing sentences
 // ---------------------------------------------------------------------------
-
-export const DCA_FORM_INTRO =
-  'Swaps a fixed amount of test ETH from your smart account for USDC once per period, always through the same ' +
-  'Uniswap pool, until the swaps run out or you revoke. A new swap key is created on this phone and never leaves ' +
-  'it; your account enforces the limits on-chain.';
-
-/** Shown on the form, the review and every recurring-swap card list. */
-export const DCA_WHILE_OPEN_NOTE =
-  'Swaps are sent only while this wallet is open. When one is due, the wallet shows it on this screen (and in a ' +
-  'banner when you open the app) and sends it only after you confirm. Nothing is swapped in the background or ' +
-  'while the wallet is closed. A swap missed while the wallet was closed is not lost: your account allows it to ' +
-  'be sent later, until the end date.';
-
-export const DCA_CARD_NOTE =
-  'Sent only while this wallet is open, and only after you confirm each swap; no swap is ever sent in the ' +
-  'background. With reminders on (Settings → Privacy → Notifications), this phone can remind you when a swap ' +
-  'falls due, even while the wallet is closed; the swap still waits for you.';
-
-/** The prompts of a swap, stated exactly (storage.ts PROMPTS.sessionKeyRead is "Use the session key"). */
-export const DCA_PAY_PROMPT_NOTE =
-  'You confirm each swap in the wallet. The swap key signs it, not your account key, so your recovery phrase is ' +
-  'never opened for it. If the swap key is protected by biometrics (it is when your recovery phrase was protected ' +
-  'at set-up), the phone also asks once: "Use the session key".';
-
-export const DCA_SPENDING_NOTE =
-  'Your spending limits (this app only) are checked before each swap, by the test ETH it sells: a swap that would ' +
-  'go over a limit is not sent. The network fee of a swap is not counted against limits; the fee budget caps it ' +
-  'on-chain.';
-
-export const DCA_START_NOTE =
-  'The schedule starts when you tap Start recurring swap, not when this screen opened: the dates above move ' +
-  'forward by the time you spend here, and the final dates are shown once the bundler accepts the set-up. The ' +
-  'first swap is due right away. The minimum to receive stays exactly as shown.';
-
-/** GrantReview's key-holder phrase ("Session key (held by …)"): one parenthesis only. */
-export const DCA_KEY_HOLDER_TEXT = 'this phone’s secure storage only, never shown or exported';
-
-export const DCA_KEY_STATUS_TEXT =
-  'Swap key on this phone only (never shown or exported); deleted from this phone when you revoke.';
-
-export const DCA_AUDIT_NOTE =
-  'Recurring swaps use ZeroDev’s ECDSASigner, CallPolicy v0.0.4, TimestampPolicy, GasPolicy and RateLimitPolicy, ' +
-  'and Uniswap’s SwapRouter02 and pool contracts. No published security audit names these permission modules, and ' +
-  'the pool’s code is not verified against published source (this wallet checks the pool against Uniswap’s ' +
-  'factory on every read), so treat recurring swaps as experimental.';
-
-export const DCA_COMPLETED_TEXT =
-  'No more swaps can be sent. Revoke it to remove the permission from your account (the swap key is deleted from ' +
-  'this phone too); it is then forgotten here.';
-
-/** The set-up is signed at the bundler's own estimate (see the module header on padding). */
-export const DCA_INSTALL_PADDING_NOTE =
-  'The set-up is signed at the bundler’s own gas estimate; this wallet adds no extra call-gas margin for it. The ' +
-  'fee shown is that estimate plus up to 20% for the new quote taken when you tap Start recurring swap.';
+// A recurring swap's sentences (the form, review and card notes, the key status lines) live in the string table
+// (src/i18n/en.ts and es.ts), and the screens read them by key. The confirmation dialog's message is handed on in
+// English, made with translateIn('en', ...).
 
 /** Offered only on Ethereum Sepolia: the engine's sentence, verbatim. */
 export function dcaNetworkRefusal(caip2: string): string | null {
@@ -331,12 +280,6 @@ export function dcaSetupFundingWarning(facts: {
     'sell), then review.'
   );
 }
-
-/** Appended to an AA21 the bundler gave while estimating the set-up. */
-export const DCA_ESTIMATE_RESERVATION_NOTE =
-  'A recurring swap’s set-up is unusually large (about 7 million gas), and the bundler asks the smart account to ' +
-  'hold its worst-case fee before it will estimate it — about 0.012 ETH on 2026-10-11, more when fees are higher. ' +
-  'Fund the smart account, then review again.';
 
 export function dcaFeeBudgetHint(nativeSymbol: string): string {
   // Through the string table (slice p29-P); in English exactly the sentence built here before.
@@ -843,7 +786,6 @@ export function dcaSummary(record: SessionRecord): string {
 }
 
 export function dcaKeyStatusText(record: SessionRecord): string {
-  // DCA_KEY_STATUS_TEXT and recurring.ts DCA_KEY_GONE_TEXT, through the string table (slice p29-N).
   return record.keyHeld ? t('dca.key.heldHere') : t('dca.key.goneNow');
 }
 
@@ -1017,7 +959,7 @@ export function dcaConfirmMessage(plan: DcaSwapPlan, context: { nativeSymbol: st
     `${bpsText(DCA_SWAP_SLIPPAGE_BPS)}, never less than the plan’s minimum of ${usdc(plan.terms.minimumOut)}. If the ` +
     'pool pays less when the swap runs, it reverts and that period’s swap is used up (only the network fee is lost). ' +
     'The network fee comes from your smart account and counts against the fee budget ' +
-    `(${formatBaseUnits(plan.due.feeBudgetLeftWei, 18)} ${context.nativeSymbol} left). ${DCA_PAY_PROMPT_NOTE}`
+    `(${formatBaseUnits(plan.due.feeBudgetLeftWei, 18)} ${context.nativeSymbol} left). ${translateIn('en', 'dca.confirmEach')}`
   );
 }
 

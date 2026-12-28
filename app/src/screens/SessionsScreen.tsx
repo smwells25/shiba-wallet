@@ -33,7 +33,7 @@ import { DetailRow } from '../ui/DetailRow';
 import { detailRowLooks } from '../ui/detail-row-looks';
 import { NetworkBadge } from '../ui/NetworkBadge';
 import { networkBadgeLooks } from '../ui/network-badge-looks';
-import { localize, t, tx } from '../i18n/index';
+import { localize, t, translateIn, tx } from '../i18n/index';
 import { periodText } from '../wallet/period-text';
 import { ContactPicker, RecipientContactNotice } from '../components/Contacts';
 import { GrantReview } from '../components/SessionGrantViews';
@@ -130,10 +130,6 @@ import {
 } from '../wallet/sessions';
 import { loadPendingRegistry } from '../wallet/pending-transactions';
 import {
-  SUBSCRIPTION_AUDIT_NOTE,
-  SUBSCRIPTION_KEY_HOLDER_TEXT,
-  SUBSCRIPTION_KEY_WARNING,
-  SUBSCRIPTION_EXPIRED_UNHANDED_TEXT,
   SUBSCRIPTION_MAX_PAYMENTS,
   SUBSCRIPTION_PERIOD_PRESETS,
   SUBSCRIPTION_PERIOD_UNITS,
@@ -141,8 +137,6 @@ import {
   SUBSCRIPTION_REQUOTE_FEE_TOLERANCE_PERCENT,
   SUBSCRIPTION_REQUOTE_MESSAGE,
   SUBSCRIPTION_REQUOTE_TITLE,
-  SUBSCRIPTION_START_NOTE,
-  INSTALLED_PERMISSION_ID_LABEL,
   permissionIdAtStartNote,
   buildSubscription,
   buildSubscriptionKeyExport,
@@ -188,16 +182,6 @@ import {
   type SubscriptionTokenChoice,
 } from '../wallet/subscriptions';
 import {
-  RECURRING_AUDIT_NOTE,
-  RECURRING_CARD_NOTE,
-  RECURRING_COMPLETED_TEXT,
-  RECURRING_FORM_INTRO,
-  RECURRING_KEY_HOLDER_TEXT,
-  RECURRING_LATER_SLICE_NOTE,
-  RECURRING_PAY_PROMPT_NOTE,
-  RECURRING_SPENDING_NOTE,
-  RECURRING_START_NOTE,
-  RECURRING_WHILE_OPEN_NOTE,
   describeRecurringPaymentError,
   isRecurringNodeFailure,
   payRecurringPayment,
@@ -224,7 +208,6 @@ import {
 } from '../wallet/recurring';
 import {
   DCA_DEFAULT_FLOOR_PERCENT,
-  DCA_ESTIMATE_RESERVATION_NOTE,
   DCA_SWAP_GAS_ALLOWANCE,
   buildDcaTerms,
   dcaAttemptLine,
@@ -1549,7 +1532,7 @@ export function SessionsScreen({ navigation }: Props) {
       const { title, detail } = describe(e, 'quote');
       const raw = e instanceof Error ? e.message : String(e);
       // An AA21 while estimating a recurring swap's set-up: say why it is so large.
-      const extra = /aa21|prefund/i.test(`${raw} ${detail}`) ? `\n\n${DCA_ESTIMATE_RESERVATION_NOTE}` : '';
+      const extra = /aa21|prefund/i.test(`${raw} ${detail}`) ? `\n\n${translateIn('en', 'sessions.dca.reservation')}` : '';
       setFormError(`${title}\n${detail}${extra}`);
       setPhase('sub-form');
     }
@@ -2313,7 +2296,7 @@ export function SessionsScreen({ navigation }: Props) {
         {progress.outcomeLine ? <Text style={[styles.hint, { color: theme.text }]}>{progress.outcomeLine}</Text> : null}
         {progress.finalTerms ? <Text style={[styles.hint, { color: theme.text }]}>{progress.finalTerms}</Text> : null}
         {progress.permissionId ? (
-          <Row label={INSTALLED_PERMISSION_ID_LABEL} value={progress.permissionId} mono theme={theme} />
+          <Row label={t('sessions.installedPermissionId')} value={progress.permissionId} mono theme={theme} />
         ) : null}
         {progress.state === 'pending' ? (
           <View style={styles.center}>
@@ -2425,7 +2408,7 @@ export function SessionsScreen({ navigation }: Props) {
     return (
       <Screen key="key-export" style={screenStyle(theme)} layout={CONTENT}>
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Hand the key to the merchant</T></Text>
-        <WarningBox>{SUBSCRIPTION_KEY_WARNING}</WarningBox>
+        <WarningBox>{t('sessions.subscription.keyWarning')}</WarningBox>
         <Row label="Subscription" value={subscriptionSummary(keyExport.record, nameFor(terms.merchant))} theme={theme} />
         <PayloadQr value={keyExport.text} caption={tx('Subscription key and terms (JSON) for the merchant\'s keeper.')} />
         <Text selectable style={[styles.monoText, { color: theme.text }]}>
@@ -2521,12 +2504,12 @@ export function SessionsScreen({ navigation }: Props) {
             warning FIRST, then the plain sentence, then the on-chain lines. */}
         {batchCaveat ? <WarningBox>{batchCaveat}</WarningBox> : null}
         <Text style={[styles.ok, { color: theme.text }]}>{review.sentence}</Text>
-        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{recurring ? RECURRING_START_NOTE : SUBSCRIPTION_START_NOTE}</T></Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}>{recurring ? t('sessions.recurring.startsWhen') : t('sessions.subscription.startsWhen')}</Text>
         {recurring ? (
           <>
-            <Text style={[styles.hint, { color: theme.text }]}>{localize(RECURRING_WHILE_OPEN_NOTE)}</Text>
-            <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(RECURRING_PAY_PROMPT_NOTE)}</Text>
-            <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(RECURRING_SPENDING_NOTE)}</Text>
+            <Text style={[styles.hint, { color: theme.text }]}>{t('sessions.recurring.whileOpen')}</Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}>{t('sessions.recurring.payPrompt')}</Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}>{t('sessions.recurring.spending')}</Text>
           </>
         ) : null}
         {shortWindow ? <WarningBox>{shortWindow}</WarningBox> : null}
@@ -2541,14 +2524,14 @@ export function SessionsScreen({ navigation }: Props) {
             {line}
           </Text>
         ))}
-        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{recurring ? RECURRING_AUDIT_NOTE : SUBSCRIPTION_AUDIT_NOTE}</T></Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}>{recurring ? t('sessions.recurring.audit') : t('sessions.subscription.audit')}</Text>
         <Text style={[styles.label, { color: theme.textMuted }]}><T>Technical details (the grant as installed)</T></Text>
         <GrantReview
           grant={subPendingView.grant}
           account={account}
           symbol={symbol}
           nameFor={nameFor}
-          sessionKeyHolder={recurring ? RECURRING_KEY_HOLDER_TEXT : SUBSCRIPTION_KEY_HOLDER_TEXT}
+          sessionKeyHolder={recurring ? t('sessions.holder.phoneOnly') : t('sessions.holder.merchant')}
           permissionId={null}
         />
         <Text style={[styles.hint, { color: theme.textMuted }]}>{permissionIdAtStartNote(startButton)}</Text>
@@ -2699,10 +2682,10 @@ export function SessionsScreen({ navigation }: Props) {
         {header}
         {recurringForm ? (
           <>
-            <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(RECURRING_FORM_INTRO)}</Text>
-            <WarningBox>{RECURRING_WHILE_OPEN_NOTE}</WarningBox>
-            <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(RECURRING_LATER_SLICE_NOTE)}</Text>
-            <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(RECURRING_SPENDING_NOTE)}</Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}>{t('sessions.recurring.intro')}</Text>
+            <WarningBox>{t('sessions.recurring.whileOpen')}</WarningBox>
+            <Text style={[styles.hint, { color: theme.textMuted }]}>{t('sessions.recurring.reminders')}</Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}>{t('sessions.recurring.spending')}</Text>
           </>
         ) : (
           <Text style={[styles.hint, { color: theme.textMuted }]}>
@@ -3268,7 +3251,7 @@ export function SessionsScreen({ navigation }: Props) {
           {recurringList.length === 0 ? (
             <Text style={[styles.hint, { color: theme.textMuted }]}><T>None on this device.</T></Text>
           ) : (
-            <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(RECURRING_CARD_NOTE)}</Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}>{t('sessions.recurring.cardNote')}</Text>
           )}
           {recurringList.map(({ record: r, key, due }) => {
             const status = statuses[key];
@@ -3329,7 +3312,7 @@ export function SessionsScreen({ navigation }: Props) {
                 {r.revokeTxHash ? <Row label={t('sessions.direct.row.txHash')} value={r.revokeTxHash} mono theme={theme} /> : null}
                 {due?.kind === 'completed' && settled && status.kind === 'active' ? (
                   <>
-                    <WarningBox>{RECURRING_COMPLETED_TEXT}</WarningBox>
+                    <WarningBox>{t('sessions.recurring.completed')}</WarningBox>
                     <Button
                       title="Revoke and forget"
                       variant="destructive"
@@ -3440,7 +3423,7 @@ export function SessionsScreen({ navigation }: Props) {
                   {handover === 'offer' ? (
                     <Button title="Hand the key to the merchant (shown once)" onPress={() => void onShowKey(r)} />
                   ) : null}
-                  {handover === 'expired' ? <WarningBox>{SUBSCRIPTION_EXPIRED_UNHANDED_TEXT}</WarningBox> : null}
+                  {handover === 'expired' ? <WarningBox>{t('sessions.subscription.expiredUnhanded')}</WarningBox> : null}
                   {settled && (status.kind === 'active' || status.kind === 'unknown') ? (
                     <Button title="Revoke (stop the subscription)" variant="destructive" onPress={() => void onRevokeQuote(r)} />
                   ) : null}

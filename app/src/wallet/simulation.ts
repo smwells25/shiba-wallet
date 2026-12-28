@@ -18,7 +18,7 @@ import { fetchErc20Metadata, type Erc20Metadata } from './erc20.ts';
 import { maskAmount } from '../config/prefs.ts';
 import { isEndpointFailure } from '../config/endpoint-probe.ts';
 import { knownStakingTokensForChain, rebasingTokenNote } from './tokens.ts';
-import { localize, t } from '../i18n/index.ts';
+import { localize, t, translateIn } from '../i18n/index.ts';
 
 /**
  * Balance-change preview (asset-diff simulation) for the EVM confirm
@@ -42,21 +42,12 @@ import { localize, t } from '../i18n/index.ts';
  */
 
 // ---------------------------------------------------------------------------
-// User-facing strings (also asserted by scripts/check-simulation.mjs)
+// User-facing strings
 // ---------------------------------------------------------------------------
+// The preview's sentences live in the string table (src/i18n/en.ts and es.ts, the preview.* entries): the
+// component reads its title, footnote and notes by key, and the notes of an unavailable preview are handed on in
+// English (translateIn('en', ...)) in the state, which the component shows through localize.
 
-export const PREVIEW_TITLE = 'Balance changes (preview)';
-export const PREVIEW_UNSUPPORTED_NOTE =
-  'Balance-change preview unavailable: this RPC endpoint does not support eth_simulateV1.';
-export const PREVIEW_MALFORMED_NOTE =
-  'Balance-change preview unavailable: this RPC endpoint returned an unrecognized eth_simulateV1 response.';
-export const PREVIEW_NO_ENDPOINT_NOTE =
-  'Balance-change preview unavailable: no RPC endpoint is configured for this network.';
-export const PREVIEW_NO_CHANGES = 'No balance changes for your address, apart from the network fee.';
-export const PREVIEW_FOOTNOTE =
-  'Simulated against the latest block with eth_simulateV1. This is a preview, not a guarantee: ' +
-  'balances, prices and contract state can change before the transaction is included. ' +
-  'The network fee is shown separately and is not part of this list.';
 export const PREVIEW_AA_NOTE =
   'Simulated as a direct call from your smart account. The gas the smart account pays ' +
   'through the EntryPoint is shown separately above and is not part of this list.';
@@ -72,15 +63,6 @@ export function revertedNote(reason: string): string {
 export function errorNote(message: string): string {
   return t('preview.failed', { message });
 }
-
-/**
- * Shown instead of errorNote when the endpoint did not answer at all. The
- * preview stays tied to the endpoint the quote came from (it never moves
- * to another one on its own), so the sentence says what to do.
- */
-export const PREVIEW_UNREACHABLE_NOTE =
-  'Balance-change preview unavailable: the RPC endpoint this quote came from ' +
-  'did not answer. Try again, or go back and review again for a fresh quote.';
 
 // ---------------------------------------------------------------------------
 // Transport
@@ -288,7 +270,7 @@ export async function runBalancePreview(options: {
    */
   onEndpointFailure?: (url: string) => void;
 }): Promise<PreviewState> {
-  if (!options.url) return { status: 'unavailable', note: PREVIEW_NO_ENDPOINT_NOTE };
+  if (!options.url) return { status: 'unavailable', note: translateIn('en', 'preview.noEndpoint') };
   try {
     const transport = simulationTransport(options.url, options.fetchFn);
     const result = await simulateAssetChanges(transport, options.calls, options.wallet);
@@ -305,7 +287,7 @@ export async function runBalancePreview(options: {
     if (error instanceof SimulationUnsupportedError) {
       return {
         status: 'unavailable',
-        note: error.reason === 'method-not-found' ? PREVIEW_UNSUPPORTED_NOTE : PREVIEW_MALFORMED_NOTE,
+        note: translateIn('en', error.reason === 'method-not-found' ? 'preview.unsupported' : 'preview.malformed'),
       };
     }
     const unreachable = isEndpointFailure(error);
@@ -356,12 +338,6 @@ function exactAmount(amount: bigint, decimals: number): string {
 const EFFECTIVELY_UNLIMITED = 1n << 128n;
 
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
-
-/** Appended to a pinned staking token's symbol in the preview (TokenMeta.pinned). */
-export const PINNED_STAKING_TOKEN_TAG = '(pinned staking token)';
-
-/** Appended to the pinned lending reserve's aToken symbol in the preview (TokenMeta.pinnedLending; pass p26-emu2 finding 6). */
-export const PINNED_LENDING_TOKEN_TAG = '(pinned lending token)';
 
 /** "USDC", "stETH (pinned staking token)", "PEPE (untracked token 0x1234…abcd)", or "token 0x1234…abcd". */
 function tokenLabel(token: string, meta: TokenMeta | undefined): string {

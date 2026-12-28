@@ -99,17 +99,10 @@ import {
   subscriptionTokenChoices,
 } from '../src/wallet/subscriptions.ts';
 import {
-  RECURRING_CARD_NOTE,
-  RECURRING_COMPLETED_TEXT,
   RECURRING_NOT_SENT_SENTENCE,
   RECURRING_OUTCOME_UNKNOWN_SENTENCE,
   RECURRING_OUTCOME_UNKNOWN_TITLE,
-  RECURRING_KEY_HOLDER_TEXT,
-  RECURRING_LATER_SLICE_NOTE,
-  RECURRING_PAY_PROMPT_NOTE,
   RECURRING_REFUSED_TITLE,
-  RECURRING_SPENDING_NOTE,
-  RECURRING_WHILE_OPEN_NOTE,
   RecurringNotDueError,
   RecurringSpendingError,
   RecurringStatusUnreachableError,
@@ -165,6 +158,17 @@ import {
 } from './fakes-kernel.mjs';
 import { check, failed, passed } from './harness.mjs';
 import { appSource, blindSpotList, reachCheckRows } from './source-query.mjs';
+import { en as EN_TABLE } from '../src/i18n/en.ts';
+
+// The sentences these names held live only in the string table; they are read from it by key, under the names
+// their module exported them by before.
+const RECURRING_CARD_NOTE = EN_TABLE['sessions.recurring.cardNote'];
+const RECURRING_COMPLETED_TEXT = EN_TABLE['sessions.recurring.completed'];
+const RECURRING_KEY_HOLDER_TEXT = EN_TABLE['sessions.holder.phoneOnly'];
+const RECURRING_LATER_SLICE_NOTE = EN_TABLE['sessions.recurring.reminders'];
+const RECURRING_PAY_PROMPT_NOTE = EN_TABLE['sessions.recurring.payPrompt'];
+const RECURRING_SPENDING_NOTE = EN_TABLE['sessions.recurring.spending'];
+const RECURRING_WHILE_OPEN_NOTE = EN_TABLE['sessions.recurring.whileOpen'];
 
 // Checks that FOLLOW CALLS across files (scripts/source-query.mjs, reachCheckRows):
 // from an entry (a function, or a whole file) no forbidden name is reachable
@@ -514,7 +518,7 @@ console.log('check-recurring: the key is never handed over');
   const section = body(screen, 'Recurring payments</T></Text>', '<T>Subscriptions</T></Text>');
   check('the recurring cards offer no key hand-over, no key screen and no Test button (source)',
     section.length > 500 && !/onShowKey|Hand the key|onTest\(|SubscriptionKeyHandover/.test(section));
-  check('the recurring card states "only while the wallet is open" (source)', screen.includes('{localize(RECURRING_CARD_NOTE)}') && screen.includes('<WarningBox>{RECURRING_WHILE_OPEN_NOTE}</WarningBox>'));
+  check('the recurring card states "only while the wallet is open" (source)', screen.includes("{t('sessions.recurring.cardNote')}") && screen.includes("<WarningBox>{t('sessions.recurring.whileOpen')}</WarningBox>"));
 }
 
 // ---------------------------------------------------------------------------
@@ -1011,16 +1015,50 @@ console.log('check-recurring: spending limits (this app only) before a payment')
     // app's language.
     const { en } = await import('../src/i18n/en.ts');
     const { setActiveLanguage } = await import('../src/i18n/index.ts');
-    setActiveLanguage('es');
-    let blockedEs;
-    try {
-      blockedEs = await caught(() => payRecurringPayment({ bundle: k5, plan, vault: v5, store: s5, now: NOW }));
-    } finally {
-      setActiveLanguage('en');
-    }
+    const englishRefusal = (e, ErrorClass) =>
+      e instanceof ErrorClass && e.title === en['limits.blockTitle'] && e.message.split('\n\n').includes(en['settings.spending.honesty']);
+    const inSpanish = async (pay) => {
+      setActiveLanguage('es');
+      try {
+        return await caught(() => pay({ bundle: k5, plan, vault: v5, store: s5, now: NOW }));
+      } finally {
+        setActiveLanguage('en');
+      }
+    };
+    const blockedEs = await inSpanish(payRecurringPayment);
     check('…its title and the honesty sentence are the English entries, also with the app in Spanish',
-      [blocked, blockedEs].every((e) => e instanceof RecurringSpendingError && e.title === en['limits.blockTitle'] && e.message.split('\n\n').includes(en['settings.spending.honesty'])),
-      blockedEs?.message);
+      [blocked, blockedEs].every((e) => englishRefusal(e, RecurringSpendingError)), blockedEs?.message);
+    // A planted mutant: a copy of recurring.ts whose refusal takes its title in the app's language (t) instead of
+    // English. The same test must pass it with the app in English and fail it with the app in Spanish, so that the
+    // Spanish run is what catches it. The copy imports the real modules beside recurring.ts, so it reads the same
+    // limits, vault and language; its error class is its own.
+    const { writeModuleCopies } = await import('./harness.mjs');
+    const { rmSync } = await import('node:fs');
+    const { fileURLToPath } = await import('node:url');
+    const dir = fileURLToPath(new URL(`./.mutants-recurring-${process.pid}`, import.meta.url));
+    try {
+      let mutantModule = null;
+      let built = '';
+      try {
+        mutantModule = await import(writeModuleCopies({
+          root: fileURLToPath(new URL('..', import.meta.url)), dir, prefix: 'm1', rel: 'src/wallet/recurring.ts',
+          pairs: [["translateIn('en', 'limits.blockTitle')", "t('limits.blockTitle')"]],
+        }).url);
+      } catch (e) {
+        built = e instanceof Error ? e.message : String(e);
+      }
+      check('mutant could be built: the refusal\'s title in the app\'s language (t) instead of English', mutantModule !== null, built);
+      if (mutantModule) {
+        const mutantEn = await caught(() => mutantModule.payRecurringPayment({ bundle: k5, plan, vault: v5, store: s5, now: NOW }));
+        const mutantEs = await inSpanish(mutantModule.payRecurringPayment);
+        check('mutant caught: the refusal\'s title in the app\'s language (t) instead of English (by "…its title and the honesty sentence are the English entries, also with the app in Spanish"; passed in English, failed in Spanish)',
+          englishRefusal(mutantEn, mutantModule.RecurringSpendingError) && !englishRefusal(mutantEs, mutantModule.RecurringSpendingError) &&
+            mutantEs instanceof mutantModule.RecurringSpendingError && mutantEs.title !== EN_TABLE['limits.blockTitle'],
+          `${mutantEn?.title} | ${mutantEs?.title}`);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   }
   await saveSpendingPolicy(scope, { id: policy.id, token: NATIVE_TOKEN, symbol: 'test ETH', decimals: 18, cap: 10n ** 18n, windowSeconds: 3600 }, [NATIVE_TOKEN], { store: s5, now: NOW });
   const { userOpHash } = await payRecurringPayment({ bundle: k5, plan, vault: v5, store: s5, now: NOW });

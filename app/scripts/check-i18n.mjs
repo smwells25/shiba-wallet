@@ -1820,17 +1820,6 @@ const P29L_CONSTANT_SOURCES = [
   ['recovery.trust.signMessages', 'wallet/recovery.ts', 'GUARDIANS_TRUST_LINES.1'],
   ['recovery.trust.choose', 'wallet/recovery.ts', 'GUARDIANS_TRUST_LINES.2'],
   ['wc.perm.erc7715Note', 'wallet/sessions.ts', 'ERC7715_LIMITATION_NOTE'],
-  ['sessions.recurring.startsWhen', 'wallet/recurring.ts', 'RECURRING_START_NOTE'],
-  ['sessions.subscription.startsWhen', 'wallet/subscriptions.ts', 'SUBSCRIPTION_START_NOTE'],
-  ['sessions.recurring.audit', 'wallet/recurring.ts', 'RECURRING_AUDIT_NOTE'],
-  ['sessions.subscription.audit', 'wallet/subscriptions.ts', 'SUBSCRIPTION_AUDIT_NOTE'],
-  ['dca.form.intro', 'wallet/dca.ts', 'DCA_FORM_INTRO'],
-  ['dca.whileOpen', 'wallet/dca.ts', 'DCA_WHILE_OPEN_NOTE'],
-  ['dca.spendingNote', 'wallet/dca.ts', 'DCA_SPENDING_NOTE'],
-  ['dca.startsWhen', 'wallet/dca.ts', 'DCA_START_NOTE'],
-  ['dca.confirmEach', 'wallet/dca.ts', 'DCA_PAY_PROMPT_NOTE'],
-  ['dca.audit', 'wallet/dca.ts', 'DCA_AUDIT_NOTE'],
-  ['dca.setupGas', 'wallet/dca.ts', 'DCA_INSTALL_PADDING_NOTE'],
   ['passkey.wipeNote', 'wallet/passkeys.ts', 'PASSKEY_WIPE_NOTE'],
 ];
 // The size of slice p29-L's block: the ids recorded from 44c7e43, and how many are literals, templates and composites.
@@ -2056,13 +2045,7 @@ const CONSTANTS = {
   'settings.notifications.statusOff': notif.describeNotificationsStatus({ state: 'off' }), 'settings.notifications.statusOn': notif.describeNotificationsStatus({ state: 'on' }),
   'settings.notifications.denied': notif.describeNotificationsStatus({ state: 'blocked' }),
   'sessions.audit': sessionsMod.SESSIONS_AUDIT_NOTE, 'sessions.wipeWarning': sessionsMod.SESSIONS_WIPE_WARNING, 'sessions.installMode': sessionsMod.SESSIONS_INSTALL_MODE_NOTE,
-  'sessions.subscription.keyWarning': subsMod.SUBSCRIPTION_KEY_WARNING, 'sessions.installedPermissionId': subsMod.INSTALLED_PERMISSION_ID_LABEL,
-  'sessions.subscription.expiredUnhanded': subsMod.SUBSCRIPTION_EXPIRED_UNHANDED_TEXT,
-  'sessions.recurring.cardNote': recMod.RECURRING_CARD_NOTE, 'sessions.recurring.completed': recMod.RECURRING_COMPLETED_TEXT,
-  'sessions.recurring.intro': recMod.RECURRING_FORM_INTRO, 'sessions.recurring.reminders': recMod.RECURRING_LATER_SLICE_NOTE,
-  'sessions.recurring.payPrompt': recMod.RECURRING_PAY_PROMPT_NOTE, 'sessions.recurring.spending': recMod.RECURRING_SPENDING_NOTE,
-  'sessions.recurring.whileOpen': recMod.RECURRING_WHILE_OPEN_NOTE, 'sessions.dca.reservation': dcaMod.DCA_ESTIMATE_RESERVATION_NOTE,
-  'dca.cardNote': dcaMod.DCA_CARD_NOTE, 'dca.completed': dcaMod.DCA_COMPLETED_TEXT,
+  'sessions.subscription.keyWarning': subsMod.SUBSCRIPTION_KEY_WARNING,
   // wallet/cold-aa.ts keeps no English constants for its screen copy (it lives only in the table): the caption of a
   // single code is what the module hands on, in English.
   'coldAa.requestCaption': coldAa.coldAaQrPartCaption(0, 1),
@@ -2091,13 +2074,10 @@ const CONSTANTS = {
   'tokenGas.erc7677.markupValue': TGM.ERC7677_MARKUP_VALUE,
   // wallet/imported-keys.ts keeps no English constants for these: the entries are what accountsBackupHint hands on.
   'settings.protect.unreadable': PHRASE_UNREADABLE_MESSAGE, 'accounts.backupHint.phraseOnly': ikeys.accountsBackupHint(false),
-  'accounts.backupHint.imported': ikeys.accountsBackupHint(true), 'sessions.holder.merchant': subsMod.SUBSCRIPTION_KEY_HOLDER_TEXT,
-  'sessions.holder.phoneOnly': recMod.RECURRING_KEY_HOLDER_TEXT, 'settings.pinCost.button': PCOST.PIN_COST_BUTTON,
+  'accounts.backupHint.imported': ikeys.accountsBackupHint(true), 'settings.pinCost.button': PCOST.PIN_COST_BUTTON,
   'settings.pinCost.stop': PCOST.PIN_COST_STOP_BUTTON, 'settings.pinCost.nativeStop': PCOST.PIN_COST_NATIVE_STOP_NOTE,
   // Phase 28 item 5: the preview and Solana constants the modules export (the screens localize them).
-  'preview.title': SIMM.PREVIEW_TITLE, 'preview.unsupported': SIMM.PREVIEW_UNSUPPORTED_NOTE, 'preview.malformed': SIMM.PREVIEW_MALFORMED_NOTE,
-  'preview.noEndpoint': SIMM.PREVIEW_NO_ENDPOINT_NOTE, 'preview.noChanges': SIMM.PREVIEW_NO_CHANGES, 'preview.footnote': SIMM.PREVIEW_FOOTNOTE,
-  'preview.aaNote': SIMM.PREVIEW_AA_NOTE, 'preview.unreachable': SIMM.PREVIEW_UNREACHABLE_NOTE,
+  'preview.aaNote': SIMM.PREVIEW_AA_NOTE,
   'spl.devnetHint': SPLT.SPL_DEVNET_HINT, 'spl.mintInvalid': SPLT.SPL_MINT_ADDRESS_INVALID,
   ...P29K_CONSTANTS,
   ...P29L_CONSTANTS,

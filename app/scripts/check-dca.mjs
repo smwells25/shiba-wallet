@@ -102,12 +102,9 @@ import {
   scheduledDueHeadline,
 } from '../src/wallet/recurring.ts';
 import {
-  DCA_AUDIT_NOTE,
-  DCA_CARD_NOTE,
   DCA_FLOOR_PERCENT_REFUSAL,
   DCA_INSTALL_GAS_RECORDED,
   DCA_NOT_SENT_SENTENCE,
-  DCA_PAY_PROMPT_NOTE,
   DCA_POOL,
   DCA_REFUSED_TITLE,
   DCA_FEE_BUDGET_CLEAR_NOTE,
@@ -116,7 +113,6 @@ import {
   DCA_SWAP_GAS_ALLOWANCE,
   DCA_SWAP_LARGEST_RECORDED_CHARGE_GAS,
   DCA_TOKEN_OUT,
-  DCA_WHILE_OPEN_NOTE,
   bpsText,
   buildDcaTerms,
   dcaAttemptLine,
@@ -178,6 +174,13 @@ import {
 import { createKeyVault } from '../src/wallet/storage.ts';
 import { check, failed, passed } from './harness.mjs';
 import { appSource, blindSpotList, reachCheckRows } from './source-query.mjs';
+
+// The sentences these names held live only in the string table; they are read from it by key, under the names
+// their module exported them by before.
+const DCA_AUDIT_NOTE = EN_TABLE['dca.audit'];
+const DCA_CARD_NOTE = EN_TABLE['dca.cardNote'];
+const DCA_PAY_PROMPT_NOTE = EN_TABLE['dca.confirmEach'];
+const DCA_WHILE_OPEN_NOTE = EN_TABLE['dca.whileOpen'];
 
 // Checks that FOLLOW CALLS across files (scripts/source-query.mjs, reachCheckRows):
 // from an entry (a function, or a whole file) no forbidden name is reachable
@@ -785,18 +788,52 @@ console.log('check-dca: each period — plan, confirm, swap');
     const limited = memoryStore();
     await saveSpendingPolicy({ chain: M, owner: OWNER_0 }, { token: NATIVE_TOKEN, symbol: 'test ETH', decimals: 18, cap: 1n, windowSeconds: 3600 }, [NATIVE_TOKEN], { store: limited, now: NOW });
     const loads3 = vault.loads;
-    const over = [];
-    for (const lang of ['en', 'es']) {
-      setActiveLanguage(lang);
-      try {
-        over.push(await caught(() => payDcaSwap({ bundle, plan, vault, store: limited, now: NOW + 1 })));
-      } finally {
-        setActiveLanguage('en');
+    const englishRefusal = (e) =>
+      e instanceof RecurringSpendingError && e.title === EN_TABLE['limits.blockTitle'] && e.message.split('\n\n').includes(EN_TABLE['settings.spending.honesty']);
+    const inBothLanguages = async (pay) => {
+      const out = [];
+      for (const lang of ['en', 'es']) {
+        setActiveLanguage(lang);
+        try {
+          out.push(await caught(() => pay({ bundle, plan, vault, store: limited, now: NOW + 1 })));
+        } finally {
+          setActiveLanguage('en');
+        }
       }
-    }
+      return out;
+    };
+    const over = await inBothLanguages(payDcaSwap);
     check('over a spending limit: refused before the key is read; its title and the honesty sentence are the English entries, also with the app in Spanish',
-      vault.loads === loads3 && over.every((e) => e instanceof RecurringSpendingError && e.title === EN_TABLE['limits.blockTitle'] && e.message.split('\n\n').includes(EN_TABLE['settings.spending.honesty'])),
-      over.map((e) => e?.message).join(' | '));
+      vault.loads === loads3 && over.every(englishRefusal), over.map((e) => e?.message).join(' | '));
+    // A planted mutant: a copy of dca.ts whose refusal takes the honesty sentence in the app's language (t) instead of
+    // English. The same test must pass it with the app in English and fail it with the app in Spanish, so that the
+    // Spanish run is what catches it. The copy imports the real modules beside dca.ts (recurring.ts's error class
+    // among them), so it reads the same limits, vault and language.
+    const { writeModuleCopies } = await import('./harness.mjs');
+    const { rmSync } = await import('node:fs');
+    const { fileURLToPath } = await import('node:url');
+    const dir = fileURLToPath(new URL(`./.mutants-dca-${process.pid}`, import.meta.url));
+    try {
+      let mutantModule = null;
+      let built = '';
+      try {
+        mutantModule = await import(writeModuleCopies({
+          root: fileURLToPath(new URL('..', import.meta.url)), dir, prefix: 'm1', rel: 'src/wallet/dca.ts',
+          pairs: [["translateIn('en', 'settings.spending.honesty')", "t('settings.spending.honesty')"]],
+        }).url);
+      } catch (e) {
+        built = e instanceof Error ? e.message : String(e);
+      }
+      check('mutant could be built: the honesty sentence of the refusal in the app\'s language (t) instead of English', mutantModule !== null, built);
+      if (mutantModule) {
+        const [mutantEn, mutantEs] = await inBothLanguages(mutantModule.payDcaSwap);
+        check('mutant caught: the honesty sentence of the refusal in the app\'s language (t) instead of English (by "over a spending limit: refused before the key is read; its title and the honesty sentence are the English entries, also with the app in Spanish"; passed in English, failed in Spanish)',
+          englishRefusal(mutantEn) && !englishRefusal(mutantEs) && mutantEs instanceof RecurringSpendingError && mutantEs.title === EN_TABLE['limits.blockTitle'],
+          `${mutantEn?.message} | ${mutantEs?.message}`);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   }
 
   // The swap, signed by the swap key alone.

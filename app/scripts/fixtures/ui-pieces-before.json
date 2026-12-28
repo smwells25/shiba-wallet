@@ -5344,7 +5344,7 @@
     "component": "src/screens/SessionsScreen.tsx#Row",
     "within": "SessionsScreen",
     "attributes": {
-     "label": "{INSTALLED_PERMISSION_ID_LABEL}",
+     "label": "{t('sessions.installedPermissionId')}",
      "value": "{progress.permissionId}",
      "mono": "true",
      "theme": "{theme}"

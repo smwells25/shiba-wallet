@@ -10,10 +10,9 @@ import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { Button } from '../components';
 import { T } from '../i18n/T';
-import { tx } from '../i18n/index';
+import { t, tx } from '../i18n/index';
 import { useTheme } from '../theme';
 import {
-  SUBSCRIPTION_KEY_CLIPBOARD_WARNING,
   SUBSCRIPTION_KEY_FILE_DIRECTORY,
   SUBSCRIPTION_KEY_FILE_MIME_TYPE,
   SUBSCRIPTION_KEY_FILE_UTI,
@@ -125,7 +124,7 @@ export function SubscriptionKeyHandoverActions({ text, fileName }: { text: strin
           );
         }}
       />
-      <Text style={[styles.hint, { color: theme.warningText }]}><T>{SUBSCRIPTION_KEY_CLIPBOARD_WARNING}</T></Text>
+      <Text style={[styles.hint, { color: theme.warningText }]}>{t('subscriptions.handover.clipboard')}</Text>
     </View>
   );
 }

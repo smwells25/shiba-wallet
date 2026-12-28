@@ -4,7 +4,7 @@ import { layout, radius, space, typeScale } from '../theme-tokens';
 import { type DcaTerms, type SessionKeyGrant } from '@shiba-wallet/chains-evm';
 import { Button, WarningBox, useFieldLabels } from '../components';
 import { GrantReview } from '../components/SessionGrantViews';
-import { localize, t, tx } from '../i18n/index';
+import { t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { periodText } from '../wallet/period-text';
 import { useTheme } from '../theme';
@@ -36,17 +36,7 @@ import {
 } from '../wallet/sessions';
 import type { RecurringDue } from '../wallet/recurring';
 import {
-  DCA_AUDIT_NOTE,
-  DCA_CARD_NOTE,
-  DCA_COMPLETED_TEXT,
-  DCA_FORM_INTRO,
-  DCA_INSTALL_PADDING_NOTE,
-  DCA_KEY_HOLDER_TEXT,
-  DCA_PAY_PROMPT_NOTE,
-  DCA_SPENDING_NOTE,
-  DCA_START_NOTE,
   DCA_SWAP_GAS_ALLOWANCE,
-  DCA_WHILE_OPEN_NOTE,
   dcaFeeBudgetHint,
   dcaFeeBudgetPricingNote,
   dcaFeeBudgetFormNote,
@@ -142,9 +132,9 @@ export function DcaFormView(props: {
     <>
       <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>New recurring swap</T></Text>
       {props.header}
-      <Text style={[styles.hint, { color: theme.textMuted }]}><T>{DCA_FORM_INTRO}</T></Text>
-      <WarningBox>{DCA_WHILE_OPEN_NOTE}</WarningBox>
-      <Text style={[styles.hint, { color: theme.textMuted }]}><T>{DCA_SPENDING_NOTE}</T></Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}>{t('dca.form.intro')}</Text>
+      <WarningBox>{t('dca.whileOpen')}</WarningBox>
+      <Text style={[styles.hint, { color: theme.textMuted }]}>{t('dca.spendingNote')}</Text>
       <Text style={[styles.hint, { color: theme.textMuted }]}>{dcaSetupCostNote(props.feeFacts.maxFeePerGas, props.symbol)}</Text>
       {fundingWarning ? <WarningBox>{fundingWarning}</WarningBox> : null}
       <TextField
@@ -386,10 +376,10 @@ export function DcaReviewView(props: {
           </Text>
         ),
       )}
-      <Text style={[styles.hint, { color: theme.textMuted }]}><T>{DCA_START_NOTE}</T></Text>
-      <Text style={[styles.hint, { color: theme.text }]}><T>{DCA_WHILE_OPEN_NOTE}</T></Text>
-      <Text style={[styles.hint, { color: theme.textMuted }]}><T>{DCA_PAY_PROMPT_NOTE}</T></Text>
-      <Text style={[styles.hint, { color: theme.textMuted }]}><T>{DCA_SPENDING_NOTE}</T></Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}>{t('dca.startsWhen')}</Text>
+      <Text style={[styles.hint, { color: theme.text }]}>{t('dca.whileOpen')}</Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}>{t('dca.confirmEach')}</Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}>{t('dca.spendingNote')}</Text>
       {shortWindow ? <WarningBox>{shortWindow}</WarningBox> : null}
       <Text style={[styles.label, { color: theme.textMuted }]}><T>Your account enforces on-chain:</T></Text>
       {review.enforced.map((line) => (
@@ -397,14 +387,14 @@ export function DcaReviewView(props: {
           • {line}
         </Text>
       ))}
-      <Text style={[styles.hint, { color: theme.textMuted }]}><T>{DCA_AUDIT_NOTE}</T></Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}>{t('dca.audit')}</Text>
       <Text style={[styles.label, { color: theme.textMuted }]}><T>Technical details (the grant as installed)</T></Text>
       <GrantReview
         grant={props.grant}
         account={props.account}
         symbol={symbol}
         nameFor={props.nameFor}
-        sessionKeyHolder={DCA_KEY_HOLDER_TEXT}
+        sessionKeyHolder={t('sessions.holder.phoneOnly')}
         permissionId={null}
       />
       <Text style={[styles.hint, { color: theme.textMuted }]}>{permissionIdAtStartNote(startButton)}</Text>
@@ -423,7 +413,7 @@ export function DcaReviewView(props: {
               `${SUBSCRIPTION_REQUOTE_FEE_TOLERANCE_PERCENT}% for the new quote taken when you tap ${startButton} ` +
               '(the clock restarts then). Nothing above this is ever signed; a higher fee brings you back here.',
       )}
-      <Text style={[styles.hint, { color: theme.textMuted }]}><T>{DCA_INSTALL_PADDING_NOTE}</T></Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}>{t('dca.setupGas')}</Text>
       <Text style={[styles.hint, { color: theme.textMuted }]}>{dcaSetupCostNote(props.feePricing.maxFeePerGas, symbol)}</Text>
       {props.row('Account balance', `${formatUnits(q.senderBalance, 18, 18)} ${symbol}`)}
       {q.deposit !== undefined && q.deposit > 0n
@@ -498,7 +488,7 @@ export function DcaListHeading({ count }: { count: number }) {
   return (
     <>
       <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>Recurring swaps</T></Text>
-      <Text style={[styles.hint, { color: theme.textMuted }]}>{count === 0 ? tx('None on this device.') : localize(DCA_CARD_NOTE)}</Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}>{count === 0 ? tx('None on this device.') : t('dca.cardNote')}</Text>
     </>
   );
 }
@@ -567,7 +557,7 @@ export function DcaCard(props: {
       {r.dca?.lastSwap ? props.row('Last swap UserOperation hash', r.dca.lastSwap.userOpHash, null, true) : null}
       {due?.kind === 'completed' && settled && status.kind === 'active' ? (
         <>
-          <WarningBox>{DCA_COMPLETED_TEXT}</WarningBox>
+          <WarningBox>{t('dca.completed')}</WarningBox>
           <Button title="Revoke and forget" variant="destructive" onPress={() => props.onRevoke({ forgetAfter: true })} disabled={props.busy} />
         </>
       ) : settled && (status.kind === 'active' || status.kind === 'unknown') ? (

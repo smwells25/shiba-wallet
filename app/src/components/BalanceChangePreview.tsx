@@ -4,17 +4,13 @@ import { toHex } from '@shiba-wallet/chains-evm';
 import { useTheme, type Theme } from '../theme';
 import { radius, space, typeScale } from '../theme-tokens';
 import { maskedSpokenProps } from '../a11y';
-import { localize, tx } from '../i18n/index';
+import { localize, t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
 import { usePrefs } from '../wallet/PrefsContext';
 import { listTokens } from '../wallet/tokens';
 import { reportEndpointFailure } from '../config/networks';
 import {
-  PREVIEW_FOOTNOTE,
-  PREVIEW_NO_CHANGES,
-  PREVIEW_TITLE,
-  PREVIEW_UNREACHABLE_NOTE,
   describeAssetChanges,
   errorNote,
   revertedNote,
@@ -150,7 +146,7 @@ export function BalanceChangePreview({
 
   return (
     <Card layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
-      <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{localize(PREVIEW_TITLE)}</Text>
+      <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{t('preview.title')}</Text>
       {state === null ? (
         <View style={styles.loading}>
           <ActivityIndicator size="small" color={theme.accent} />
@@ -160,7 +156,7 @@ export function BalanceChangePreview({
       {state?.status === 'error' ? (
         <>
           <Text style={[styles.line, { color: state.unreachable ? theme.text : theme.danger }]}>
-            {state.unreachable ? localize(PREVIEW_UNREACHABLE_NOTE) : errorNote(state.message)}
+            {state.unreachable ? t('preview.unreachable') : errorNote(state.message)}
           </Text>
           <Pressable
             accessibilityRole="button"
@@ -176,7 +172,7 @@ export function BalanceChangePreview({
         <Text style={[styles.line, { color: theme.danger }]}>{revertedNote(state.reason)}</Text>
       ) : null}
       {state?.status === 'ok' && lines.length === 0 ? (
-        <Text style={[styles.line, { color: theme.text }]}>{localize(PREVIEW_NO_CHANGES)}</Text>
+        <Text style={[styles.line, { color: theme.text }]}>{t('preview.noChanges')}</Text>
       ) : null}
       {lines.map((line, i) => (
         <React.Fragment key={`${i}-${line.text}`}>
@@ -188,7 +184,7 @@ export function BalanceChangePreview({
         <Text style={[styles.muted, { color: theme.textMuted }]}>{skippedLogsNote(state.skippedLogs)}</Text>
       ) : null}
       {note ? <Text style={[styles.muted, { color: theme.textMuted }]}>{localize(note)}</Text> : null}
-      <Text style={[styles.muted, { color: theme.textMuted }]}>{localize(PREVIEW_FOOTNOTE)}</Text>
+      <Text style={[styles.muted, { color: theme.textMuted }]}>{t('preview.footnote')}</Text>
     </Card>
   );
 }

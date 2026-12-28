@@ -25,9 +25,6 @@ import {
 } from '@shiba-wallet/chains-evm';
 import {
   MAX_METADATA_LOOKUPS,
-  PREVIEW_MALFORMED_NOTE,
-  PREVIEW_NO_ENDPOINT_NOTE,
-  PREVIEW_UNSUPPORTED_NOTE,
   describeAssetChanges,
   groupThousands,
   revertedNote,
@@ -39,6 +36,13 @@ import {
 } from '../src/wallet/simulation.ts';
 import { USDC_MAINNET } from '../src/wallet/erc20.ts';
 import { maskAmount } from '../src/config/prefs.ts';
+import { en as EN_TABLE } from '../src/i18n/en.ts';
+
+// The sentences these names held live only in the string table; they are read from it by key, under the names
+// their module exported them by before.
+const PREVIEW_MALFORMED_NOTE = EN_TABLE['preview.malformed'];
+const PREVIEW_NO_ENDPOINT_NOTE = EN_TABLE['preview.noEndpoint'];
+const PREVIEW_UNSUPPORTED_NOTE = EN_TABLE['preview.unsupported'];
 
 let passed = 0;
 let failed = 0;
@@ -530,7 +534,8 @@ console.log('check-simulation: the rebasing note under a stETH row (phase 18)');
 // withdrawal request (block 3,799,852: stETH to the queue, Approval to 0).
 console.log('check-simulation: pinned staking tokens are named by symbol (phase 20)');
 {
-  const { PINNED_STAKING_TOKEN_TAG, resolveTokenMeta } = await import('../src/wallet/simulation.ts');
+  const { resolveTokenMeta } = await import('../src/wallet/simulation.ts');
+  const PINNED_STAKING_TOKEN_TAG = EN_TABLE['preview.token.pinnedStaking'];
   const HOODI = 'eip155:560048';
   const H_STETH = '0x3508A952176b3c15387C97BE809eaffB1982176a';
   const H_QUEUE = '0xfe56573178f1bcdf53F01A6E9977670dcBBD9186';
@@ -606,7 +611,7 @@ console.log('check-simulation: the pinned lending token is named by symbol (pass
   check('…symbol and decimals from the engine’s table (aArbSepUSDC, 6), no eth_call to the token, and not marked as a staking token',
     dep.aToken.symbol === 'aArbSepUSDC' && meta[A_TOKEN.toLowerCase()]?.pinnedLending === true && meta[A_TOKEN.toLowerCase()]?.pinned !== true &&
       meta[A_TOKEN.toLowerCase()]?.decimals === 6 && !requests.some((r) => r.body.method === 'eth_call'), requests.map((r) => r.body.method));
-  check('the tag text', sim.PINNED_LENDING_TOKEN_TAG === '(pinned lending token)');
+  check('the tag text', EN_TABLE['preview.token.pinnedLending'] === '(pinned lending token)');
   const withdrawAll = [{ type: 'erc20', callIndex: 0, direction: 'out', token: A_TOKEN, from: ME, to: ZERO, amount: 100_000n }];
   check('a withdrawal sends the pinned aToken by name',
     texts(describeAssetChanges(withdrawAll, await sim.resolveTokenMeta(withdrawAll, { url: URL, chainCaip2: ARB, trackedTokens: [] }), { nativeSymbol: 'test ETH', hidden: false }))[0] === 'You send 0.1 aArbSepUSDC (pinned lending token)');

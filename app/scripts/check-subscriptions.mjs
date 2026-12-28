@@ -65,10 +65,7 @@ import {
   SUBSCRIPTION_KEY_FILE_DELETE_DELAY_MS,
   SUBSCRIPTION_KEY_FILE_DIRECTORY,
   SUBSCRIPTION_KEY_FILE_MIME_TYPE,
-  SUBSCRIPTION_KEY_HOLDER_TEXT,
   SUBSCRIPTION_REQUOTE_FEE_TOLERANCE_PERCENT,
-  SUBSCRIPTION_START_NOTE,
-  INSTALLED_PERMISSION_ID_LABEL,
   permissionIdAtStartNote,
   SUBSCRIPTION_KEY_EXPORT_TYPE,
   SUBSCRIPTION_KEY_WARNING,
@@ -98,7 +95,6 @@ import {
   subscriptionSummary,
   subscriptionTokenChoices,
   termsOf,
-  SUBSCRIPTION_EXPIRED_UNHANDED_TEXT,
   SUBSCRIPTION_MAX_PERIOD_SECONDS,
   SUBSCRIPTION_SHORT_WINDOW_SECONDS,
   checkSubscriptionPeriod,
@@ -110,8 +106,6 @@ import {
   subscriptionMinPeriodSeconds,
   subscriptionPeriodPresets,
   subscriptionShortWindowWarning,
-  SUBSCRIPTION_AUDIT_NOTE,
-  SUBSCRIPTION_KEY_EXPIRED_STATUS_TEXT,
   readSubscriptionFeeFacts,
   feeBudgetPricingNote,
   feeBudgetSuggestionHint,
@@ -135,6 +129,16 @@ import {
   memoryStore,
 } from './fakes-kernel.mjs';
 import { check, failed, passed } from './harness.mjs';
+import { en as EN_TABLE } from '../src/i18n/en.ts';
+
+// The sentences these names held live only in the string table; they are read from it by key, under the names
+// their module exported them by before.
+const SUBSCRIPTION_KEY_HOLDER_TEXT = EN_TABLE['sessions.holder.merchant'];
+const SUBSCRIPTION_START_NOTE = EN_TABLE['sessions.subscription.startsWhen'];
+const INSTALLED_PERMISSION_ID_LABEL = EN_TABLE['sessions.installedPermissionId'];
+const SUBSCRIPTION_EXPIRED_UNHANDED_TEXT = EN_TABLE['sessions.subscription.expiredUnhanded'];
+const SUBSCRIPTION_AUDIT_NOTE = EN_TABLE['sessions.subscription.audit'];
+const SUBSCRIPTION_KEY_EXPIRED_STATUS_TEXT = EN_TABLE['subscriptionKey.status.expiredStillHere'];
 
 async function caught(fn) {
   try {
@@ -526,7 +530,7 @@ const screenSrc = readFileSync(new URL('../src/screens/SessionsScreen.tsx', impo
     at('restartSubscriptionAt(reviewed.subscription, now)') > 0 && at('restartSubscriptionAt(') < at('prepareSessionInstall(') &&
       at('prepareSessionInstall(') < at('subscriptionRequoteNeedsReview(') && at('subscriptionRequoteNeedsReview(') < at("requireLocalAuth('Approve this subscription')") &&
       at("requireLocalAuth('Approve this subscription')") < at('installSession(') && /quote: p\.quote,\s*\n\s*install: p\.install,\s*\n\s*grant: p\.grant/.test(inst));
-  check('the review explains that the start is fixed when Start is tapped', screenSrc.includes('{recurring ? RECURRING_START_NOTE : SUBSCRIPTION_START_NOTE}') && /when you tap Start subscription/.test(SUBSCRIPTION_START_NOTE));
+  check('the review explains that the start is fixed when Start is tapped', screenSrc.includes("{recurring ? t('sessions.recurring.startsWhen') : t('sessions.subscription.startsWhen')}") && /when you tap Start subscription/.test(SUBSCRIPTION_START_NOTE));
 
   // Finding 6 of the development-build pass (2026-10-10): the review showed
   // one permission id and Start installed another.
@@ -548,7 +552,7 @@ const screenSrc = readFileSync(new URL('../src/screens/SessionsScreen.tsx', impo
     const progressSrc = screenSrc.slice(screenSrc.indexOf('key="progress"'), screenSrc.indexOf("if ((phase === 'confirm'"));
     check('the success screen shows the installed id, set from the stored record by onSubInstall (source)',
       INSTALLED_PERMISSION_ID_LABEL === 'Kernel permission id (installed)' &&
-        /<Row label=\{INSTALLED_PERMISSION_ID_LABEL\} value=\{progress\.permissionId\} mono theme=\{theme\} \/>/.test(progressSrc) &&
+        /<Row label=\{t\('sessions\.installedPermissionId'\)\} value=\{progress\.permissionId\} mono theme=\{theme\} \/>/.test(progressSrc) &&
         /finalTerms,\s*\n\s*permissionId: record\.permissionId,/.test(inst));
   }
 
@@ -596,7 +600,7 @@ const screenSrc = readFileSync(new URL('../src/screens/SessionsScreen.tsx', impo
     /onPress=\{\(\) => refreshRecord\(r\)\}/.test(screenSrc) && /useFocusEffect\(reloadList\)/.test(screenSrc));
 
   // Finding 7: copy.
-  check('key holder phrase has no nested parentheses', `Session key (held by ${SUBSCRIPTION_KEY_HOLDER_TEXT})`.match(/\(/g).length === 1 && screenSrc.includes('sessionKeyHolder={recurring ? RECURRING_KEY_HOLDER_TEXT : SUBSCRIPTION_KEY_HOLDER_TEXT}'));
+  check('key holder phrase has no nested parentheses', `Session key (held by ${SUBSCRIPTION_KEY_HOLDER_TEXT})`.match(/\(/g).length === 1 && screenSrc.includes("sessionKeyHolder={recurring ? t('sessions.holder.phoneOnly') : t('sessions.holder.merchant')}"));
 }
 
 {
@@ -827,7 +831,7 @@ console.log('check-subscriptions: phase 13 item 4 follow-ups (custom period, ins
       subscriptionHandoverOffer(base, { kind: 'revoked' }, 0) === 'none');
   const late = await caught(() => buildSubscriptionKeyExport(base, vault, validUntil));
   check('the export itself refuses an expired subscription', /has expired/.test(late?.message ?? ''), late?.message);
-  check('the card says it expired and points at Revoke', /expired before its key was handed to the merchant/.test(SUBSCRIPTION_EXPIRED_UNHANDED_TEXT) && screenSrc.includes("{handover === 'expired' ? <WarningBox>{SUBSCRIPTION_EXPIRED_UNHANDED_TEXT}</WarningBox> : null}") && screenSrc.includes("{handover === 'offer' ? ("));
+  check('the card says it expired and points at Revoke', /expired before its key was handed to the merchant/.test(SUBSCRIPTION_EXPIRED_UNHANDED_TEXT) && screenSrc.includes("{handover === 'expired' ? <WarningBox>{t('sessions.subscription.expiredUnhanded')}</WarningBox> : null}") && screenSrc.includes("{handover === 'offer' ? ("));
 
   // 4. Legacy titles derived at render time.
   const legacy = { ...record, label: 'Subscription: Subscription', subscription: { ...record.subscription, terms: { ...record.subscription.terms, label: 'Subscription' } } };

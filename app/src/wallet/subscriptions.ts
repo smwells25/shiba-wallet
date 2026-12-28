@@ -50,7 +50,7 @@ import {
   type SessionSubscriptionMeta,
 } from './sessions.ts';
 import { suggestFeesRetryingOnce } from './fee-read.ts';
-import { localize, t } from '../i18n/index.ts';
+import { localize, t, translateIn } from '../i18n/index.ts';
 import { periodText } from './period-text.ts';
 
 /**
@@ -266,15 +266,13 @@ export const RECURRING_KEY_NEVER_EXPORTED =
 export const DCA_KEY_NEVER_EXPORTED =
   'A recurring swap’s key stays on this phone and is never shown or handed over. Nothing was shown.';
 
-export const SUBSCRIPTION_KEY_WARNING =
-  'This is the subscription key. Whoever holds it can take payments from your account within the ' +
-  'limits above until you revoke or it expires. Give it only to the merchant, over a channel you trust. ' +
-  'It is shown once: after you confirm the hand-over it is deleted from this device.';
-
-export const SUBSCRIPTION_AUDIT_NOTE =
-  'Subscriptions use ZeroDev’s ECDSASigner, CallPolicy v0.0.4, TimestampPolicy, GasPolicy and ' +
-  'RateLimitPolicy. No published security audit names these modules, so treat subscriptions as ' +
-  'experimental with real funds.';
+/**
+ * The warning above the subscription key's hand-over. The screen reads it from the string table by key; the
+ * constant stays exported under this name, made from the English entry, because the threat model, the
+ * architecture document and the Personal Agent Protocol's threat analysis cite it by name as the statement
+ * the hand-over shows.
+ */
+export const SUBSCRIPTION_KEY_WARNING = translateIn('en', 'sessions.subscription.keyWarning');
 
 /** A token the form offers: the native currency, or a known ERC-20 on the active chain. */
 export interface SubscriptionTokenChoice {
@@ -537,11 +535,6 @@ export function restartSubscriptionAt(sub: SubscriptionGrant, now: number): Subs
   return { ...sub, startAt: now, validUntil: now + (sub.validUntil - sub.startAt) };
 }
 
-/** Shown on the review under the plain sentence. */
-export const SUBSCRIPTION_START_NOTE =
-  'The subscription starts when you tap Start subscription, not when this screen opened: the dates above ' +
-  'move forward by the time you spend here, and the final dates are shown once the bundler accepts the install.';
-
 /**
  * The review's line in place of a permission id (finding 6 of the
  * development-build pass, 2026-10-10: the review showed one id and Start
@@ -556,9 +549,6 @@ export function permissionIdAtStartNote(startButton: string): string {
   // The button is named as the screen shows it: its English title, translated when it is a table entry.
   return t('sessions.permissionIdAtStartNote', { button: localize(startButton) });
 }
-
-/** The success screen's label for the permission id that was installed. */
-export const INSTALLED_PERMISSION_ID_LABEL = 'Kernel permission id (installed)';
 
 /**
  * How much the re-quoted install's worst-case fee may exceed the reviewed one
@@ -1081,19 +1071,13 @@ export function subscriptionDisplayTitle(record: SessionRecord, merchantName: st
   return subscriptionNames('', terms.merchant, merchantName).recordLabel;
 }
 
-/** Shown on a card whose subscription expired while its key was still on this device. */
-export const SUBSCRIPTION_EXPIRED_UNHANDED_TEXT =
-  'This subscription expired before its key was handed to the merchant, so there is nothing left to hand ' +
-  'over: no payment can be taken any more. Revoke it to remove the permission from your account (the key is ' +
-  'deleted from this device too), then Forget it.';
-
 /**
  * Whether a card offers the one-time key hand-over: only for a subscription
  * confirmed on-chain, active and NOT expired, whose key is still on this
  * device and was never handed over. 'expired' means the key is still here
  * but the terms ended (by the stored expiry or the on-chain read): the card
- * says so (SUBSCRIPTION_EXPIRED_UNHANDED_TEXT) and offers only Revoke /
- * Forget.
+ * says so (the table's 'sessions.subscription.expiredUnhanded') and offers only
+ * Revoke / Forget.
  */
 export function subscriptionHandoverOffer(
   record: SessionRecord,
@@ -1141,9 +1125,6 @@ export function cardShowsBatchingWarning(
   if (status.kind === 'active' && status.expired) return false;
   return true;
 }
-
-/** GrantReview's key-holder phrase for a subscription ("Session key (held by …)"), one parenthesis only. */
-export const SUBSCRIPTION_KEY_HOLDER_TEXT = 'the merchant once you hand it over; until then, this device’s secure storage';
 
 /** The success screen's line with the dates the install actually carries. */
 export function subscriptionFinalDatesLine(sub: SubscriptionGrant): string {
@@ -1367,11 +1348,12 @@ export const SUBSCRIPTION_KEY_CLIPBOARD_CLEAR_MS = 60_000;
  * run while the app is in the background, so the overwrite happens 60
  * seconds after copying or as soon as the wallet is back in the foreground
  * after that.
+ *
+ * The hand-over screen reads it from the string table by key; the constant
+ * stays exported under this name, made from the English entry, because the
+ * threat model cites it by name as the warning shown with the Copy button.
  */
-export const SUBSCRIPTION_KEY_CLIPBOARD_WARNING =
-  'The clipboard can be read by other apps on this phone. The wallet empties it 60 seconds after you copy ' +
-  '(or when you come back to the wallet after that), and when you leave this screen. Keyboards that keep a ' +
-  'clipboard history of their own may still hold a copy; prefer the file or the QR code.';
+export const SUBSCRIPTION_KEY_CLIPBOARD_WARNING = translateIn('en', 'subscriptions.handover.clipboard');
 
 export interface ClipboardAutoClear {
   /** Copies `text` and schedules the overwrite (a newer copy replaces the schedule). */
@@ -1471,20 +1453,10 @@ export async function markSubscriptionKeyExported(
 }
 
 /**
- * The key line of a subscription card whose key is still on this device but
- * can no longer be handed over (subscriptionHandoverOffer 'expired'): the
- * card shows SUBSCRIPTION_EXPIRED_UNHANDED_TEXT below it, so this line only
- * says where the key is and when it goes (2026-10-04 emulator run, bug 5:
- * the card still said "hand it to the merchant" above the expired box).
- */
-export const SUBSCRIPTION_KEY_EXPIRED_STATUS_TEXT =
-  'Key still on this device. It can no longer be used for payments; it is deleted from this device when you revoke.';
-
-/**
  * Key status in plain words. `handover` is the card's
- * subscriptionHandoverOffer answer: 'expired' gives
- * SUBSCRIPTION_KEY_EXPIRED_STATUS_TEXT; omitted (or any other answer) keeps
- * the previous wording.
+ * subscriptionHandoverOffer answer: 'expired' gives the table's
+ * 'subscriptionKey.status.expiredStillHere'; omitted (or any other answer)
+ * keeps the previous wording.
  */
 export function subscriptionKeyStatusText(record: SessionRecord, handover?: 'offer' | 'expired' | 'none'): string {
   if (!record.subscription || record.source !== 'subscription') return '';

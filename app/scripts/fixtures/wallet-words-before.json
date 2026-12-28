@@ -1451,6 +1451,258 @@
    "params": null,
    "en": "Spending limits could not be checked",
    "es": "No se pudieron comprobar los límites de gasto"
+  },
+  "DCA_AUDIT_NOTE": {
+   "key": "dca.audit",
+   "params": null,
+   "en": "Recurring swaps use ZeroDev’s ECDSASigner, CallPolicy v0.0.4, TimestampPolicy, GasPolicy and RateLimitPolicy, and Uniswap’s SwapRouter02 and pool contracts. No published security audit names these permission modules, and the pool’s code is not verified against published source (this wallet checks the pool against Uniswap’s factory on every read), so treat recurring swaps as experimental.",
+   "es": "Los intercambios recurrentes usan ECDSASigner, CallPolicy v0.0.4, TimestampPolicy, GasPolicy y RateLimitPolicy de ZeroDev, y los contratos SwapRouter02 y de pool de Uniswap. Ninguna auditoría de seguridad publicada nombra estos módulos de permisos, y el código del pool no está verificado frente a un código fuente publicado (esta billetera comprueba el pool frente a la factory de Uniswap en cada lectura), así que trata los intercambios recurrentes como experimentales."
+  },
+  "DCA_CARD_NOTE": {
+   "key": "dca.cardNote",
+   "params": null,
+   "en": "Sent only while this wallet is open, and only after you confirm each swap; no swap is ever sent in the background. With reminders on (Settings → Privacy → Notifications), this phone can remind you when a swap falls due, even while the wallet is closed; the swap still waits for you.",
+   "es": "Solo se envía mientras esta billetera está abierta, y solo después de que confirmes cada intercambio; nunca se envía ningún intercambio en segundo plano. Con los recordatorios activados (Ajustes → Privacidad → Notificaciones), este teléfono puede recordarte cuándo vence un intercambio, incluso con la billetera cerrada; el intercambio sigue esperándote."
+  },
+  "DCA_COMPLETED_TEXT": {
+   "key": "dca.completed",
+   "params": null,
+   "en": "No more swaps can be sent. Revoke it to remove the permission from your account (the swap key is deleted from this phone too); it is then forgotten here.",
+   "es": "Ya no se pueden enviar más intercambios. Revócalo para quitar el permiso de tu cuenta (la clave del intercambio también se borra de este teléfono); después se olvida aquí."
+  },
+  "DCA_ESTIMATE_RESERVATION_NOTE": {
+   "key": "sessions.dca.reservation",
+   "params": null,
+   "en": "A recurring swap’s set-up is unusually large (about 7 million gas), and the bundler asks the smart account to hold its worst-case fee before it will estimate it — about 0.012 ETH on 2026-10-11, more when fees are higher. Fund the smart account, then review again.",
+   "es": "La configuración de un intercambio recurrente es inusualmente grande (unos 7 millones de gas), y el bundler pide a la cuenta inteligente que tenga su comisión del peor caso antes de estimarla: unos 0.012 ETH el 2026-10-11, más cuando las comisiones son más altas. Envía fondos a la cuenta inteligente y vuelve a revisar."
+  },
+  "DCA_FORM_INTRO": {
+   "key": "dca.form.intro",
+   "params": null,
+   "en": "Swaps a fixed amount of test ETH from your smart account for USDC once per period, always through the same Uniswap pool, until the swaps run out or you revoke. A new swap key is created on this phone and never leaves it; your account enforces the limits on-chain.",
+   "es": "Intercambia una cantidad fija de ETH de prueba de tu cuenta inteligente por USDC una vez por periodo, siempre a través del mismo pool de Uniswap, hasta que se acaben los intercambios o revoques. Se crea una nueva clave de intercambio en este teléfono que nunca sale de él; tu cuenta aplica los límites en la cadena."
+  },
+  "DCA_INSTALL_PADDING_NOTE": {
+   "key": "dca.setupGas",
+   "params": null,
+   "en": "The set-up is signed at the bundler’s own gas estimate; this wallet adds no extra call-gas margin for it. The fee shown is that estimate plus up to 20% for the new quote taken when you tap Start recurring swap.",
+   "es": "La configuración se firma con la propia estimación de gas del bundler; esta billetera no añade ningún margen extra de gas de llamada. La comisión mostrada es esa estimación más hasta un 20 % para la nueva cotización que se toma cuando tocas Iniciar intercambio recurrente."
+  },
+  "DCA_KEY_HOLDER_TEXT": {
+   "key": "sessions.holder.phoneOnly",
+   "params": null,
+   "en": "this phone’s secure storage only, never shown or exported",
+   "es": "solo el almacenamiento seguro de este teléfono; nunca se muestra ni se exporta"
+  },
+  "DCA_KEY_STATUS_TEXT": {
+   "key": "dca.key.heldHere",
+   "params": null,
+   "en": "Swap key on this phone only (never shown or exported); deleted from this phone when you revoke.",
+   "es": "Clave de intercambio solo en este teléfono (nunca se muestra ni se exporta); se elimina de este teléfono cuando revocas."
+  },
+  "DCA_PAY_PROMPT_NOTE": {
+   "key": "dca.confirmEach",
+   "params": null,
+   "en": "You confirm each swap in the wallet. The swap key signs it, not your account key, so your recovery phrase is never opened for it. If the swap key is protected by biometrics (it is when your recovery phrase was protected at set-up), the phone also asks once: \"Use the session key\".",
+   "es": "Confirmas cada intercambio en la billetera. Lo firma la clave de intercambio, no la clave de tu cuenta, así que tu frase de recuperación nunca se abre para ello. Si la clave de intercambio está protegida con biometría (lo está cuando tu frase de recuperación estaba protegida al configurarlo), el teléfono también pregunta una vez: \"Use the session key\"."
+  },
+  "DCA_SPENDING_NOTE": {
+   "key": "dca.spendingNote",
+   "params": null,
+   "en": "Your spending limits (this app only) are checked before each swap, by the test ETH it sells: a swap that would go over a limit is not sent. The network fee of a swap is not counted against limits; the fee budget caps it on-chain.",
+   "es": "Tus límites de gasto (solo de esta app) se comprueban antes de cada intercambio, según el ETH de prueba que vende: un intercambio que superaría un límite no se envía. La comisión de red de un intercambio no cuenta para los límites; el presupuesto de comisiones la limita en la cadena."
+  },
+  "DCA_START_NOTE": {
+   "key": "dca.startsWhen",
+   "params": null,
+   "en": "The schedule starts when you tap Start recurring swap, not when this screen opened: the dates above move forward by the time you spend here, and the final dates are shown once the bundler accepts the set-up. The first swap is due right away. The minimum to receive stays exactly as shown.",
+   "es": "El calendario empieza cuando tocas Iniciar intercambio recurrente, no cuando se abrió esta pantalla: las fechas de arriba avanzan según el tiempo que pases aquí, y las fechas definitivas se muestran cuando el bundler acepta la configuración. El primer intercambio vence de inmediato. El mínimo a recibir se mantiene exactamente como se muestra."
+  },
+  "DCA_WHILE_OPEN_NOTE": {
+   "key": "dca.whileOpen",
+   "params": null,
+   "en": "Swaps are sent only while this wallet is open. When one is due, the wallet shows it on this screen (and in a banner when you open the app) and sends it only after you confirm. Nothing is swapped in the background or while the wallet is closed. A swap missed while the wallet was closed is not lost: your account allows it to be sent later, until the end date.",
+   "es": "Los intercambios se envían solo mientras esta billetera está abierta. Cuando vence uno, la billetera lo muestra en esta pantalla (y en un aviso cuando abres la app) y lo envía solo después de que lo confirmes. No se intercambia nada en segundo plano ni con la billetera cerrada. Un intercambio perdido mientras la billetera estaba cerrada no se pierde: tu cuenta permite enviarlo más tarde, hasta la fecha de fin."
+  },
+  "DCA_KEY_GONE_TEXT": {
+   "key": "dca.key.goneNow",
+   "params": null,
+   "en": "Swap key no longer on this phone, so this wallet cannot send swaps for it.",
+   "es": "La clave de intercambio ya no está en este teléfono, así que esta billetera no puede enviar intercambios con ella."
+  },
+  "RECURRING_AUDIT_NOTE": {
+   "key": "sessions.recurring.audit",
+   "params": null,
+   "en": "Recurring payments use ZeroDev’s ECDSASigner, CallPolicy v0.0.4, TimestampPolicy, GasPolicy and RateLimitPolicy. No published security audit names these modules, so treat recurring payments as experimental with real funds.",
+   "es": "Los pagos recurrentes usan ECDSASigner, CallPolicy v0.0.4, TimestampPolicy, GasPolicy y RateLimitPolicy de ZeroDev. Ninguna auditoría de seguridad publicada nombra estos módulos, así que trata los pagos recurrentes como experimentales con fondos reales."
+  },
+  "RECURRING_CARD_NOTE": {
+   "key": "sessions.recurring.cardNote",
+   "params": null,
+   "en": "Sent only while this wallet is open, and only after you confirm each payment; no payment is ever sent in the background. With reminders on (Settings → Privacy → Notifications), this phone can remind you when a payment falls due, even while the wallet is closed; the payment still waits for you.",
+   "es": "Solo se envía mientras esta billetera está abierta, y solo después de que confirmes cada pago; nunca se envía ningún pago en segundo plano. Con los recordatorios activados (Ajustes → Privacidad → Notificaciones), este teléfono puede recordarte cuándo vence un pago, incluso con la billetera cerrada; el pago sigue esperándote."
+  },
+  "RECURRING_COMPLETED_TEXT": {
+   "key": "sessions.recurring.completed",
+   "params": null,
+   "en": "No more payments can be sent. Revoke it to remove the permission from your account (the payment key is deleted from this phone too); it is then forgotten here.",
+   "es": "Ya no se pueden enviar más pagos. Revócalo para quitar el permiso de tu cuenta (la clave del pago también se borra de este teléfono); después se olvida aquí."
+  },
+  "RECURRING_FORM_INTRO": {
+   "key": "sessions.recurring.intro",
+   "params": null,
+   "en": "Pays one recipient up to a fixed amount once per period from your smart account, until the payments run out or you revoke. A new payment key is created on this phone and never leaves it; your account enforces the limits on-chain.",
+   "es": "Paga a un destinatario hasta una cantidad fija una vez por periodo desde tu cuenta inteligente, hasta que se acaben los pagos o lo revoques. Se crea una clave de pago nueva en este teléfono que nunca sale de él; tu cuenta impone los límites en la cadena."
+  },
+  "RECURRING_KEY_GONE_TEXT": {
+   "key": "recurring.key.goneNow",
+   "params": null,
+   "en": "Payment key no longer on this phone, so this wallet cannot send payments for it.",
+   "es": "La clave de pago ya no está en este teléfono, así que esta billetera no puede enviar pagos con ella."
+  },
+  "RECURRING_KEY_HOLDER_TEXT": {
+   "key": "sessions.holder.phoneOnly",
+   "params": null,
+   "en": "this phone’s secure storage only, never shown or exported",
+   "es": "solo el almacenamiento seguro de este teléfono; nunca se muestra ni se exporta"
+  },
+  "RECURRING_KEY_STATUS_TEXT": {
+   "key": "recurring.key.heldHere",
+   "params": null,
+   "en": "Payment key on this phone only (never shown or exported); deleted from this phone when you revoke.",
+   "es": "Clave de pago solo en este teléfono (nunca se muestra ni se exporta); se elimina de este teléfono cuando revocas."
+  },
+  "RECURRING_LATER_SLICE_NOTE": {
+   "key": "sessions.recurring.reminders",
+   "params": null,
+   "en": "Reminders: with \"Remind me when something is due\" on (Settings → Privacy → Notifications), this phone shows a reminder when a payment falls due, even while the wallet is closed. Reminders need the wallet’s own build of the app; they do not work inside Expo Go. A reminder never sends anything: sending while the wallet is closed would need a decision on whether a payment may ever go out without you confirming it, so this version always asks you first.",
+   "es": "Recordatorios: con \"Avisarme cuando algo venza\" activado (Ajustes → Privacidad → Notificaciones), este teléfono muestra un recordatorio cuando vence un pago, incluso con la billetera cerrada. Los recordatorios necesitan la compilación propia de la billetera; no funcionan dentro de Expo Go. Un recordatorio nunca envía nada: enviar con la billetera cerrada exigiría decidir si un pago puede salir alguna vez sin que lo confirmes, así que esta versión siempre te pregunta primero."
+  },
+  "RECURRING_PAY_PROMPT_NOTE": {
+   "key": "sessions.recurring.payPrompt",
+   "params": null,
+   "en": "You confirm each payment in the wallet. The payment key signs it, not your account key, so your recovery phrase is never opened for it. If the payment key is protected by biometrics (it is when your recovery phrase was protected at set-up), the phone also asks once: \"Use the session key\".",
+   "es": "Confirmas cada pago en la billetera. Lo firma la clave del pago, no la clave de tu cuenta, así que tu frase de recuperación nunca se abre para ello. Si la clave del pago está protegida con biometría (lo está cuando tu frase de recuperación estaba protegida al configurarlo), el teléfono también pregunta una vez: \"Use the session key\"."
+  },
+  "RECURRING_SPENDING_NOTE": {
+   "key": "sessions.recurring.spending",
+   "params": null,
+   "en": "Your spending limits (this app only) are checked before each payment, by the payment amount: a payment that would go over a limit is not sent. The network fee of a recurring payment is not counted against limits; the fee budget caps it on-chain.",
+   "es": "Tus límites de gasto (solo en esta app) se comprueban antes de cada pago, por el importe del pago: un pago que superaría un límite no se envía. La comisión de red de un pago recurrente no cuenta para los límites; el presupuesto de comisiones la limita en la cadena."
+  },
+  "RECURRING_START_NOTE": {
+   "key": "sessions.recurring.startsWhen",
+   "params": null,
+   "en": "The schedule starts when you tap Start recurring payment, not when this screen opened: the dates above move forward by the time you spend here, and the final dates are shown once the bundler accepts the set-up. The first payment is due right away.",
+   "es": "El calendario empieza cuando tocas Iniciar pago recurrente, no cuando se abrió esta pantalla: las fechas de arriba avanzan según el tiempo que pases aquí, y las fechas definitivas se muestran cuando el bundler acepta la configuración. El primer pago vence de inmediato."
+  },
+  "RECURRING_WHILE_OPEN_NOTE": {
+   "key": "sessions.recurring.whileOpen",
+   "params": null,
+   "en": "Payments are sent only while this wallet is open. When one is due, the wallet shows it on this screen (and in a banner when you open the app) and sends it only after you confirm. Nothing is sent in the background or while the wallet is closed. A payment missed while the wallet was closed is not lost: your account allows it to be sent later, until the end date.",
+   "es": "Los pagos solo se envían mientras esta billetera está abierta. Cuando vence uno, la billetera lo muestra en esta pantalla (y en un aviso al abrir la app) y lo envía solo después de que lo confirmes. No se envía nada en segundo plano ni con la billetera cerrada. Un pago que venció con la billetera cerrada no se pierde: tu cuenta permite enviarlo más tarde, hasta la fecha final."
+  },
+  "PINNED_LENDING_TOKEN_TAG": {
+   "key": "preview.token.pinnedLending",
+   "params": null,
+   "en": "(pinned lending token)",
+   "es": "(token de préstamo fijado)"
+  },
+  "PINNED_STAKING_TOKEN_TAG": {
+   "key": "preview.token.pinnedStaking",
+   "params": null,
+   "en": "(pinned staking token)",
+   "es": "(token de staking fijado)"
+  },
+  "PREVIEW_FOOTNOTE": {
+   "key": "preview.footnote",
+   "params": null,
+   "en": "Simulated against the latest block with eth_simulateV1. This is a preview, not a guarantee: balances, prices and contract state can change before the transaction is included. The network fee is shown separately and is not part of this list.",
+   "es": "Simulado contra el último bloque con eth_simulateV1. Es una vista previa, no una garantía: los saldos, los precios y el estado de los contratos pueden cambiar antes de que se incluya la transacción. La comisión de red se muestra aparte y no forma parte de esta lista."
+  },
+  "PREVIEW_MALFORMED_NOTE": {
+   "key": "preview.malformed",
+   "params": null,
+   "en": "Balance-change preview unavailable: this RPC endpoint returned an unrecognized eth_simulateV1 response.",
+   "es": "Vista previa de cambios de saldo no disponible: este punto de conexión RPC devolvió una respuesta de eth_simulateV1 que no se reconoce."
+  },
+  "PREVIEW_NO_CHANGES": {
+   "key": "preview.noChanges",
+   "params": null,
+   "en": "No balance changes for your address, apart from the network fee.",
+   "es": "Sin cambios de saldo para tu dirección, aparte de la comisión de red."
+  },
+  "PREVIEW_NO_ENDPOINT_NOTE": {
+   "key": "preview.noEndpoint",
+   "params": null,
+   "en": "Balance-change preview unavailable: no RPC endpoint is configured for this network.",
+   "es": "Vista previa de cambios de saldo no disponible: no hay ningún punto de conexión RPC configurado para esta red."
+  },
+  "PREVIEW_TITLE": {
+   "key": "preview.title",
+   "params": null,
+   "en": "Balance changes (preview)",
+   "es": "Cambios de saldo (vista previa)"
+  },
+  "PREVIEW_UNREACHABLE_NOTE": {
+   "key": "preview.unreachable",
+   "params": null,
+   "en": "Balance-change preview unavailable: the RPC endpoint this quote came from did not answer. Try again, or go back and review again for a fresh quote.",
+   "es": "Vista previa de cambios de saldo no disponible: el punto de conexión RPC del que salió esta cotización no respondió. Vuelve a intentarlo, o vuelve atrás y revisa de nuevo para una cotización nueva."
+  },
+  "PREVIEW_UNSUPPORTED_NOTE": {
+   "key": "preview.unsupported",
+   "params": null,
+   "en": "Balance-change preview unavailable: this RPC endpoint does not support eth_simulateV1.",
+   "es": "Vista previa de cambios de saldo no disponible: este punto de conexión RPC no admite eth_simulateV1."
+  },
+  "INSTALLED_PERMISSION_ID_LABEL": {
+   "key": "sessions.installedPermissionId",
+   "params": null,
+   "en": "Kernel permission id (installed)",
+   "es": "ID de permiso de Kernel (instalado)"
+  },
+  "SUBSCRIPTION_AUDIT_NOTE": {
+   "key": "sessions.subscription.audit",
+   "params": null,
+   "en": "Subscriptions use ZeroDev’s ECDSASigner, CallPolicy v0.0.4, TimestampPolicy, GasPolicy and RateLimitPolicy. No published security audit names these modules, so treat subscriptions as experimental with real funds.",
+   "es": "Las suscripciones usan ECDSASigner, CallPolicy v0.0.4, TimestampPolicy, GasPolicy y RateLimitPolicy de ZeroDev. Ninguna auditoría de seguridad publicada nombra estos módulos, así que trata las suscripciones como experimentales con fondos reales."
+  },
+  "SUBSCRIPTION_EXPIRED_UNHANDED_TEXT": {
+   "key": "sessions.subscription.expiredUnhanded",
+   "params": null,
+   "en": "This subscription expired before its key was handed to the merchant, so there is nothing left to hand over: no payment can be taken any more. Revoke it to remove the permission from your account (the key is deleted from this device too), then Forget it.",
+   "es": "Esta suscripción caducó antes de que su clave se entregara al comercio, así que no queda nada que entregar: ya no se puede cobrar ningún pago. Revócala para quitar el permiso de tu cuenta (la clave también se borra de este dispositivo) y luego olvídala."
+  },
+  "SUBSCRIPTION_KEY_CLIPBOARD_WARNING": {
+   "key": "subscriptions.handover.clipboard",
+   "params": null,
+   "en": "The clipboard can be read by other apps on this phone. The wallet empties it 60 seconds after you copy (or when you come back to the wallet after that), and when you leave this screen. Keyboards that keep a clipboard history of their own may still hold a copy; prefer the file or the QR code.",
+   "es": "Otras apps de este teléfono pueden leer el portapapeles. La billetera lo vacía 60 segundos después de copiar (o cuando vuelves a la billetera pasado ese tiempo) y cuando sales de esta pantalla. Los teclados que guardan su propio historial del portapapeles aún pueden conservar una copia; es preferible el archivo o el código QR."
+  },
+  "SUBSCRIPTION_KEY_EXPIRED_STATUS_TEXT": {
+   "key": "subscriptionKey.status.expiredStillHere",
+   "params": null,
+   "en": "Key still on this device. It can no longer be used for payments; it is deleted from this device when you revoke.",
+   "es": "La clave sigue en este dispositivo. Ya no se puede usar para pagos; se elimina de este dispositivo cuando revocas."
+  },
+  "SUBSCRIPTION_KEY_HOLDER_TEXT": {
+   "key": "sessions.holder.merchant",
+   "params": null,
+   "en": "the merchant once you hand it over; until then, this device’s secure storage",
+   "es": "el comercio una vez que se la entregues; hasta entonces, el almacenamiento seguro de este dispositivo"
+  },
+  "SUBSCRIPTION_KEY_WARNING": {
+   "key": "sessions.subscription.keyWarning",
+   "params": null,
+   "en": "This is the subscription key. Whoever holds it can take payments from your account within the limits above until you revoke or it expires. Give it only to the merchant, over a channel you trust. It is shown once: after you confirm the hand-over it is deleted from this device.",
+   "es": "Esta es la clave de la suscripción. Quien la tenga puede cobrar pagos de tu cuenta dentro de los límites de arriba hasta que la revoques o caduque. Dásela solo al comercio, por un canal de tu confianza. Se muestra una vez: después de que confirmes la entrega, se borra de este dispositivo."
+  },
+  "SUBSCRIPTION_START_NOTE": {
+   "key": "sessions.subscription.startsWhen",
+   "params": null,
+   "en": "The subscription starts when you tap Start subscription, not when this screen opened: the dates above move forward by the time you spend here, and the final dates are shown once the bundler accepts the install.",
+   "es": "La suscripción empieza cuando tocas Iniciar suscripción, no cuando se abrió esta pantalla: las fechas de arriba avanzan según el tiempo que pases aquí, y las fechas definitivas se muestran cuando el bundler acepta la instalación."
   }
  },
  "rows": [
@@ -3093,6 +3345,120 @@
    "es": "Este envío superaría tu límite de gasto para USDC: 1 USDC cada 1 hora. Ya gastado en esta ventana: 0 USDC; este envío: 2 USDC.\n\nLo impone solo esta app. Quien tenga tu frase de recuperación, y las claves usadas fuera de esta app, no tienen límite.\n\nPara enviarlo, sube o quita el límite en Ajustes → Límites de gasto (solo en esta aplicación)."
   },
   {
+   "section": "leaving",
+   "id": "recurringDueState of a recurring payment whose key is no longer on this phone: the reason",
+   "en": "not-ready\nPayment key no longer on this phone, so this wallet cannot send payments for it.",
+   "es": "not-ready\nPayment key no longer on this phone, so this wallet cannot send payments for it."
+  },
+  {
+   "section": "leaving",
+   "id": "dcaDueState of a recurring swap whose key is no longer on this phone: the reason",
+   "en": "not-ready\nSwap key no longer on this phone, so this wallet cannot send swaps for it.",
+   "es": "not-ready\nSwap key no longer on this phone, so this wallet cannot send swaps for it."
+  },
+  {
+   "section": "shown",
+   "id": "recurringStatusLines of that recurring payment (the card)",
+   "en": "Payment key no longer on this phone, so this wallet cannot send payments for it.",
+   "es": "La clave de pago ya no está en este teléfono, así que esta billetera no puede enviar pagos con ella."
+  },
+  {
+   "section": "shown",
+   "id": "dcaStatusLines of that recurring swap (the card)",
+   "en": "Swap key no longer on this phone, so this wallet cannot send swaps for it.",
+   "es": "La clave de intercambio ya no está en este teléfono, así que esta billetera no puede enviar intercambios con ella."
+  },
+  {
+   "section": "shown",
+   "id": "recurringKeyStatusText with the key on this phone",
+   "en": "Payment key on this phone only (never shown or exported); deleted from this phone when you revoke.",
+   "es": "Clave de pago solo en este teléfono (nunca se muestra ni se exporta); se elimina de este teléfono cuando revocas."
+  },
+  {
+   "section": "shown",
+   "id": "dcaKeyStatusText with the key on this phone",
+   "en": "Swap key on this phone only (never shown or exported); deleted from this phone when you revoke.",
+   "es": "Clave de intercambio solo en este teléfono (nunca se muestra ni se exporta); se elimina de este teléfono cuando revocas."
+  },
+  {
+   "section": "shown",
+   "id": "recurringKeyStatusText with the key no longer on this phone",
+   "en": "Payment key no longer on this phone, so this wallet cannot send payments for it.",
+   "es": "La clave de pago ya no está en este teléfono, así que esta billetera no puede enviar pagos con ella."
+  },
+  {
+   "section": "shown",
+   "id": "dcaKeyStatusText with the key no longer on this phone",
+   "en": "Swap key no longer on this phone, so this wallet cannot send swaps for it.",
+   "es": "La clave de intercambio ya no está en este teléfono, así que esta billetera no puede enviar intercambios con ella."
+  },
+  {
+   "section": "shown",
+   "id": "subscriptionKeyStatusText of a subscription that expired before its key was handed over",
+   "en": "Key still on this device. It can no longer be used for payments; it is deleted from this device when you revoke.",
+   "es": "La clave sigue en este dispositivo. Ya no se puede usar para pagos; se elimina de este dispositivo cuando revocas."
+  },
+  {
+   "section": "leaving",
+   "id": "recurringConfirmMessage (the confirmation dialog of a payment, handed to Alert.alert)",
+   "en": "Send 0.0001 test ETH to Landlord (0x69F0EC265702D0891b0AEF8e79ddDC3277ef7E8a) from your smart account 0xB67b8b7cCA718EAC64d2b59ba568585A9FC69a42. The network fee comes from your smart account and counts against the fee budget (0.01 test ETH left). You confirm each payment in the wallet. The payment key signs it, not your account key, so your recovery phrase is never opened for it. If the payment key is protected by biometrics (it is when your recovery phrase was protected at set-up), the phone also asks once: \"Use the session key\".",
+   "es": "Send 0.0001 test ETH to Landlord (0x69F0EC265702D0891b0AEF8e79ddDC3277ef7E8a) from your smart account 0xB67b8b7cCA718EAC64d2b59ba568585A9FC69a42. The network fee comes from your smart account and counts against the fee budget (0.01 test ETH left). You confirm each payment in the wallet. The payment key signs it, not your account key, so your recovery phrase is never opened for it. If the payment key is protected by biometrics (it is when your recovery phrase was protected at set-up), the phone also asks once: \"Use the session key\"."
+  },
+  {
+   "section": "leaving",
+   "id": "dcaConfirmMessage (the confirmation dialog of a swap, handed to Alert.alert)",
+   "en": "Swap 0.00001 test ETH for at least 0.463816 USDC from your smart account 0xB67b8b7cCA718EAC64d2b59ba568585A9FC69a42. The quote just now is 0.468502 USDC; this swap asks for that less 1%, never less than the plan’s minimum of 0.4 USDC. If the pool pays less when the swap runs, it reverts and that period’s swap is used up (only the network fee is lost). The network fee comes from your smart account and counts against the fee budget (0.01 test ETH left). You confirm each swap in the wallet. The swap key signs it, not your account key, so your recovery phrase is never opened for it. If the swap key is protected by biometrics (it is when your recovery phrase was protected at set-up), the phone also asks once: \"Use the session key\".",
+   "es": "Swap 0.00001 test ETH for at least 0.463816 USDC from your smart account 0xB67b8b7cCA718EAC64d2b59ba568585A9FC69a42. The quote just now is 0.468502 USDC; this swap asks for that less 1%, never less than the plan’s minimum of 0.4 USDC. If the pool pays less when the swap runs, it reverts and that period’s swap is used up (only the network fee is lost). The network fee comes from your smart account and counts against the fee budget (0.01 test ETH left). You confirm each swap in the wallet. The swap key signs it, not your account key, so your recovery phrase is never opened for it. If the swap key is protected by biometrics (it is when your recovery phrase was protected at set-up), the phone also asks once: \"Use the session key\"."
+  },
+  {
+   "section": "leaving",
+   "id": "runBalancePreview with no endpoint configured: the state",
+   "en": "unavailable\nBalance-change preview unavailable: no RPC endpoint is configured for this network.",
+   "es": "unavailable\nBalance-change preview unavailable: no RPC endpoint is configured for this network."
+  },
+  {
+   "section": "shown",
+   "id": "the balance preview's note with no endpoint configured (localize(state.note))",
+   "en": "Balance-change preview unavailable: no RPC endpoint is configured for this network.",
+   "es": "Vista previa de cambios de saldo no disponible: no hay ningún punto de conexión RPC configurado para esta red."
+  },
+  {
+   "section": "leaving",
+   "id": "runBalancePreview when the endpoint does not support eth_simulateV1: the state",
+   "en": "unavailable\nBalance-change preview unavailable: this RPC endpoint does not support eth_simulateV1.",
+   "es": "unavailable\nBalance-change preview unavailable: this RPC endpoint does not support eth_simulateV1."
+  },
+  {
+   "section": "shown",
+   "id": "the balance preview's note when the endpoint does not support eth_simulateV1 (localize(state.note))",
+   "en": "Balance-change preview unavailable: this RPC endpoint does not support eth_simulateV1.",
+   "es": "Vista previa de cambios de saldo no disponible: este punto de conexión RPC no admite eth_simulateV1."
+  },
+  {
+   "section": "leaving",
+   "id": "runBalancePreview when the endpoint answers in a shape it cannot read: the state",
+   "en": "unavailable\nBalance-change preview unavailable: this RPC endpoint returned an unrecognized eth_simulateV1 response.",
+   "es": "unavailable\nBalance-change preview unavailable: this RPC endpoint returned an unrecognized eth_simulateV1 response."
+  },
+  {
+   "section": "shown",
+   "id": "the balance preview's note when the endpoint answers in a shape it cannot read (localize(state.note))",
+   "en": "Balance-change preview unavailable: this RPC endpoint returned an unrecognized eth_simulateV1 response.",
+   "es": "Vista previa de cambios de saldo no disponible: este punto de conexión RPC devolvió una respuesta de eth_simulateV1 que no se reconoce."
+  },
+  {
+   "section": "shown",
+   "id": "describeAssetChanges of a pinned staking token received (the preview's line)",
+   "en": "You receive 1 stETH (pinned staking token)",
+   "es": "Recibes 1 stETH (token de staking fijado)"
+  },
+  {
+   "section": "shown",
+   "id": "describeAssetChanges of a pinned lending token received (the preview's line)",
+   "en": "You receive 1 aArbSepUSDC (pinned lending token)",
+   "es": "Recibes 1 aArbSepUSDC (token de préstamo fijado)"
+  },
+  {
    "section": "screen",
    "id": "src/components/AccountSwitcher.tsx › AccountSwitcher › createOverflowAnnouncer's message (kept, and announced through localize when the list overflows) › switcher.scroll.moreBelow #1",
    "en": "More accounts below — scroll the list.",
@@ -3256,6 +3622,30 @@
   },
   {
    "section": "screen",
+   "id": "src/components/BalanceChangePreview.tsx › BalanceChangePreview › preview.title #1",
+   "en": "Balance changes (preview)",
+   "es": "Cambios de saldo (vista previa)"
+  },
+  {
+   "section": "screen",
+   "id": "src/components/BalanceChangePreview.tsx › BalanceChangePreview › when state?.status === 'error' and state.unreachable › preview.unreachable #1",
+   "en": "Balance-change preview unavailable: the RPC endpoint this quote came from did not answer. Try again, or go back and review again for a fresh quote.",
+   "es": "Vista previa de cambios de saldo no disponible: el punto de conexión RPC del que salió esta cotización no respondió. Vuelve a intentarlo, o vuelve atrás y revisa de nuevo para una cotización nueva."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/BalanceChangePreview.tsx › BalanceChangePreview › when state?.status === 'ok' && lines.length === 0 › preview.noChanges #1",
+   "en": "No balance changes for your address, apart from the network fee.",
+   "es": "Sin cambios de saldo para tu dirección, aparte de la comisión de red."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/BalanceChangePreview.tsx › BalanceChangePreview › preview.footnote #1",
+   "en": "Simulated against the latest block with eth_simulateV1. This is a preview, not a guarantee: balances, prices and contract state can change before the transaction is included. The network fee is shown separately and is not part of this list.",
+   "es": "Simulado contra el último bloque con eth_simulateV1. Es una vista previa, no una garantía: los saldos, los precios y el estado de los contratos pueden cambiar antes de que se incluya la transacción. La comisión de red se muestra aparte y no forma parte de esta lista."
+  },
+  {
+   "section": "screen",
    "id": "src/components/DelegationViews.tsx › Eip7702QuoteNotice › in a longer text › delegation.setCodeWarning #1",
    "en": "This changes what code runs at your address. Until you undo it, every call to your address runs Kernel v3.3.",
    "es": "Esto cambia el código que se ejecuta en tu dirección. Hasta que lo deshagas, cada llamada a tu dirección ejecuta Kernel v3.3."
@@ -3379,6 +3769,12 @@
    "id": "src/components/SpendingPolicyViews.tsx › SolanaSpendingPolicyNotice › settings.spending.honesty #1",
    "en": "Enforced by this app only. Anyone with your recovery phrase, and keys used outside this app, are not limited.",
    "es": "Lo impone solo esta app. Quien tenga tu frase de recuperación, y las claves usadas fuera de esta app, no tienen límite."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/SubscriptionKeyHandover.tsx › SubscriptionKeyHandoverActions › subscriptions.handover.clipboard #1",
+   "en": "The clipboard can be read by other apps on this phone. The wallet empties it 60 seconds after you copy (or when you come back to the wallet after that), and when you leave this screen. Keyboards that keep a clipboard history of their own may still hold a copy; prefer the file or the QR code.",
+   "es": "Otras apps de este teléfono pueden leer el portapapeles. La billetera lo vacía 60 segundos después de copiar (o cuando vuelves a la billetera pasado ese tiempo) y cuando sales de esta pantalla. Los teclados que guardan su propio historial del portapapeles aún pueden conservar una copia; es preferible el archivo o el código QR."
   },
   {
    "section": "screen",
@@ -3733,6 +4129,78 @@
    "id": "src/screens/ColdSignViews.tsx › ColdAaConfirm › send.aa.estimatePassed #1",
    "en": "Bundler gas estimate passed (eth_estimateUserOperationGas simulated the operation).",
    "es": "La estimación de gas del bundler fue correcta (eth_estimateUserOperationGas simuló la operación)."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/DcaViews.tsx › DcaFormView › dca.form.intro #1",
+   "en": "Swaps a fixed amount of test ETH from your smart account for USDC once per period, always through the same Uniswap pool, until the swaps run out or you revoke. A new swap key is created on this phone and never leaves it; your account enforces the limits on-chain.",
+   "es": "Intercambia una cantidad fija de ETH de prueba de tu cuenta inteligente por USDC una vez por periodo, siempre a través del mismo pool de Uniswap, hasta que se acaben los intercambios o revoques. Se crea una nueva clave de intercambio en este teléfono que nunca sale de él; tu cuenta aplica los límites en la cadena."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/DcaViews.tsx › DcaFormView › <WarningBox> › dca.whileOpen #1",
+   "en": "Swaps are sent only while this wallet is open. When one is due, the wallet shows it on this screen (and in a banner when you open the app) and sends it only after you confirm. Nothing is swapped in the background or while the wallet is closed. A swap missed while the wallet was closed is not lost: your account allows it to be sent later, until the end date.",
+   "es": "Los intercambios se envían solo mientras esta billetera está abierta. Cuando vence uno, la billetera lo muestra en esta pantalla (y en un aviso cuando abres la app) y lo envía solo después de que lo confirmes. No se intercambia nada en segundo plano ni con la billetera cerrada. Un intercambio perdido mientras la billetera estaba cerrada no se pierde: tu cuenta permite enviarlo más tarde, hasta la fecha de fin."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/DcaViews.tsx › DcaFormView › dca.spendingNote #1",
+   "en": "Your spending limits (this app only) are checked before each swap, by the test ETH it sells: a swap that would go over a limit is not sent. The network fee of a swap is not counted against limits; the fee budget caps it on-chain.",
+   "es": "Tus límites de gasto (solo de esta app) se comprueban antes de cada intercambio, según el ETH de prueba que vende: un intercambio que superaría un límite no se envía. La comisión de red de un intercambio no cuenta para los límites; el presupuesto de comisiones la limita en la cadena."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/DcaViews.tsx › DcaReviewView › dca.startsWhen #1",
+   "en": "The schedule starts when you tap Start recurring swap, not when this screen opened: the dates above move forward by the time you spend here, and the final dates are shown once the bundler accepts the set-up. The first swap is due right away. The minimum to receive stays exactly as shown.",
+   "es": "El calendario empieza cuando tocas Iniciar intercambio recurrente, no cuando se abrió esta pantalla: las fechas de arriba avanzan según el tiempo que pases aquí, y las fechas definitivas se muestran cuando el bundler acepta la configuración. El primer intercambio vence de inmediato. El mínimo a recibir se mantiene exactamente como se muestra."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/DcaViews.tsx › DcaReviewView › dca.whileOpen #1",
+   "en": "Swaps are sent only while this wallet is open. When one is due, the wallet shows it on this screen (and in a banner when you open the app) and sends it only after you confirm. Nothing is swapped in the background or while the wallet is closed. A swap missed while the wallet was closed is not lost: your account allows it to be sent later, until the end date.",
+   "es": "Los intercambios se envían solo mientras esta billetera está abierta. Cuando vence uno, la billetera lo muestra en esta pantalla (y en un aviso cuando abres la app) y lo envía solo después de que lo confirmes. No se intercambia nada en segundo plano ni con la billetera cerrada. Un intercambio perdido mientras la billetera estaba cerrada no se pierde: tu cuenta permite enviarlo más tarde, hasta la fecha de fin."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/DcaViews.tsx › DcaReviewView › dca.confirmEach #1",
+   "en": "You confirm each swap in the wallet. The swap key signs it, not your account key, so your recovery phrase is never opened for it. If the swap key is protected by biometrics (it is when your recovery phrase was protected at set-up), the phone also asks once: \"Use the session key\".",
+   "es": "Confirmas cada intercambio en la billetera. Lo firma la clave de intercambio, no la clave de tu cuenta, así que tu frase de recuperación nunca se abre para ello. Si la clave de intercambio está protegida con biometría (lo está cuando tu frase de recuperación estaba protegida al configurarlo), el teléfono también pregunta una vez: \"Use the session key\"."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/DcaViews.tsx › DcaReviewView › dca.spendingNote #1",
+   "en": "Your spending limits (this app only) are checked before each swap, by the test ETH it sells: a swap that would go over a limit is not sent. The network fee of a swap is not counted against limits; the fee budget caps it on-chain.",
+   "es": "Tus límites de gasto (solo de esta app) se comprueban antes de cada intercambio, según el ETH de prueba que vende: un intercambio que superaría un límite no se envía. La comisión de red de un intercambio no cuenta para los límites; el presupuesto de comisiones la limita en la cadena."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/DcaViews.tsx › DcaReviewView › dca.audit #1",
+   "en": "Recurring swaps use ZeroDev’s ECDSASigner, CallPolicy v0.0.4, TimestampPolicy, GasPolicy and RateLimitPolicy, and Uniswap’s SwapRouter02 and pool contracts. No published security audit names these permission modules, and the pool’s code is not verified against published source (this wallet checks the pool against Uniswap’s factory on every read), so treat recurring swaps as experimental.",
+   "es": "Los intercambios recurrentes usan ECDSASigner, CallPolicy v0.0.4, TimestampPolicy, GasPolicy y RateLimitPolicy de ZeroDev, y los contratos SwapRouter02 y de pool de Uniswap. Ninguna auditoría de seguridad publicada nombra estos módulos de permisos, y el código del pool no está verificado frente a un código fuente publicado (esta billetera comprueba el pool frente a la factory de Uniswap en cada lectura), así que trata los intercambios recurrentes como experimentales."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/DcaViews.tsx › DcaReviewView › <GrantReview sessionKeyHolder> › sessions.holder.phoneOnly #1",
+   "en": "Session key (held by this phone’s secure storage only, never shown or exported)",
+   "es": "Clave de sesión (en poder de solo el almacenamiento seguro de este teléfono; nunca se muestra ni se exporta)"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/DcaViews.tsx › DcaReviewView › dca.setupGas #1",
+   "en": "The set-up is signed at the bundler’s own gas estimate; this wallet adds no extra call-gas margin for it. The fee shown is that estimate plus up to 20% for the new quote taken when you tap Start recurring swap.",
+   "es": "La configuración se firma con la propia estimación de gas del bundler; esta billetera no añade ningún margen extra de gas de llamada. La comisión mostrada es esa estimación más hasta un 20 % para la nueva cotización que se toma cuando tocas Iniciar intercambio recurrente."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/DcaViews.tsx › DcaListHeading › when not count === 0 › dca.cardNote #1",
+   "en": "Sent only while this wallet is open, and only after you confirm each swap; no swap is ever sent in the background. With reminders on (Settings → Privacy → Notifications), this phone can remind you when a swap falls due, even while the wallet is closed; the swap still waits for you.",
+   "es": "Solo se envía mientras esta billetera está abierta, y solo después de que confirmes cada intercambio; nunca se envía ningún intercambio en segundo plano. Con los recordatorios activados (Ajustes → Privacidad → Notificaciones), este teléfono puede recordarte cuándo vence un intercambio, incluso con la billetera cerrada; el intercambio sigue esperándote."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/DcaViews.tsx › DcaCard › when due?.kind === 'completed' && settled && status.kind === 'active' › <WarningBox> › dca.completed #1",
+   "en": "No more swaps can be sent. Revoke it to remove the permission from your account (the swap key is deleted from this phone too); it is then forgotten here.",
+   "es": "Ya no se pueden enviar más intercambios. Revócalo para quitar el permiso de tu cuenta (la clave del intercambio también se borra de este teléfono); después se olvida aquí."
   },
   {
    "section": "screen",
@@ -4411,6 +4879,120 @@
    "id": "src/screens/RecoverAccountScreen.tsx › RecoverAccountScreen › when phase === 'candidate' && candidate › <WarningBox> › receive.recovered.note #1",
    "en": "Recovered account: the wallet cannot compute its address from your recovery phrase, so keep its recovery record backed up — a wallet restored from your phrase needs the record (or the address) to find it again.",
    "es": "Cuenta recuperada: la billetera no puede calcular su dirección a partir de tu frase de recuperación, así que guarda una copia de seguridad de su registro de recuperación: una billetera restaurada desde tu frase necesita el registro (o la dirección) para volver a encontrarla."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SessionsScreen.tsx › onDcaReview › when /aa21|prefund/i.test(`${raw} ${detail}`) › in a longer text › sessions.dca.reservation #1",
+   "en": "A recurring swap’s set-up is unusually large (about 7 million gas), and the bundler asks the smart account to hold its worst-case fee before it will estimate it — about 0.012 ETH on 2026-10-11, more when fees are higher. Fund the smart account, then review again.",
+   "es": "A recurring swap’s set-up is unusually large (about 7 million gas), and the bundler asks the smart account to hold its worst-case fee before it will estimate it — about 0.012 ETH on 2026-10-11, more when fees are higher. Fund the smart account, then review again."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SessionsScreen.tsx › SessionsScreen › when phase === 'progress' && progress and progress.permissionId › <Row label> (this file's own Row, through localize) › sessions.installedPermissionId #1",
+   "en": "Kernel permission id (installed)",
+   "es": "ID de permiso de Kernel (instalado)"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SessionsScreen.tsx › SessionsScreen › when phase === 'key-export' && keyExport › <WarningBox> › sessions.subscription.keyWarning #1",
+   "en": "This is the subscription key. Whoever holds it can take payments from your account within the limits above until you revoke or it expires. Give it only to the merchant, over a channel you trust. It is shown once: after you confirm the hand-over it is deleted from this device.",
+   "es": "Esta es la clave de la suscripción. Quien la tenga puede cobrar pagos de tu cuenta dentro de los límites de arriba hasta que la revoques o caduque. Dásela solo al comercio, por un canal de tu confianza. Se muestra una vez: después de que confirmes la entrega, se borra de este dispositivo."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SessionsScreen.tsx › SessionsScreen › when (phase === 'sub-confirm' || phase === 'sub-sending') && subPendingView && account and recurring › sessions.recurring.startsWhen #1",
+   "en": "The schedule starts when you tap Start recurring payment, not when this screen opened: the dates above move forward by the time you spend here, and the final dates are shown once the bundler accepts the set-up. The first payment is due right away.",
+   "es": "El calendario empieza cuando tocas Iniciar pago recurrente, no cuando se abrió esta pantalla: las fechas de arriba avanzan según el tiempo que pases aquí, y las fechas definitivas se muestran cuando el bundler acepta la configuración. El primer pago vence de inmediato."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SessionsScreen.tsx › SessionsScreen › when (phase === 'sub-confirm' || phase === 'sub-sending') && subPendingView && account and not recurring › sessions.subscription.startsWhen #1",
+   "en": "The subscription starts when you tap Start subscription, not when this screen opened: the dates above move forward by the time you spend here, and the final dates are shown once the bundler accepts the install.",
+   "es": "La suscripción empieza cuando tocas Iniciar suscripción, no cuando se abrió esta pantalla: las fechas de arriba avanzan según el tiempo que pases aquí, y las fechas definitivas se muestran cuando el bundler acepta la instalación."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SessionsScreen.tsx › SessionsScreen › when (phase === 'sub-confirm' || phase === 'sub-sending') && subPendingView && account and recurring › sessions.recurring.whileOpen #1",
+   "en": "Payments are sent only while this wallet is open. When one is due, the wallet shows it on this screen (and in a banner when you open the app) and sends it only after you confirm. Nothing is sent in the background or while the wallet is closed. A payment missed while the wallet was closed is not lost: your account allows it to be sent later, until the end date.",
+   "es": "Los pagos solo se envían mientras esta billetera está abierta. Cuando vence uno, la billetera lo muestra en esta pantalla (y en un aviso al abrir la app) y lo envía solo después de que lo confirmes. No se envía nada en segundo plano ni con la billetera cerrada. Un pago que venció con la billetera cerrada no se pierde: tu cuenta permite enviarlo más tarde, hasta la fecha final."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SessionsScreen.tsx › SessionsScreen › when (phase === 'sub-confirm' || phase === 'sub-sending') && subPendingView && account and recurring › sessions.recurring.payPrompt #1",
+   "en": "You confirm each payment in the wallet. The payment key signs it, not your account key, so your recovery phrase is never opened for it. If the payment key is protected by biometrics (it is when your recovery phrase was protected at set-up), the phone also asks once: \"Use the session key\".",
+   "es": "Confirmas cada pago en la billetera. Lo firma la clave del pago, no la clave de tu cuenta, así que tu frase de recuperación nunca se abre para ello. Si la clave del pago está protegida con biometría (lo está cuando tu frase de recuperación estaba protegida al configurarlo), el teléfono también pregunta una vez: \"Use the session key\"."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SessionsScreen.tsx › SessionsScreen › when (phase === 'sub-confirm' || phase === 'sub-sending') && subPendingView && account and recurring › sessions.recurring.spending #1",
+   "en": "Your spending limits (this app only) are checked before each payment, by the payment amount: a payment that would go over a limit is not sent. The network fee of a recurring payment is not counted against limits; the fee budget caps it on-chain.",
+   "es": "Tus límites de gasto (solo en esta app) se comprueban antes de cada pago, por el importe del pago: un pago que superaría un límite no se envía. La comisión de red de un pago recurrente no cuenta para los límites; el presupuesto de comisiones la limita en la cadena."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SessionsScreen.tsx › SessionsScreen › when (phase === 'sub-confirm' || phase === 'sub-sending') && subPendingView && account and recurring › sessions.recurring.audit #1",
+   "en": "Recurring payments use ZeroDev’s ECDSASigner, CallPolicy v0.0.4, TimestampPolicy, GasPolicy and RateLimitPolicy. No published security audit names these modules, so treat recurring payments as experimental with real funds.",
+   "es": "Los pagos recurrentes usan ECDSASigner, CallPolicy v0.0.4, TimestampPolicy, GasPolicy y RateLimitPolicy de ZeroDev. Ninguna auditoría de seguridad publicada nombra estos módulos, así que trata los pagos recurrentes como experimentales con fondos reales."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SessionsScreen.tsx › SessionsScreen › when (phase === 'sub-confirm' || phase === 'sub-sending') && subPendingView && account and not recurring › sessions.subscription.audit #1",
+   "en": "Subscriptions use ZeroDev’s ECDSASigner, CallPolicy v0.0.4, TimestampPolicy, GasPolicy and RateLimitPolicy. No published security audit names these modules, so treat subscriptions as experimental with real funds.",
+   "es": "Las suscripciones usan ECDSASigner, CallPolicy v0.0.4, TimestampPolicy, GasPolicy y RateLimitPolicy de ZeroDev. Ninguna auditoría de seguridad publicada nombra estos módulos, así que trata las suscripciones como experimentales con fondos reales."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SessionsScreen.tsx › SessionsScreen › when (phase === 'sub-confirm' || phase === 'sub-sending') && subPendingView && account and recurring › <GrantReview sessionKeyHolder> › sessions.holder.phoneOnly #1",
+   "en": "Session key (held by this phone’s secure storage only, never shown or exported)",
+   "es": "Clave de sesión (en poder de solo el almacenamiento seguro de este teléfono; nunca se muestra ni se exporta)"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SessionsScreen.tsx › SessionsScreen › when (phase === 'sub-confirm' || phase === 'sub-sending') && subPendingView && account and not recurring › <GrantReview sessionKeyHolder> › sessions.holder.merchant #1",
+   "en": "Session key (held by the merchant once you hand it over; until then, this device’s secure storage)",
+   "es": "Clave de sesión (en poder de el comercio una vez que se la entregues; hasta entonces, el almacenamiento seguro de este dispositivo)"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SessionsScreen.tsx › SessionsScreen › when (phase === 'sub-form' || phase === 'sub-quoting') && account and recurringForm › sessions.recurring.intro #1",
+   "en": "Pays one recipient up to a fixed amount once per period from your smart account, until the payments run out or you revoke. A new payment key is created on this phone and never leaves it; your account enforces the limits on-chain.",
+   "es": "Paga a un destinatario hasta una cantidad fija una vez por periodo desde tu cuenta inteligente, hasta que se acaben los pagos o lo revoques. Se crea una clave de pago nueva en este teléfono que nunca sale de él; tu cuenta impone los límites en la cadena."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SessionsScreen.tsx › SessionsScreen › when (phase === 'sub-form' || phase === 'sub-quoting') && account and recurringForm › <WarningBox> › sessions.recurring.whileOpen #1",
+   "en": "Payments are sent only while this wallet is open. When one is due, the wallet shows it on this screen (and in a banner when you open the app) and sends it only after you confirm. Nothing is sent in the background or while the wallet is closed. A payment missed while the wallet was closed is not lost: your account allows it to be sent later, until the end date.",
+   "es": "Los pagos solo se envían mientras esta billetera está abierta. Cuando vence uno, la billetera lo muestra en esta pantalla (y en un aviso al abrir la app) y lo envía solo después de que lo confirmes. No se envía nada en segundo plano ni con la billetera cerrada. Un pago que venció con la billetera cerrada no se pierde: tu cuenta permite enviarlo más tarde, hasta la fecha final."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SessionsScreen.tsx › SessionsScreen › when (phase === 'sub-form' || phase === 'sub-quoting') && account and recurringForm › sessions.recurring.reminders #1",
+   "en": "Reminders: with \"Remind me when something is due\" on (Settings → Privacy → Notifications), this phone shows a reminder when a payment falls due, even while the wallet is closed. Reminders need the wallet’s own build of the app; they do not work inside Expo Go. A reminder never sends anything: sending while the wallet is closed would need a decision on whether a payment may ever go out without you confirming it, so this version always asks you first.",
+   "es": "Recordatorios: con \"Avisarme cuando algo venza\" activado (Ajustes → Privacidad → Notificaciones), este teléfono muestra un recordatorio cuando vence un pago, incluso con la billetera cerrada. Los recordatorios necesitan la compilación propia de la billetera; no funcionan dentro de Expo Go. Un recordatorio nunca envía nada: enviar con la billetera cerrada exigiría decidir si un pago puede salir alguna vez sin que lo confirmes, así que esta versión siempre te pregunta primero."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SessionsScreen.tsx › SessionsScreen › when (phase === 'sub-form' || phase === 'sub-quoting') && account and recurringForm › sessions.recurring.spending #1",
+   "en": "Your spending limits (this app only) are checked before each payment, by the payment amount: a payment that would go over a limit is not sent. The network fee of a recurring payment is not counted against limits; the fee budget caps it on-chain.",
+   "es": "Tus límites de gasto (solo en esta app) se comprueban antes de cada pago, por el importe del pago: un pago que superaría un límite no se envía. La comisión de red de un pago recurrente no cuenta para los límites; el presupuesto de comisiones la limita en la cadena."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SessionsScreen.tsx › SessionsScreen › when resolution?.ok and not recurringList.length === 0 › sessions.recurring.cardNote #1",
+   "en": "Sent only while this wallet is open, and only after you confirm each payment; no payment is ever sent in the background. With reminders on (Settings → Privacy → Notifications), this phone can remind you when a payment falls due, even while the wallet is closed; the payment still waits for you.",
+   "es": "Solo se envía mientras esta billetera está abierta, y solo después de que confirmes cada pago; nunca se envía ningún pago en segundo plano. Con los recordatorios activados (Ajustes → Privacidad → Notificaciones), este teléfono puede recordarte cuándo vence un pago, incluso con la billetera cerrada; el pago sigue esperándote."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SessionsScreen.tsx › SessionsScreen › when due?.kind === 'completed' && settled && status.kind === 'active' › <WarningBox> › sessions.recurring.completed #1",
+   "en": "No more payments can be sent. Revoke it to remove the permission from your account (the payment key is deleted from this phone too); it is then forgotten here.",
+   "es": "Ya no se pueden enviar más pagos. Revócalo para quitar el permiso de tu cuenta (la clave del pago también se borra de este teléfono); después se olvida aquí."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SessionsScreen.tsx › SessionsScreen › when handover === 'expired' › <WarningBox> › sessions.subscription.expiredUnhanded #1",
+   "en": "This subscription expired before its key was handed to the merchant, so there is nothing left to hand over: no payment can be taken any more. Revoke it to remove the permission from your account (the key is deleted from this device too), then Forget it.",
+   "es": "Esta suscripción caducó antes de que su clave se entregara al comercio, así que no queda nada que entregar: ya no se puede cobrar ningún pago. Revócala para quitar el permiso de tu cuenta (la clave también se borra de este dispositivo) y luego olvídala."
   },
   {
    "section": "screen",

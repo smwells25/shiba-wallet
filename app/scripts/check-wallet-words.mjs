@@ -106,6 +106,10 @@ const recoveryModule = await import('../src/wallet/recovery.ts');
 const inheritanceModule = await import('../src/wallet/inheritance.ts');
 const approvalsModule = await import('../src/wallet/approvals.ts');
 const spendingModule = await import('../src/wallet/spending-policy.ts');
+const recurringModule = await import('../src/wallet/recurring.ts');
+const dcaModule = await import('../src/wallet/dca.ts');
+const subscriptionsModule = await import('../src/wallet/subscriptions.ts');
+const simulationModule = await import('../src/wallet/simulation.ts');
 const { STORE_KEYS } = await import('../src/wallet/store-keys.ts');
 const { buildSubscription, subscriptionTokenChoices } = await import('../src/wallet/subscriptions.ts');
 const { recurringDueState, recurringGrantFor, recurringMeta } = await import('../src/wallet/recurring.ts');
@@ -134,6 +138,10 @@ const RC = 'src/wallet/recovery.ts';
 const IH = 'src/wallet/inheritance.ts';
 const AP = 'src/wallet/approvals.ts';
 const SP = 'src/wallet/spending-policy.ts';
+const RE = 'src/wallet/recurring.ts';
+const DC = 'src/wallet/dca.ts';
+const SU = 'src/wallet/subscriptions.ts';
+const SI = 'src/wallet/simulation.ts';
 const MULTISIG_KEY = STORE_KEYS.multisig.name;
 // The delegate's short address as the upgrade explanation names it.
 const DELEGATE_SHORT = delegation.shortDelegate(delegation.WALLET_7702_DELEGATE);
@@ -381,6 +389,48 @@ const MOVED = [
   [SP, 'SPENDING_SETTINGS_HINT', 'settings.spending.hint'],
   [SP, 'SPENDING_UNREADABLE_MESSAGE', 'limits.unreadable.message'],
   [SP, 'SPENDING_UNREADABLE_TITLE', 'limits.unreadable.title'],
+  [DC, 'DCA_AUDIT_NOTE', 'dca.audit'],
+  [DC, 'DCA_CARD_NOTE', 'dca.cardNote'],
+  [DC, 'DCA_COMPLETED_TEXT', 'dca.completed'],
+  [DC, 'DCA_ESTIMATE_RESERVATION_NOTE', 'sessions.dca.reservation'],
+  [DC, 'DCA_FORM_INTRO', 'dca.form.intro'],
+  [DC, 'DCA_INSTALL_PADDING_NOTE', 'dca.setupGas'],
+  [DC, 'DCA_KEY_HOLDER_TEXT', 'sessions.holder.phoneOnly'],
+  [DC, 'DCA_KEY_STATUS_TEXT', 'dca.key.heldHere'],
+  [DC, 'DCA_PAY_PROMPT_NOTE', 'dca.confirmEach'],
+  [DC, 'DCA_SPENDING_NOTE', 'dca.spendingNote'],
+  [DC, 'DCA_START_NOTE', 'dca.startsWhen'],
+  [DC, 'DCA_WHILE_OPEN_NOTE', 'dca.whileOpen'],
+  [RE, 'DCA_KEY_GONE_TEXT', 'dca.key.goneNow'],
+  [RE, 'RECURRING_AUDIT_NOTE', 'sessions.recurring.audit'],
+  [RE, 'RECURRING_CARD_NOTE', 'sessions.recurring.cardNote'],
+  [RE, 'RECURRING_COMPLETED_TEXT', 'sessions.recurring.completed'],
+  [RE, 'RECURRING_FORM_INTRO', 'sessions.recurring.intro'],
+  [RE, 'RECURRING_KEY_GONE_TEXT', 'recurring.key.goneNow'],
+  [RE, 'RECURRING_KEY_HOLDER_TEXT', 'sessions.holder.phoneOnly'],
+  [RE, 'RECURRING_KEY_STATUS_TEXT', 'recurring.key.heldHere'],
+  [RE, 'RECURRING_LATER_SLICE_NOTE', 'sessions.recurring.reminders'],
+  [RE, 'RECURRING_PAY_PROMPT_NOTE', 'sessions.recurring.payPrompt'],
+  [RE, 'RECURRING_SPENDING_NOTE', 'sessions.recurring.spending'],
+  [RE, 'RECURRING_START_NOTE', 'sessions.recurring.startsWhen'],
+  [RE, 'RECURRING_WHILE_OPEN_NOTE', 'sessions.recurring.whileOpen'],
+  [SI, 'PINNED_LENDING_TOKEN_TAG', 'preview.token.pinnedLending'],
+  [SI, 'PINNED_STAKING_TOKEN_TAG', 'preview.token.pinnedStaking'],
+  [SI, 'PREVIEW_FOOTNOTE', 'preview.footnote'],
+  [SI, 'PREVIEW_MALFORMED_NOTE', 'preview.malformed'],
+  [SI, 'PREVIEW_NO_CHANGES', 'preview.noChanges'],
+  [SI, 'PREVIEW_NO_ENDPOINT_NOTE', 'preview.noEndpoint'],
+  [SI, 'PREVIEW_TITLE', 'preview.title'],
+  [SI, 'PREVIEW_UNREACHABLE_NOTE', 'preview.unreachable'],
+  [SI, 'PREVIEW_UNSUPPORTED_NOTE', 'preview.unsupported'],
+  [SU, 'INSTALLED_PERMISSION_ID_LABEL', 'sessions.installedPermissionId'],
+  [SU, 'SUBSCRIPTION_AUDIT_NOTE', 'sessions.subscription.audit'],
+  [SU, 'SUBSCRIPTION_EXPIRED_UNHANDED_TEXT', 'sessions.subscription.expiredUnhanded'],
+  [SU, 'SUBSCRIPTION_KEY_CLIPBOARD_WARNING', 'subscriptions.handover.clipboard'],
+  [SU, 'SUBSCRIPTION_KEY_EXPIRED_STATUS_TEXT', 'subscriptionKey.status.expiredStillHere'],
+  [SU, 'SUBSCRIPTION_KEY_HOLDER_TEXT', 'sessions.holder.merchant'],
+  [SU, 'SUBSCRIPTION_KEY_WARNING', 'sessions.subscription.keyWarning'],
+  [SU, 'SUBSCRIPTION_START_NOTE', 'sessions.subscription.startsWhen'],
 ].map(([module, name, key, params]) => ({ module, name, key, params }));
 const MOVED_BY_NAME = new Map(MOVED.map((m) => [m.name, m]));
 const MOVED_KEYS = new Set(MOVED.map((m) => m.key));
@@ -391,6 +441,8 @@ const MOVED_KEYS = new Set(MOVED.map((m) => m.key));
 // screen shows the key through t().
 const KEPT = new Map([
   ['COLD_SIGN_QR_TOO_LARGE', 'scripts/testnet/cold-signer.mjs reads cs.COLD_SIGN_QR_TOO_LARGE as the message of the error it throws, and no change is made to a script under scripts/testnet that cannot be run to check it'],
+  ['SUBSCRIPTION_KEY_WARNING', 'docs/THREAT_MODEL.md (T-98), docs/ARCHITECTURE.md and docs/PERSONAL_AGENT_THREATS.md cite SUBSCRIPTION_KEY_WARNING in subscriptions.ts by name as the statement the key hand-over shows, and this change does not edit those documents'],
+  ['SUBSCRIPTION_KEY_CLIPBOARD_WARNING', 'docs/THREAT_MODEL.md (T-98) cites SUBSCRIPTION_KEY_CLIPBOARD_WARNING by name as the warning shown with the Copy button of the key hand-over, and this change does not edit that document'],
 ]);
 
 // Files that keep a constant of their own under a moved constant's name, with
@@ -422,6 +474,8 @@ const ENGLISH_PLACES = new Map([
     'the screen keeps the text in its error state and shows it only as <WarningBox>{error}</WarningBox>, which translates an English entry when it renders, so a change of language while the warning is shown still changes it'],
   ['src/screens/ActivityScreen.tsx › EntryRow › activity.failedIncoming',
     'the row\'s title is made in English, like the direction label it stands in for, and shown only through localize(title)'],
+  ['src/screens/SessionsScreen.tsx › onDcaReview › sessions.dca.reservation',
+    'the sentence is appended to the error\'s title and detail in the form-error state, and the whole text is shown through a WarningBox that translates only an exact English entry, so the appended sentence was English with the app in Spanish before the move and stays so'],
   ['src/screens/ActivityScreen.tsx › EntryRow › activity.row.loading',
     'activityRowSpokenLead speaks its loadingLabel as given, so the label stays English with the app in Spanish'],
 ]);
@@ -696,6 +750,7 @@ function leavingRows(env, add) {
   }
   multisigBridgeRows(env, add, shownNow, refusal);
   rulesRows(env, add, refusal);
+  sessionsPreviewRows(env, add, shownNow);
 }
 
 // Two signers of a multisig, for the rows below (the addresses of the recurring payment's record above).
@@ -827,6 +882,74 @@ function rulesRows(env, add, refusal) {
   };
   add('leaving', 'evaluateSolanaTokenSend over a limit: the title', async () => { const c = await solanaBlocked(); return `${c.status}\n${c.title}`; });
   add('shown', 'evaluateSolanaTokenSend over a limit: the message (built in the app\'s language)', async () => (await solanaBlocked()).message);
+}
+
+// A token the preview names with a pinned tag, and a node that answers eth_simulateV1 as a reply says.
+const PINNED_TOKEN = '0x3508A952176b3c15387C97BE809eaffB1982176a';
+const PREVIEW_INPUT = { wallet: DUE_ACCOUNT, calls: [{ from: DUE_ACCOUNT, to: SIGNER_B, value: 1n }], chainCaip2: DUE_CHAIN, trackedTokens: [] };
+const previewNode = (reply) => async (_url, init) => {
+  const { id } = JSON.parse(init.body);
+  return { ok: true, status: 200, json: async () => ({ jsonrpc: '2.0', id, ...reply }) };
+};
+
+/**
+ * The rows of the sentences recurring.ts, dca.ts, subscriptions.ts and
+ * simulation.ts hand on:
+ *  - 'leaving': the reason of a recurring payment's or swap's due state when
+ *    its key is no longer on this phone (cards build on it), the confirmation
+ *    dialogs' messages of a payment and of a swap (handed to Alert.alert as
+ *    they are), and the balance preview's note when it is unavailable (no
+ *    endpoint, the method unsupported, an answer it cannot read). Each must be
+ *    English in both languages, as the constants were;
+ *  - 'shown': how the cards show those reasons (localize), how the preview
+ *    shows its note (localize), the key status lines of the cards, and the
+ *    preview's line for a pinned staking or lending token.
+ */
+function sessionsPreviewRows(env, add, shownNow) {
+  const { re, dc, su, si } = env;
+  const keyGone = (source) => ({ ...dueRecord(source), keyHeld: false, ...(source === DCA_SOURCE ? { dca: { symbolIn: 'test ETH', decimalsIn: 18 } } : {}) });
+  const dues = [
+    ['recurringDueState of a recurring payment whose key is no longer on this phone', () => re.recurringDueState(keyGone('recurring'), DUE_STATUS, DUE_AT)],
+    ['dcaDueState of a recurring swap whose key is no longer on this phone', () => re.dcaDueState(keyGone(DCA_SOURCE), DUE_STATUS, DUE_AT)],
+  ];
+  for (const [label, make] of dues) {
+    add('leaving', `${label}: the reason`, () => { const d = make(); return `${d.kind}\n${d.reason}`; });
+  }
+  add('shown', 'recurringStatusLines of that recurring payment (the card)', () => re.recurringStatusLines(keyGone('recurring'), dues[0][1](), 'test ETH').join('\n'));
+  add('shown', 'dcaStatusLines of that recurring swap (the card)', () => dc.dcaStatusLines(keyGone(DCA_SOURCE), dues[1][1](), 'test ETH').join('\n'));
+  for (const held of [true, false]) {
+    const record = { ...dueRecord('recurring'), keyHeld: held };
+    add('shown', `recurringKeyStatusText with the key ${held ? 'on' : 'no longer on'} this phone`, () => re.recurringKeyStatusText(record));
+    add('shown', `dcaKeyStatusText with the key ${held ? 'on' : 'no longer on'} this phone`, () => dc.dcaKeyStatusText(record));
+  }
+  add('shown', 'subscriptionKeyStatusText of a subscription that expired before its key was handed over', () =>
+    su.subscriptionKeyStatusText({ ...dueRecord('subscription'), keyHeld: true }, 'expired'));
+  const due = { openSlots: 1, feeBudgetLeftWei: 10n ** 16n };
+  add('leaving', 'recurringConfirmMessage (the confirmation dialog of a payment, handed to Alert.alert)', () =>
+    re.recurringConfirmMessage({ record: dueRecord('recurring'), terms: { amountPerPeriod: 10n ** 14n, merchant: SIGNER_B }, due }, { nativeSymbol: 'test ETH', payeeName: 'Landlord' }));
+  add('leaving', 'dcaConfirmMessage (the confirmation dialog of a swap, handed to Alert.alert)', () =>
+    dc.dcaConfirmMessage({
+      record: { ...dueRecord(DCA_SOURCE), dca: { symbolIn: 'test ETH', decimalsIn: 18 } },
+      terms: { amountIn: 10n ** 13n, minimumOut: 400_000n }, minimumOut: 463_816n, quote: { amountOut: 468_502n }, due,
+    }, { nativeSymbol: 'test ETH' }));
+  const previews = [
+    ['with no endpoint configured', () => si.runBalancePreview({ ...PREVIEW_INPUT, url: null })],
+    ['when the endpoint does not support eth_simulateV1', () => si.runBalancePreview({ ...PREVIEW_INPUT, url: 'https://rpc.example.org', fetchFn: previewNode({ error: { code: -32601, message: 'Method not found' } }) })],
+    ['when the endpoint answers in a shape it cannot read', () => si.runBalancePreview({ ...PREVIEW_INPUT, url: 'https://rpc.example.org', fetchFn: previewNode({ result: { not: 'an array' } }) })],
+  ];
+  for (const [label, make] of previews) {
+    add('leaving', `runBalancePreview ${label}: the state`, async () => { const p = await make(); return `${p.status}\n${p.note}`; });
+    add('shown', `the balance preview's note ${label} (localize(state.note))`, async () => shownNow((await make()).note));
+  }
+  const pinned = [['pinned', 'stETH'], ['pinnedLending', 'aArbSepUSDC']];
+  for (const [flag, symbol] of pinned) {
+    add('shown', `describeAssetChanges of a ${flag === 'pinned' ? 'pinned staking' : 'pinned lending'} token received (the preview's line)`, () =>
+      si.describeAssetChanges(
+        [{ type: 'erc20', callIndex: 0, direction: 'in', token: PINNED_TOKEN, from: '0x0000000000000000000000000000000000000000', to: DUE_ACCOUNT, amount: 10n ** 18n }],
+        { [PINNED_TOKEN.toLowerCase()]: { symbol, decimals: 18, tracked: false, [flag]: true } },
+        { nativeSymbol: 'test ETH', hidden: false },
+      ).map((line) => line.text).join('\n'));
+  }
 }
 
 /** The nearest NAMED function around `node` (a declaration, a const, a property), or '(module)'. */
@@ -1020,6 +1143,14 @@ function receiverOf(sf, node) {
       };
     }
     if (tag === 'MultisigScanButton' && (attr === 'rationale' || attr === 'note')) return { label, show: translated };
+    if (tag === 'GrantReview' && attr === 'sessionKeyHolder') {
+      return { label, show: (i18n, lang, text) => i18n.translateIn(lang, 'sessions.grant.keyHeldBy', { holder: i18n.localizeIn(lang, text) }) };
+    }
+    if (tag === 'Row' && attr === 'label') {
+      // SessionsScreen's own Row shows its label through localize.
+      const own = sf.statements.find((st) => ts.isFunctionDeclaration(st) && st.name?.text === 'Row');
+      return own && own.getText(sf).includes('label={localized(label)}') ? { label: ` › <Row label> (this file's own Row, through localize)`, show: translated } : unknown('the label of a Row');
+    }
     if (tag === 'InfoRow' && attr === 'sub') {
       const own = sf.statements.some((s) => ts.isFunctionDeclaration(s) && s.name?.text === 'InfoRow');
       return own ? unknown('the sub line of this file\'s own InfoRow') : { label, show: asIs };
@@ -1220,6 +1351,7 @@ const MODULES = {
   [IB]: inboxModule, [NT]: notifications, [PA]: priceAlerts, [RB]: recordsBackup, [IK]: importedKeys, [CN]: customNetworks,
   [AS]: activitySentences, [NO]: notesModule, [TD]: tokenDiscovery, [MS]: multisigModule, [BR]: bridgeModule, [WO]: watchOnly,
   [RC]: recoveryModule, [IH]: inheritanceModule, [AP]: approvalsModule, [SP]: spendingModule,
+  [RE]: recurringModule, [DC]: dcaModule, [SU]: subscriptionsModule, [SI]: simulationModule,
 };
 
 /** The values of the moved constants that the modules in `modules` export (after the move: only those KEPT). */
@@ -1242,6 +1374,7 @@ const REAL = {
   i18n: I, bo: bcast, wc: wcSent, pt: pending, cs: coldSign, ca: coldAa, dl: delegation,
   ib: inboxModule, nt: notifications, pa: priceAlerts, rb: recordsBackup, ik: importedKeys, cn: customNetworks,
   ms: multisigModule, br: bridgeModule, rc: recoveryModule, ih: inheritanceModule, sp: spendingModule,
+  re: recurringModule, dc: dcaModule, su: subscriptionsModule, si: simulationModule,
 };
 
 // ---------------------------------------------------------------------------
@@ -1404,7 +1537,7 @@ console.log('check-wallet-words: the moved constants');
   check('…and no file under src names a moved constant (the sentence lives only in the string table; a kept one only in its own module)', named.length === 0, named.join(', '));
   const kept = exportedConstants();
   const keptBad = [...KEPT.keys()].filter((name) => kept[name] !== before.constants[name]?.en || typeof KEPT.get(name) !== 'string' || KEPT.get(name).length < 20);
-  check(`the ${KEPT.size} constant(s) kept for a script (${[...KEPT.keys()].join(', ')}) stay exported, each with its reason, with the English it had`, keptBad.length === 0, keptBad.join(', '));
+  check(`the ${KEPT.size} constant(s) kept because a script or a document names them (${[...KEPT.keys()].join(', ')}) stay exported, each with its reason, with the English it had`, keptBad.length === 0, keptBad.join(', '));
   try {
     const loaded = await keptLoadedInSpanish();
     const notEnglish = [...KEPT.keys()].filter((name) => loaded[name] !== before.constants[name]?.en);
@@ -1492,6 +1625,10 @@ async function mutantEnv(files) {
   const rcUrl = files[RC] || i18nUrl ? write(RC, i18nLink) : null;
   const ihUrl = files[IH] || i18nUrl ? write(IH, i18nLink) : null;
   const spUrl = files[SP] || i18nUrl ? write(SP, i18nLink) : null;
+  const reUrl = files[RE] || i18nUrl ? write(RE, i18nLink) : null;
+  const dcUrl = files[DC] || i18nUrl ? write(DC, i18nLink) : null;
+  const suUrl = files[SU] || i18nUrl ? write(SU, i18nLink) : null;
+  const siUrl = files[SI] || i18nUrl ? write(SI, i18nLink) : null;
   const rbUrl = files[RB] || paUrl || cnUrl || msUrl
     ? write(RB, {
       ...i18nLink, ...(paUrl ? { './price-alerts.ts': paUrl } : {}), ...(cnUrl ? { './custom-networks.ts': cnUrl } : {}), ...(msUrl ? { './multisig.ts': msUrl } : {}),
@@ -1517,6 +1654,10 @@ async function mutantEnv(files) {
     rc: rcUrl ? await import(rcUrl) : recoveryModule,
     ih: ihUrl ? await import(ihUrl) : inheritanceModule,
     sp: spUrl ? await import(spUrl) : spendingModule,
+    re: reUrl ? await import(reUrl) : recurringModule,
+    dc: dcUrl ? await import(dcUrl) : dcaModule,
+    su: suUrl ? await import(suUrl) : subscriptionsModule,
+    si: siUrl ? await import(siUrl) : simulationModule,
   };
 }
 
@@ -1925,6 +2066,95 @@ try {
     check('mutant caught: GuardianExposureWarning without its useI18n() call', unsubscribedSites(displaySites(q), q).some((s) => s.rel === RV && s.within === 'GuardianExposureWarning'));
   } catch (e) {
     check('mutant could be built: GuardianExposureWarning without useI18n()', false, e instanceof Error ? e.message : String(e));
+  }
+}
+
+// The recurring payment, recurring swap, subscription and balance preview
+// modules: what they hand on in English, the constant kept because documents
+// name it, one word of one sentence of each module, and the places on the
+// screens that changed form.
+{
+  const englishMutants = [
+    ["the not-ready reason of a recurring payment whose key is gone in the active language (t) instead of English", ['leaving'],
+      { [RE]: [["reason: translateIn('en', 'recurring.key.goneNow')", "reason: t('recurring.key.goneNow')"]] }],
+    ["the not-ready reason of a recurring swap whose key is gone in the active language (t) instead of English", ['leaving'],
+      { [RE]: [["reason: translateIn('en', 'dca.key.goneNow')", "reason: t('dca.key.goneNow')"]] }],
+    ["the prompts sentence at the end of a recurring payment's confirmation in the active language (t) instead of English", ['leaving'],
+      { [RE]: [["${translateIn('en', 'sessions.recurring.payPrompt')}", "${t('sessions.recurring.payPrompt')}"]] }],
+    ["the prompts sentence at the end of a recurring swap's confirmation in the active language (t) instead of English", ['leaving'],
+      { [DC]: [["${translateIn('en', 'dca.confirmEach')}", "${t('dca.confirmEach')}"]] }],
+    ["the balance preview's note with no endpoint in the active language (t) instead of English", ['leaving'],
+      { [SI]: [["note: translateIn('en', 'preview.noEndpoint')", "note: t('preview.noEndpoint')"]] }],
+    ["the balance preview's note on an unsupported or unreadable answer in the active language (t) instead of English", ['leaving'],
+      { [SI]: [["note: translateIn('en', error.reason === 'method-not-found' ? 'preview.unsupported' : 'preview.malformed')", "note: t(error.reason === 'method-not-found' ? 'preview.unsupported' : 'preview.malformed')"]] }],
+  ];
+  for (const [label, sections, files] of englishMutants) {
+    let caughtByRule = null;
+    await mutant(label, sections, async () => {
+      const rows = await renderEnv(await mutantEnv(files));
+      caughtByRule = englishWhateverTheLanguage(rows).differing.length > 0;
+      return rows;
+    });
+    check(`…and caught by the rule that what leaves is the same English in both languages: ${label}`, caughtByRule === true);
+  }
+
+  try {
+    const loaded = await keptLoadedInSpanish({ [SU]: [["export const SUBSCRIPTION_KEY_WARNING = translateIn('en', 'sessions.subscription.keyWarning');", "export const SUBSCRIPTION_KEY_WARNING = t('sessions.subscription.keyWarning');"]] });
+    check('mutant caught: the kept SUBSCRIPTION_KEY_WARNING made with t() is Spanish when its module is loaded with the app in Spanish',
+      loaded.SUBSCRIPTION_KEY_WARNING !== before.constants.SUBSCRIPTION_KEY_WARNING.en);
+  } catch (e) {
+    check('mutant could be built: the kept SUBSCRIPTION_KEY_WARNING made with t()', false, e instanceof Error ? e.message : String(e));
+  }
+
+  // One word of one sentence of each module.
+  await mutant('one word of a moved sentence changed in English (recurring.key.goneNow, the not-ready reason and the card of a recurring payment whose key is gone)', ['leaving', 'shown'], async () => {
+    const [from, to] = oneWord('en', 'recurring.key.goneNow');
+    return renderEnv(await mutantEnv({ 'src/i18n/en.ts': [[from, to]] }));
+  });
+  await mutant('one word of a moved sentence changed in Spanish (dca.whileOpen, the recurring swap form and review)', ['screen'], async () => {
+    const [from, to] = oneWord('es', 'dca.whileOpen');
+    return renderEnv(await mutantEnv({ 'src/i18n/es.ts': [[from, to]] }));
+  });
+  await mutant('one word of a moved sentence changed in Spanish (subscriptionKey.status.expiredStillHere, the key status of a subscription that expired before handover)', ['shown'], async () => {
+    const [from, to] = oneWord('es', 'subscriptionKey.status.expiredStillHere');
+    return renderEnv(await mutantEnv({ 'src/i18n/es.ts': [[from, to]] }));
+  });
+  await mutant('one word of a moved sentence changed in English (preview.malformed, the balance preview state and its note)', ['leaving', 'shown'], async () => {
+    const [from, to] = oneWord('en', 'preview.malformed');
+    return renderEnv(await mutantEnv({ 'src/i18n/en.ts': [[from, to]] }));
+  });
+
+  // The screens of this move.
+  const SS = 'src/screens/SessionsScreen.tsx';
+  const overlaySessions = (from, to) => {
+    const text = appSource.text(SS);
+    if (!text.includes(from)) throw new Error(`mutation anchor not found in ${SS}: ${from}`);
+    return createSourceQuery({ overlay: { [SS]: text.replace(from, to) } });
+  };
+  try {
+    const q = overlaySessions("`\\n\\n${translateIn('en', 'sessions.dca.reservation')}`", "`\\n\\n${t('sessions.dca.reservation')}`");
+    check(`mutant caught: a listed English place gone (${SS} › onDcaReview hands on sessions.dca.reservation through t())`,
+      displaySites(q).filter((s) => s.form === 'english' && englishPlace(s) === `${SS} › onDcaReview › sessions.dca.reservation`).length !== 1);
+  } catch (e) {
+    check('mutant could be built: the reservation note of the recurring swap form error through t()', false, e instanceof Error ? e.message : String(e));
+  }
+  await mutant('the review of a subscription shows the recurring payment\'s start sentence (the two branches swapped)', ['screen'], async () =>
+    renderEnv(REAL, overlaySessions("{recurring ? t('sessions.recurring.startsWhen') : t('sessions.subscription.startsWhen')}",
+      "{recurring ? t('sessions.subscription.startsWhen') : t('sessions.recurring.startsWhen')}")));
+  await mutant("the grant review of a subscription names this phone as the key's holder (the two holders swapped)", ['screen'], async () =>
+    renderEnv(REAL, overlaySessions("sessionKeyHolder={recurring ? t('sessions.holder.phoneOnly') : t('sessions.holder.merchant')}",
+      "sessionKeyHolder={recurring ? t('sessions.holder.merchant') : t('sessions.holder.phoneOnly')}")));
+  await mutant("the Sessions screen's own Row hands its label on without localizing it (another receiver)", ['screen'], async () =>
+    renderEnv(REAL, overlaySessions('label={localized(label)}', 'label={label}')));
+  try {
+    const BP = 'src/components/BalanceChangePreview.tsx';
+    const text = appSource.text(BP);
+    const from = '  const theme = useTheme();\n  useI18n();\n  const { hideAmounts';
+    if (!text.includes(from)) throw new Error(`mutation anchor not found in ${BP}: the useI18n() call of BalanceChangePreview`);
+    const q = createSourceQuery({ overlay: { [BP]: text.replace(from, '  const theme = useTheme();\n  const { hideAmounts') } });
+    check('mutant caught: BalanceChangePreview without its useI18n() call', unsubscribedSites(displaySites(q), q).some((s) => s.rel === BP && s.within === 'BalanceChangePreview'));
+  } catch (e) {
+    check('mutant could be built: BalanceChangePreview without useI18n()', false, e instanceof Error ? e.message : String(e));
   }
 }
 
