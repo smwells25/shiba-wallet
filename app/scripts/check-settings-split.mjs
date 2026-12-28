@@ -144,7 +144,10 @@ const SECTION_PREAMBLE = /^(const theme = useTheme\(\);|const \{ (?:t|tx|localiz
 /**
  * The places where a sentence that a wallet module exported as an English
  * constant is now asked of the string table: [file, the text now, the text
- * before, the constant]. The text before shows the constant through a sink
+ * before, the constant (or the constants, in the order the text now asks
+ * for their ids), and, where the text before read the constant in a value
+ * handed to a section, the import declaration of the constant that is written
+ * back with it]. The text before shows the constant through a sink
  * that translates it (WarningBox, localize, T), so the screen showed the table's
  * entry for it in either language; the text now asks for that entry by id.
  * A place whose text now asks for the English with translateIn('en', id)
@@ -176,13 +179,40 @@ const STRING_TABLE_MOVES = [
   ['src/screens/settings/WalletConnectSection.tsx', "accessibilityLabel: t('settings.wc.clear.a11y'),", 'accessibilityLabel: WC_PROJECT_ID_CLEAR_A11Y_LABEL,', 'WC_PROJECT_ID_CLEAR_A11Y_LABEL'],
   ['src/screens/settings/WalletConnectSection.tsx', "confirmTitle: t('settings.wc.clear.title'),", 'confirmTitle: WC_PROJECT_ID_CLEAR_CONFIRM_TITLE,', 'WC_PROJECT_ID_CLEAR_CONFIRM_TITLE'],
   ['src/screens/settings/WalletConnectSection.tsx', "confirmMessage: t('settings.wc.clear.message'),", 'confirmMessage: WC_PROJECT_ID_CLEAR_CONFIRM_MESSAGE,', 'WC_PROJECT_ID_CLEAR_CONFIRM_MESSAGE'],
+  ['src/screens/settings/AppPinSection.tsx', "accessibilityLabel={t('settings.appLock.switch')}", 'accessibilityLabel={localizeText(APP_LOCK_SWITCH_LABEL)}', 'APP_LOCK_SWITCH_LABEL'],
+  ['src/screens/settings/AppPinSection.tsx', "{t('settings.appLock.switch')}", '{localizeText(APP_LOCK_SWITCH_LABEL)}', 'APP_LOCK_SWITCH_LABEL'],
+  ['src/screens/settings/AppPinSection.tsx', "{t('settings.appLock.kindLabel')}", '{localizeText(APP_LOCK_KIND_CHOICE_LABEL)}', 'APP_LOCK_KIND_CHOICE_LABEL'],
+  ['src/screens/settings/AppPinSection.tsx', "{localizeText(appPinOn ? copy.onStatus : t('settings.appLock.offStatus'))}", '{localizeText(appPinOn ? copy.onStatus : APP_LOCK_OFF_STATUS)}', 'APP_LOCK_OFF_STATUS'],
+  ['src/screens/settings/AppPinSection.tsx', "{t('settings.appLock.strength')}", '{localizeText(LOCK_STRENGTH_NOTE)}', 'LOCK_STRENGTH_NOTE'],
+  ['src/screens/settings/AppPinSection.tsx', "{t('settings.appLock.passphraseAdvice')}", '{localizeText(PASSPHRASE_ADVICE)}', 'PASSPHRASE_ADVICE'],
+  ['src/screens/settings/AppPinSection.tsx', "{t('settings.appLock.keyboardNote')}", '{localizeText(PASSPHRASE_KEYBOARD_NOTE)}', 'PASSPHRASE_KEYBOARD_NOTE'],
+  ['src/screens/settings/AppPinSection.tsx', "{t('settings.appLock.backupNote')}", '{localizeText(APP_LOCK_BACKUP_NOTE)}', 'APP_LOCK_BACKUP_NOTE'],
+  ['src/screens/settings/AppPinSection.tsx', "{t('settings.duress.funding')}", '{localizeText(DURESS_FUNDING_NOTE)}', 'DURESS_FUNDING_NOTE'],
+  ['src/screens/settings/AppPinSection.tsx', "{t('settings.appLock.sameKind')}", '{localizeText(LOCK_SAME_KIND_NOTE)}', 'LOCK_SAME_KIND_NOTE'],
+  ['src/screens/settings/AppPinSection.tsx', "{t('settings.appLock.noCopy')}", '{localizeText(PASSPHRASE_NO_COPY_NOTE)}', 'PASSPHRASE_NO_COPY_NOTE'],
+  ['src/screens/settings/AppPinSection.tsx', "end(translateIn('en', 'settings.appLock.backupMismatch'), true);", 'end(PIN_BACKUP_MISMATCH, true);', 'PIN_BACKUP_MISMATCH'],
+  ['src/screens/settings/PrivacySection.tsx', "{settingsLockKind === 'phr' ? t('settings.autoLock.hintWithPassphrase') : t('settings.autoLock.hintWithPin')}",
+    "<T>{settingsLockKind === 'phr' ? AUTO_LOCK_HINT_WITH_PASSPHRASE : AUTO_LOCK_HINT_WITH_PIN}</T>", ['AUTO_LOCK_HINT_WITH_PASSPHRASE', 'AUTO_LOCK_HINT_WITH_PIN']],
+  ['src/screens/settings/PrivacySection.tsx', "{settingsLockKind === 'phr' ? t('settings.autoLock.withPassphraseNote') : t('settings.autoLock.withPinNote')}",
+    "<T>{settingsLockKind === 'phr' ? AUTO_LOCK_WITH_PASSPHRASE_NOTE : AUTO_LOCK_WITH_PIN_NOTE}</T>", ['AUTO_LOCK_WITH_PASSPHRASE_NOTE', 'AUTO_LOCK_WITH_PIN_NOTE']],
+  ['src/screens/settings/ScreenProtectionSection.tsx', "{settingsLockKind === 'phr' ? t('settings.screenProtection.withPassphrase') : t('settings.screenProtection.withPin')}",
+    "<T>{settingsLockKind === 'phr' ? SCREEN_PROTECTION_WITH_PASSPHRASE_NOTE : SCREEN_PROTECTION_WITH_PIN_NOTE}</T>", ['SCREEN_PROTECTION_WITH_PASSPHRASE_NOTE', 'SCREEN_PROTECTION_WITH_PIN_NOTE']],
+  ['src/screens/settings/ScreenProtectionSection.tsx', "{settingsLockKind === 'phr' ? t('settings.notifications.offWithPassphrase') : t('settings.notifications.offWithPin')}",
+    "<T>{settingsLockKind === 'phr' ? NOTIFICATIONS_OFF_WITH_PASSPHRASE : NOTIFICATIONS_OFF_WITH_PIN}</T>", ['NOTIFICATIONS_OFF_WITH_PASSPHRASE', 'NOTIFICATIONS_OFF_WITH_PIN']],
+  ['src/screens/settings/PhraseProtectionSection.tsx', "title={protecting ? 'Protecting…' : t('settings.protect.titleButton')}", "title={protecting ? 'Protecting…' : PROTECT_BUTTON_TITLE}", 'PROTECT_BUTTON_TITLE'],
+  ['src/screens/SettingsScreen.tsx', "// The protect message, extended when imported keys move too.\n    Alert.alert(t('settings.protect.title'), ",
+    '// PROTECT_CONFIRM_MESSAGE, extended when imported keys move too.\n    Alert.alert(localize(PROTECT_CONFIRM_TITLE), ', 'PROTECT_CONFIRM_TITLE',
+    // onProtect is handed to PhraseProtectionSection, and the props rule reads where each name it reads came from.
+    "import { PROTECT_CONFIRM_TITLE } from '../wallet/phrase-protection-copy';"],
 ];
 
 /**
  * Tree `q` with each place of `moves` written back as it was: { q, problems }.
  * A place is written back only when its text now is found exactly once in its
- * file, its text before is in the record's elements or in the children of
- * its scroll, and the id it asks for is the one `record` gives the constant,
+ * file, its text before is in the record's elements, in the children of its
+ * scroll or in a function or statement of the screen it holds, and the id it
+ * asks for is the one `record` gives the constant (a place that shows one of
+ * several constants names them in a list and asks for their ids in order),
  * with the constant's English as its English entry and, in Spanish, what
  * localize made of that English. A place that fails any of these is a problem
  * and is left as it is, so the other rules see it as well.
@@ -190,22 +220,35 @@ const STRING_TABLE_MOVES = [
 function movesWrittenBack(q, before, moves, record, { translateIn, localizeIn } = LANGUAGE) {
   const problems = [];
   const texts = new Map();
-  for (const [rel, now, was, constant] of moves) {
+  for (const [rel, now, was, constant, importBack] of moves) {
     const where = `${rel}: ${now}`;
     const text = texts.get(rel) ?? q.text(rel);
     const found = text.split(now).length - 1;
     if (found !== 1) { problems.push(`${where} is found ${found} times, not once`); continue; }
-    if (![...before.jsx, ...before.scroll].some((e) => e.includes(norm(was)))) { problems.push(`${where}: the record holds no element with ${was}`); continue; }
-    const askedId = /\bt\('([^']+)'\)/.exec(now)?.[1];
+    // The text before is in the record's elements, or in a function or statement of the screen it holds.
+    const recordedTexts = [...before.jsx, ...before.scroll, ...before.statements, ...Object.values(before.functions)];
+    if (!recordedTexts.some((e) => e.includes(norm(was)))) { problems.push(`${where}: the record holds no element with ${was}`); continue; }
+    // A place may show one of several constants (`c ? A : B`): it asks for their ids in the same order.
+    const constants = Array.isArray(constant) ? constant : [constant];
+    const askedIds = [...now.matchAll(/\bt\('([^']+)'\)/g)].map((m) => m[1]);
     // The English handed on as it is (translateIn('en', …)): the constant's value in both languages.
-    const englishId = askedId ? undefined : /\btranslateIn\('en', '([^']+)'\)/.exec(now)?.[1];
-    const id = askedId ?? englishId;
-    const recorded = record.constants[constant];
-    if (!id || !recorded) { problems.push(`${where}: ${id ? `the record of the wallet's words has no constant ${constant}` : 'it asks for no string id'}`); continue; }
-    if (recorded.key !== id) { problems.push(`${where} asks for ${id}; ${constant} was recorded as ${recorded.key}`); continue; }
-    if (translateIn('en', id) !== recorded.en) { problems.push(`${where}: the English entry of ${id} is not the value recorded for ${constant}`); continue; }
-    if (!englishId && translateIn('es', id) !== localizeIn('es', recorded.en)) { problems.push(`${where}: the Spanish entry of ${id} is not what localize made of ${constant}`); continue; }
-    texts.set(rel, text.replace(now, was));
+    const english = askedIds.length === 0;
+    const ids = english ? [...now.matchAll(/\btranslateIn\('en', '([^']+)'\)/g)].map((m) => m[1]) : askedIds;
+    if (ids.length === 0) { problems.push(`${where}: it asks for no string id`); continue; }
+    if (ids.length !== constants.length) { problems.push(`${where} asks for ${ids.length} ids for ${constants.length} constants (${constants.join(', ')})`); continue; }
+    const wrong = ids.map((id, i) => {
+      const c = constants[i];
+      const recorded = record.constants[c];
+      if (!recorded) return `${where}: the record of the wallet's words has no constant ${c}`;
+      if (recorded.key !== id) return `${where} asks for ${id}; ${c} was recorded as ${recorded.key}`;
+      if (translateIn('en', id) !== recorded.en) return `${where}: the English entry of ${id} is not the value recorded for ${c}`;
+      if (!english && translateIn('es', id) !== localizeIn('es', recorded.en)) return `${where}: the Spanish entry of ${id} is not what localize made of ${c}`;
+      return null;
+    }).filter((x) => x !== null);
+    if (wrong.length > 0) { problems.push(...wrong); continue; }
+    // A place whose text before read the constant in a value handed to a section (a handler) also writes back the
+    // constant's import, so the props rule resolves the name as it was recorded.
+    texts.set(rel, `${importBack ? `${importBack}\n` : ''}${text.replace(now, was)}`);
   }
   return { q: texts.size === 0 ? q : q.withOverlay(Object.fromEntries(texts)), problems };
 }
@@ -737,7 +780,8 @@ function problemsOf(q, before, list = TYPE_SCALE_LIST, scale = SCALE, moves = ST
     if (!s.returned) p.sections.push(`${name} returns nothing at the end of its body`);
   }
   // 7'. Props: each component is handed the props it was handed, each from the sources it came from, in its place.
-  const handed = componentProps(q, r);
+  // The props are read in the tree the places were read from, so a constant written back is found with its import.
+  const handed = componentProps(moved.q, r);
   p.props.push(...handed.problems);
   for (const [name, props] of Object.entries(sectionsBefore.components)) {
     const now = handed.props[name];
@@ -1140,6 +1184,29 @@ movesMutant('a place that hands on the English listed against a constant recorde
 movesMutant('a constant the record of the wallet\'s words does not hold', /the record of the wallet's words has no constant NATIVE_SYMBOL_NOTE/, ({ record }) => {
   if (!record.constants.NATIVE_SYMBOL_NOTE) return false;
   delete record.constants.NATIVE_SYMBOL_NOTE;
+});
+{
+  // A place written back without the import of the constant its handler read: the props rule no longer finds where
+  // the name came from.
+  const moves = JSON.parse(JSON.stringify(STRING_TABLE_MOVES));
+  const row = moves.find((m) => m[3] === 'PROTECT_CONFIRM_TITLE');
+  if (!row || typeof row[4] !== 'string') {
+    check('mutant caught (props): a place written back without the import its handler read', false, 'the mutant could not be built: the place is not listed with an import');
+  } else {
+    row.length = 4;
+    const found = problemsOf(appSource, before, TYPE_SCALE_LIST, SCALE, moves).props;
+    check('mutant caught (props): a place written back without the import its handler read', found.some((x) => /source missing: PROTECT_CONFIRM_TITLE = import/.test(x)), JSON.stringify(found.slice(0, 3)));
+  }
+}
+movesMutant('a place showing one of two constants that asks for their ids in the other order', /asks for settings\.autoLock\.hintWithPin; AUTO_LOCK_HINT_WITH_PASSPHRASE was recorded as settings\.autoLock\.hintWithPassphrase/, ({ moves }) => {
+  const m = moves.find((x) => Array.isArray(x[3]) && x[3][0] === 'AUTO_LOCK_HINT_WITH_PASSPHRASE');
+  if (!m) return false;
+  m[3] = [m[3][1], m[3][0]];
+});
+movesMutant('a place showing one of two constants listed with one constant only', /asks for 2 ids for 1 constants \(AUTO_LOCK_WITH_PASSPHRASE_NOTE\)/, ({ moves }) => {
+  const m = moves.find((x) => Array.isArray(x[3]) && x[3][0] === 'AUTO_LOCK_WITH_PASSPHRASE_NOTE');
+  if (!m) return false;
+  m[3] = m[3][0];
 });
 movesMutant('the Spanish entry no longer what localize made of the constant', /the Spanish entry of settings\.custom\.symbolNote is not what localize made of NATIVE_SYMBOL_NOTE/, () => ({
   translateIn: (lang, id, params) => (lang === 'es' && id === 'settings.custom.symbolNote' ? 'Otra frase.' : LANGUAGE.translateIn(lang, id, params)),

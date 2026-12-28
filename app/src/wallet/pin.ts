@@ -98,7 +98,7 @@ import {
   type SecureStoreItemOptions,
 } from './store-keys.ts';
 import { recoveryPhraseWords } from './phrase-input.ts';
-import { t, type StringId } from '../i18n/index.ts';
+import { t, translateIn, type StringId } from '../i18n/index.ts';
 
 export const PIN_LENGTH = 6;
 /**
@@ -379,21 +379,24 @@ export async function readLockKind(backend: SecureStoreBackend): Promise<LockKin
 // PIN rules
 // ---------------------------------------------------------------------------
 
-export const PIN_FORMAT_MESSAGE = 'A PIN is exactly 6 digits.';
+// The refusals below are the string table's entries in English (an error's
+// message, or the sentence the PIN pad and the passphrase field show through
+// localize); their words live only in the table.
+
 /**
  * One sentence for every PIN that is refused as a NEW PIN (too easy to
  * guess, or equal to the other slot's PIN): the same words whichever
  * reason, so a change made under the second wallet cannot be used to learn
- * the first wallet's PIN from a different message.
+ * the first wallet's PIN from a different message. docs/DURESS_WALLET.md
+ * cites it by this name.
  */
-export const PIN_NOT_USABLE_MESSAGE = 'This PIN cannot be used. Choose a different 6-digit PIN.';
-export const PIN_MISMATCH_MESSAGE = 'The two PINs you typed are different. Nothing was changed.';
+export const PIN_NOT_USABLE_MESSAGE = translateIn('en', 'settings.appLock.pin.notUsable');
 export const PIN_DAMAGED_MESSAGE =
   'The app PIN record on this phone could not be read, so no PIN can be checked. Your recovery phrase restores the wallet on a fresh install.';
 
 /** null when `pin` has the right form (exactly 6 ASCII digits). */
 export function pinFormatError(pin: string): string | null {
-  return /^[0-9]{6}$/.test(pin) ? null : PIN_FORMAT_MESSAGE;
+  return /^[0-9]{6}$/.test(pin) ? null : translateIn('en', 'settings.appLock.pin.format');
 }
 
 /** All one digit, 123456 or its reverse (docs/DURESS_WALLET.md section 6.2). */
@@ -414,21 +417,6 @@ export const PASSPHRASE_MAX_PHRASE_WORDS = 2;
 /** Near-copy thresholds for a duress passphrase (section 8.2.4 rule 7; judgements). */
 export const PASSPHRASE_NEAR_EDITS = 4;
 export const PASSPHRASE_NEAR_SHARED_RUN = 8;
-
-export const PASSPHRASE_LENGTH_MESSAGE = 'A passphrase has 15 to 128 characters.';
-export const PASSPHRASE_EDGE_SPACE_MESSAGE = 'A passphrase cannot begin or end with a space.';
-export const PASSPHRASE_CONTROL_MESSAGE = 'A passphrase cannot contain line breaks or other control characters.';
-/** Ill-formed Unicode (an unpaired UTF-16 surrogate): no keyboard types one, but a paste could. */
-export const PASSPHRASE_INVALID_TEXT_MESSAGE = 'This passphrase contains a character that is not valid text. Type it again.';
-export const PASSPHRASE_PHRASE_WORDS_MESSAGE = 'Do not use words from your recovery phrase in your passphrase.';
-/**
- * One sentence for every passphrase refused for a reason that could say
- * something about the OTHER slot or about how close a guess is (one
- * repeated character, equal to the other slot, a near copy of the app
- * passphrase): the same words whichever reason (section 8.2.4).
- */
-export const PASSPHRASE_NOT_USABLE_MESSAGE = 'This passphrase cannot be used. Choose a different passphrase.';
-export const PASSPHRASE_MISMATCH_MESSAGE = 'The two passphrases you typed are different. Nothing was changed.';
 
 /**
  * Whether a string is well-formed Unicode (no unpaired UTF-16 surrogate):
@@ -525,10 +513,11 @@ export function lockEntryWellFormed(kind: LockKind, typed: string): boolean {
  */
 export function passphraseFormatError(typed: string): string | null {
   const n = codePointLength(typed);
-  if (n < PASSPHRASE_MIN_CODE_POINTS || n > PASSPHRASE_MAX_CODE_POINTS) return PASSPHRASE_LENGTH_MESSAGE;
-  if (/^\s|\s$/.test(typed)) return PASSPHRASE_EDGE_SPACE_MESSAGE;
-  if (!isWellFormedUnicode(typed)) return PASSPHRASE_INVALID_TEXT_MESSAGE;
-  if (hasControlCharacter(typed)) return PASSPHRASE_CONTROL_MESSAGE;
+  if (n < PASSPHRASE_MIN_CODE_POINTS || n > PASSPHRASE_MAX_CODE_POINTS) return translateIn('en', 'settings.appLock.phr.length');
+  if (/^\s|\s$/.test(typed)) return translateIn('en', 'settings.appLock.phr.edgeSpace');
+  // Ill-formed Unicode (an unpaired UTF-16 surrogate): no keyboard types one, but a paste could.
+  if (!isWellFormedUnicode(typed)) return translateIn('en', 'settings.appLock.phr.invalidText');
+  if (hasControlCharacter(typed)) return translateIn('en', 'settings.appLock.phr.control');
   return null;
 }
 
@@ -612,14 +601,21 @@ export function isNearCopy(a: string, b: string): boolean {
   return longestSharedRun(x, y) >= PASSPHRASE_NEAR_SHARED_RUN;
 }
 
-/** The refusal sentence of `kind` for a new secret that cannot be used (the shared one). */
+/**
+ * The refusal sentence of `kind` for a new secret that cannot be used (the
+ * shared one). For a passphrase it is one sentence for every passphrase
+ * refused for a reason that could say something about the OTHER slot or
+ * about how close a guess is (one repeated character, equal to the other
+ * slot, a near copy of the app passphrase): the same words whichever reason
+ * (section 8.2.4).
+ */
 export function notUsableMessage(kind: LockKind): string {
-  return kind === 'pin' ? PIN_NOT_USABLE_MESSAGE : PASSPHRASE_NOT_USABLE_MESSAGE;
+  return kind === 'pin' ? PIN_NOT_USABLE_MESSAGE : translateIn('en', 'settings.appLock.phr.notUsable');
 }
 
 /** The sentence for two typings of a new secret that differ. */
 export function mismatchMessage(kind: LockKind): string {
-  return kind === 'pin' ? PIN_MISMATCH_MESSAGE : PASSPHRASE_MISMATCH_MESSAGE;
+  return kind === 'pin' ? translateIn('en', 'settings.appLock.pin.mismatch') : translateIn('en', 'settings.appLock.phr.mismatch');
 }
 
 /** Whether two typings are the same secret of `kind` (compared in their canonical form). */
@@ -649,9 +645,9 @@ export function newLockSecretRefusal(
   if (form) return form;
   if (kind === 'pin') return isTriviallyGuessed(typed) ? PIN_NOT_USABLE_MESSAGE : null;
   const canonical = lockSecretInput('phr', typed);
-  if (isOneRepeatedCharacter(canonical)) return PASSPHRASE_NOT_USABLE_MESSAGE;
-  if (context.phrase && recoveryWordsIn(canonical, context.phrase) > PASSPHRASE_MAX_PHRASE_WORDS) return PASSPHRASE_PHRASE_WORDS_MESSAGE;
-  if (context.appSecret && isNearCopy(context.appSecret, typed)) return PASSPHRASE_NOT_USABLE_MESSAGE;
+  if (isOneRepeatedCharacter(canonical)) return translateIn('en', 'settings.appLock.phr.notUsable');
+  if (context.phrase && recoveryWordsIn(canonical, context.phrase) > PASSPHRASE_MAX_PHRASE_WORDS) return translateIn('en', 'settings.appLock.phr.phraseWords');
+  if (context.appSecret && isNearCopy(context.appSecret, typed)) return translateIn('en', 'settings.appLock.phr.notUsable');
   return null;
 }
 
@@ -859,14 +855,9 @@ export async function clearDuressSlot(backend: SecureStoreBackend, d: PinDeps = 
   await writePinRecord(backend, { ...record, slots: [record.slots[0], randomSlot(dd)] });
 }
 
-/** Shown on the pad when a wait it was counting down has run out. */
-export const PIN_WAIT_OVER_MESSAGE = 'You can enter your PIN again.';
-/** The passphrase field's form of the same sentence. */
-export const PASSPHRASE_WAIT_OVER_MESSAGE = 'You can enter your passphrase again.';
-
 // String-table ids (phase 22 item 6). In English: "Wrong PIN.", "Too many
-// wrong PINs.", PIN_WAIT_OVER_MESSAGE, and the passphrase forms
-// (scripts/check-i18n.mjs compares them with the constants above).
+// wrong PINs.", "You can enter your PIN again." (shown on the pad when a wait
+// it was counting down has run out), and the passphrase forms.
 const ATTEMPT_WORDS: Record<LockKind, { wrong: StringId; tooMany: StringId; over: StringId }> = {
   pin: { wrong: 'lock.pin.wrong', tooMany: 'lock.pin.tooMany', over: 'lock.pin.waitOver' },
   phr: { wrong: 'lock.phr.wrong', tooMany: 'lock.phr.tooMany', over: 'lock.phr.waitOver' },

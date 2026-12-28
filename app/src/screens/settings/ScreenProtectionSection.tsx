@@ -11,12 +11,6 @@ import {
 } from '../../wallet/screen-protection';
 import { NOTIFICATIONS_SECTION_TITLE } from '../../wallet/notifications';
 import type { LockKind } from '../../wallet/pin';
-import {
-  NOTIFICATIONS_OFF_WITH_PASSPHRASE,
-  NOTIFICATIONS_OFF_WITH_PIN,
-  SCREEN_PROTECTION_WITH_PASSPHRASE_NOTE,
-  SCREEN_PROTECTION_WITH_PIN_NOTE,
-} from '../../wallet/duress';
 import { styles } from './styles';
 import type { SettingsNavigation } from './types';
 
@@ -65,7 +59,7 @@ export function ScreenProtectionSection({
             onValueChange={(v) => void setScreenProtection(v)}
           />
         </View>
-        {appPinOn ? <Text style={[styles.hint, { color: theme.textMuted }]}><T>{settingsLockKind === 'phr' ? SCREEN_PROTECTION_WITH_PASSPHRASE_NOTE : SCREEN_PROTECTION_WITH_PIN_NOTE}</T></Text> : null}
+        {appPinOn ? <Text style={[styles.hint, { color: theme.textMuted }]}>{settingsLockKind === 'phr' ? t('settings.screenProtection.withPassphrase') : t('settings.screenProtection.withPin')}</Text> : null}
         <Text style={[styles.hint, { color: theme.textMuted }]}>{t('settings.screenProtection.platform')}</Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>{t('settings.screenProtection.always')}</Text>
         <Text
@@ -82,7 +76,7 @@ export function ScreenProtectionSection({
         {appPinOn ? (
           <View style={styles.section}>
             <Text accessibilityRole="header" style={[styles.subTitle, { color: theme.text }]}><T>{NOTIFICATIONS_SECTION_TITLE}</T></Text>
-            <Text style={[styles.hint, { color: theme.textMuted }]}><T>{settingsLockKind === 'phr' ? NOTIFICATIONS_OFF_WITH_PASSPHRASE : NOTIFICATIONS_OFF_WITH_PIN}</T></Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}>{settingsLockKind === 'phr' ? t('settings.notifications.offWithPassphrase') : t('settings.notifications.offWithPin')}</Text>
           </View>
         ) : (
           <NotificationSettingsSection />

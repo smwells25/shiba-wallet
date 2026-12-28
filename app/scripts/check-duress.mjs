@@ -54,6 +54,7 @@ import * as pinCost from '../src/wallet/pin-cost.ts';
 import * as nativeMod from '../src/wallet/pin-native-scrypt.ts';
 import * as duressMod from '../src/wallet/duress.ts';
 import * as lockMod from '../src/wallet/lock.ts';
+import { en as EN_TABLE } from '../src/i18n/en.ts';
 import * as storage from '../src/wallet/storage.ts';
 import * as core from '@shiba-wallet/core';
 import { check, failed, passed } from './harness.mjs';
@@ -63,6 +64,45 @@ import { readScreen } from './screen-parts.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, '..', 'src');
 const read = (rel) => readFileSync(join(SRC, rel), 'utf8');
+
+// The app lock's sentences that its modules no longer export: they live only in the string table and are read
+// from it by key, under the names the modules exported them by before.
+const LOCK_WORDS = Object.freeze({
+  APP_LOCK_SWITCH_LABEL: EN_TABLE['settings.appLock.switch'],
+  AUTO_LOCK_WITH_PASSPHRASE_NOTE: EN_TABLE['settings.autoLock.withPassphraseNote'],
+  AUTO_LOCK_WITH_PIN_NOTE: EN_TABLE['settings.autoLock.withPinNote'],
+  LOCK_STRENGTH_NOTE: EN_TABLE['settings.appLock.strength'],
+  NOTIFICATIONS_OFF_WITH_PASSPHRASE: EN_TABLE['settings.notifications.offWithPassphrase'],
+  NOTIFICATIONS_OFF_WITH_PIN: EN_TABLE['settings.notifications.offWithPin'],
+  PASSPHRASE_ADVICE: EN_TABLE['settings.appLock.passphraseAdvice'],
+  PASSPHRASE_CONTROL_MESSAGE: EN_TABLE['settings.appLock.phr.control'],
+  PASSPHRASE_KEYBOARD_NOTE: EN_TABLE['settings.appLock.keyboardNote'],
+  PASSPHRASE_LENGTH_MESSAGE: EN_TABLE['settings.appLock.phr.length'],
+  PASSPHRASE_NOT_USABLE_MESSAGE: EN_TABLE['settings.appLock.phr.notUsable'],
+  PASSPHRASE_PHRASE_WORDS_MESSAGE: EN_TABLE['settings.appLock.phr.phraseWords'],
+  PIN_COST_BUTTON: EN_TABLE['settings.pinCost.button'],
+  PIN_COST_RESULT_NOTE: EN_TABLE['settings.pinCost.resultNote'],
+  PIN_COST_STOP_BUTTON: EN_TABLE['settings.pinCost.stop'],
+  PIN_FORMAT_MESSAGE: EN_TABLE['settings.appLock.pin.format'],
+  PIN_WAIT_OVER_MESSAGE: EN_TABLE['lock.pin.waitOver'],
+  SCREEN_PROTECTION_WITH_PASSPHRASE_NOTE: EN_TABLE['settings.screenProtection.withPassphrase'],
+  SCREEN_PROTECTION_WITH_PIN_NOTE: EN_TABLE['settings.screenProtection.withPin'],
+});
+// The entries of every sentence duress.ts exported as a constant before it read them by key (the words rule
+// below holds them with the module's own strings).
+const DURESS_TABLE_KEYS = Object.freeze([
+  'settings.appLock.backupNote', 'settings.appLock.kindLabel', 'settings.appLock.offStatus',
+  'settings.appLock.switch', 'settings.appPin.costs', 'settings.appPin.on', 'settings.section.appPin',
+  'settings.appPin.what', 'settings.autoLock.withPassphraseNote', 'settings.autoLock.withPinNote',
+  'settings.duress.pin.explanation', 'settings.duress.funding', 'settings.duress.pin.needs',
+  'settings.duress.pin.notSet', 'settings.duress.pin.title', 'settings.duress.pin.set', 'settings.appLock.sameKind',
+  'settings.appLock.strength', 'settings.notifications.offWithPassphrase', 'settings.notifications.offWithPin',
+  'settings.appLock.passphraseAdvice', 'settings.appLock.keyboardNote', 'settings.appLock.noCopy',
+  'settings.appLock.backupMismatch', 'lock.pin.prompt', 'settings.duress.pin.remove.body',
+  'settings.duress.pin.remove.title', 'settings.appLock.remove.body', 'settings.appPin.remove.title',
+  'settings.appPin.remove.withDuress', 'settings.screenProtection.withPassphrase',
+  'settings.screenProtection.withPin',
+]);
 
 // ---------------------------------------------------------------------------
 // Fakes
@@ -289,7 +329,7 @@ console.log('check-duress: the PIN record (src/wallet/pin.ts)');
       return bytesToHex(dec.slots[0]) === bytesToHex(real.slots[0]) && damaged;
     })());
   check('the PIN rules: exactly 6 digits; all one digit, 123456 and 654321 are refused as new PINs',
-    pinMod.pinFormatError('12345') === pinMod.PIN_FORMAT_MESSAGE && pinMod.pinFormatError('１２３４５６') !== null && pinMod.pinFormatError('482913') === null &&
+    pinMod.pinFormatError('12345') === LOCK_WORDS.PIN_FORMAT_MESSAGE && pinMod.pinFormatError('１２３４５６') !== null && pinMod.pinFormatError('482913') === null &&
       ['000000', '777777', '123456', '654321'].every(pinMod.isTriviallyGuessed) && !pinMod.isTriviallyGuessed('482913'));
   check('constant-time comparison: equal and unequal arrays, and the loop has no early return (source)',
     pinMod.equalBytesConstantTime(new Uint8Array([1, 2, 3]), new Uint8Array([1, 2, 3])) &&
@@ -452,7 +492,7 @@ async function slowAttempts(pin) {
     slow.during === 'wait' && slow.duringHashes === 0 && slow.unchanged && slow.duringText === 'Too many wrong PINs. Try again in 29 seconds.', JSON.stringify(slow));
   check('the pad\'s countdown from the stamped time: 20 seconds left at +10 s, then "Wrong PIN. Try again." / the wait-over sentence at the end',
     slow.at10 === 'Wrong PIN. Try again in 20 seconds.' && slow.atEnd === 'Wrong PIN. Try again.' &&
-      slow.waitOver === 'You can enter your PIN again.' && pinMod.PIN_WAIT_OVER_MESSAGE === slow.waitOver, JSON.stringify([slow.at10, slow.atEnd, slow.waitOver]));
+      slow.waitOver === 'You can enter your PIN again.' && LOCK_WORDS.PIN_WAIT_OVER_MESSAGE === slow.waitOver, JSON.stringify([slow.at10, slow.atEnd, slow.waitOver]));
   check('the doubling, each from the end of its own slow attempt: 60 s after the sixth, 120 s after the seventh',
     slow.sixthWait === 60_000 && slow.seventhWait === 120_000, JSON.stringify([slow.sixthWait, slow.seventhWait]));
   check('a correct PIN after the wait opens and resets the counter and the wait', slow.ok === 'opened' && slow.resetFails === 0 && slow.resetUntil === 0);
@@ -572,20 +612,20 @@ function fakeCostRun(pc, costs, { cancelAt = null } = {}) {
       settings.indexOf('{MINIMUM_FEE_REHEARSAL_HINT}') < settings.indexOf('<PinCostMeasurement />') &&
       settings.indexOf('<PinCostMeasurement />') < settings.indexOf('<CustomNetworksSection'));
   check('the button and note wording, exactly',
-    pinCost.PIN_COST_BUTTON === 'Measure the PIN hashing cost' && pinCost.PIN_COST_STOP_BUTTON === 'Stop the measurement' &&
+    LOCK_WORDS.PIN_COST_BUTTON === 'Measure the PIN hashing cost' && LOCK_WORDS.PIN_COST_STOP_BUTTON === 'Stop the measurement' &&
       pinCost.PIN_COST_HINT === 'Test networks only. Times the scrypt hash the app PIN uses, on this phone: one hash at each size from N = 2^12 to N = 2^16, ' +
         "so the PIN's cost setting can be chosen from a real figure (the PIN uses N = 2^16 today, and unlocking computes two hashes at that size). " +
         'It uses a random salt and a throwaway input, never your PIN or its record; nothing is stored and nothing leaves this phone. ' +
         'A size that runs longer than 120 seconds is stopped and the larger sizes are skipped.' &&
-      pinCost.PIN_COST_RESULT_NOTE === "Each figure is one hash. Unlocking with the app PIN computes two hashes at the PIN's size. Nothing was stored." &&
+      LOCK_WORDS.PIN_COST_RESULT_NOTE === "Each figure is one hash. Unlocking with the app PIN computes two hashes at the PIN's size. Nothing was stored." &&
       pinCost.pinCostRunningText(14) === 'Measuring N = 2^14…' &&
       pinCost.pinCostFailedText('x') === 'The measurement could not be run. Nothing was stored. Technical detail: x');
   const view = read('components/PinCostMeasurement.tsx');
   check('the component: the platform from Platform.OS, the global object and __DEV__; Stop and leaving the screen cancel the run',
     view.includes('const platform = pinCostPlatform(Platform.OS, globalThis, __DEV__);') && view.includes('isCancelled: () => cancel.current,') &&
       /return \(\) => \{\s*mounted\.current = false;\s*cancel\.current = true;\s*\};/.test(view) &&
-      view.includes('<Button title={PIN_COST_STOP_BUTTON} variant="secondary" onPress={() => (cancel.current = true)} />') &&
-      view.includes('<Button title={PIN_COST_BUTTON} variant="secondary" onPress={start} />'));
+      view.includes(`<Button title={t('settings.pinCost.stop')} variant="secondary" onPress={() => (cancel.current = true)} />`) &&
+      view.includes(`<Button title={t('settings.pinCost.button')} variant="secondary" onPress={start} />`));
 }
 
 // ---------------------------------------------------------------------------
@@ -1006,14 +1046,14 @@ function prefsRule(dm) {
     r.on.notifications === false && r.on.screenProtection === true && r.on.autoLockMs === 60_000);
   check('…without one, the stored choices exactly', r.off.notifications === true && r.off.screenProtection === false && r.off.autoLockMs === null);
   check('the one sentence, exactly',
-    duressMod.NOTIFICATIONS_OFF_WITH_PIN === 'Notifications are off while the app PIN is on: a notification can be read on the lock screen without your PIN.');
+    LOCK_WORDS.NOTIFICATIONS_OFF_WITH_PIN === 'Notifications are off while the app PIN is on: a notification can be read on the lock screen without your PIN.');
   const prefsCtx = read('wallet/PrefsContext.tsx');
   check('PrefsContext: notifications are the forced value, and turning them on is refused with that sentence (in the lock\'s own word) while a PIN or passphrase exists',
     prefsCtx.includes('notifications: forced.notifications,') &&
       prefsCtx.includes('setNotifications: (on) => (appPinOn && on ? Promise.reject(new Error(notificationsOffWithLock(appLockKind.get()))) : patch({ notifications: on })),'));
   const settings = readScreen(appSource, 'Settings', 'ScrollView');
   check('Settings: with an app lock the Notifications section shows only that sentence, PIN or passphrase by the lock\'s kind (no switch); without one, the usual section',
-    /\{appPinOn \? \(\s*<View style=\{styles\.section\}>\s*<Text accessibilityRole="header"[^>]*>(?:<T>)?\{NOTIFICATIONS_SECTION_TITLE\}(?:<\/T>)?<\/Text>\s*<Text[^>]*>(?:<T>)?\{settingsLockKind === 'phr' \? NOTIFICATIONS_OFF_WITH_PASSPHRASE : NOTIFICATIONS_OFF_WITH_PIN\}(?:<\/T>)?<\/Text>\s*<\/View>\s*\) : \(\s*<NotificationSettingsSection \/>/.test(settings));
+    /\{appPinOn \? \(\s*<View style=\{styles\.section\}>\s*<Text accessibilityRole="header"[^>]*>(?:<T>)?\{NOTIFICATIONS_SECTION_TITLE\}(?:<\/T>)?<\/Text>\s*<Text[^>]*>\{settingsLockKind === 'phr' \? t\('settings\.notifications\.offWithPassphrase'\) : t\('settings\.notifications\.offWithPin'\)\}<\/Text>\s*<\/View>\s*\) : \(\s*<NotificationSettingsSection \/>/.test(settings));
   // Phase 22 polish: the notes that name the app lock say "passphrase" while
   // the lock is a passphrase; the PIN wording stays byte-identical.
   const PHR = {
@@ -1025,15 +1065,15 @@ function prefsRule(dm) {
     wipe: 'With the app passphrase on, this also removes every other record the wallet keeps on this phone, including the smart-account bundler, factory and paymaster settings; only the other phone settings and the WalletConnect connections named above are kept. The app passphrase itself is removed too.',
   };
   check('the passphrase forms of the four app-lock notes, exactly (and none says PIN)',
-    duressMod.NOTIFICATIONS_OFF_WITH_PASSPHRASE === PHR.notifications && duressMod.SCREEN_PROTECTION_WITH_PASSPHRASE_NOTE === PHR.screen &&
-      duressMod.AUTO_LOCK_WITH_PASSPHRASE_NOTE === PHR.autoLock && duressMod.WIPE_WITH_PASSPHRASE_NOTE === PHR.wipe &&
+    LOCK_WORDS.NOTIFICATIONS_OFF_WITH_PASSPHRASE === PHR.notifications && LOCK_WORDS.SCREEN_PROTECTION_WITH_PASSPHRASE_NOTE === PHR.screen &&
+      LOCK_WORDS.AUTO_LOCK_WITH_PASSPHRASE_NOTE === PHR.autoLock && duressMod.WIPE_WITH_PASSPHRASE_NOTE === PHR.wipe &&
       Object.values(PHR).every((x) => !/\bPIN\b/.test(x)));
   check('…the PIN forms (the wipe note reworded in pass p23-build, the others unchanged), byte for byte',
-    duressMod.SCREEN_PROTECTION_WITH_PIN_NOTE === 'Screen protection stays on while the app PIN is on, so the app switcher and screenshots never show the wallet.' &&
-      duressMod.AUTO_LOCK_WITH_PIN_NOTE === 'While the app PIN is on, auto-lock cannot be turned off: the wallet asks for the PIN when it is opened and after this time in the background.' &&
+    LOCK_WORDS.SCREEN_PROTECTION_WITH_PIN_NOTE === 'Screen protection stays on while the app PIN is on, so the app switcher and screenshots never show the wallet.' &&
+      LOCK_WORDS.AUTO_LOCK_WITH_PIN_NOTE === 'While the app PIN is on, auto-lock cannot be turned off: the wallet asks for the PIN when it is opened and after this time in the background.' &&
       duressMod.WIPE_WITH_PIN_NOTE === 'With the app PIN on, this also removes every other record the wallet keeps on this phone, including the smart-account bundler, factory and paymaster settings; only the other phone settings and the WalletConnect connections named above are kept. The app PIN itself is removed too.');
   check('…picked by kind: notificationsOffWithLock and wipeWithLockNote give the PIN form for "pin", the passphrase form for "phr"',
-    duressMod.notificationsOffWithLock('pin') === duressMod.NOTIFICATIONS_OFF_WITH_PIN && duressMod.notificationsOffWithLock('phr') === PHR.notifications &&
+    duressMod.notificationsOffWithLock('pin') === LOCK_WORDS.NOTIFICATIONS_OFF_WITH_PIN && duressMod.notificationsOffWithLock('phr') === PHR.notifications &&
       duressMod.wipeWithLockNote('pin') === duressMod.WIPE_WITH_PIN_NOTE && duressMod.wipeWithLockNote('phr') === PHR.wipe);
   check('…WalletContext\'s fallback when an attempt cannot be checked: "The PIN could not be checked. Try again." / "The passphrase could not be checked. Try again."',
     pinMod.lockCheckFailedMessage('pin') === 'The PIN could not be checked. Try again.' && pinMod.lockCheckFailedMessage('phr') === 'The passphrase could not be checked. Try again.' &&
@@ -1043,9 +1083,10 @@ function prefsRule(dm) {
     src.includes('const settingsLockKind = React.useSyncExternalStore(appLockKind.subscribe, appLockKind.get);') &&
     // Phase 23 item 8: shown through the string table (localize), English unchanged.
     src.includes("(appPinOn ? ` ${localize(wipeWithLockNote(settingsLockKind))}` : '')") &&
-    src.includes("<T>{settingsLockKind === 'phr' ? AUTO_LOCK_WITH_PASSPHRASE_NOTE : AUTO_LOCK_WITH_PIN_NOTE}</T>") &&
-    src.includes("<T>{settingsLockKind === 'phr' ? SCREEN_PROTECTION_WITH_PASSPHRASE_NOTE : SCREEN_PROTECTION_WITH_PIN_NOTE}</T>") &&
-    !/WIPE_WITH_PIN_NOTE|\{AUTO_LOCK_WITH_PIN_NOTE\}|\{SCREEN_PROTECTION_WITH_PIN_NOTE\}|\{NOTIFICATIONS_OFF_WITH_PIN\}/.test(src);
+    // The two notes ask the string table for the entry of the lock's kind.
+    src.includes("{settingsLockKind === 'phr' ? t('settings.autoLock.withPassphraseNote') : t('settings.autoLock.withPinNote')}") &&
+    src.includes("{settingsLockKind === 'phr' ? t('settings.screenProtection.withPassphrase') : t('settings.screenProtection.withPin')}") &&
+    !/WIPE_WITH_PIN_NOTE|\{t\('settings\.autoLock\.withPinNote'\)\}|\{t\('settings\.screenProtection\.withPin'\)\}|\{t\('settings\.notifications\.offWithPin'\)\}/.test(src);
   check('Settings: the wipe note, the auto-lock note and the screen-protection note follow the lock\'s kind (source)', settingsLockNotes(settings));
   check('mutant caught (polish): the wipe dialog keeps the PIN note whatever the kind',
     !settingsLockNotes(settings.replace('${localize(wipeWithLockNote(settingsLockKind))}', '${localize(WIPE_WITH_PIN_NOTE)}')));
@@ -1075,7 +1116,7 @@ function pinLaunch(lm) {
     lockMod.lockGateWalletStatus('loading', false) === 'loading' && lockMod.lockGateAvailable(false, false) === false && lockMod.lockGateAvailable(null, false) === null);
   const gate = read('components/LockGate.tsx');
   check('LockGate: the lock view shows the PinPad while a PIN is set, and the Unlock button otherwise; the same pad at launch and after auto-lock',
-    /\) : appPinOn \? \(\s*\/\/[^\n]*\n\s*\/\/[^\n]*\n\s*<PinPad key=\{awaitingPin \? 'launch' : 'return'\} prompt=\{PIN_PAD_TITLE\} onComplete=\{unlockWithAppPin\} \/>/.test(gate) &&
+    /\) : appPinOn \? \(\s*\/\/[^\n]*\n\s*\/\/[^\n]*\n\s*<PinPad key=\{awaitingPin \? 'launch' : 'return'\} prompt=\{translateIn\('en', 'lock\.pin\.prompt'\)\} onComplete=\{unlockWithAppPin\} \/>/.test(gate) &&
       gate.includes('const status = lockGateWalletStatus(walletStatus, appPinOn);') && gate.includes('const available = lockGateAvailable(deviceAvailable, appPinOn);'));
   check('LockGate: the tree below is remounted when a PIN opened the other wallet (keyed on profileKey)', gate.includes('<View key={`profile-${profileKey}`} style={styles.fill}>'));
   const ctx = read('wallet/WalletContext.tsx');
@@ -1104,14 +1145,17 @@ console.log('check-duress: the honest claim on the duress screens (section 4.3)'
     t.split(/(?<=\.)\s+/).length === 3;
   check('the claim says: an ordinary wallet to someone at the screen; two wallets visible to a file copier; funding links them on-chain (three sentences)',
     three(claim), claim);
-  check('…and never "undetectable", "hidden" or "invisible" in any duress or PIN sentence',
-    Object.entries(duressMod).filter(([, v]) => typeof v === 'string').every(([, v]) => !/undetectable|hidden|invisible/i.test(v)));
+  const plainWords = (table) => DURESS_TABLE_KEYS.every((k) => typeof table[k] === 'string') &&
+    [...Object.values(duressMod).filter((v) => typeof v === 'string'), ...DURESS_TABLE_KEYS.map((k) => table[k])].every((v) => !/undetectable|hidden|invisible/i.test(v));
+  check('…and never "undetectable", "hidden" or "invisible" in any duress or PIN sentence (the module\'s own strings and the entries it reads by key)', plainWords(EN_TABLE));
+  check('…mutant caught: the duress explanation\'s entry saying "hidden"',
+    !plainWords({ ...EN_TABLE, 'settings.duress.pin.explanation': `${EN_TABLE['settings.duress.pin.explanation']} It stays hidden.` }));
   check('the readiness reason (row duress-pin) is the same claim in at most three sentences', three(duressMod.DURESS_READINESS_REASON), duressMod.DURESS_READINESS_REASON);
   const settings = readScreen(appSource, 'Settings', 'ScrollView');
   check('Settings renders the claim in the duress section, with the funding and the backup notes',
     // The claim and the backup note of the lock's kind (duress.ts LOCK_COPY; the PIN's are the constants).
     // Phase 23 item 8: the notes through the string table (localizeText), English unchanged.
-    settings.includes('<WarningBox>{copy.duressHonestClaim}</WarningBox>') && settings.includes('{localizeText(DURESS_FUNDING_NOTE)}') && settings.includes('{localizeText(copy.duressBackupNote)}') &&
+    settings.includes('<WarningBox>{copy.duressHonestClaim}</WarningBox>') && settings.includes("{t('settings.duress.funding')}") && settings.includes('{localizeText(copy.duressBackupNote)}') &&
       duressMod.LOCK_COPY.pin.duressHonestClaim === duressMod.DURESS_HONEST_CLAIM && duressMod.LOCK_COPY.pin.duressBackupNote === duressMod.DURESS_BACKUP_NOTE);
   check('the backup check: two distinct positions, uniformly chosen, and the typed words compared case-insensitively',
     (() => {
@@ -1403,13 +1447,13 @@ function passphraseSources(gate, settings, ctx) {
 
   const t = refusalTable(pinMod);
   check('length in code points as typed: 14 refused, 15 accepted, 128 accepted, 129 refused ("A passphrase has 15 to 128 characters.")',
-    t.len14 === 'A passphrase has 15 to 128 characters.' && t.len15 === null && t.len128 === null && t.len129 === pinMod.PASSPHRASE_LENGTH_MESSAGE, JSON.stringify(t));
+    t.len14 === 'A passphrase has 15 to 128 characters.' && t.len15 === null && t.len128 === null && t.len129 === LOCK_WORDS.PASSPHRASE_LENGTH_MESSAGE, JSON.stringify(t));
   check('…an emoji is one code point (14 refused, 15 accepted although 30 UTF-16 units); "e" + a combining accent is two, a precomposed "\u00e9" one',
-    t.emoji14 === pinMod.PASSPHRASE_LENGTH_MESSAGE && t.emoji15 === null && t.combining);
+    t.emoji14 === LOCK_WORDS.PASSPHRASE_LENGTH_MESSAGE && t.emoji15 === null && t.combining);
   check('edge whitespace refused at set-up, leading, trailing and a no-break space ("A passphrase cannot begin or end with a space.")',
     [t.leading, t.trailing, t.trailingNbsp].every((x) => x === 'A passphrase cannot begin or end with a space.'));
   check('a line break or a tab inside refused ("A passphrase cannot contain line breaks or other control characters."); ill-formed Unicode refused with its own sentence',
-    t.newline === 'A passphrase cannot contain line breaks or other control characters.' && t.tab === pinMod.PASSPHRASE_CONTROL_MESSAGE &&
+    t.newline === 'A passphrase cannot contain line breaks or other control characters.' && t.tab === LOCK_WORDS.PASSPHRASE_CONTROL_MESSAGE &&
       t.illFormed === 'This passphrase contains a character that is not valid text. Type it again.');
   check('the control-character test is exactly Unicode category Cc: equal to Node\'s /\\p{Cc}/u over every BMP code point (65 of them)',
     (() => {
@@ -1428,11 +1472,11 @@ function passphraseSources(gate, settings, ctx) {
   check('the test recovery phrase is the one built here from fixed entropy (never printed; pinned by its SHA-256)',
     WORD_RULE_SHA256 === sha256Hex(entropyToMnemonic(sha256(utf8ToBytes('check-duress lock passphrase word rule')).slice(0, 16), wordlist)) && RULE_WORDS.length === 12);
   check('three words of the open wallet\'s recovery phrase refused ("Do not use words from your recovery phrase in your passphrase."), in any case; two accepted; one word typed three times counts once',
-    t.threeWords === 'Do not use words from your recovery phrase in your passphrase.' && t.threeWordsUpper === pinMod.PASSPHRASE_PHRASE_WORDS_MESSAGE &&
+    t.threeWords === 'Do not use words from your recovery phrase in your passphrase.' && t.threeWordsUpper === LOCK_WORDS.PASSPHRASE_PHRASE_WORDS_MESSAGE &&
       t.twoWords === null && t.oneWordThrice === null, JSON.stringify([t.threeWords, t.twoWords, t.oneWordThrice]));
   check('…the rule needs the phrase: without it the same passphrase passes the plaintext rules (so the flow must open the phrase)', t.threeWordsNoPhrase === null);
   check('slice p29-J: three words typed with the iOS keyboard\'s ". " are counted and refused; words joined by full stops without a space are one word and are not',
-    t.threeWordsIos === pinMod.PASSPHRASE_PHRASE_WORDS_MESSAGE && t.threeWordsInnerStop === null, JSON.stringify([t.threeWordsIos, t.threeWordsInnerStop]));
+    t.threeWordsIos === LOCK_WORDS.PASSPHRASE_PHRASE_WORDS_MESSAGE && t.threeWordsInnerStop === null, JSON.stringify([t.threeWordsIos, t.threeWordsInnerStop]));
   {
     // The shared split can only count MORE recovery words than the whitespace split it replaced (so the rule only
     // refuses more): over passphrases built from the test phrase's words, other tokens and every separator form.
@@ -1458,10 +1502,10 @@ function passphraseSources(gate, settings, ctx) {
     check(`slice p29-J: recoveryWordsIn never counts fewer recovery words than the old whitespace split (${tried} passphrases; more in some)`, never && more > 0, `${more}`);
   }
   check('a duress passphrase too close to the app passphrase (a suffix, another case, 2 edits, a shared run of 12): the shared sentence; an unrelated one passes',
-    [t.nearSuffix, t.nearCase, t.nearEdits, t.nearRun].every((x) => x === pinMod.PASSPHRASE_NOT_USABLE_MESSAGE) && t.far === null && t.ok === null,
+    [t.nearSuffix, t.nearCase, t.nearEdits, t.nearRun].every((x) => x === LOCK_WORDS.PASSPHRASE_NOT_USABLE_MESSAGE) && t.far === null && t.ok === null,
     JSON.stringify([t.nearSuffix, t.nearCase, t.nearEdits, t.nearRun, t.far]));
   check('the PIN rules are unchanged through the same function (6 digits; trivially guessed refused with the PIN\'s shared sentence)',
-    pinMod.newLockSecretRefusal('pin', '12345') === pinMod.PIN_FORMAT_MESSAGE && pinMod.newLockSecretRefusal('pin', '123456') === pinMod.PIN_NOT_USABLE_MESSAGE &&
+    pinMod.newLockSecretRefusal('pin', '12345') === LOCK_WORDS.PIN_FORMAT_MESSAGE && pinMod.newLockSecretRefusal('pin', '123456') === pinMod.PIN_NOT_USABLE_MESSAGE &&
       pinMod.newLockSecretRefusal('pin', PIN_A) === null && pinMod.isTriviallyGuessed('000000'));
 
   // NFKD: the same rule as @scure/bip39 (whose nfkd is not exported).
@@ -1483,13 +1527,13 @@ function passphraseSources(gate, settings, ctx) {
 
   const k = await kindRule(pinMod);
   check('mixed kinds refused: a PIN cannot be set into a passphrase lock, nor a passphrase into a PIN lock (each refused by the record\'s form)',
-    k.pinIntoPhr === pinMod.PASSPHRASE_LENGTH_MESSAGE && k.phrIntoPin === pinMod.PIN_FORMAT_MESSAGE, JSON.stringify(k));
+    k.pinIntoPhr === LOCK_WORDS.PASSPHRASE_LENGTH_MESSAGE && k.phrIntoPin === LOCK_WORDS.PIN_FORMAT_MESSAGE, JSON.stringify(k));
   check('switching kinds: a near-copy duress passphrase and a PIN-form duress secret are refused with nothing written',
-    k.nearRefused === pinMod.PASSPHRASE_NOT_USABLE_MESSAGE && k.mixedRefused === pinMod.PASSPHRASE_LENGTH_MESSAGE && k.untouchedAfterRefusals, JSON.stringify(k));
+    k.nearRefused === LOCK_WORDS.PASSPHRASE_NOT_USABLE_MESSAGE && k.mixedRefused === LOCK_WORDS.PASSPHRASE_LENGTH_MESSAGE && k.untouchedAfterRefusals, JSON.stringify(k));
   check('…and the switch rewrites BOTH slots in ONE write (kind "phr", 371 bytes): the old PIN is wrong, the new app passphrase opens the real wallet, the new duress passphrase the second',
     k.switchWrites === 1 && k.switchedKind === 'phr' && k.switchedLength === 371 && k.oldPin === 'wrong' && k.app === 'opened:primary' && k.duress === 'opened:duress', JSON.stringify(k));
   check('…a crash during that one write leaves the old record whole (never two kinds)', k.crashKept);
-  check('the other slot\'s passphrase as a new passphrase: refused by hash, with the shared sentence', k.otherSlot === pinMod.PASSPHRASE_NOT_USABLE_MESSAGE, k.otherSlot);
+  check('the other slot\'s passphrase as a new passphrase: refused by hash, with the shared sentence', k.otherSlot === LOCK_WORDS.PASSPHRASE_NOT_USABLE_MESSAGE, k.otherSlot);
 
   const s = await slowPassphrase(pinMod);
   check('the lockout for a passphrase: "Wrong passphrase. Try again." then, after 5, "Wrong passphrase. Try again in 30 seconds." from the end of the attempt',
@@ -1564,11 +1608,11 @@ function passphraseSources(gate, settings, ctx) {
     copy.phr.prompts.choose === 'Choose a passphrase' && copy.phr.prompts.chooseAgain === 'Type the passphrase again' &&
       copy.phr.prompts.chooseDuress === 'Choose a duress passphrase' && copy.phr.prompts.chooseDuressAgain === 'Type the duress passphrase again' &&
       copy.phr.prompts.current === 'Type your current passphrase' &&
-      duressMod.PASSPHRASE_ADVICE.startsWith('A passphrase is typed on your keyboard each time the wallet opens. Use four or more random words') &&
-      duressMod.PASSPHRASE_KEYBOARD_NOTE === 'Unlike the PIN pad, your keyboard sees what you type. Use a keyboard you trust.' &&
+      LOCK_WORDS.PASSPHRASE_ADVICE.startsWith('A passphrase is typed on your keyboard each time the wallet opens. Use four or more random words') &&
+      LOCK_WORDS.PASSPHRASE_KEYBOARD_NOTE === 'Unlike the PIN pad, your keyboard sees what you type. Use a keyboard you trust.' &&
       copy.phr.limitsNote.startsWith("What the passphrase does not protect against: someone who copies this app's storage") &&
       copy.pin.prompts.current === duressMod.PIN_PROMPTS.current && copy.pin.limitsNote === duressMod.APP_PIN_LIMITS_NOTE &&
-      duressMod.APP_LOCK_SWITCH_LABEL === 'Use a PIN or passphrase to unlock' &&
+      LOCK_WORDS.APP_LOCK_SWITCH_LABEL === 'Use a PIN or passphrase to unlock' &&
       duressMod.APP_LOCK_KIND_CHOICES.pin === '6-digit PIN' && duressMod.APP_LOCK_KIND_CHOICES.phr === 'Passphrase (15 to 128 characters)');
   const claimPhr = copy.phr.duressHonestClaim;
   check('the passphrase\'s honest claim has the three parts and three sentences; the readiness reason is kind-neutral',
@@ -1576,8 +1620,8 @@ function passphraseSources(gate, settings, ctx) {
       /Funding the second wallet from this wallet links them on-chain\.$/.test(claimPhr) && claimPhr.split(/(?<=\.)\s+/).length === 3 &&
       duressMod.DURESS_READINESS_REASON.includes('a 6-digit PIN or a short passphrase can be guessed from such a copy'));
   check('the strength stated honestly: a 6-digit PIN about 20 bits, four dice words about 52, and "the 15-character minimum cannot measure that"',
-    duressMod.LOCK_STRENGTH_NOTE.includes('a 6-digit PIN is one of a million (about 20 bits)') && duressMod.LOCK_STRENGTH_NOTE.includes('about 52 bits') &&
-      duressMod.LOCK_STRENGTH_NOTE.endsWith('the 15-character minimum cannot measure that.'));
+    LOCK_WORDS.LOCK_STRENGTH_NOTE.includes('a 6-digit PIN is one of a million (about 20 bits)') && LOCK_WORDS.LOCK_STRENGTH_NOTE.includes('about 52 bits') &&
+      LOCK_WORDS.LOCK_STRENGTH_NOTE.endsWith('the 15-character minimum cannot measure that.'));
   check('…and no copy of either kind says "undetectable", "hidden" or "invisible"',
     Object.values(copy).every((c) => JSON.stringify(c).match(/undetectable|hidden|invisible/i) === null));
 }
@@ -1760,7 +1804,7 @@ try {
     check('mutant caught: no edge strip at entry (a stray space makes the right passphrase wrong)', (await canonicalOpens(m)).viaEdges !== 'opened');
   }
   {
-    const m = await mutant('pin.ts', "  if (/^\\s|\\s$/.test(typed)) return PASSPHRASE_EDGE_SPACE_MESSAGE;\n", '');
+    const m = await mutant('pin.ts', "  if (/^\\s|\\s$/.test(typed)) return translateIn('en', 'settings.appLock.phr.edgeSpace');\n", '');
     check('mutant caught: edge whitespace accepted at set-up (a passphrase with a trailing space could never be typed again)', refusalTable(m).trailing === null);
   }
   {
@@ -1803,7 +1847,7 @@ try {
     const m = await mutant('pin.ts', '  if (newLockSecretRefusal(kind, newPin) !== null || collides) throw new Error(notUsableMessage(kind));',
       "  if (collides) throw new Error('This passphrase is already used for the other wallet.');\n  if (newLockSecretRefusal(kind, newPin) !== null) throw new Error(notUsableMessage(kind));");
     check('mutant caught: a distinct sentence for the other-slot case (it would tell the second wallet\'s user the real passphrase)',
-      (await kindRule(m)).otherSlot !== pinMod.PASSPHRASE_NOT_USABLE_MESSAGE);
+      (await kindRule(m)).otherSlot !== LOCK_WORDS.PASSPHRASE_NOT_USABLE_MESSAGE);
   }
   {
     const m = await mutant('pin.ts', 'const v1 = p?.v === 1 &&', 'const v1 = false && p?.v === 1 &&');
@@ -1816,11 +1860,11 @@ try {
     check('mutant caught: a fast refusal of a malformed passphrase (no hashes: the lock screen would reveal the minimum length by timing)', s.shortHashes !== 2);
   }
   {
-    const m = await mutant('pin.ts', "  if (isOneRepeatedCharacter(canonical)) return PASSPHRASE_NOT_USABLE_MESSAGE;\n", '');
+    const m = await mutant('pin.ts', "  if (isOneRepeatedCharacter(canonical)) return translateIn('en', 'settings.appLock.phr.notUsable');\n", '');
     check('mutant caught: one repeated character accepted', refusalTable(m).repeated === null);
   }
   {
-    const m = await mutant('pin.ts', "  if (context.appSecret && isNearCopy(context.appSecret, typed)) return PASSPHRASE_NOT_USABLE_MESSAGE;\n", '');
+    const m = await mutant('pin.ts', "  if (context.appSecret && isNearCopy(context.appSecret, typed)) return translateIn('en', 'settings.appLock.phr.notUsable');\n", '');
     check('mutant caught: a near copy of the app passphrase accepted as the duress passphrase', refusalTable(m).nearSuffix === null);
   }
   {
@@ -1842,7 +1886,8 @@ try {
       !passphraseSources(gate, settings, ctx.replace('            if (lockRecord) appLockKind.set(lockRecord.kind);\n', '')).launchKind);
   }
   {
-    const m = await mutant('duress.ts', "  return kind === 'phr' ? NOTIFICATIONS_OFF_WITH_PASSPHRASE : NOTIFICATIONS_OFF_WITH_PIN;", '  return NOTIFICATIONS_OFF_WITH_PIN;');
+    const m = await mutant('duress.ts', "  return kind === 'phr' ? translateIn('en', 'settings.notifications.offWithPassphrase') : translateIn('en', 'settings.notifications.offWithPin');",
+      "  return translateIn('en', 'settings.notifications.offWithPin');");
     check('mutant caught (polish): a passphrase lock whose notifications note says PIN', m.notificationsOffWithLock('phr') !== 'Notifications are off while the app passphrase is on: a notification can be read on the lock screen without your passphrase.');
   }
   {

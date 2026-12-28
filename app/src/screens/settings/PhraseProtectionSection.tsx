@@ -2,11 +2,9 @@ import { Text, View } from 'react-native';
 import { Button, WarningBox } from '../../components';
 import { T } from '../../i18n/T';
 import { useI18n } from '../../i18n/useI18n';
+import { t } from '../../i18n/index';
 import { useTheme } from '../../theme';
-import {
-  PROTECT_BUTTON_TITLE,
-  type ProtectionStatusView,
-} from '../../wallet/phrase-protection-copy';
+import { type ProtectionStatusView } from '../../wallet/phrase-protection-copy';
 import { styles } from './styles';
 
 /**
@@ -43,7 +41,7 @@ export function PhraseProtectionSection({
           ) : null}
           {protectionView.showProtectButton ? (
             <Button
-              title={protecting ? 'Protecting…' : PROTECT_BUTTON_TITLE}
+              title={protecting ? 'Protecting…' : t('settings.protect.titleButton')}
               variant="secondary"
               disabled={protecting}
               onPress={onProtect}

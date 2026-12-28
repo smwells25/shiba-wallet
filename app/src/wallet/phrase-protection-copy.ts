@@ -11,7 +11,7 @@ import {
   type UpgradeResult,
 } from './storage.ts';
 import { localDateLabel } from '../config/dates.ts';
-import { t } from '../i18n/index.ts';
+import { t, translateIn } from '../i18n/index.ts';
 
 /** What the Settings section shows for one storageProtection() result. */
 export interface ProtectionStatusView {
@@ -30,39 +30,33 @@ export interface ProtectionStatusView {
   importedNote: string | null;
 }
 
-export const PROTECT_BUTTON_TITLE = 'Protect with biometrics';
-export const PROTECT_CONFIRM_TITLE = 'Protect with biometrics?';
-export const PROTECT_CONFIRM_MESSAGE =
-  'After this, opening your recovery phrase needs your fingerprint or face. If you ever add or ' +
-  'remove a fingerprint or face, or turn off the screen lock, this phone will no longer be able to ' +
-  'open the phrase and you will need your written backup. Make sure your written recovery phrase ' +
-  'is safe before continuing.';
+// The sentences of this section that a function below hands on live in the
+// string table and are asked for in English (the section shows them through
+// localize, and some are built into a longer English sentence).
 
 /**
- * The confirm dialog's message: PROTECT_CONFIRM_MESSAGE, plus a sentence
- * when imported private keys would move too (feature 12), because the
- * invalidation rule is final for them: the phrase cannot restore them.
+ * The confirm dialog's message (settings.protect.message, in English), plus
+ * a sentence when imported private keys would move too (feature 12), because
+ * the invalidation rule is final for them: the phrase cannot restore them.
  */
 export function protectConfirmMessage(s: StorageProtection | null): string {
+  const message = translateIn('en', 'settings.protect.message');
   const k = s?.importedKeys;
-  if (!k || k.standard === 0) return PROTECT_CONFIRM_MESSAGE;
+  if (!k || k.standard === 0) return message;
   const subject = importedKeysSubject(k.standard, k.total);
   if (k.standard === 1) {
     return (
-      `${PROTECT_CONFIRM_MESSAGE} ${subject} in standard storage moves too (it asks for your fingerprint or ` +
+      `${message} ${subject} in standard storage moves too (it asks for your fingerprint or ` +
       'face again). The same rule applies to it, and your recovery phrase cannot restore it: keep a copy of ' +
       'the private key.'
     );
   }
   return (
-    `${PROTECT_CONFIRM_MESSAGE} ${subject} in standard storage move ` +
+    `${message} ${subject} in standard storage move ` +
     'too (each asks for your fingerprint or face again). The same rule applies to them, and your recovery ' +
     'phrase cannot restore them: keep a copy of each private key.'
   );
 }
-
-export const STANDARD_COPY_NOTE =
-  'An unprotected copy is still being removed; it goes the next time you approve something.';
 
 /**
  * The date shown in "protected … (since {date})": YYYY-MM-DD on the
@@ -84,18 +78,6 @@ export function protectedText(protectedSince: number | null): string {
   // exactly the sentence this function built before.
   return t('settings.protect.protectedSince', { date: protectionDate(protectedSince) });
 }
-
-export const NO_STRONG_BIOMETRICS_TEXT =
-  'This phone has no strong fingerprint or face unlock enrolled, so the phrase is in standard ' +
-  'secure storage: code inside the app can read it while the phone is unlocked, and your screen ' +
-  'lock is the main protection.';
-export const NOT_ATTEMPTED_TEXT =
-  'Your recovery phrase is in standard secure storage. You can move it into biometric-protected ' +
-  'storage below.';
-export const CANCELLED_TEXT = 'Moving your phrase to biometric protection was cancelled.';
-export const REVERTED_TEXT =
-  'The protected copy stopped working after a biometric change; the wallet is using its standard copy.';
-export const POLICY_OFF_TEXT = 'Biometric protection is turned off for this build.';
 
 export function platformRefusedText(detail: string | null): string {
   return detail ? t('settings.protect.platformRefusedDetail', { detail }) : t('settings.protect.platformRefused');
@@ -196,7 +178,7 @@ export function describeProtectionStatus(s: StorageProtection): ProtectionStatus
       return view(t('settings.protect.unreadable'), { warning: true, showProtectButton: false });
     case 'protected':
       return view(protectedText(s.protectedSince), {
-        note: s.standardCopyPresent ? STANDARD_COPY_NOTE : null,
+        note: s.standardCopyPresent ? translateIn('en', 'settings.protect.standardCopy') : null,
         // Offered again only while imported keys remain in standard storage
         // (storage.ts sets canProtectNow for exactly that case).
         showProtectButton: s.canProtectNow,
@@ -204,23 +186,23 @@ export function describeProtectionStatus(s: StorageProtection): ProtectionStatus
     case 'standard':
       switch (s.reason) {
         case 'no-strong-biometrics':
-          return view(NO_STRONG_BIOMETRICS_TEXT);
+          return view(translateIn('en', 'settings.protect.noStrongBiometrics'));
         case 'not-attempted':
-          return view(NOT_ATTEMPTED_TEXT);
+          return view(translateIn('en', 'settings.protect.notAttempted'));
         case 'cancelled':
-          return view(CANCELLED_TEXT);
+          return view(translateIn('en', 'settings.protect.cancelled'));
         case 'platform-refused':
           return view(platformRefusedText(s.detail));
         case 'verify-failed':
           return view(verifyFailedText(s.detail));
         case 'reverted':
-          return view(REVERTED_TEXT);
+          return view(translateIn('en', 'settings.protect.reverted'));
         case 'policy-off':
-          return view(POLICY_OFF_TEXT);
+          return view(translateIn('en', 'settings.protect.policyOff'));
         default:
           // storage.ts always sets a reason for 'standard'; a missing one
           // reads as the plain standard-storage sentence.
-          return view(NOT_ATTEMPTED_TEXT);
+          return view(translateIn('en', 'settings.protect.notAttempted'));
       }
     default:
       return view(null, { showProtectButton: false });
@@ -265,16 +247,16 @@ function describePhraseUpgradeOutcome(r: UpgradeResult): { title: string; messag
     case 'cancelled':
       return {
         title: 'Not protected',
-        message: `${CANCELLED_TEXT} Nothing changed: the phrase stays in standard secure storage.`,
+        message: `${translateIn('en', 'settings.protect.cancelled')} Nothing changed: the phrase stays in standard secure storage.`,
       };
     case 'platform-refused':
       return { title: 'Not protected', message: platformRefusedText(r.detail) };
     case 'verify-failed':
       return { title: 'Not protected', message: verifyFailedText(r.detail) };
     case 'no-strong-biometrics':
-      return { title: 'Not protected', message: NO_STRONG_BIOMETRICS_TEXT };
+      return { title: 'Not protected', message: translateIn('en', 'settings.protect.noStrongBiometrics') };
     case 'policy-off':
-      return { title: 'Not protected', message: POLICY_OFF_TEXT };
+      return { title: 'Not protected', message: translateIn('en', 'settings.protect.policyOff') };
     case 'no-wallet':
       return { title: 'Not protected', message: 'There is no recovery phrase on this phone to protect.' };
     case 'failed':

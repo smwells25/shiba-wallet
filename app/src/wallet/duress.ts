@@ -45,7 +45,7 @@ import {
 } from './store-keys.ts';
 import { deletePinRecord, type LockKind } from './pin.ts';
 import { typedRecoveryWordIs } from './phrase-input.ts';
-import { t } from '../i18n/index.ts';
+import { t, translateIn } from '../i18n/index.ts';
 
 /** The decoy wallet's storage profile. A neutral prefix: key names are visible on Android. */
 export const DECOY_STORE_PROFILE: StoreProfile = Object.freeze({ id: 'second', keyPrefix: 'w2' });
@@ -367,81 +367,59 @@ export function backupCheckLabel(positions: readonly number[]): string {
 }
 
 // ---------------------------------------------------------------------------
-// User-facing copy (pinned by scripts/check-duress.mjs)
+// User-facing copy (pinned by scripts/check-duress.mjs). The app lock's
+// sentences that the string table (src/i18n/en.ts and es.ts) holds have their
+// words only there: a screen asks for an entry by its key in the app's
+// language, and what this module hands on (the lock's copy below, the
+// Notifications sentence) asks for the English entry, which the screens show
+// through localize. Both wallets read the same entries, chosen only by the
+// lock's kind. The literal sentences still below have no entry of their own.
 // ---------------------------------------------------------------------------
 
-export const APP_PIN_SECTION_TITLE = 'App PIN';
 export const APP_PIN_SWITCH_LABEL = 'Use a PIN to unlock';
-export const APP_PIN_WHAT_NOTE =
-  "With a PIN, the wallet's own lock screen asks for a 6-digit PIN each time the wallet is opened and after auto-lock, instead of your fingerprint or face. The PIN is an extra lock inside this app: your device's own lock still protects the secure storage that holds your recovery phrase, and sending still asks for your fingerprint, face or device passcode.";
-export const APP_PIN_LIMITS_NOTE =
-  "What the PIN does not protect against: someone who copies this app's storage from the phone can try every 6-digit PIN on a computer, so the PIN stops guessing at the screen only. After 5 wrong PINs the lock screen waits 30 seconds, and the wait doubles with each further wrong PIN up to 1 hour; it never wipes the wallet. There is no PIN reset: if you forget it, clear the app's data or reinstall it, and restore the wallet from your recovery phrase.";
-export const APP_PIN_COSTS_NOTE =
-  'While the PIN is on, auto-lock cannot be turned off, screen protection stays on, and the wallet posts no notifications: no reminders for recurring payments or swaps, no price alerts, and no alert when someone starts a recovery or takeover of one of your accounts. You see those the next time you open the wallet.';
+/**
+ * What the PIN does not protect against (the limits note of the PIN's copy).
+ * docs/THREAT_MODEL.md (T-09) and docs/DURESS_WALLET.md cite it by this name.
+ */
+export const APP_PIN_LIMITS_NOTE = translateIn('en', 'settings.appPin.limits');
 export const APP_PIN_BACKUP_NOTE =
   'To turn the PIN on, first type two words of your recovery phrase from your written backup, to confirm you still have it.';
-export const APP_PIN_ON_STATUS = 'The app PIN is on.';
 export const APP_PIN_OFF_STATUS = 'The app PIN is off. The wallet unlocks with your fingerprint, face or device passcode.';
 
-/** The one sentence the Notifications section shows while an app PIN is on (section 7.4). */
-export const NOTIFICATIONS_OFF_WITH_PIN =
-  'Notifications are off while the app PIN is on: a notification can be read on the lock screen without your PIN.';
-
-export const SCREEN_PROTECTION_WITH_PIN_NOTE =
-  'Screen protection stays on while the app PIN is on, so the app switcher and screenshots never show the wallet.';
-export const AUTO_LOCK_WITH_PIN_NOTE =
-  'While the app PIN is on, auto-lock cannot be turned off: the wallet asks for the PIN when it is opened and after this time in the background.';
-
 /**
- * The same three sentences while the app lock is a passphrase (phase 22
- * polish; the PIN forms above stay word for word). Settings, the inbox and
- * PrefsContext pick the pair by the lock's kind (appLockKind below), which is
+ * The one sentence the Notifications section shows while an app lock is on
+ * (section 7.4), for a lock of `kind` (also PrefsContext's refusal), in
+ * English. The notes about screen protection and auto-lock have the same two
+ * forms (settings.screenProtection.withPin / withPassphrase,
+ * settings.autoLock.withPinNote / withPassphraseNote). Settings, the inbox and
+ * PrefsContext pick the form by the lock's kind (appLockKind below), which is
  * a device fact, so both wallets show the same words.
  */
-export const NOTIFICATIONS_OFF_WITH_PASSPHRASE =
-  'Notifications are off while the app passphrase is on: a notification can be read on the lock screen without your passphrase.';
-export const SCREEN_PROTECTION_WITH_PASSPHRASE_NOTE =
-  'Screen protection stays on while the app passphrase is on, so the app switcher and screenshots never show the wallet.';
-export const AUTO_LOCK_WITH_PASSPHRASE_NOTE =
-  'While the app passphrase is on, auto-lock cannot be turned off: the wallet asks for the passphrase when it is opened and after this time in the background.';
-
-/** The Notifications section's one sentence for a lock of `kind` (also PrefsContext's refusal). */
 export function notificationsOffWithLock(kind: LockKind): string {
-  return kind === 'phr' ? NOTIFICATIONS_OFF_WITH_PASSPHRASE : NOTIFICATIONS_OFF_WITH_PIN;
+  return kind === 'phr' ? translateIn('en', 'settings.notifications.offWithPassphrase') : translateIn('en', 'settings.notifications.offWithPin');
 }
 
-export const DURESS_SECTION_TITLE = 'Duress PIN';
-export const DURESS_EXPLANATION =
-  'A duress PIN opens a separate wallet instead of this one, for when someone forces you to open your wallet. Keep a small amount in it and use it now and then so it looks lived in.';
-/** The honest claim (section 4.3), shown on every duress screen (three sentences). */
-export const DURESS_HONEST_CLAIM =
-  "The duress PIN opens a separate wallet instead of this one, so someone looking at the screen sees an ordinary wallet. Anyone who copies this app's files from the phone can tell that two wallets exist, and a 6-digit PIN can be guessed from such a copy. Funding the second wallet from this wallet links them on-chain.";
-export const DURESS_FUNDING_NOTE =
-  'Fund the second wallet from an exchange or another source that has never sent to or received from this wallet. A transfer between the two wallets links them permanently on the blockchain.';
-export const DURESS_BACKUP_NOTE =
-  "The second wallet is derived from this wallet's recovery phrase (BIP-85, child index 0), so backing up that one phrase backs up both: restoring this phrase and setting a duress PIN again brings the same second wallet back. Its own recovery phrase does not reveal this wallet's: someone shown it learns nothing of this wallet.";
-export const DURESS_NEEDS_PIN = 'Turn the app PIN on first: a duress PIN works only on top of it.';
-export const DURESS_SET_STATUS = 'A duress PIN is set.';
-export const DURESS_NOT_SET_STATUS = 'No duress PIN is set.';
-export const DURESS_MUST_DIFFER = 'The duress PIN must be different from your app PIN. Nothing was changed.';
+/**
+ * The honest claim (section 4.3), shown on every duress screen (three
+ * sentences). docs/DURESS_WALLET.md cites it by this name.
+ */
+export const DURESS_HONEST_CLAIM = translateIn('en', 'settings.duress.pin.claim');
+/** The backup note of the duress PIN. docs/DURESS_WALLET.md cites it by this name. */
+export const DURESS_BACKUP_NOTE = translateIn('en', 'settings.duress.pin.backup');
+/**
+ * The refusal of a duress PIN equal to the app PIN, in English: returned to
+ * the PIN pad by the app-lock section and thrown by WalletContext, which
+ * name it.
+ */
+export const DURESS_MUST_DIFFER = translateIn('en', 'settings.duress.mustDiffer');
 /**
  * The ending of an action that this wallet cannot complete (adding a
  * duress PIN or removing the PIN while the wallet open is the second
  * wallet; see docs/DURESS_WALLET.md section 7.9). True, and says nothing
- * about which wallet is open.
+ * about which wallet is open. In English: WalletContext throws it as an
+ * error's message, which the app-lock section shows through localize.
  */
-export const PIN_ACTION_NOT_COMPLETED = 'This could not be completed on this phone. Nothing was changed.';
-
-export const REMOVE_PIN_CONFIRM_TITLE = 'Remove the app PIN?';
-export const REMOVE_PIN_CONFIRM_BODY =
-  'The wallet will unlock with your fingerprint, face or device passcode again, and notifications can be turned back on.';
-export const REMOVE_PIN_WITH_DURESS_BODY =
-  'The wallet will unlock with your fingerprint, face or device passcode again. Removing the app PIN also removes the duress PIN and deletes the second wallet from this phone; it can be brought back from this recovery phrase by setting a duress PIN again. Move any funds you want to keep out of the second wallet first.';
-export const REMOVE_DURESS_CONFIRM_TITLE = 'Remove the duress PIN?';
-export const REMOVE_DURESS_CONFIRM_BODY =
-  'The duress PIN stops working and the second wallet is deleted from this phone. It can be brought back from this recovery phrase by setting a duress PIN again. Move any funds you want to keep out of the second wallet first.';
-
-export const PIN_PAD_TITLE = 'Enter your PIN';
+export const PIN_ACTION_NOT_COMPLETED = translateIn('en', 'settings.appLock.notCompleted');
 
 /**
  * Appended to the "Wipe wallet?" dialog while an app PIN is on: the same words
@@ -475,8 +453,6 @@ export const PIN_PROMPTS = Object.freeze({
   chooseDuressAgain: 'Type the duress PIN again',
 });
 export const PIN_BACKUP_PROMPT = 'Confirm your recovery phrase backup';
-export const PIN_BACKUP_MISMATCH =
-  'Those words do not match your recovery phrase. Check your written backup; nothing was changed.';
 export const PIN_RESULTS = Object.freeze({
   on: 'The app PIN is on. The wallet asks for it the next time it is opened or locks.',
   changed: 'The PIN was changed.',
@@ -491,48 +467,22 @@ export const PIN_RESULTS = Object.freeze({
  * most three sentences, as config/readiness.ts requires): the same claim,
  * worded for a list of features.
  */
-export const DURESS_READINESS_REASON =
-  "A duress PIN or passphrase opens a separate wallet instead of the real one, so someone looking at the screen sees an ordinary wallet. Anyone who copies this app's files from the phone can tell that two wallets exist, and a 6-digit PIN or a short passphrase can be guessed from such a copy. Funding the second wallet from the real wallet links them on-chain.";
+export const DURESS_READINESS_REASON = translateIn('en', 'readiness.duress-pin.reason');
 
 // ---------------------------------------------------------------------------
 // The lock passphrase (docs/DURESS_WALLET.md section 8.2, stage P1): the copy
-// per kind. The PIN's entries are the constants above, unchanged; the
+// per kind. The PIN's entries are the string table's, unchanged; the
 // passphrase's quote section 8.2.9's draft where it gives one and are plain
 // sentences in the same style where it does not. Inside the second wallet
 // the same kind's words are shown, so its Settings read like any wallet with
 // that kind of lock.
 // ---------------------------------------------------------------------------
 
-/** The switch that turns the app lock on or off (section 8.2.9). */
-export const APP_LOCK_SWITCH_LABEL = 'Use a PIN or passphrase to unlock';
 /** The choice before the lock is turned on (section 8.2.9). */
 export const APP_LOCK_KIND_CHOICES: Readonly<Record<LockKind, string>> = Object.freeze({
   pin: '6-digit PIN',
   phr: 'Passphrase (15 to 128 characters)',
 });
-export const APP_LOCK_KIND_CHOICE_LABEL = 'Unlock with';
-export const APP_LOCK_OFF_STATUS =
-  'No app PIN or passphrase is set. The wallet unlocks with your fingerprint, face or device passcode.';
-export const APP_LOCK_BACKUP_NOTE =
-  'To turn the app PIN or passphrase on, first type two words of your recovery phrase from your written backup, to confirm you still have it.';
-/**
- * How guessable each kind is from a copy of the app's files (section
- * 8.2.2's table, at the Node figure of about 0.27 s a guess for one slot on
- * one laptop thread; a faster attacker divides every figure by the same
- * factor). The last sentence is the honest limit of a length rule.
- */
-export const LOCK_STRENGTH_NOTE =
-  "How hard each is to guess from a copy of this app's files: a 6-digit PIN is one of a million (about 20 bits), which one computer can try in about 3 days. Four random words picked with dice are about 52 bits, millions of years for the same computer. A sentence you make up may be much easier to guess than its length suggests: the 15-character minimum cannot measure that.";
-/** Section 8.2.9, "Passphrase advice", verbatim. */
-export const PASSPHRASE_ADVICE =
-  'A passphrase is typed on your keyboard each time the wallet opens. Use four or more random words, for example picked with dice, not a sentence or quotation someone could guess. Do not use words from your recovery phrase. Do not save it in a password manager: this wallet turns autofill off for it.';
-/** Section 8.2.9, "Keyboard note", verbatim. */
-export const PASSPHRASE_KEYBOARD_NOTE = 'Unlike the PIN pad, your keyboard sees what you type. Use a keyboard you trust.';
-/** Section 8.2.6's consequence, stated in Settings. */
-export const LOCK_SAME_KIND_NOTE =
-  'The duress secret is always the same kind as the app lock: a duress PIN with an app PIN, a duress passphrase with an app passphrase.';
-/** Shown under the passphrase field when a passphrase is being chosen (section 8.2.8: no paste menu, but a keyboard may still paste). */
-export const PASSPHRASE_NO_COPY_NOTE = 'Type the passphrase; do not copy it to the clipboard, where other apps can read it.';
 
 export interface LockCopy {
   sectionTitle: string;
@@ -566,29 +516,29 @@ export interface LockCopy {
 
 export const LOCK_COPY: Readonly<Record<LockKind, LockCopy>> = Object.freeze({
   pin: {
-    sectionTitle: APP_PIN_SECTION_TITLE,
-    whatNote: APP_PIN_WHAT_NOTE,
+    sectionTitle: translateIn('en', 'settings.section.appPin'),
+    whatNote: translateIn('en', 'settings.appPin.what'),
     limitsNote: APP_PIN_LIMITS_NOTE,
-    costsNote: APP_PIN_COSTS_NOTE,
-    onStatus: APP_PIN_ON_STATUS,
+    costsNote: translateIn('en', 'settings.appPin.costs'),
+    onStatus: translateIn('en', 'settings.appPin.on'),
     changeButton: 'Change PIN',
     switchButton: 'Use a passphrase instead',
-    duressTitle: DURESS_SECTION_TITLE,
-    duressExplanation: DURESS_EXPLANATION,
+    duressTitle: translateIn('en', 'settings.duress.pin.title'),
+    duressExplanation: translateIn('en', 'settings.duress.pin.explanation'),
     duressHonestClaim: DURESS_HONEST_CLAIM,
     duressBackupNote: DURESS_BACKUP_NOTE,
-    duressNeeds: DURESS_NEEDS_PIN,
-    duressSetStatus: DURESS_SET_STATUS,
-    duressNotSetStatus: DURESS_NOT_SET_STATUS,
+    duressNeeds: translateIn('en', 'settings.duress.pin.needs'),
+    duressSetStatus: translateIn('en', 'settings.duress.pin.set'),
+    duressNotSetStatus: translateIn('en', 'settings.duress.pin.notSet'),
     addDuressButton: 'Add a duress PIN',
     changeDuressButton: 'Change duress PIN',
     removeDuressButton: 'Remove duress PIN',
-    removeTitle: REMOVE_PIN_CONFIRM_TITLE,
-    removeBody: REMOVE_PIN_CONFIRM_BODY,
-    removeWithDuressBody: REMOVE_PIN_WITH_DURESS_BODY,
-    removeDuressTitle: REMOVE_DURESS_CONFIRM_TITLE,
-    removeDuressBody: REMOVE_DURESS_CONFIRM_BODY,
-    lockScreenPrompt: PIN_PAD_TITLE,
+    removeTitle: translateIn('en', 'settings.appPin.remove.title'),
+    removeBody: translateIn('en', 'settings.appLock.remove.body'),
+    removeWithDuressBody: translateIn('en', 'settings.appPin.remove.withDuress'),
+    removeDuressTitle: translateIn('en', 'settings.duress.pin.remove.title'),
+    removeDuressBody: translateIn('en', 'settings.duress.pin.remove.body'),
+    lockScreenPrompt: translateIn('en', 'lock.pin.prompt'),
     checking: 'Checking the PIN',
     prompts: { ...PIN_PROMPTS },
     results: { ...PIN_RESULTS, switched: 'The app lock now uses a 6-digit PIN.' },

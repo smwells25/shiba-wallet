@@ -2105,6 +2105,378 @@
    "params": null,
    "en": "No receipt yet. The operation may still be included — keep the UserOperation hash above to look it up later.",
    "es": "Todavía no hay recibo. La operación aún puede incluirse: guarda el hash de la UserOperation de arriba para buscarla más tarde."
+  },
+  "APP_LOCK_BACKUP_NOTE": {
+   "key": "settings.appLock.backupNote",
+   "params": null,
+   "en": "To turn the app PIN or passphrase on, first type two words of your recovery phrase from your written backup, to confirm you still have it.",
+   "es": "Para activar el PIN o la contraseña de la app, escribe primero dos palabras de tu frase de recuperación desde tu copia escrita, para confirmar que todavía la tienes."
+  },
+  "APP_LOCK_KIND_CHOICE_LABEL": {
+   "key": "settings.appLock.kindLabel",
+   "params": null,
+   "en": "Unlock with",
+   "es": "Desbloquear con"
+  },
+  "APP_LOCK_OFF_STATUS": {
+   "key": "settings.appLock.offStatus",
+   "params": null,
+   "en": "No app PIN or passphrase is set. The wallet unlocks with your fingerprint, face or device passcode.",
+   "es": "No hay ningún PIN ni contraseña de la app. La billetera se desbloquea con tu huella, tu cara o el código de acceso del dispositivo."
+  },
+  "APP_LOCK_SWITCH_LABEL": {
+   "key": "settings.appLock.switch",
+   "params": null,
+   "en": "Use a PIN or passphrase to unlock",
+   "es": "Usar un PIN o una contraseña para desbloquear"
+  },
+  "APP_PIN_COSTS_NOTE": {
+   "key": "settings.appPin.costs",
+   "params": null,
+   "en": "While the PIN is on, auto-lock cannot be turned off, screen protection stays on, and the wallet posts no notifications: no reminders for recurring payments or swaps, no price alerts, and no alert when someone starts a recovery or takeover of one of your accounts. You see those the next time you open the wallet.",
+   "es": "Mientras el PIN esté activado, el bloqueo automático no se puede desactivar, la protección de pantalla sigue activada y la billetera no publica notificaciones: ni recordatorios de pagos o intercambios recurrentes, ni alertas de precio, ni avisos cuando alguien inicia la recuperación o la toma de control de una de tus cuentas. Los verás la próxima vez que abras la billetera."
+  },
+  "APP_PIN_LIMITS_NOTE": {
+   "key": "settings.appPin.limits",
+   "params": null,
+   "en": "What the PIN does not protect against: someone who copies this app's storage from the phone can try every 6-digit PIN on a computer, so the PIN stops guessing at the screen only. After 5 wrong PINs the lock screen waits 30 seconds, and the wait doubles with each further wrong PIN up to 1 hour; it never wipes the wallet. There is no PIN reset: if you forget it, clear the app's data or reinstall it, and restore the wallet from your recovery phrase.",
+   "es": "Contra qué no protege el PIN: quien copie el almacenamiento de esta app desde el teléfono puede probar en un ordenador todos los PIN de 6 dígitos, así que el PIN solo frena los intentos en la pantalla. Tras 5 PIN incorrectos, la pantalla de bloqueo espera 30 segundos, y la espera se duplica con cada PIN incorrecto más hasta 1 hora; nunca borra la billetera. No hay forma de restablecer el PIN: si lo olvidas, borra los datos de la app o reinstálala, y restaura la billetera con tu frase de recuperación."
+  },
+  "APP_PIN_ON_STATUS": {
+   "key": "settings.appPin.on",
+   "params": null,
+   "en": "The app PIN is on.",
+   "es": "El PIN de la app está activado."
+  },
+  "APP_PIN_SECTION_TITLE": {
+   "key": "settings.section.appPin",
+   "params": null,
+   "en": "App PIN",
+   "es": "PIN de la aplicación"
+  },
+  "APP_PIN_WHAT_NOTE": {
+   "key": "settings.appPin.what",
+   "params": null,
+   "en": "With a PIN, the wallet's own lock screen asks for a 6-digit PIN each time the wallet is opened and after auto-lock, instead of your fingerprint or face. The PIN is an extra lock inside this app: your device's own lock still protects the secure storage that holds your recovery phrase, and sending still asks for your fingerprint, face or device passcode.",
+   "es": "Con un PIN, la pantalla de bloqueo propia de la billetera pide un PIN de 6 dígitos cada vez que se abre la billetera y tras el bloqueo automático, en lugar de tu huella o tu cara. El PIN es un bloqueo adicional dentro de esta app: el bloqueo propio de tu dispositivo sigue protegiendo el almacenamiento seguro que guarda tu frase de recuperación, y enviar sigue pidiendo tu huella, tu cara o el código de acceso del dispositivo."
+  },
+  "AUTO_LOCK_WITH_PASSPHRASE_NOTE": {
+   "key": "settings.autoLock.withPassphraseNote",
+   "params": null,
+   "en": "While the app passphrase is on, auto-lock cannot be turned off: the wallet asks for the passphrase when it is opened and after this time in the background.",
+   "es": "Mientras la contraseña de la app esté activada, el bloqueo automático no se puede desactivar: la billetera pide la contraseña al abrirse y después de este tiempo en segundo plano."
+  },
+  "AUTO_LOCK_WITH_PIN_NOTE": {
+   "key": "settings.autoLock.withPinNote",
+   "params": null,
+   "en": "While the app PIN is on, auto-lock cannot be turned off: the wallet asks for the PIN when it is opened and after this time in the background.",
+   "es": "Mientras el PIN de la app esté activado, el bloqueo automático no se puede desactivar: la billetera pide el PIN al abrirse y después de este tiempo en segundo plano."
+  },
+  "DURESS_BACKUP_NOTE": {
+   "key": "settings.duress.pin.backup",
+   "params": null,
+   "en": "The second wallet is derived from this wallet's recovery phrase (BIP-85, child index 0), so backing up that one phrase backs up both: restoring this phrase and setting a duress PIN again brings the same second wallet back. Its own recovery phrase does not reveal this wallet's: someone shown it learns nothing of this wallet.",
+   "es": "La segunda billetera se deriva de la frase de recuperación de esta billetera (BIP-85, índice hijo 0), así que hacer una copia de esa única frase hace copia de las dos: restaurar esta frase y volver a configurar un PIN de coacción recupera la misma segunda billetera. Su propia frase de recuperación no revela la de esta: quien la vea no averigua nada de esta billetera."
+  },
+  "DURESS_EXPLANATION": {
+   "key": "settings.duress.pin.explanation",
+   "params": null,
+   "en": "A duress PIN opens a separate wallet instead of this one, for when someone forces you to open your wallet. Keep a small amount in it and use it now and then so it looks lived in.",
+   "es": "Un PIN de coacción abre una billetera aparte en lugar de esta, para cuando alguien te obligue a abrir tu billetera. Guarda en ella una cantidad pequeña y úsala de vez en cuando para que parezca en uso."
+  },
+  "DURESS_FUNDING_NOTE": {
+   "key": "settings.duress.funding",
+   "params": null,
+   "en": "Fund the second wallet from an exchange or another source that has never sent to or received from this wallet. A transfer between the two wallets links them permanently on the blockchain.",
+   "es": "Financia la segunda billetera desde un exchange u otra fuente que nunca haya enviado a esta billetera ni recibido de ella. Una transferencia entre las dos billeteras las vincula para siempre en la cadena de bloques."
+  },
+  "DURESS_HONEST_CLAIM": {
+   "key": "settings.duress.pin.claim",
+   "params": null,
+   "en": "The duress PIN opens a separate wallet instead of this one, so someone looking at the screen sees an ordinary wallet. Anyone who copies this app's files from the phone can tell that two wallets exist, and a 6-digit PIN can be guessed from such a copy. Funding the second wallet from this wallet links them on-chain.",
+   "es": "El PIN de coacción abre una billetera aparte en lugar de esta, así que quien mire la pantalla ve una billetera normal. Cualquiera que copie los archivos de esta app desde el teléfono puede saber que existen dos billeteras, y un PIN de 6 dígitos se puede adivinar a partir de esa copia. Financiar la segunda billetera desde esta billetera las vincula en la cadena."
+  },
+  "DURESS_NEEDS_PIN": {
+   "key": "settings.duress.pin.needs",
+   "params": null,
+   "en": "Turn the app PIN on first: a duress PIN works only on top of it.",
+   "es": "Activa primero el PIN de la app: un PIN de coacción solo funciona encima de él."
+  },
+  "DURESS_NOT_SET_STATUS": {
+   "key": "settings.duress.pin.notSet",
+   "params": null,
+   "en": "No duress PIN is set.",
+   "es": "No hay ningún PIN de coacción configurado."
+  },
+  "DURESS_SECTION_TITLE": {
+   "key": "settings.duress.pin.title",
+   "params": null,
+   "en": "Duress PIN",
+   "es": "PIN de coacción"
+  },
+  "DURESS_SET_STATUS": {
+   "key": "settings.duress.pin.set",
+   "params": null,
+   "en": "A duress PIN is set.",
+   "es": "Hay un PIN de coacción configurado."
+  },
+  "LOCK_SAME_KIND_NOTE": {
+   "key": "settings.appLock.sameKind",
+   "params": null,
+   "en": "The duress secret is always the same kind as the app lock: a duress PIN with an app PIN, a duress passphrase with an app passphrase.",
+   "es": "El secreto de coacción siempre es del mismo tipo que el bloqueo de la app: un PIN de coacción con un PIN de la app, una contraseña de coacción con una contraseña de la app."
+  },
+  "LOCK_STRENGTH_NOTE": {
+   "key": "settings.appLock.strength",
+   "params": null,
+   "en": "How hard each is to guess from a copy of this app's files: a 6-digit PIN is one of a million (about 20 bits), which one computer can try in about 3 days. Four random words picked with dice are about 52 bits, millions of years for the same computer. A sentence you make up may be much easier to guess than its length suggests: the 15-character minimum cannot measure that.",
+   "es": "Lo difícil que es adivinar cada uno a partir de una copia de los archivos de esta app: un PIN de 6 dígitos es uno entre un millón (unos 20 bits), que un ordenador puede probar en unos 3 días. Cuatro palabras al azar elegidas con dados son unos 52 bits, millones de años para el mismo ordenador. Una frase que te inventes puede ser mucho más fácil de adivinar de lo que sugiere su longitud: el mínimo de 15 caracteres no puede medir eso."
+  },
+  "NOTIFICATIONS_OFF_WITH_PASSPHRASE": {
+   "key": "settings.notifications.offWithPassphrase",
+   "params": null,
+   "en": "Notifications are off while the app passphrase is on: a notification can be read on the lock screen without your passphrase.",
+   "es": "Las notificaciones están desactivadas mientras la contraseña de la app esté activada: una notificación se puede leer en la pantalla de bloqueo sin tu contraseña."
+  },
+  "NOTIFICATIONS_OFF_WITH_PIN": {
+   "key": "settings.notifications.offWithPin",
+   "params": null,
+   "en": "Notifications are off while the app PIN is on: a notification can be read on the lock screen without your PIN.",
+   "es": "Las notificaciones están desactivadas mientras el PIN de la app esté activado: una notificación se puede leer en la pantalla de bloqueo sin tu PIN."
+  },
+  "PASSPHRASE_ADVICE": {
+   "key": "settings.appLock.passphraseAdvice",
+   "params": null,
+   "en": "A passphrase is typed on your keyboard each time the wallet opens. Use four or more random words, for example picked with dice, not a sentence or quotation someone could guess. Do not use words from your recovery phrase. Do not save it in a password manager: this wallet turns autofill off for it.",
+   "es": "Una contraseña se escribe con tu teclado cada vez que se abre la billetera. Usa cuatro o más palabras al azar, por ejemplo elegidas con dados, no una frase ni una cita que alguien pueda adivinar. No uses palabras de tu frase de recuperación. No la guardes en un gestor de contraseñas: esta billetera desactiva el autocompletado para ella."
+  },
+  "PASSPHRASE_KEYBOARD_NOTE": {
+   "key": "settings.appLock.keyboardNote",
+   "params": null,
+   "en": "Unlike the PIN pad, your keyboard sees what you type. Use a keyboard you trust.",
+   "es": "A diferencia del teclado del PIN, tu teclado ve lo que escribes. Usa un teclado de tu confianza."
+  },
+  "PASSPHRASE_NO_COPY_NOTE": {
+   "key": "settings.appLock.noCopy",
+   "params": null,
+   "en": "Type the passphrase; do not copy it to the clipboard, where other apps can read it.",
+   "es": "Escribe la contraseña; no la copies al portapapeles, donde otras apps pueden leerla."
+  },
+  "PIN_BACKUP_MISMATCH": {
+   "key": "settings.appLock.backupMismatch",
+   "params": null,
+   "en": "Those words do not match your recovery phrase. Check your written backup; nothing was changed.",
+   "es": "Esas palabras no coinciden con tu frase de recuperación. Revisa tu copia escrita; no se cambió nada."
+  },
+  "PIN_PAD_TITLE": {
+   "key": "lock.pin.prompt",
+   "params": null,
+   "en": "Enter your PIN",
+   "es": "Introduce tu PIN"
+  },
+  "REMOVE_DURESS_CONFIRM_BODY": {
+   "key": "settings.duress.pin.remove.body",
+   "params": null,
+   "en": "The duress PIN stops working and the second wallet is deleted from this phone. It can be brought back from this recovery phrase by setting a duress PIN again. Move any funds you want to keep out of the second wallet first.",
+   "es": "El PIN de coacción deja de funcionar y la segunda billetera se borra de este teléfono. Se puede recuperar a partir de esta frase de recuperación configurando de nuevo un PIN de coacción. Saca antes de la segunda billetera los fondos que quieras conservar."
+  },
+  "REMOVE_DURESS_CONFIRM_TITLE": {
+   "key": "settings.duress.pin.remove.title",
+   "params": null,
+   "en": "Remove the duress PIN?",
+   "es": "¿Quitar el PIN de coacción?"
+  },
+  "REMOVE_PIN_CONFIRM_BODY": {
+   "key": "settings.appLock.remove.body",
+   "params": null,
+   "en": "The wallet will unlock with your fingerprint, face or device passcode again, and notifications can be turned back on.",
+   "es": "La billetera volverá a desbloquearse con tu huella, tu cara o el código de acceso del dispositivo, y las notificaciones se podrán volver a activar."
+  },
+  "REMOVE_PIN_CONFIRM_TITLE": {
+   "key": "settings.appPin.remove.title",
+   "params": null,
+   "en": "Remove the app PIN?",
+   "es": "¿Quitar el PIN de la app?"
+  },
+  "REMOVE_PIN_WITH_DURESS_BODY": {
+   "key": "settings.appPin.remove.withDuress",
+   "params": null,
+   "en": "The wallet will unlock with your fingerprint, face or device passcode again. Removing the app PIN also removes the duress PIN and deletes the second wallet from this phone; it can be brought back from this recovery phrase by setting a duress PIN again. Move any funds you want to keep out of the second wallet first.",
+   "es": "La billetera volverá a desbloquearse con tu huella, tu cara o el código de acceso del dispositivo. Quitar el PIN de la app también quita el PIN de coacción y borra la segunda billetera de este teléfono; se puede recuperar a partir de esta frase de recuperación configurando de nuevo un PIN de coacción. Saca antes de la segunda billetera los fondos que quieras conservar."
+  },
+  "SCREEN_PROTECTION_WITH_PASSPHRASE_NOTE": {
+   "key": "settings.screenProtection.withPassphrase",
+   "params": null,
+   "en": "Screen protection stays on while the app passphrase is on, so the app switcher and screenshots never show the wallet.",
+   "es": "La protección de pantalla sigue activada mientras la contraseña de la app esté activada, así que el selector de apps y las capturas de pantalla nunca muestran la billetera."
+  },
+  "SCREEN_PROTECTION_WITH_PIN_NOTE": {
+   "key": "settings.screenProtection.withPin",
+   "params": null,
+   "en": "Screen protection stays on while the app PIN is on, so the app switcher and screenshots never show the wallet.",
+   "es": "La protección de pantalla sigue activada mientras el PIN de la app esté activado, así que el selector de apps y las capturas de pantalla nunca muestran la billetera."
+  },
+  "AUTO_LOCK_HINT_WITH_PASSPHRASE": {
+   "key": "settings.autoLock.hintWithPassphrase",
+   "params": null,
+   "en": "When the app has been in the background at least this long, it locks behind the app passphrase: it opens again only after you type your passphrase; the device's own fingerprint, face or passcode prompt does not unlock it while the passphrase is on (sending and signing still ask for that prompt). The wallet also starts locked every time it is opened afresh (after it was closed, swiped away or stopped by the system). Screen state is kept — locking never discards what you were doing.",
+   "es": "Cuando la app ha estado en segundo plano al menos este tiempo, se bloquea tras la contraseña de la app: solo vuelve a abrirse después de que escribas tu contraseña; la solicitud de huella, rostro o código de acceso del propio dispositivo no la desbloquea mientras la contraseña esté activada (enviar y firmar siguen pidiendo esa solicitud). La billetera también se inicia bloqueada cada vez que se abre de nuevo (después de cerrarla, deslizarla fuera de la lista o que el sistema la detenga). El estado de la pantalla se conserva: bloquear nunca descarta lo que estabas haciendo."
+  },
+  "AUTO_LOCK_HINT_WITH_PIN": {
+   "key": "settings.autoLock.hintWithPin",
+   "params": null,
+   "en": "When the app has been in the background at least this long, it locks behind the app PIN pad: it opens again only after you type your 6-digit PIN; the device's own fingerprint, face or passcode prompt does not unlock it while the PIN is on (sending and signing still ask for that prompt). The wallet also starts locked every time it is opened afresh (after it was closed, swiped away or stopped by the system). Screen state is kept — locking never discards what you were doing.",
+   "es": "Cuando la app ha estado en segundo plano al menos este tiempo, se bloquea tras el teclado del PIN de la app: solo vuelve a abrirse después de que escribas tu PIN de 6 dígitos; la solicitud de huella, rostro o código de acceso del propio dispositivo no la desbloquea mientras el PIN esté activado (enviar y firmar siguen pidiendo esa solicitud). La billetera también se inicia bloqueada cada vez que se abre de nuevo (después de cerrarla, deslizarla fuera de la lista o que el sistema la detenga). El estado de la pantalla se conserva: bloquear nunca descarta lo que estabas haciendo."
+  },
+  "CANCELLED_TEXT": {
+   "key": "settings.protect.cancelled",
+   "params": null,
+   "en": "Moving your phrase to biometric protection was cancelled.",
+   "es": "Se canceló el traslado de tu frase a la protección biométrica."
+  },
+  "NOT_ATTEMPTED_TEXT": {
+   "key": "settings.protect.notAttempted",
+   "params": null,
+   "en": "Your recovery phrase is in standard secure storage. You can move it into biometric-protected storage below.",
+   "es": "Tu frase de recuperación está en el almacenamiento seguro estándar. Puedes trasladarla al almacenamiento protegido con biometría abajo."
+  },
+  "NO_STRONG_BIOMETRICS_TEXT": {
+   "key": "settings.protect.noStrongBiometrics",
+   "params": null,
+   "en": "This phone has no strong fingerprint or face unlock enrolled, so the phrase is in standard secure storage: code inside the app can read it while the phone is unlocked, and your screen lock is the main protection.",
+   "es": "Este teléfono no tiene configurado ningún desbloqueo fuerte con huella o cara, así que la frase está en el almacenamiento seguro estándar: el código de dentro de la app puede leerla mientras el teléfono está desbloqueado, y tu bloqueo de pantalla es la protección principal."
+  },
+  "POLICY_OFF_TEXT": {
+   "key": "settings.protect.policyOff",
+   "params": null,
+   "en": "Biometric protection is turned off for this build.",
+   "es": "La protección biométrica está desactivada en esta versión."
+  },
+  "PROTECT_BUTTON_TITLE": {
+   "key": "settings.protect.titleButton",
+   "params": null,
+   "en": "Protect with biometrics",
+   "es": "Proteger con biometría"
+  },
+  "PROTECT_CONFIRM_MESSAGE": {
+   "key": "settings.protect.message",
+   "params": null,
+   "en": "After this, opening your recovery phrase needs your fingerprint or face. If you ever add or remove a fingerprint or face, or turn off the screen lock, this phone will no longer be able to open the phrase and you will need your written backup. Make sure your written recovery phrase is safe before continuing.",
+   "es": "Después de esto, abrir tu frase de recuperación necesita tu huella o tu cara. Si alguna vez añades o quitas una huella o una cara, o desactivas el bloqueo de pantalla, este teléfono ya no podrá abrir la frase y necesitarás tu copia escrita. Asegúrate de que tu frase de recuperación escrita está a salvo antes de continuar."
+  },
+  "PROTECT_CONFIRM_TITLE": {
+   "key": "settings.protect.title",
+   "params": null,
+   "en": "Protect with biometrics?",
+   "es": "¿Proteger con biometría?"
+  },
+  "REVERTED_TEXT": {
+   "key": "settings.protect.reverted",
+   "params": null,
+   "en": "The protected copy stopped working after a biometric change; the wallet is using its standard copy.",
+   "es": "La copia protegida dejó de funcionar tras un cambio biométrico; la billetera usa su copia estándar."
+  },
+  "STANDARD_COPY_NOTE": {
+   "key": "settings.protect.standardCopy",
+   "params": null,
+   "en": "An unprotected copy is still being removed; it goes the next time you approve something.",
+   "es": "Todavía se está eliminando una copia sin proteger; desaparece la próxima vez que apruebes algo."
+  },
+  "PIN_COST_BUTTON": {
+   "key": "settings.pinCost.button",
+   "params": null,
+   "en": "Measure the PIN hashing cost",
+   "es": "Medir el coste del hash del PIN"
+  },
+  "PIN_COST_NATIVE_STOP_NOTE": {
+   "key": "settings.pinCost.nativeStop",
+   "params": null,
+   "en": "This build hashes with native scrypt (react-native-quick-crypto), which cannot be interrupted inside one hash: Stop and the 120-second limit take effect between sizes, and a size already running finishes first.",
+   "es": "Esta compilación calcula el hash con scrypt nativo (react-native-quick-crypto), que no se puede interrumpir dentro de un hash: Detener y el límite de 120 segundos actúan entre tamaños, y un tamaño que ya está en marcha termina primero."
+  },
+  "PIN_COST_RESULT_NOTE": {
+   "key": "settings.pinCost.resultNote",
+   "params": null,
+   "en": "Each figure is one hash. Unlocking with the app PIN computes two hashes at the PIN's size. Nothing was stored.",
+   "es": "Cada cifra es un hash. Desbloquear con el PIN de la app calcula dos hashes del tamaño del PIN. No se guardó nada."
+  },
+  "PIN_COST_STOP_BUTTON": {
+   "key": "settings.pinCost.stop",
+   "params": null,
+   "en": "Stop the measurement",
+   "es": "Detener la medición"
+  },
+  "PASSPHRASE_CONTROL_MESSAGE": {
+   "key": "settings.appLock.phr.control",
+   "params": null,
+   "en": "A passphrase cannot contain line breaks or other control characters.",
+   "es": "Una contraseña no puede contener saltos de línea ni otros caracteres de control."
+  },
+  "PASSPHRASE_EDGE_SPACE_MESSAGE": {
+   "key": "settings.appLock.phr.edgeSpace",
+   "params": null,
+   "en": "A passphrase cannot begin or end with a space.",
+   "es": "Una contraseña no puede empezar ni terminar con un espacio."
+  },
+  "PASSPHRASE_INVALID_TEXT_MESSAGE": {
+   "key": "settings.appLock.phr.invalidText",
+   "params": null,
+   "en": "This passphrase contains a character that is not valid text. Type it again.",
+   "es": "Esta contraseña contiene un carácter que no es texto válido. Vuelve a escribirla."
+  },
+  "PASSPHRASE_LENGTH_MESSAGE": {
+   "key": "settings.appLock.phr.length",
+   "params": null,
+   "en": "A passphrase has 15 to 128 characters.",
+   "es": "Una contraseña tiene de 15 a 128 caracteres."
+  },
+  "PASSPHRASE_MISMATCH_MESSAGE": {
+   "key": "settings.appLock.phr.mismatch",
+   "params": null,
+   "en": "The two passphrases you typed are different. Nothing was changed.",
+   "es": "Las dos contraseñas que escribiste son distintas. No se cambió nada."
+  },
+  "PASSPHRASE_NOT_USABLE_MESSAGE": {
+   "key": "settings.appLock.phr.notUsable",
+   "params": null,
+   "en": "This passphrase cannot be used. Choose a different passphrase.",
+   "es": "Esta contraseña no se puede usar. Elige otra contraseña."
+  },
+  "PASSPHRASE_PHRASE_WORDS_MESSAGE": {
+   "key": "settings.appLock.phr.phraseWords",
+   "params": null,
+   "en": "Do not use words from your recovery phrase in your passphrase.",
+   "es": "No uses en tu contraseña palabras de tu frase de recuperación."
+  },
+  "PASSPHRASE_WAIT_OVER_MESSAGE": {
+   "key": "lock.phr.waitOver",
+   "params": null,
+   "en": "You can enter your passphrase again.",
+   "es": "Ya puedes volver a introducir tu contraseña."
+  },
+  "PIN_FORMAT_MESSAGE": {
+   "key": "settings.appLock.pin.format",
+   "params": null,
+   "en": "A PIN is exactly 6 digits.",
+   "es": "Un PIN tiene exactamente 6 dígitos."
+  },
+  "PIN_MISMATCH_MESSAGE": {
+   "key": "settings.appLock.pin.mismatch",
+   "params": null,
+   "en": "The two PINs you typed are different. Nothing was changed.",
+   "es": "Los dos PIN que escribiste son distintos. No se cambió nada."
+  },
+  "PIN_NOT_USABLE_MESSAGE": {
+   "key": "settings.appLock.pin.notUsable",
+   "params": null,
+   "en": "This PIN cannot be used. Choose a different 6-digit PIN.",
+   "es": "Este PIN no se puede usar. Elige otro PIN de 6 dígitos."
+  },
+  "PIN_WAIT_OVER_MESSAGE": {
+   "key": "lock.pin.waitOver",
+   "params": null,
+   "en": "You can enter your PIN again.",
+   "es": "Ya puedes volver a introducir tu PIN."
   }
  },
  "rows": [
@@ -4131,6 +4503,1218 @@
    "es": "Transaction sent\nEnviado a petición de una dApp cuyo nombre no se conoce."
   },
   {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').sectionTitle",
+   "en": "App PIN",
+   "es": "App PIN"
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').sectionTitle",
+   "en": "App PIN",
+   "es": "PIN de la aplicación"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').whatNote",
+   "en": "With a PIN, the wallet's own lock screen asks for a 6-digit PIN each time the wallet is opened and after auto-lock, instead of your fingerprint or face. The PIN is an extra lock inside this app: your device's own lock still protects the secure storage that holds your recovery phrase, and sending still asks for your fingerprint, face or device passcode.",
+   "es": "With a PIN, the wallet's own lock screen asks for a 6-digit PIN each time the wallet is opened and after auto-lock, instead of your fingerprint or face. The PIN is an extra lock inside this app: your device's own lock still protects the secure storage that holds your recovery phrase, and sending still asks for your fingerprint, face or device passcode."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').whatNote",
+   "en": "With a PIN, the wallet's own lock screen asks for a 6-digit PIN each time the wallet is opened and after auto-lock, instead of your fingerprint or face. The PIN is an extra lock inside this app: your device's own lock still protects the secure storage that holds your recovery phrase, and sending still asks for your fingerprint, face or device passcode.",
+   "es": "Con un PIN, la pantalla de bloqueo propia de la billetera pide un PIN de 6 dígitos cada vez que se abre la billetera y tras el bloqueo automático, en lugar de tu huella o tu cara. El PIN es un bloqueo adicional dentro de esta app: el bloqueo propio de tu dispositivo sigue protegiendo el almacenamiento seguro que guarda tu frase de recuperación, y enviar sigue pidiendo tu huella, tu cara o el código de acceso del dispositivo."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').limitsNote",
+   "en": "What the PIN does not protect against: someone who copies this app's storage from the phone can try every 6-digit PIN on a computer, so the PIN stops guessing at the screen only. After 5 wrong PINs the lock screen waits 30 seconds, and the wait doubles with each further wrong PIN up to 1 hour; it never wipes the wallet. There is no PIN reset: if you forget it, clear the app's data or reinstall it, and restore the wallet from your recovery phrase.",
+   "es": "What the PIN does not protect against: someone who copies this app's storage from the phone can try every 6-digit PIN on a computer, so the PIN stops guessing at the screen only. After 5 wrong PINs the lock screen waits 30 seconds, and the wait doubles with each further wrong PIN up to 1 hour; it never wipes the wallet. There is no PIN reset: if you forget it, clear the app's data or reinstall it, and restore the wallet from your recovery phrase."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').limitsNote",
+   "en": "What the PIN does not protect against: someone who copies this app's storage from the phone can try every 6-digit PIN on a computer, so the PIN stops guessing at the screen only. After 5 wrong PINs the lock screen waits 30 seconds, and the wait doubles with each further wrong PIN up to 1 hour; it never wipes the wallet. There is no PIN reset: if you forget it, clear the app's data or reinstall it, and restore the wallet from your recovery phrase.",
+   "es": "Contra qué no protege el PIN: quien copie el almacenamiento de esta app desde el teléfono puede probar en un ordenador todos los PIN de 6 dígitos, así que el PIN solo frena los intentos en la pantalla. Tras 5 PIN incorrectos, la pantalla de bloqueo espera 30 segundos, y la espera se duplica con cada PIN incorrecto más hasta 1 hora; nunca borra la billetera. No hay forma de restablecer el PIN: si lo olvidas, borra los datos de la app o reinstálala, y restaura la billetera con tu frase de recuperación."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').costsNote",
+   "en": "While the PIN is on, auto-lock cannot be turned off, screen protection stays on, and the wallet posts no notifications: no reminders for recurring payments or swaps, no price alerts, and no alert when someone starts a recovery or takeover of one of your accounts. You see those the next time you open the wallet.",
+   "es": "While the PIN is on, auto-lock cannot be turned off, screen protection stays on, and the wallet posts no notifications: no reminders for recurring payments or swaps, no price alerts, and no alert when someone starts a recovery or takeover of one of your accounts. You see those the next time you open the wallet."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').costsNote",
+   "en": "While the PIN is on, auto-lock cannot be turned off, screen protection stays on, and the wallet posts no notifications: no reminders for recurring payments or swaps, no price alerts, and no alert when someone starts a recovery or takeover of one of your accounts. You see those the next time you open the wallet.",
+   "es": "Mientras el PIN esté activado, el bloqueo automático no se puede desactivar, la protección de pantalla sigue activada y la billetera no publica notificaciones: ni recordatorios de pagos o intercambios recurrentes, ni alertas de precio, ni avisos cuando alguien inicia la recuperación o la toma de control de una de tus cuentas. Los verás la próxima vez que abras la billetera."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').onStatus",
+   "en": "The app PIN is on.",
+   "es": "The app PIN is on."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').onStatus",
+   "en": "The app PIN is on.",
+   "es": "El PIN de la app está activado."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').changeButton",
+   "en": "Change PIN",
+   "es": "Change PIN"
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').changeButton",
+   "en": "Change PIN",
+   "es": "Cambiar el PIN"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').switchButton",
+   "en": "Use a passphrase instead",
+   "es": "Use a passphrase instead"
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').switchButton",
+   "en": "Use a passphrase instead",
+   "es": "Usar una contraseña en su lugar"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').duressTitle",
+   "en": "Duress PIN",
+   "es": "Duress PIN"
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').duressTitle",
+   "en": "Duress PIN",
+   "es": "PIN de coacción"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').duressExplanation",
+   "en": "A duress PIN opens a separate wallet instead of this one, for when someone forces you to open your wallet. Keep a small amount in it and use it now and then so it looks lived in.",
+   "es": "A duress PIN opens a separate wallet instead of this one, for when someone forces you to open your wallet. Keep a small amount in it and use it now and then so it looks lived in."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').duressExplanation",
+   "en": "A duress PIN opens a separate wallet instead of this one, for when someone forces you to open your wallet. Keep a small amount in it and use it now and then so it looks lived in.",
+   "es": "Un PIN de coacción abre una billetera aparte en lugar de esta, para cuando alguien te obligue a abrir tu billetera. Guarda en ella una cantidad pequeña y úsala de vez en cuando para que parezca en uso."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').duressHonestClaim",
+   "en": "The duress PIN opens a separate wallet instead of this one, so someone looking at the screen sees an ordinary wallet. Anyone who copies this app's files from the phone can tell that two wallets exist, and a 6-digit PIN can be guessed from such a copy. Funding the second wallet from this wallet links them on-chain.",
+   "es": "The duress PIN opens a separate wallet instead of this one, so someone looking at the screen sees an ordinary wallet. Anyone who copies this app's files from the phone can tell that two wallets exist, and a 6-digit PIN can be guessed from such a copy. Funding the second wallet from this wallet links them on-chain."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').duressHonestClaim",
+   "en": "The duress PIN opens a separate wallet instead of this one, so someone looking at the screen sees an ordinary wallet. Anyone who copies this app's files from the phone can tell that two wallets exist, and a 6-digit PIN can be guessed from such a copy. Funding the second wallet from this wallet links them on-chain.",
+   "es": "El PIN de coacción abre una billetera aparte en lugar de esta, así que quien mire la pantalla ve una billetera normal. Cualquiera que copie los archivos de esta app desde el teléfono puede saber que existen dos billeteras, y un PIN de 6 dígitos se puede adivinar a partir de esa copia. Financiar la segunda billetera desde esta billetera las vincula en la cadena."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').duressBackupNote",
+   "en": "The second wallet is derived from this wallet's recovery phrase (BIP-85, child index 0), so backing up that one phrase backs up both: restoring this phrase and setting a duress PIN again brings the same second wallet back. Its own recovery phrase does not reveal this wallet's: someone shown it learns nothing of this wallet.",
+   "es": "The second wallet is derived from this wallet's recovery phrase (BIP-85, child index 0), so backing up that one phrase backs up both: restoring this phrase and setting a duress PIN again brings the same second wallet back. Its own recovery phrase does not reveal this wallet's: someone shown it learns nothing of this wallet."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').duressBackupNote",
+   "en": "The second wallet is derived from this wallet's recovery phrase (BIP-85, child index 0), so backing up that one phrase backs up both: restoring this phrase and setting a duress PIN again brings the same second wallet back. Its own recovery phrase does not reveal this wallet's: someone shown it learns nothing of this wallet.",
+   "es": "La segunda billetera se deriva de la frase de recuperación de esta billetera (BIP-85, índice hijo 0), así que hacer una copia de esa única frase hace copia de las dos: restaurar esta frase y volver a configurar un PIN de coacción recupera la misma segunda billetera. Su propia frase de recuperación no revela la de esta: quien la vea no averigua nada de esta billetera."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').duressNeeds",
+   "en": "Turn the app PIN on first: a duress PIN works only on top of it.",
+   "es": "Turn the app PIN on first: a duress PIN works only on top of it."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').duressNeeds",
+   "en": "Turn the app PIN on first: a duress PIN works only on top of it.",
+   "es": "Activa primero el PIN de la app: un PIN de coacción solo funciona encima de él."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').duressSetStatus",
+   "en": "A duress PIN is set.",
+   "es": "A duress PIN is set."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').duressSetStatus",
+   "en": "A duress PIN is set.",
+   "es": "Hay un PIN de coacción configurado."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').duressNotSetStatus",
+   "en": "No duress PIN is set.",
+   "es": "No duress PIN is set."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').duressNotSetStatus",
+   "en": "No duress PIN is set.",
+   "es": "No hay ningún PIN de coacción configurado."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').addDuressButton",
+   "en": "Add a duress PIN",
+   "es": "Add a duress PIN"
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').addDuressButton",
+   "en": "Add a duress PIN",
+   "es": "Añadir un PIN de coacción"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').changeDuressButton",
+   "en": "Change duress PIN",
+   "es": "Change duress PIN"
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').changeDuressButton",
+   "en": "Change duress PIN",
+   "es": "Cambiar el PIN de coacción"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').removeDuressButton",
+   "en": "Remove duress PIN",
+   "es": "Remove duress PIN"
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').removeDuressButton",
+   "en": "Remove duress PIN",
+   "es": "Quitar el PIN de coacción"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').removeTitle",
+   "en": "Remove the app PIN?",
+   "es": "Remove the app PIN?"
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').removeTitle",
+   "en": "Remove the app PIN?",
+   "es": "¿Quitar el PIN de la app?"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').removeBody",
+   "en": "The wallet will unlock with your fingerprint, face or device passcode again, and notifications can be turned back on.",
+   "es": "The wallet will unlock with your fingerprint, face or device passcode again, and notifications can be turned back on."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').removeBody",
+   "en": "The wallet will unlock with your fingerprint, face or device passcode again, and notifications can be turned back on.",
+   "es": "La billetera volverá a desbloquearse con tu huella, tu cara o el código de acceso del dispositivo, y las notificaciones se podrán volver a activar."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').removeWithDuressBody",
+   "en": "The wallet will unlock with your fingerprint, face or device passcode again. Removing the app PIN also removes the duress PIN and deletes the second wallet from this phone; it can be brought back from this recovery phrase by setting a duress PIN again. Move any funds you want to keep out of the second wallet first.",
+   "es": "The wallet will unlock with your fingerprint, face or device passcode again. Removing the app PIN also removes the duress PIN and deletes the second wallet from this phone; it can be brought back from this recovery phrase by setting a duress PIN again. Move any funds you want to keep out of the second wallet first."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').removeWithDuressBody",
+   "en": "The wallet will unlock with your fingerprint, face or device passcode again. Removing the app PIN also removes the duress PIN and deletes the second wallet from this phone; it can be brought back from this recovery phrase by setting a duress PIN again. Move any funds you want to keep out of the second wallet first.",
+   "es": "La billetera volverá a desbloquearse con tu huella, tu cara o el código de acceso del dispositivo. Quitar el PIN de la app también quita el PIN de coacción y borra la segunda billetera de este teléfono; se puede recuperar a partir de esta frase de recuperación configurando de nuevo un PIN de coacción. Saca antes de la segunda billetera los fondos que quieras conservar."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').removeDuressTitle",
+   "en": "Remove the duress PIN?",
+   "es": "Remove the duress PIN?"
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').removeDuressTitle",
+   "en": "Remove the duress PIN?",
+   "es": "¿Quitar el PIN de coacción?"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').removeDuressBody",
+   "en": "The duress PIN stops working and the second wallet is deleted from this phone. It can be brought back from this recovery phrase by setting a duress PIN again. Move any funds you want to keep out of the second wallet first.",
+   "es": "The duress PIN stops working and the second wallet is deleted from this phone. It can be brought back from this recovery phrase by setting a duress PIN again. Move any funds you want to keep out of the second wallet first."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').removeDuressBody",
+   "en": "The duress PIN stops working and the second wallet is deleted from this phone. It can be brought back from this recovery phrase by setting a duress PIN again. Move any funds you want to keep out of the second wallet first.",
+   "es": "El PIN de coacción deja de funcionar y la segunda billetera se borra de este teléfono. Se puede recuperar a partir de esta frase de recuperación configurando de nuevo un PIN de coacción. Saca antes de la segunda billetera los fondos que quieras conservar."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').lockScreenPrompt",
+   "en": "Enter your PIN",
+   "es": "Enter your PIN"
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').lockScreenPrompt",
+   "en": "Enter your PIN",
+   "es": "Introduce tu PIN"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').checking",
+   "en": "Checking the PIN",
+   "es": "Checking the PIN"
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').checking",
+   "en": "Checking the PIN",
+   "es": "Comprobando el PIN"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').prompts.current",
+   "en": "Type your current PIN",
+   "es": "Type your current PIN"
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').prompts.current",
+   "en": "Type your current PIN",
+   "es": "Escribe tu PIN actual"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').prompts.choose",
+   "en": "Choose a 6-digit PIN",
+   "es": "Choose a 6-digit PIN"
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').prompts.choose",
+   "en": "Choose a 6-digit PIN",
+   "es": "Elige un PIN de 6 dígitos"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').prompts.chooseAgain",
+   "en": "Type the new PIN again",
+   "es": "Type the new PIN again"
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').prompts.chooseAgain",
+   "en": "Type the new PIN again",
+   "es": "Vuelve a escribir el PIN nuevo"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').prompts.chooseDuress",
+   "en": "Choose a 6-digit duress PIN",
+   "es": "Choose a 6-digit duress PIN"
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').prompts.chooseDuress",
+   "en": "Choose a 6-digit duress PIN",
+   "es": "Elige un PIN de coacción de 6 dígitos"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').prompts.chooseDuressAgain",
+   "en": "Type the duress PIN again",
+   "es": "Type the duress PIN again"
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').prompts.chooseDuressAgain",
+   "en": "Type the duress PIN again",
+   "es": "Vuelve a escribir el PIN de coacción"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').results.on",
+   "en": "The app PIN is on. The wallet asks for it the next time it is opened or locks.",
+   "es": "The app PIN is on. The wallet asks for it the next time it is opened or locks."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').results.on",
+   "en": "The app PIN is on. The wallet asks for it the next time it is opened or locks.",
+   "es": "El PIN de la app está activado. La billetera lo pedirá la próxima vez que se abra o se bloquee."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').results.changed",
+   "en": "The PIN was changed.",
+   "es": "The PIN was changed."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').results.changed",
+   "en": "The PIN was changed.",
+   "es": "Se cambió el PIN."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').results.off",
+   "en": "The app PIN is off.",
+   "es": "The app PIN is off."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').results.off",
+   "en": "The app PIN is off.",
+   "es": "El PIN de la app está desactivado."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').results.duressSet",
+   "en": "The duress PIN is set. It opens the second wallet.",
+   "es": "The duress PIN is set. It opens the second wallet."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').results.duressSet",
+   "en": "The duress PIN is set. It opens the second wallet.",
+   "es": "El PIN de coacción está configurado. Abre la segunda billetera."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').results.duressChanged",
+   "en": "The duress PIN was changed.",
+   "es": "The duress PIN was changed."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').results.duressChanged",
+   "en": "The duress PIN was changed.",
+   "es": "Se cambió el PIN de coacción."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').results.duressRemoved",
+   "en": "The duress PIN was removed and the second wallet was deleted from this phone.",
+   "es": "The duress PIN was removed and the second wallet was deleted from this phone."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').results.duressRemoved",
+   "en": "The duress PIN was removed and the second wallet was deleted from this phone.",
+   "es": "Se quitó el PIN de coacción y se borró la segunda billetera de este teléfono."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('pin').results.switched",
+   "en": "The app lock now uses a 6-digit PIN.",
+   "es": "The app lock now uses a 6-digit PIN."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('pin').results.switched",
+   "en": "The app lock now uses a 6-digit PIN.",
+   "es": "El bloqueo de la app usa ahora un PIN de 6 dígitos."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: notificationsOffWithLock('pin')",
+   "en": "Notifications are off while the app PIN is on: a notification can be read on the lock screen without your PIN.",
+   "es": "Notifications are off while the app PIN is on: a notification can be read on the lock screen without your PIN."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: notificationsOffWithLock('pin')",
+   "en": "Notifications are off while the app PIN is on: a notification can be read on the lock screen without your PIN.",
+   "es": "Las notificaciones están desactivadas mientras el PIN de la app esté activado: una notificación se puede leer en la pantalla de bloqueo sin tu PIN."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: notUsableMessage('pin')",
+   "en": "This PIN cannot be used. Choose a different 6-digit PIN.",
+   "es": "This PIN cannot be used. Choose a different 6-digit PIN."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: notUsableMessage('pin')",
+   "en": "This PIN cannot be used. Choose a different 6-digit PIN.",
+   "es": "Este PIN no se puede usar. Elige otro PIN de 6 dígitos."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: mismatchMessage('pin')",
+   "en": "The two PINs you typed are different. Nothing was changed.",
+   "es": "The two PINs you typed are different. Nothing was changed."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: mismatchMessage('pin')",
+   "en": "The two PINs you typed are different. Nothing was changed.",
+   "es": "Los dos PIN que escribiste son distintos. No se cambió nada."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').sectionTitle",
+   "en": "App passphrase",
+   "es": "App passphrase"
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').sectionTitle",
+   "en": "App passphrase",
+   "es": "Contraseña de la aplicación"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').whatNote",
+   "en": "With a passphrase, the wallet's own lock screen asks for your passphrase each time the wallet is opened and after auto-lock, instead of your fingerprint or face. The passphrase is an extra lock inside this app: your device's own lock still protects the secure storage that holds your recovery phrase, and sending still asks for your fingerprint, face or device passcode.",
+   "es": "With a passphrase, the wallet's own lock screen asks for your passphrase each time the wallet is opened and after auto-lock, instead of your fingerprint or face. The passphrase is an extra lock inside this app: your device's own lock still protects the secure storage that holds your recovery phrase, and sending still asks for your fingerprint, face or device passcode."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').whatNote",
+   "en": "With a passphrase, the wallet's own lock screen asks for your passphrase each time the wallet is opened and after auto-lock, instead of your fingerprint or face. The passphrase is an extra lock inside this app: your device's own lock still protects the secure storage that holds your recovery phrase, and sending still asks for your fingerprint, face or device passcode.",
+   "es": "Con una contraseña, la pantalla de bloqueo propia de la billetera pide tu contraseña cada vez que se abre la billetera y tras el bloqueo automático, en lugar de tu huella o tu cara. La contraseña es un bloqueo adicional dentro de esta app: el bloqueo propio de tu dispositivo sigue protegiendo el almacenamiento seguro que guarda tu frase de recuperación, y enviar sigue pidiendo tu huella, tu cara o el código de acceso del dispositivo."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').limitsNote",
+   "en": "What the passphrase does not protect against: someone who copies this app's storage from the phone can try passphrases on a computer. A long, random passphrase makes that impractical; a short or common one does not. After 5 wrong passphrases the lock screen waits 30 seconds, and the wait doubles with each further wrong passphrase up to 1 hour; it never wipes the wallet. There is no passphrase reset: if you forget it, clear the app's data or reinstall it, and restore the wallet from your recovery phrase.",
+   "es": "What the passphrase does not protect against: someone who copies this app's storage from the phone can try passphrases on a computer. A long, random passphrase makes that impractical; a short or common one does not. After 5 wrong passphrases the lock screen waits 30 seconds, and the wait doubles with each further wrong passphrase up to 1 hour; it never wipes the wallet. There is no passphrase reset: if you forget it, clear the app's data or reinstall it, and restore the wallet from your recovery phrase."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').limitsNote",
+   "en": "What the passphrase does not protect against: someone who copies this app's storage from the phone can try passphrases on a computer. A long, random passphrase makes that impractical; a short or common one does not. After 5 wrong passphrases the lock screen waits 30 seconds, and the wait doubles with each further wrong passphrase up to 1 hour; it never wipes the wallet. There is no passphrase reset: if you forget it, clear the app's data or reinstall it, and restore the wallet from your recovery phrase.",
+   "es": "Contra qué no protege la contraseña: quien copie el almacenamiento de esta app desde el teléfono puede probar contraseñas en un ordenador. Una contraseña larga y aleatoria lo hace impracticable; una corta o común, no. Tras 5 contraseñas incorrectas, la pantalla de bloqueo espera 30 segundos, y la espera se duplica con cada contraseña incorrecta más hasta 1 hora; nunca borra la billetera. No hay forma de restablecer la contraseña: si la olvidas, borra los datos de la app o reinstálala, y restaura la billetera con tu frase de recuperación."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').costsNote",
+   "en": "While the app passphrase is on, auto-lock cannot be turned off, screen protection stays on, and the wallet posts no notifications: no reminders for recurring payments or swaps, no price alerts, and no alert when someone starts a recovery or takeover of one of your accounts. You see those the next time you open the wallet.",
+   "es": "While the app passphrase is on, auto-lock cannot be turned off, screen protection stays on, and the wallet posts no notifications: no reminders for recurring payments or swaps, no price alerts, and no alert when someone starts a recovery or takeover of one of your accounts. You see those the next time you open the wallet."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').costsNote",
+   "en": "While the app passphrase is on, auto-lock cannot be turned off, screen protection stays on, and the wallet posts no notifications: no reminders for recurring payments or swaps, no price alerts, and no alert when someone starts a recovery or takeover of one of your accounts. You see those the next time you open the wallet.",
+   "es": "Mientras la contraseña de la app esté activada, el bloqueo automático no se puede desactivar, la protección de pantalla sigue activada y la billetera no publica notificaciones: ni recordatorios de pagos o intercambios recurrentes, ni alertas de precio, ni avisos cuando alguien inicia la recuperación o la toma de control de una de tus cuentas. Los verás la próxima vez que abras la billetera."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').onStatus",
+   "en": "The app passphrase is on.",
+   "es": "The app passphrase is on."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').onStatus",
+   "en": "The app passphrase is on.",
+   "es": "La contraseña de la app está activada."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').changeButton",
+   "en": "Change passphrase",
+   "es": "Change passphrase"
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').changeButton",
+   "en": "Change passphrase",
+   "es": "Cambiar la contraseña"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').switchButton",
+   "en": "Use a PIN instead",
+   "es": "Use a PIN instead"
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').switchButton",
+   "en": "Use a PIN instead",
+   "es": "Usar un PIN en su lugar"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').duressTitle",
+   "en": "Duress passphrase",
+   "es": "Duress passphrase"
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').duressTitle",
+   "en": "Duress passphrase",
+   "es": "Contraseña de coacción"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').duressExplanation",
+   "en": "A duress passphrase opens a separate wallet instead of this one, for when someone forces you to open your wallet. Keep a small amount in it and use it now and then so it looks lived in.",
+   "es": "A duress passphrase opens a separate wallet instead of this one, for when someone forces you to open your wallet. Keep a small amount in it and use it now and then so it looks lived in."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').duressExplanation",
+   "en": "A duress passphrase opens a separate wallet instead of this one, for when someone forces you to open your wallet. Keep a small amount in it and use it now and then so it looks lived in.",
+   "es": "Una contraseña de coacción abre una billetera aparte en lugar de esta, para cuando alguien te obligue a abrir tu billetera. Guarda en ella una cantidad pequeña y úsala de vez en cuando para que parezca en uso."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').duressHonestClaim",
+   "en": "The duress passphrase opens a separate wallet instead of this one, so someone looking at the screen sees an ordinary wallet. Anyone who copies this app's files from the phone can tell that two wallets exist and can try to guess both passphrases from such a copy: a long, random passphrase makes that impractical, a short or common one does not. Funding the second wallet from this wallet links them on-chain.",
+   "es": "The duress passphrase opens a separate wallet instead of this one, so someone looking at the screen sees an ordinary wallet. Anyone who copies this app's files from the phone can tell that two wallets exist and can try to guess both passphrases from such a copy: a long, random passphrase makes that impractical, a short or common one does not. Funding the second wallet from this wallet links them on-chain."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').duressHonestClaim",
+   "en": "The duress passphrase opens a separate wallet instead of this one, so someone looking at the screen sees an ordinary wallet. Anyone who copies this app's files from the phone can tell that two wallets exist and can try to guess both passphrases from such a copy: a long, random passphrase makes that impractical, a short or common one does not. Funding the second wallet from this wallet links them on-chain.",
+   "es": "La contraseña de coacción abre una billetera aparte en lugar de esta, así que quien mire la pantalla ve una billetera normal. Cualquiera que copie los archivos de esta app desde el teléfono puede saber que existen dos billeteras y puede intentar adivinar las dos contraseñas a partir de esa copia: una contraseña larga y aleatoria lo hace impracticable; una corta o común, no. Financiar la segunda billetera desde esta billetera las vincula en la cadena."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').duressBackupNote",
+   "en": "The second wallet is derived from this wallet's recovery phrase (BIP-85, child index 0), so backing up that one phrase backs up both: restoring this phrase and setting a duress passphrase again brings the same second wallet back. Its own recovery phrase does not reveal this wallet's: someone shown it learns nothing of this wallet.",
+   "es": "The second wallet is derived from this wallet's recovery phrase (BIP-85, child index 0), so backing up that one phrase backs up both: restoring this phrase and setting a duress passphrase again brings the same second wallet back. Its own recovery phrase does not reveal this wallet's: someone shown it learns nothing of this wallet."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').duressBackupNote",
+   "en": "The second wallet is derived from this wallet's recovery phrase (BIP-85, child index 0), so backing up that one phrase backs up both: restoring this phrase and setting a duress passphrase again brings the same second wallet back. Its own recovery phrase does not reveal this wallet's: someone shown it learns nothing of this wallet.",
+   "es": "La segunda billetera se deriva de la frase de recuperación de esta billetera (BIP-85, índice hijo 0), así que hacer una copia de esa única frase hace copia de las dos: restaurar esta frase y volver a configurar una contraseña de coacción recupera la misma segunda billetera. Su propia frase de recuperación no revela la de esta: quien la vea no averigua nada de esta billetera."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').duressNeeds",
+   "en": "Turn the app passphrase on first: a duress passphrase works only on top of it.",
+   "es": "Turn the app passphrase on first: a duress passphrase works only on top of it."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').duressNeeds",
+   "en": "Turn the app passphrase on first: a duress passphrase works only on top of it.",
+   "es": "Activa primero la contraseña de la app: una contraseña de coacción solo funciona encima de ella."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').duressSetStatus",
+   "en": "A duress passphrase is set.",
+   "es": "A duress passphrase is set."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').duressSetStatus",
+   "en": "A duress passphrase is set.",
+   "es": "Hay una contraseña de coacción configurada."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').duressNotSetStatus",
+   "en": "No duress passphrase is set.",
+   "es": "No duress passphrase is set."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').duressNotSetStatus",
+   "en": "No duress passphrase is set.",
+   "es": "No hay ninguna contraseña de coacción configurada."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').addDuressButton",
+   "en": "Add a duress passphrase",
+   "es": "Add a duress passphrase"
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').addDuressButton",
+   "en": "Add a duress passphrase",
+   "es": "Añadir una contraseña de coacción"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').changeDuressButton",
+   "en": "Change duress passphrase",
+   "es": "Change duress passphrase"
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').changeDuressButton",
+   "en": "Change duress passphrase",
+   "es": "Cambiar la contraseña de coacción"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').removeDuressButton",
+   "en": "Remove duress passphrase",
+   "es": "Remove duress passphrase"
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').removeDuressButton",
+   "en": "Remove duress passphrase",
+   "es": "Quitar la contraseña de coacción"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').removeTitle",
+   "en": "Remove the app passphrase?",
+   "es": "Remove the app passphrase?"
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').removeTitle",
+   "en": "Remove the app passphrase?",
+   "es": "¿Quitar la contraseña de la app?"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').removeBody",
+   "en": "The wallet will unlock with your fingerprint, face or device passcode again, and notifications can be turned back on.",
+   "es": "The wallet will unlock with your fingerprint, face or device passcode again, and notifications can be turned back on."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').removeBody",
+   "en": "The wallet will unlock with your fingerprint, face or device passcode again, and notifications can be turned back on.",
+   "es": "La billetera volverá a desbloquearse con tu huella, tu cara o el código de acceso del dispositivo, y las notificaciones se podrán volver a activar."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').removeWithDuressBody",
+   "en": "The wallet will unlock with your fingerprint, face or device passcode again. Removing the app passphrase also removes the duress passphrase and deletes the second wallet from this phone; it can be brought back from this recovery phrase by setting a duress passphrase again. Move any funds you want to keep out of the second wallet first.",
+   "es": "The wallet will unlock with your fingerprint, face or device passcode again. Removing the app passphrase also removes the duress passphrase and deletes the second wallet from this phone; it can be brought back from this recovery phrase by setting a duress passphrase again. Move any funds you want to keep out of the second wallet first."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').removeWithDuressBody",
+   "en": "The wallet will unlock with your fingerprint, face or device passcode again. Removing the app passphrase also removes the duress passphrase and deletes the second wallet from this phone; it can be brought back from this recovery phrase by setting a duress passphrase again. Move any funds you want to keep out of the second wallet first.",
+   "es": "La billetera volverá a desbloquearse con tu huella, tu cara o el código de acceso del dispositivo. Quitar la contraseña de la app también quita la contraseña de coacción y borra la segunda billetera de este teléfono; se puede recuperar a partir de esta frase de recuperación configurando de nuevo una contraseña de coacción. Saca antes de la segunda billetera los fondos que quieras conservar."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').removeDuressTitle",
+   "en": "Remove the duress passphrase?",
+   "es": "Remove the duress passphrase?"
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').removeDuressTitle",
+   "en": "Remove the duress passphrase?",
+   "es": "¿Quitar la contraseña de coacción?"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').removeDuressBody",
+   "en": "The duress passphrase stops working and the second wallet is deleted from this phone. It can be brought back from this recovery phrase by setting a duress passphrase again. Move any funds you want to keep out of the second wallet first.",
+   "es": "The duress passphrase stops working and the second wallet is deleted from this phone. It can be brought back from this recovery phrase by setting a duress passphrase again. Move any funds you want to keep out of the second wallet first."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').removeDuressBody",
+   "en": "The duress passphrase stops working and the second wallet is deleted from this phone. It can be brought back from this recovery phrase by setting a duress passphrase again. Move any funds you want to keep out of the second wallet first.",
+   "es": "La contraseña de coacción deja de funcionar y la segunda billetera se borra de este teléfono. Se puede recuperar a partir de esta frase de recuperación configurando de nuevo una contraseña de coacción. Saca antes de la segunda billetera los fondos que quieras conservar."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').lockScreenPrompt",
+   "en": "Enter your passphrase",
+   "es": "Enter your passphrase"
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').lockScreenPrompt",
+   "en": "Enter your passphrase",
+   "es": "Introduce tu contraseña"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').checking",
+   "en": "Checking the passphrase",
+   "es": "Checking the passphrase"
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').checking",
+   "en": "Checking the passphrase",
+   "es": "Comprobando la contraseña"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').prompts.current",
+   "en": "Type your current passphrase",
+   "es": "Type your current passphrase"
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').prompts.current",
+   "en": "Type your current passphrase",
+   "es": "Escribe tu contraseña actual"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').prompts.choose",
+   "en": "Choose a passphrase",
+   "es": "Choose a passphrase"
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').prompts.choose",
+   "en": "Choose a passphrase",
+   "es": "Elige una contraseña"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').prompts.chooseAgain",
+   "en": "Type the passphrase again",
+   "es": "Type the passphrase again"
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').prompts.chooseAgain",
+   "en": "Type the passphrase again",
+   "es": "Vuelve a escribir la contraseña"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').prompts.chooseDuress",
+   "en": "Choose a duress passphrase",
+   "es": "Choose a duress passphrase"
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').prompts.chooseDuress",
+   "en": "Choose a duress passphrase",
+   "es": "Elige una contraseña de coacción"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').prompts.chooseDuressAgain",
+   "en": "Type the duress passphrase again",
+   "es": "Type the duress passphrase again"
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').prompts.chooseDuressAgain",
+   "en": "Type the duress passphrase again",
+   "es": "Vuelve a escribir la contraseña de coacción"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').results.on",
+   "en": "The app passphrase is on. The wallet asks for it the next time it is opened or locks.",
+   "es": "The app passphrase is on. The wallet asks for it the next time it is opened or locks."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').results.on",
+   "en": "The app passphrase is on. The wallet asks for it the next time it is opened or locks.",
+   "es": "La contraseña de la app está activada. La billetera la pedirá la próxima vez que se abra o se bloquee."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').results.changed",
+   "en": "The passphrase was changed.",
+   "es": "The passphrase was changed."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').results.changed",
+   "en": "The passphrase was changed.",
+   "es": "Se cambió la contraseña."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').results.off",
+   "en": "The app passphrase is off.",
+   "es": "The app passphrase is off."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').results.off",
+   "en": "The app passphrase is off.",
+   "es": "La contraseña de la app está desactivada."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').results.duressSet",
+   "en": "The duress passphrase is set. It opens the second wallet.",
+   "es": "The duress passphrase is set. It opens the second wallet."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').results.duressSet",
+   "en": "The duress passphrase is set. It opens the second wallet.",
+   "es": "La contraseña de coacción está configurada. Abre la segunda billetera."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').results.duressChanged",
+   "en": "The duress passphrase was changed.",
+   "es": "The duress passphrase was changed."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').results.duressChanged",
+   "en": "The duress passphrase was changed.",
+   "es": "Se cambió la contraseña de coacción."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').results.duressRemoved",
+   "en": "The duress passphrase was removed and the second wallet was deleted from this phone.",
+   "es": "The duress passphrase was removed and the second wallet was deleted from this phone."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').results.duressRemoved",
+   "en": "The duress passphrase was removed and the second wallet was deleted from this phone.",
+   "es": "Se quitó la contraseña de coacción y se borró la segunda billetera de este teléfono."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: lockCopy('phr').results.switched",
+   "en": "The app lock now uses a passphrase.",
+   "es": "The app lock now uses a passphrase."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: lockCopy('phr').results.switched",
+   "en": "The app lock now uses a passphrase.",
+   "es": "El bloqueo de la app usa ahora una contraseña."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: notificationsOffWithLock('phr')",
+   "en": "Notifications are off while the app passphrase is on: a notification can be read on the lock screen without your passphrase.",
+   "es": "Notifications are off while the app passphrase is on: a notification can be read on the lock screen without your passphrase."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: notificationsOffWithLock('phr')",
+   "en": "Notifications are off while the app passphrase is on: a notification can be read on the lock screen without your passphrase.",
+   "es": "Las notificaciones están desactivadas mientras la contraseña de la app esté activada: una notificación se puede leer en la pantalla de bloqueo sin tu contraseña."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: notUsableMessage('phr')",
+   "en": "This passphrase cannot be used. Choose a different passphrase.",
+   "es": "This passphrase cannot be used. Choose a different passphrase."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: notUsableMessage('phr')",
+   "en": "This passphrase cannot be used. Choose a different passphrase.",
+   "es": "Esta contraseña no se puede usar. Elige otra contraseña."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: mismatchMessage('phr')",
+   "en": "The two passphrases you typed are different. Nothing was changed.",
+   "es": "The two passphrases you typed are different. Nothing was changed."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: mismatchMessage('phr')",
+   "en": "The two passphrases you typed are different. Nothing was changed.",
+   "es": "Las dos contraseñas que escribiste son distintas. No se cambió nada."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: newLockSecretRefusal of a PIN of five digits",
+   "en": "A PIN is exactly 6 digits.",
+   "es": "A PIN is exactly 6 digits."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: newLockSecretRefusal of a PIN of five digits",
+   "en": "A PIN is exactly 6 digits.",
+   "es": "Un PIN tiene exactamente 6 dígitos."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: newLockSecretRefusal of a PIN that is trivially guessed",
+   "en": "This PIN cannot be used. Choose a different 6-digit PIN.",
+   "es": "This PIN cannot be used. Choose a different 6-digit PIN."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: newLockSecretRefusal of a PIN that is trivially guessed",
+   "en": "This PIN cannot be used. Choose a different 6-digit PIN.",
+   "es": "Este PIN no se puede usar. Elige otro PIN de 6 dígitos."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: newLockSecretRefusal of a passphrase that is too short",
+   "en": "A passphrase has 15 to 128 characters.",
+   "es": "A passphrase has 15 to 128 characters."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: newLockSecretRefusal of a passphrase that is too short",
+   "en": "A passphrase has 15 to 128 characters.",
+   "es": "Una contraseña tiene de 15 a 128 caracteres."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: newLockSecretRefusal of a passphrase that begins with a space",
+   "en": "A passphrase cannot begin or end with a space.",
+   "es": "A passphrase cannot begin or end with a space."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: newLockSecretRefusal of a passphrase that begins with a space",
+   "en": "A passphrase cannot begin or end with a space.",
+   "es": "Una contraseña no puede empezar ni terminar con un espacio."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: newLockSecretRefusal of a passphrase with a tab",
+   "en": "A passphrase cannot contain line breaks or other control characters.",
+   "es": "A passphrase cannot contain line breaks or other control characters."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: newLockSecretRefusal of a passphrase with a tab",
+   "en": "A passphrase cannot contain line breaks or other control characters.",
+   "es": "Una contraseña no puede contener saltos de línea ni otros caracteres de control."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: newLockSecretRefusal of a passphrase with a lone surrogate",
+   "en": "This passphrase contains a character that is not valid text. Type it again.",
+   "es": "This passphrase contains a character that is not valid text. Type it again."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: newLockSecretRefusal of a passphrase with a lone surrogate",
+   "en": "This passphrase contains a character that is not valid text. Type it again.",
+   "es": "Esta contraseña contiene un carácter que no es texto válido. Vuelve a escribirla."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: newLockSecretRefusal of a passphrase of one repeated character",
+   "en": "This passphrase cannot be used. Choose a different passphrase.",
+   "es": "This passphrase cannot be used. Choose a different passphrase."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: newLockSecretRefusal of a passphrase of one repeated character",
+   "en": "This passphrase cannot be used. Choose a different passphrase.",
+   "es": "Esta contraseña no se puede usar. Elige otra contraseña."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: newLockSecretRefusal of a passphrase with words of the recovery phrase",
+   "en": "Do not use words from your recovery phrase in your passphrase.",
+   "es": "Do not use words from your recovery phrase in your passphrase."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: newLockSecretRefusal of a passphrase with words of the recovery phrase",
+   "en": "Do not use words from your recovery phrase in your passphrase.",
+   "es": "No uses en tu contraseña palabras de tu frase de recuperación."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: newLockSecretRefusal of a duress passphrase that is a near copy of the app passphrase",
+   "en": "This passphrase cannot be used. Choose a different passphrase.",
+   "es": "This passphrase cannot be used. Choose a different passphrase."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: newLockSecretRefusal of a duress passphrase that is a near copy of the app passphrase",
+   "en": "This passphrase cannot be used. Choose a different passphrase.",
+   "es": "Esta contraseña no se puede usar. Elige otra contraseña."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: pinFormatError of a PIN of five digits",
+   "en": "A PIN is exactly 6 digits.",
+   "es": "A PIN is exactly 6 digits."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: pinFormatError of a PIN of five digits",
+   "en": "A PIN is exactly 6 digits.",
+   "es": "Un PIN tiene exactamente 6 dígitos."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: describeProtectionStatus of a phrase in standard storage, reason no-strong-biometrics: the status line",
+   "en": "This phone has no strong fingerprint or face unlock enrolled, so the phrase is in standard secure storage: code inside the app can read it while the phone is unlocked, and your screen lock is the main protection.",
+   "es": "This phone has no strong fingerprint or face unlock enrolled, so the phrase is in standard secure storage: code inside the app can read it while the phone is unlocked, and your screen lock is the main protection."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: describeProtectionStatus of a phrase in standard storage, reason no-strong-biometrics: the status line",
+   "en": "This phone has no strong fingerprint or face unlock enrolled, so the phrase is in standard secure storage: code inside the app can read it while the phone is unlocked, and your screen lock is the main protection.",
+   "es": "Este teléfono no tiene configurado ningún desbloqueo fuerte con huella o cara, así que la frase está en el almacenamiento seguro estándar: el código de dentro de la app puede leerla mientras el teléfono está desbloqueado, y tu bloqueo de pantalla es la protección principal."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: describeProtectionStatus of a phrase in standard storage, reason not-attempted: the status line",
+   "en": "Your recovery phrase is in standard secure storage. You can move it into biometric-protected storage below.",
+   "es": "Your recovery phrase is in standard secure storage. You can move it into biometric-protected storage below."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: describeProtectionStatus of a phrase in standard storage, reason not-attempted: the status line",
+   "en": "Your recovery phrase is in standard secure storage. You can move it into biometric-protected storage below.",
+   "es": "Tu frase de recuperación está en el almacenamiento seguro estándar. Puedes trasladarla al almacenamiento protegido con biometría abajo."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: describeProtectionStatus of a phrase in standard storage, reason cancelled: the status line",
+   "en": "Moving your phrase to biometric protection was cancelled.",
+   "es": "Moving your phrase to biometric protection was cancelled."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: describeProtectionStatus of a phrase in standard storage, reason cancelled: the status line",
+   "en": "Moving your phrase to biometric protection was cancelled.",
+   "es": "Se canceló el traslado de tu frase a la protección biométrica."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: describeProtectionStatus of a phrase in standard storage, reason reverted: the status line",
+   "en": "The protected copy stopped working after a biometric change; the wallet is using its standard copy.",
+   "es": "The protected copy stopped working after a biometric change; the wallet is using its standard copy."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: describeProtectionStatus of a phrase in standard storage, reason reverted: the status line",
+   "en": "The protected copy stopped working after a biometric change; the wallet is using its standard copy.",
+   "es": "La copia protegida dejó de funcionar tras un cambio biométrico; la billetera usa su copia estándar."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: describeProtectionStatus of a phrase in standard storage, reason policy-off: the status line",
+   "en": "Biometric protection is turned off for this build.",
+   "es": "Biometric protection is turned off for this build."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: describeProtectionStatus of a phrase in standard storage, reason policy-off: the status line",
+   "en": "Biometric protection is turned off for this build.",
+   "es": "La protección biométrica está desactivada en esta versión."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: describeProtectionStatus of a phrase in standard storage, reason (not given): the status line",
+   "en": "Your recovery phrase is in standard secure storage. You can move it into biometric-protected storage below.",
+   "es": "Your recovery phrase is in standard secure storage. You can move it into biometric-protected storage below."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: describeProtectionStatus of a phrase in standard storage, reason (not given): the status line",
+   "en": "Your recovery phrase is in standard secure storage. You can move it into biometric-protected storage below.",
+   "es": "Tu frase de recuperación está en el almacenamiento seguro estándar. Puedes trasladarla al almacenamiento protegido con biometría abajo."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: describeProtectionStatus of a protected phrase with a standard copy still present: the note",
+   "en": "An unprotected copy is still being removed; it goes the next time you approve something.",
+   "es": "An unprotected copy is still being removed; it goes the next time you approve something."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: describeProtectionStatus of a protected phrase with a standard copy still present: the note",
+   "en": "An unprotected copy is still being removed; it goes the next time you approve something.",
+   "es": "Todavía se está eliminando una copia sin proteger; desaparece la próxima vez que apruebes algo."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: protectConfirmMessage with no imported key in standard storage",
+   "en": "After this, opening your recovery phrase needs your fingerprint or face. If you ever add or remove a fingerprint or face, or turn off the screen lock, this phone will no longer be able to open the phrase and you will need your written backup. Make sure your written recovery phrase is safe before continuing.",
+   "es": "After this, opening your recovery phrase needs your fingerprint or face. If you ever add or remove a fingerprint or face, or turn off the screen lock, this phone will no longer be able to open the phrase and you will need your written backup. Make sure your written recovery phrase is safe before continuing."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: protectConfirmMessage with no imported key in standard storage",
+   "en": "After this, opening your recovery phrase needs your fingerprint or face. If you ever add or remove a fingerprint or face, or turn off the screen lock, this phone will no longer be able to open the phrase and you will need your written backup. Make sure your written recovery phrase is safe before continuing.",
+   "es": "Después de esto, abrir tu frase de recuperación necesita tu huella o tu cara. Si alguna vez añades o quitas una huella o una cara, o desactivas el bloqueo de pantalla, este teléfono ya no podrá abrir la frase y necesitarás tu copia escrita. Asegúrate de que tu frase de recuperación escrita está a salvo antes de continuar."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: protectConfirmMessage with one of two imported keys in standard storage",
+   "en": "After this, opening your recovery phrase needs your fingerprint or face. If you ever add or remove a fingerprint or face, or turn off the screen lock, this phone will no longer be able to open the phrase and you will need your written backup. Make sure your written recovery phrase is safe before continuing. One of your imported private keys in standard storage moves too (it asks for your fingerprint or face again). The same rule applies to it, and your recovery phrase cannot restore it: keep a copy of the private key.",
+   "es": "After this, opening your recovery phrase needs your fingerprint or face. If you ever add or remove a fingerprint or face, or turn off the screen lock, this phone will no longer be able to open the phrase and you will need your written backup. Make sure your written recovery phrase is safe before continuing. One of your imported private keys in standard storage moves too (it asks for your fingerprint or face again). The same rule applies to it, and your recovery phrase cannot restore it: keep a copy of the private key."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: protectConfirmMessage with one of two imported keys in standard storage",
+   "en": "After this, opening your recovery phrase needs your fingerprint or face. If you ever add or remove a fingerprint or face, or turn off the screen lock, this phone will no longer be able to open the phrase and you will need your written backup. Make sure your written recovery phrase is safe before continuing. One of your imported private keys in standard storage moves too (it asks for your fingerprint or face again). The same rule applies to it, and your recovery phrase cannot restore it: keep a copy of the private key.",
+   "es": "After this, opening your recovery phrase needs your fingerprint or face. If you ever add or remove a fingerprint or face, or turn off the screen lock, this phone will no longer be able to open the phrase and you will need your written backup. Make sure your written recovery phrase is safe before continuing. One of your imported private keys in standard storage moves too (it asks for your fingerprint or face again). The same rule applies to it, and your recovery phrase cannot restore it: keep a copy of the private key."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: protectConfirmMessage with two imported keys in standard storage",
+   "en": "After this, opening your recovery phrase needs your fingerprint or face. If you ever add or remove a fingerprint or face, or turn off the screen lock, this phone will no longer be able to open the phrase and you will need your written backup. Make sure your written recovery phrase is safe before continuing. Your 2 imported private keys in standard storage move too (each asks for your fingerprint or face again). The same rule applies to them, and your recovery phrase cannot restore them: keep a copy of each private key.",
+   "es": "After this, opening your recovery phrase needs your fingerprint or face. If you ever add or remove a fingerprint or face, or turn off the screen lock, this phone will no longer be able to open the phrase and you will need your written backup. Make sure your written recovery phrase is safe before continuing. Your 2 imported private keys in standard storage move too (each asks for your fingerprint or face again). The same rule applies to them, and your recovery phrase cannot restore them: keep a copy of each private key."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: protectConfirmMessage with two imported keys in standard storage",
+   "en": "After this, opening your recovery phrase needs your fingerprint or face. If you ever add or remove a fingerprint or face, or turn off the screen lock, this phone will no longer be able to open the phrase and you will need your written backup. Make sure your written recovery phrase is safe before continuing. Your 2 imported private keys in standard storage move too (each asks for your fingerprint or face again). The same rule applies to them, and your recovery phrase cannot restore them: keep a copy of each private key.",
+   "es": "After this, opening your recovery phrase needs your fingerprint or face. If you ever add or remove a fingerprint or face, or turn off the screen lock, this phone will no longer be able to open the phrase and you will need your written backup. Make sure your written recovery phrase is safe before continuing. Your 2 imported private keys in standard storage move too (each asks for your fingerprint or face again). The same rule applies to them, and your recovery phrase cannot restore them: keep a copy of each private key."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: describeUpgradeOutcome of the outcome cancelled",
+   "en": "Not protected\nMoving your phrase to biometric protection was cancelled. Nothing changed: the phrase stays in standard secure storage.",
+   "es": "Not protected\nMoving your phrase to biometric protection was cancelled. Nothing changed: the phrase stays in standard secure storage."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: describeUpgradeOutcome of the outcome cancelled",
+   "en": "Not protected\nMoving your phrase to biometric protection was cancelled. Nothing changed: the phrase stays in standard secure storage.",
+   "es": "Not protected\nMoving your phrase to biometric protection was cancelled. Nothing changed: the phrase stays in standard secure storage."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: describeUpgradeOutcome of the outcome no-strong-biometrics",
+   "en": "Not protected\nThis phone has no strong fingerprint or face unlock enrolled, so the phrase is in standard secure storage: code inside the app can read it while the phone is unlocked, and your screen lock is the main protection.",
+   "es": "Not protected\nThis phone has no strong fingerprint or face unlock enrolled, so the phrase is in standard secure storage: code inside the app can read it while the phone is unlocked, and your screen lock is the main protection."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: describeUpgradeOutcome of the outcome no-strong-biometrics",
+   "en": "Not protected\nThis phone has no strong fingerprint or face unlock enrolled, so the phrase is in standard secure storage: code inside the app can read it while the phone is unlocked, and your screen lock is the main protection.",
+   "es": "Not protected\nEste teléfono no tiene configurado ningún desbloqueo fuerte con huella o cara, así que la frase está en el almacenamiento seguro estándar: el código de dentro de la app puede leerla mientras el teléfono está desbloqueado, y tu bloqueo de pantalla es la protección principal."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: describeUpgradeOutcome of the outcome policy-off",
+   "en": "Not protected\nBiometric protection is turned off for this build.",
+   "es": "Not protected\nBiometric protection is turned off for this build."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: describeUpgradeOutcome of the outcome policy-off",
+   "en": "Not protected\nBiometric protection is turned off for this build.",
+   "es": "Not protected\nLa protección biométrica está desactivada en esta versión."
+  },
+  {
    "section": "screen",
    "id": "src/components.tsx › ImportedKeyNotice › <WarningBox> › notice.importedKey #1",
    "en": "This account comes from an imported private key. Your recovery phrase does NOT back it up: if this phone is lost or the wallet is removed, the account and its funds are lost unless you kept the private key yourself.",
@@ -4366,6 +5950,12 @@
   },
   {
    "section": "screen",
+   "id": "src/components/LockGate.tsx › LockGate › when locked and view === 'lock' and not appPinOn && lockKind === 'phr' and appPinOn › <PinPad prompt> (this file's own PinPad, through localize) › lock.pin.prompt #1",
+   "en": "Enter your PIN",
+   "es": "Introduce tu PIN"
+  },
+  {
+   "section": "screen",
    "id": "src/components/NotificationScheduler.tsx › NotificationSettingsSection › settings.notifications.switch #1",
    "en": "Remind me when something is due",
    "es": "Avisarme cuando algo venza"
@@ -4423,6 +6013,24 @@
    "id": "src/components/PendingTransactions.tsx › ReplacementConfirm › pending.replace.spendingNote #1",
    "en": "Spending limits: the amount is not counted again (it was counted when the original was sent); this replacement's network fee is counted like any send.",
    "es": "Límites de gasto: el importe no se vuelve a contar (se contó cuando se envió la original); la comisión de red de esta sustitución se cuenta como la de cualquier envío."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/PinCostMeasurement.tsx › PinCostMeasurement › when running › <Button title> › settings.pinCost.stop #1",
+   "en": "Stop the measurement",
+   "es": "Detener la medición"
+  },
+  {
+   "section": "screen",
+   "id": "src/components/PinCostMeasurement.tsx › PinCostMeasurement › when not running › <Button title> › settings.pinCost.button #1",
+   "en": "Measure the PIN hashing cost",
+   "es": "Medir el coste del hash del PIN"
+  },
+  {
+   "section": "screen",
+   "id": "src/components/PinCostMeasurement.tsx › PinCostMeasurement › when report › settings.pinCost.resultNote #1",
+   "en": "Each figure is one hash. Unlocking with the app PIN computes two hashes at the PIN's size. Nothing was stored.",
+   "es": "Cada cifra es un hash. Desbloquear con el PIN de la app calcula dos hashes del tamaño del PIN. No se guardó nada."
   },
   {
    "section": "screen",
@@ -6010,6 +7618,12 @@
   },
   {
    "section": "screen",
+   "id": "src/screens/SettingsScreen.tsx › onProtect › Alert.alert title › settings.protect.title #1",
+   "en": "Protect with biometrics?",
+   "es": "¿Proteger con biometría?"
+  },
+  {
+   "section": "screen",
    "id": "src/screens/SpendingLimitsScreen.tsx › SpendingLimitsScreen › <WarningBox> › settings.spending.honesty #1",
    "en": "Enforced by this app only. Anyone with your recovery phrase, and keys used outside this app, are not limited.",
    "es": "Lo impone solo esta app. Quien tenga tu frase de recuperación, y las claves usadas fuera de esta app, no tienen límite."
@@ -6160,6 +7774,78 @@
   },
   {
    "section": "screen",
+   "id": "src/screens/settings/AppPinSection.tsx › submitBackupWords › when !phrase || !backupWordsMatch(phrase, step.positions, words) › end (the result line, shown through localize) › settings.appLock.backupMismatch #1",
+   "en": "Those words do not match your recovery phrase. Check your written backup; nothing was changed.",
+   "es": "Esas palabras no coinciden con tu frase de recuperación. Revisa tu copia escrita; no se cambió nada."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/AppPinSection.tsx › AppPinSection › settings.appLock.switch #1",
+   "en": "Use a PIN or passphrase to unlock",
+   "es": "Usar un PIN o una contraseña para desbloquear"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/AppPinSection.tsx › AppPinSection › <Switch accessibilityLabel> › settings.appLock.switch #1",
+   "en": "Use a PIN or passphrase to unlock",
+   "es": "Usar un PIN o una contraseña para desbloquear"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/AppPinSection.tsx › AppPinSection › when !appPinOn && !busy › settings.appLock.kindLabel #1",
+   "en": "Unlock with",
+   "es": "Desbloquear con"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/AppPinSection.tsx › AppPinSection › when not appPinOn › settings.appLock.offStatus #1",
+   "en": "No app PIN or passphrase is set. The wallet unlocks with your fingerprint, face or device passcode.",
+   "es": "No hay ningún PIN ni contraseña de la app. La billetera se desbloquea con tu huella, tu cara o el código de acceso del dispositivo."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/AppPinSection.tsx › AppPinSection › settings.appLock.strength #1",
+   "en": "How hard each is to guess from a copy of this app's files: a 6-digit PIN is one of a million (about 20 bits), which one computer can try in about 3 days. Four random words picked with dice are about 52 bits, millions of years for the same computer. A sentence you make up may be much easier to guess than its length suggests: the 15-character minimum cannot measure that.",
+   "es": "Lo difícil que es adivinar cada uno a partir de una copia de los archivos de esta app: un PIN de 6 dígitos es uno entre un millón (unos 20 bits), que un ordenador puede probar en unos 3 días. Cuatro palabras al azar elegidas con dados son unos 52 bits, millones de años para el mismo ordenador. Una frase que te inventes puede ser mucho más fácil de adivinar de lo que sugiere su longitud: el mínimo de 15 caracteres no puede medir eso."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/AppPinSection.tsx › AppPinSection › when shownKind === 'phr' › settings.appLock.passphraseAdvice #1",
+   "en": "A passphrase is typed on your keyboard each time the wallet opens. Use four or more random words, for example picked with dice, not a sentence or quotation someone could guess. Do not use words from your recovery phrase. Do not save it in a password manager: this wallet turns autofill off for it.",
+   "es": "Una contraseña se escribe con tu teclado cada vez que se abre la billetera. Usa cuatro o más palabras al azar, por ejemplo elegidas con dados, no una frase ni una cita que alguien pueda adivinar. No uses palabras de tu frase de recuperación. No la guardes en un gestor de contraseñas: esta billetera desactiva el autocompletado para ella."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/AppPinSection.tsx › AppPinSection › when shownKind === 'phr' › settings.appLock.keyboardNote #1",
+   "en": "Unlike the PIN pad, your keyboard sees what you type. Use a keyboard you trust.",
+   "es": "A diferencia del teclado del PIN, tu teclado ve lo que escribes. Usa un teclado de tu confianza."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/AppPinSection.tsx › AppPinSection › when !appPinOn › settings.appLock.backupNote #1",
+   "en": "To turn the app PIN or passphrase on, first type two words of your recovery phrase from your written backup, to confirm you still have it.",
+   "es": "Para activar el PIN o la contraseña de la app, escribe primero dos palabras de tu frase de recuperación desde tu copia escrita, para confirmar que todavía la tienes."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/AppPinSection.tsx › AppPinSection › settings.duress.funding #1",
+   "en": "Fund the second wallet from an exchange or another source that has never sent to or received from this wallet. A transfer between the two wallets links them permanently on the blockchain.",
+   "es": "Financia la segunda billetera desde un exchange u otra fuente que nunca haya enviado a esta billetera ni recibido de ella. Una transferencia entre las dos billeteras las vincula para siempre en la cadena de bloques."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/AppPinSection.tsx › AppPinSection › settings.appLock.sameKind #1",
+   "en": "The duress secret is always the same kind as the app lock: a duress PIN with an app PIN, a duress passphrase with an app passphrase.",
+   "es": "El secreto de coacción siempre es del mismo tipo que el bloqueo de la app: un PIN de coacción con un PIN de la app, una contraseña de coacción con una contraseña de la app."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/AppPinSection.tsx › AppPinSection › when step.kind === 'pad' and settingPassphrase › settings.appLock.noCopy #1",
+   "en": "Type the passphrase; do not copy it to the clipboard, where other apps can read it.",
+   "es": "Escribe la contraseña; no la copies al portapapeles, donde otras apps pueden leerla."
+  },
+  {
+   "section": "screen",
    "id": "src/screens/settings/BackupSection.tsx › BackupSection › when multisigAccounts.length > 0 › settings.multisig.listHint #1",
    "en": "Multi-signature accounts have no key of their own: this wallet holds one of their signers, a recovery-phrase account, and every operation also needs the co-signers. On another phone, add one again from its record on the Multisig screen.",
    "es": "Las cuentas de firma múltiple no tienen clave propia: esta billetera tiene uno de sus firmantes, una cuenta de la frase de recuperación, y cada operación necesita además a los cofirmantes. En otro teléfono, vuelve a añadir una a partir de su registro en la pantalla Multisig."
@@ -6238,6 +7924,36 @@
   },
   {
    "section": "screen",
+   "id": "src/screens/settings/PhraseProtectionSection.tsx › PhraseProtectionSection › when protectionView?.text and protectionView.showProtectButton and not protecting › <Button title> › settings.protect.titleButton #1",
+   "en": "Protect with biometrics",
+   "es": "Proteger con biometría"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/PrivacySection.tsx › PrivacySection › when authAvailable || appPinOn and appPinOn and settingsLockKind === 'phr' › settings.autoLock.hintWithPassphrase #1",
+   "en": "When the app has been in the background at least this long, it locks behind the app passphrase: it opens again only after you type your passphrase; the device's own fingerprint, face or passcode prompt does not unlock it while the passphrase is on (sending and signing still ask for that prompt). The wallet also starts locked every time it is opened afresh (after it was closed, swiped away or stopped by the system). Screen state is kept — locking never discards what you were doing.",
+   "es": "Cuando la app ha estado en segundo plano al menos este tiempo, se bloquea tras la contraseña de la app: solo vuelve a abrirse después de que escribas tu contraseña; la solicitud de huella, rostro o código de acceso del propio dispositivo no la desbloquea mientras la contraseña esté activada (enviar y firmar siguen pidiendo esa solicitud). La billetera también se inicia bloqueada cada vez que se abre de nuevo (después de cerrarla, deslizarla fuera de la lista o que el sistema la detenga). El estado de la pantalla se conserva: bloquear nunca descarta lo que estabas haciendo."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/PrivacySection.tsx › PrivacySection › when authAvailable || appPinOn and appPinOn and not settingsLockKind === 'phr' › settings.autoLock.hintWithPin #1",
+   "en": "When the app has been in the background at least this long, it locks behind the app PIN pad: it opens again only after you type your 6-digit PIN; the device's own fingerprint, face or passcode prompt does not unlock it while the PIN is on (sending and signing still ask for that prompt). The wallet also starts locked every time it is opened afresh (after it was closed, swiped away or stopped by the system). Screen state is kept — locking never discards what you were doing.",
+   "es": "Cuando la app ha estado en segundo plano al menos este tiempo, se bloquea tras el teclado del PIN de la app: solo vuelve a abrirse después de que escribas tu PIN de 6 dígitos; la solicitud de huella, rostro o código de acceso del propio dispositivo no la desbloquea mientras el PIN esté activado (enviar y firmar siguen pidiendo esa solicitud). La billetera también se inicia bloqueada cada vez que se abre de nuevo (después de cerrarla, deslizarla fuera de la lista o que el sistema la detenga). El estado de la pantalla se conserva: bloquear nunca descarta lo que estabas haciendo."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/PrivacySection.tsx › PrivacySection › when authAvailable || appPinOn and appPinOn and settingsLockKind === 'phr' › settings.autoLock.withPassphraseNote #1",
+   "en": "While the app passphrase is on, auto-lock cannot be turned off: the wallet asks for the passphrase when it is opened and after this time in the background.",
+   "es": "Mientras la contraseña de la app esté activada, el bloqueo automático no se puede desactivar: la billetera pide la contraseña al abrirse y después de este tiempo en segundo plano."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/PrivacySection.tsx › PrivacySection › when authAvailable || appPinOn and appPinOn and not settingsLockKind === 'phr' › settings.autoLock.withPinNote #1",
+   "en": "While the app PIN is on, auto-lock cannot be turned off: the wallet asks for the PIN when it is opened and after this time in the background.",
+   "es": "Mientras el PIN de la app esté activado, el bloqueo automático no se puede desactivar: la billetera pide el PIN al abrirse y después de este tiempo en segundo plano."
+  },
+  {
+   "section": "screen",
    "id": "src/screens/settings/ScreenProtectionSection.tsx › ScreenProtectionSection › settings.screenProtection.switch #1",
    "en": "Hide in the app switcher and block screenshots",
    "es": "Ocultar en el selector de apps y bloquear las capturas de pantalla"
@@ -6250,6 +7966,18 @@
   },
   {
    "section": "screen",
+   "id": "src/screens/settings/ScreenProtectionSection.tsx › ScreenProtectionSection › when appPinOn and settingsLockKind === 'phr' › settings.screenProtection.withPassphrase #1",
+   "en": "Screen protection stays on while the app passphrase is on, so the app switcher and screenshots never show the wallet.",
+   "es": "La protección de pantalla sigue activada mientras la contraseña de la app esté activada, así que el selector de apps y las capturas de pantalla nunca muestran la billetera."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/ScreenProtectionSection.tsx › ScreenProtectionSection › when appPinOn and not settingsLockKind === 'phr' › settings.screenProtection.withPin #1",
+   "en": "Screen protection stays on while the app PIN is on, so the app switcher and screenshots never show the wallet.",
+   "es": "La protección de pantalla sigue activada mientras el PIN de la app esté activado, así que el selector de apps y las capturas de pantalla nunca muestran la billetera."
+  },
+  {
+   "section": "screen",
    "id": "src/screens/settings/ScreenProtectionSection.tsx › ScreenProtectionSection › settings.screenProtection.platform #1",
    "en": "On Android this also blocks screenshots and screen recording of every screen in this wallet, including your Receive QR; copy the address instead. On iOS, screenshots come out blank and the app switcher shows a cover.",
    "es": "En Android esto también bloquea las capturas y la grabación de pantalla de todas las pantallas de esta billetera, incluido tu código QR de Recibir; copia la dirección en su lugar. En iOS, las capturas de pantalla salen en blanco y el selector de apps muestra una cubierta."
@@ -6259,6 +7987,18 @@
    "id": "src/screens/settings/ScreenProtectionSection.tsx › ScreenProtectionSection › settings.screenProtection.always #1",
    "en": "The screens that show or take in your recovery phrase or a private key are always protected, whatever this setting.",
    "es": "Las pantallas que muestran o reciben tu frase de recuperación o una clave privada siempre están protegidas, sea cual sea este ajuste."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/ScreenProtectionSection.tsx › ScreenProtectionSection › when appPinOn and settingsLockKind === 'phr' › settings.notifications.offWithPassphrase #1",
+   "en": "Notifications are off while the app passphrase is on: a notification can be read on the lock screen without your passphrase.",
+   "es": "Las notificaciones están desactivadas mientras la contraseña de la app esté activada: una notificación se puede leer en la pantalla de bloqueo sin tu contraseña."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/ScreenProtectionSection.tsx › ScreenProtectionSection › when appPinOn and not settingsLockKind === 'phr' › settings.notifications.offWithPin #1",
+   "en": "Notifications are off while the app PIN is on: a notification can be read on the lock screen without your PIN.",
+   "es": "Las notificaciones están desactivadas mientras el PIN de la app esté activado: una notificación se puede leer en la pantalla de bloqueo sin tu PIN."
   },
   {
    "section": "screen",

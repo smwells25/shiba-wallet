@@ -1973,18 +1973,11 @@ const CONSTANTS = {
   'inbox.takeover.title': notif.takeoverContent().title, 'inbox.takeover.body': notif.takeoverContent().body,
   'inbox.kind.priceAlert': notif.priceAlertContent().title, 'inbox.priceAlert.body': notif.priceAlertContent().body,
   'settings.notifications': notif.NOTIFICATIONS_SECTION_TITLE,
-  'settings.notifications.offWithPin': duress.NOTIFICATIONS_OFF_WITH_PIN,
-  'settings.screenProtection.withPin': duress.SCREEN_PROTECTION_WITH_PIN_NOTE,
-  'settings.autoLock.withPinNote': duress.AUTO_LOCK_WITH_PIN_NOTE,
-  'settings.autoLock.hintWithPin': lock.AUTO_LOCK_HINT_WITH_PIN,
-  'settings.notifications.offWithPassphrase': duress.NOTIFICATIONS_OFF_WITH_PASSPHRASE,
-  'settings.screenProtection.withPassphrase': duress.SCREEN_PROTECTION_WITH_PASSPHRASE_NOTE,
-  'settings.autoLock.withPassphraseNote': duress.AUTO_LOCK_WITH_PASSPHRASE_NOTE,
-  'settings.autoLock.hintWithPassphrase': lock.AUTO_LOCK_HINT_WITH_PASSPHRASE,
+  'settings.notifications.offWithPin': duress.notificationsOffWithLock('pin'),
+  'settings.notifications.offWithPassphrase': duress.notificationsOffWithLock('phr'),
   'lock.hint.startedLocked': lock.lockScreenHint(true), 'lock.hint.background': lock.lockScreenHint(false),
-  'lock.pin.prompt': duress.PIN_PAD_TITLE, 'lock.phr.prompt': duress.lockCopy('phr').lockScreenPrompt,
+  'lock.pin.prompt': duress.lockCopy('pin').lockScreenPrompt, 'lock.phr.prompt': duress.lockCopy('phr').lockScreenPrompt,
   'lock.pin.checking': duress.lockCopy('pin').checking, 'lock.phr.checking': duress.lockCopy('phr').checking,
-  'lock.pin.waitOver': pin.PIN_WAIT_OVER_MESSAGE, 'lock.phr.waitOver': pin.PASSPHRASE_WAIT_OVER_MESSAGE,
   'readiness.duress-pin.reason': duress.DURESS_READINESS_REASON,
   'settings.section.privacy': sp.SCREEN_PROTECTION_TITLE,
   'settings.screenProtection.applying': sp.describeScreenProtectionStatus({ state: 'applying' }),
@@ -2003,7 +1996,7 @@ const CONSTANTS = {
   'readiness.status.mainnetOk': R.READINESS_STATUS_LABEL['mainnet-ok'], 'readiness.status.testnetOnly': R.READINESS_STATUS_LABEL['testnet-only'],
   'readiness.status.blocked': R.READINESS_STATUS_LABEL.blocked,
   // Pass p22b: the cheap migrations whose English a wallet module exports.
-  'settings.section.appPin': duress.APP_PIN_SECTION_TITLE, 'settings.appLock.switch': duress.APP_LOCK_SWITCH_LABEL,
+  'settings.section.appPin': duress.LOCK_COPY.pin.sectionTitle,
   'send.recipient.placeholder.names': sendRecipientPlaceholder({ namesOffered: true, ethereum: true, symbol: 'ETH' }),
   'settings.autoLock.off': AUTO_LOCK_CHOICES[0].label, 'settings.autoLock.1min': AUTO_LOCK_CHOICES[1].label, 'settings.autoLock.5min': AUTO_LOCK_CHOICES[2].label,
   // Phase 23 item 8 (the second pass): the smart-account confirm's module
@@ -2017,19 +2010,12 @@ const CONSTANTS = {
   // wallet/custom-networks.ts hands this refusal on in English (an error's message).
   'settings.custom.readOnly': cnets.customNetworksReadOnlyMessage(),
   'settings.passkey.risk': passkeys.PASSKEY_SELF_CALL_RISK,
-  'settings.protect.title': ppc.PROTECT_CONFIRM_TITLE, 'settings.protect.titleButton': ppc.PROTECT_BUTTON_TITLE, 'settings.protect.message': ppc.PROTECT_CONFIRM_MESSAGE,
-  'settings.protect.cancelled': ppc.CANCELLED_TEXT, 'settings.protect.notAttempted': ppc.NOT_ATTEMPTED_TEXT, 'settings.protect.noStrongBiometrics': ppc.NO_STRONG_BIOMETRICS_TEXT,
-  'settings.protect.policyOff': ppc.POLICY_OFF_TEXT, 'settings.protect.reverted': ppc.REVERTED_TEXT, 'settings.protect.standardCopy': ppc.STANDARD_COPY_NOTE,
+  'settings.protect.message': ppc.protectConfirmMessage(null),
   'settings.wc.status.saved': wcm.wcProjectIdStatusLine({ projectId: 'x', source: 'saved' }),
   'settings.wc.status.builtIn': wcm.wcProjectIdStatusLine({ projectId: 'x', source: 'built-in' }),
   // The app lock's copy of both kinds (duress.ts LOCK_COPY and its constants) and the refusals (pin.ts).
   'settings.appLock.kind.pin': duress.APP_LOCK_KIND_CHOICES.pin, 'settings.appLock.kind.phr': duress.APP_LOCK_KIND_CHOICES.phr,
-  'settings.appLock.kindLabel': duress.APP_LOCK_KIND_CHOICE_LABEL, 'settings.appLock.offStatus': duress.APP_LOCK_OFF_STATUS,
-  'settings.appLock.backupNote': duress.APP_LOCK_BACKUP_NOTE, 'settings.appLock.strength': duress.LOCK_STRENGTH_NOTE,
-  'settings.appLock.passphraseAdvice': duress.PASSPHRASE_ADVICE, 'settings.appLock.keyboardNote': duress.PASSPHRASE_KEYBOARD_NOTE,
-  'settings.appLock.sameKind': duress.LOCK_SAME_KIND_NOTE, 'settings.appLock.noCopy': duress.PASSPHRASE_NO_COPY_NOTE,
-  'settings.duress.funding': duress.DURESS_FUNDING_NOTE, 'settings.duress.mustDiffer': duress.DURESS_MUST_DIFFER,
-  'settings.appLock.notCompleted': duress.PIN_ACTION_NOT_COMPLETED, 'settings.appLock.backupMismatch': duress.PIN_BACKUP_MISMATCH,
+  'settings.duress.mustDiffer': duress.DURESS_MUST_DIFFER, 'settings.appLock.notCompleted': duress.PIN_ACTION_NOT_COMPLETED,
   'settings.appPin.what': duress.LOCK_COPY.pin.whatNote, 'settings.appPin.limits': duress.LOCK_COPY.pin.limitsNote, 'settings.appPin.costs': duress.LOCK_COPY.pin.costsNote,
   'settings.appPin.on': duress.LOCK_COPY.pin.onStatus, 'settings.appPin.change': duress.LOCK_COPY.pin.changeButton, 'settings.appPin.switch': duress.LOCK_COPY.pin.switchButton,
   'settings.duress.pin.title': duress.LOCK_COPY.pin.duressTitle, 'settings.duress.pin.explanation': duress.LOCK_COPY.pin.duressExplanation,
@@ -2065,11 +2051,10 @@ const CONSTANTS = {
   'settings.appPassphrase.result.off': duress.LOCK_COPY.phr.results.off, 'settings.duress.phr.result.set': duress.LOCK_COPY.phr.results.duressSet,
   'settings.duress.phr.result.changed': duress.LOCK_COPY.phr.results.duressChanged, 'settings.duress.phr.result.removed': duress.LOCK_COPY.phr.results.duressRemoved,
   'settings.appPassphrase.result.switched': duress.LOCK_COPY.phr.results.switched,
-  'settings.appLock.pin.format': pinm.PIN_FORMAT_MESSAGE, 'settings.appLock.pin.notUsable': pinm.PIN_NOT_USABLE_MESSAGE, 'settings.appLock.pin.mismatch': pinm.PIN_MISMATCH_MESSAGE,
-  'settings.appLock.phr.length': pinm.PASSPHRASE_LENGTH_MESSAGE, 'settings.appLock.phr.edgeSpace': pinm.PASSPHRASE_EDGE_SPACE_MESSAGE,
-  'settings.appLock.phr.control': pinm.PASSPHRASE_CONTROL_MESSAGE, 'settings.appLock.phr.invalidText': pinm.PASSPHRASE_INVALID_TEXT_MESSAGE,
-  'settings.appLock.phr.notUsable': pinm.PASSPHRASE_NOT_USABLE_MESSAGE, 'settings.appLock.phr.phraseWords': pinm.PASSPHRASE_PHRASE_WORDS_MESSAGE,
-  'settings.appLock.phr.mismatch': pinm.PASSPHRASE_MISMATCH_MESSAGE,
+  'settings.appLock.pin.format': pinm.pinFormatError('12345'), 'settings.appLock.pin.notUsable': pinm.PIN_NOT_USABLE_MESSAGE, 'settings.appLock.pin.mismatch': pinm.mismatchMessage('pin'),
+  'settings.appLock.phr.length': pinm.passphraseFormatError('too short'), 'settings.appLock.phr.edgeSpace': pinm.passphraseFormatError(' correct horse battery staple'),
+  'settings.appLock.phr.control': pinm.passphraseFormatError('correct horse\tbattery staple'), 'settings.appLock.phr.invalidText': pinm.passphraseFormatError('correct horse \uD800 battery staple'),
+  'settings.appLock.phr.notUsable': pinm.notUsableMessage('phr'), 'settings.appLock.phr.mismatch': pinm.mismatchMessage('phr'),
   'settings.notifications.limits': notif.notificationsLimitsNote('android'), 'settings.notifications.limitsIos': notif.notificationsLimitsNote('ios'),
   'settings.notifications.statusOff': notif.describeNotificationsStatus({ state: 'off' }), 'settings.notifications.statusOn': notif.describeNotificationsStatus({ state: 'on' }),
   'settings.notifications.denied': notif.describeNotificationsStatus({ state: 'blocked' }),
@@ -2098,8 +2083,7 @@ const CONSTANTS = {
   'multisig.refused.eip7702': MS.multisigFeatureRefusal('eip7702'), 'multisig.refused.ownerRotation': MS.multisigFeatureRefusal('owner-rotation'),
   // wallet/imported-keys.ts keeps no English constants for these: the entries are what accountsBackupHint hands on.
   'settings.protect.unreadable': PHRASE_UNREADABLE_MESSAGE, 'accounts.backupHint.phraseOnly': ikeys.accountsBackupHint(false),
-  'accounts.backupHint.imported': ikeys.accountsBackupHint(true), 'settings.pinCost.button': PCOST.PIN_COST_BUTTON,
-  'settings.pinCost.stop': PCOST.PIN_COST_STOP_BUTTON, 'settings.pinCost.nativeStop': PCOST.PIN_COST_NATIVE_STOP_NOTE,
+  'accounts.backupHint.imported': ikeys.accountsBackupHint(true),
   // Phase 28 item 5: the preview and Solana constants the modules export (the screens localize them).
   'preview.aaNote': aa.aaPreviewNote({ calls: [{}] }), 'preview.aaBatch.note': aa.aaPreviewNote({ calls: [{}, {}] }),
   ...P29K_CONSTANTS,
@@ -2154,7 +2138,7 @@ console.log('check-i18n: the same English from the new text functions as from th
       pin.pinAttemptMessage({ kind: 'wrong', fails: 5, until: now + 30_000 }, now) === 'Wrong PIN. Try again in 30 seconds.' &&
       pin.pinAttemptMessage({ kind: 'wait', until: now + 1_000 }, now) === 'Too many wrong PINs. Try again in 1 second.' &&
       pin.pinAttemptMessage({ kind: 'wait', until: now + 3_600_000 }, now) === 'Too many wrong PINs. Try again in 60 minutes.' &&
-      pin.pinAttemptMessage({ kind: 'wait', until: now - 1 }, now) === pin.PIN_WAIT_OVER_MESSAGE &&
+      pin.pinAttemptMessage({ kind: 'wait', until: now - 1 }, now) === 'You can enter your PIN again.' &&
       pin.pinAttemptMessage({ kind: 'wrong', fails: 1, until: 0, lock: 'phr' }, now) === 'Wrong passphrase. Try again.' &&
       pin.pinAttemptMessage({ kind: 'wait', until: now + 29_000, lock: 'phr' }, now) === 'Too many wrong passphrases. Try again in 29 seconds.' &&
       pin.pinAttemptMessage({ kind: 'no-pin' }, now) === 'No app PIN is set on this phone.');
@@ -2302,12 +2286,9 @@ const isEntryOrDecorated = (text) => I.idOfEnglish(text) !== null || I.localizeI
   const tExpr = app.flatMap((s) => s.tExpr.map((v) => [s.f, v]));
   const allowedCalls = /^lockScreenHint\(reconciled\.startedLocked\)$/;
   const exportedNames = new Map(Object.entries({
-    NOTIFICATIONS_OFF_WITH_PASSPHRASE: 'settings.notifications.offWithPassphrase', AUTO_LOCK_HINT_WITH_PASSPHRASE: 'settings.autoLock.hintWithPassphrase',
-    AUTO_LOCK_WITH_PASSPHRASE_NOTE: 'settings.autoLock.withPassphraseNote', SCREEN_PROTECTION_WITH_PASSPHRASE_NOTE: 'settings.screenProtection.withPassphrase',
-    NOTIFICATIONS_SECTION_TITLE: 'settings.notifications', NOTIFICATIONS_OFF_WITH_PIN: 'settings.notifications.offWithPin',
-    AUTO_LOCK_HINT_WITH_PIN: 'settings.autoLock.hintWithPin', AUTO_LOCK_WITH_PIN_NOTE: 'settings.autoLock.withPinNote',
+    NOTIFICATIONS_SECTION_TITLE: 'settings.notifications',
     SCREEN_PROTECTION_TITLE: 'settings.section.privacy', SCREEN_PROTECTION_SWITCH_LABEL: 'settings.screenProtection.switch',
-    SCREEN_PROTECTION_WITH_PIN_NOTE: 'settings.screenProtection.withPin', SCREEN_PROTECTION_PLATFORM_NOTE: 'settings.screenProtection.platform',
+    SCREEN_PROTECTION_PLATFORM_NOTE: 'settings.screenProtection.platform',
     SCREEN_PROTECTION_ALWAYS_NOTE: 'settings.screenProtection.always', SPENDING_SECTION_TITLE: 'settings.section.spending',
     WATCHED_ADDRESS_RECEIVE_NOTE: 'receive.watched.note', MULTISIG_RECEIVE_NOTE: 'receive.multisig.note', RECOVERED_NOT_DERIVABLE_NOTE: 'receive.recovered.note',
     LOAD_MORE_RETRY_FOOTER: 'activity.loadMoreRetry', SEND_RECIPIENT_NAMES_HINT: 'send.recipient.namesHint',
@@ -2322,12 +2303,20 @@ const isEntryOrDecorated = (text) => I.idOfEnglish(text) !== null || I.localizeI
   const tExprBad = tExpr.filter(([, v]) => !(v === 'text' || allowedCalls.test(v) || exportedNames.has(v) || lockKindPick(v) || P29K_T_EXPRS.has(v) || P29L_T_EXPRS.has(v) || P29N_T_EXPRS.has(v) || P29P_T_EXPRS.has(v)));
   check(`every <T>{…}</T> is a known constant, a PIN / passphrase pair picked by the lock's kind, lockScreenHint(…), Home's link text or one of the slice p29-K, p29-L, p29-N and p29-P expressions (${tExpr.length} uses)`, tExprBad.length === 0, tExprBad.map((x) => x.join(': ')).join('; '));
   const picks = tExpr.filter(([, v]) => lockKindPick(v));
-  // The inbox note's two forms live only in the string table: the Inbox picks the entry by the lock's kind through t().
-  const inboxPick = read('src/screens/InboxScreen.tsx').includes("{inboxLockKind === 'phr' ? t('inbox.passphraseNote') : t('inbox.pinNote')}");
-  check(`…the kind-picked app-lock notes: Settings' auto-lock hint and note, screen protection and notifications (${picks.length} through <T>), and the inbox note (through t())`,
-    picks.length === 4 && ['AUTO_LOCK_HINT_WITH_PASSPHRASE', 'AUTO_LOCK_WITH_PASSPHRASE_NOTE', 'SCREEN_PROTECTION_WITH_PASSPHRASE_NOTE', 'NOTIFICATIONS_OFF_WITH_PASSPHRASE']
-      .every((n) => picks.some(([, v]) => v.includes(`? ${n} :`))) && inboxPick);
-  check('…mutant caught (polish): a pair whose passphrase branch is a PIN constant', !lockKindPick("settingsLockKind === 'phr' ? AUTO_LOCK_HINT_WITH_PIN : AUTO_LOCK_HINT_WITH_PIN"));
+  // The app-lock notes' two forms live only in the string table: Settings and the Inbox pick the entry by the lock's
+  // kind through t(), the passphrase's entry first.
+  const KIND_PICKS = [
+    ['src/screens/settings/PrivacySection.tsx', 'settingsLockKind', 'settings.autoLock.hintWithPassphrase', 'settings.autoLock.hintWithPin'],
+    ['src/screens/settings/PrivacySection.tsx', 'settingsLockKind', 'settings.autoLock.withPassphraseNote', 'settings.autoLock.withPinNote'],
+    ['src/screens/settings/ScreenProtectionSection.tsx', 'settingsLockKind', 'settings.screenProtection.withPassphrase', 'settings.screenProtection.withPin'],
+    ['src/screens/settings/ScreenProtectionSection.tsx', 'settingsLockKind', 'settings.notifications.offWithPassphrase', 'settings.notifications.offWithPin'],
+    ['src/screens/InboxScreen.tsx', 'inboxLockKind', 'inbox.passphraseNote', 'inbox.pinNote'],
+  ];
+  const pickedByKind = (text) => KIND_PICKS.every(([rel, kind, phr, pin]) => text(rel).includes(`{${kind} === 'phr' ? t('${phr}') : t('${pin}')}`));
+  check(`…the kind-picked app-lock notes: Settings' auto-lock hint and note, screen protection and notifications, and the inbox note, each through t() (and none through <T>: ${picks.length})`,
+    picks.length === 0 && pickedByKind(read));
+  check('…mutant caught (polish): a pair whose passphrase branch asks for the PIN entry',
+    !pickedByKind((rel) => read(rel).replace("t('settings.autoLock.hintWithPassphrase')", "t('settings.autoLock.hintWithPin')")));
   check('…and each of those constants is an entry with the same English',
     [...exportedNames.values()].every((id) => id in en && (CONSTANTS[id] === undefined || CONSTANTS[id] === en[id])));
   const outside = app.flatMap((s) => s.tOutsideText.map((l) => `${s.f}:${l}`));
@@ -2365,7 +2354,7 @@ const isEntryOrDecorated = (text) => I.idOfEnglish(text) !== null || I.localizeI
     accountsSection: src('src/components/AccountsSection.tsx').includes('<T>Accounts</T>'),
     switcher: src('src/components/AccountSwitcher.tsx').includes('<T>Accounts</T>'),
     recordsBackup: src('src/screens/RecordsBackupSection.tsx').includes("{t('settings.section.recordsBackup')}"),
-    appPin: readScreen(appSource, 'Settings', 'ScrollView').includes('{localizeText(copy.sectionTitle)}') && (readScreen(appSource, 'Settings', 'ScrollView').match(/localizeText\(APP_LOCK_SWITCH_LABEL\)/g) ?? []).length === 2,
+    appPin: readScreen(appSource, 'Settings', 'ScrollView').includes('{localizeText(copy.sectionTitle)}') && (readScreen(appSource, 'Settings', 'ScrollView').match(/t\('settings\.appLock\.switch'\)/g) ?? []).length === 2,
     customNetwork: readScreen(appSource, 'Settings', 'ScrollView').includes('<Button title="Add a custom network"'),
     sendPlaceholder: src('src/screens/SendScreen.tsx').includes('placeholder={localize(sendRecipientPlaceholder({'),
     sendHint: src('src/screens/SendScreen.tsx').includes("{t('send.recipient.namesHint')}"),

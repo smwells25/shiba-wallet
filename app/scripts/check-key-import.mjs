@@ -55,7 +55,6 @@ import {
   parseImportedKeysMeta,
 } from '../src/wallet/storage.ts';
 import {
-  PROTECT_CONFIRM_MESSAGE,
   describeProtectionStatus,
   describeUpgradeOutcome,
   importedKeysProtectionNote,
@@ -138,6 +137,7 @@ import { callSites, elementsIn, functionIn, gateBefore, guardsOf, mutantCaught, 
 // The sentences these names held live only in the string table; they are read from it by key, under the names
 // their module exported them by before.
 const IMPORTED_KEY_NO_CHAIN = EN_TABLE['home.noChain.imported'];
+const PROTECT_CONFIRM_MESSAGE = EN_TABLE['settings.protect.message'];
 
 async function rejects(fn) {
   try {

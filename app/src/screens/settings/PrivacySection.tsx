@@ -2,11 +2,10 @@ import { Switch, Text, View } from 'react-native';
 import { Button, switchColors } from '../../components';
 import { T } from '../../i18n/T';
 import { useI18n } from '../../i18n/useI18n';
+import { t } from '../../i18n/index';
 import { AUTO_LOCK_CHOICES } from '../../config/prefs';
 import { useTheme } from '../../theme';
-import { AUTO_LOCK_HINT_WITH_PASSPHRASE, AUTO_LOCK_HINT_WITH_PIN } from '../../wallet/lock';
 import type { LockKind } from '../../wallet/pin';
-import { AUTO_LOCK_WITH_PASSPHRASE_NOTE, AUTO_LOCK_WITH_PIN_NOTE } from '../../wallet/duress';
 import { styles } from './styles';
 
 /**
@@ -74,7 +73,7 @@ export function PrivacySection({
             {/* With the app PIN on, the lock is the PIN pad, not the device
                 prompt (pass p21f finding 5); without it, the sentence below. */}
             {appPinOn ? (
-              <Text style={[styles.hint, { color: theme.textMuted }]}><T>{settingsLockKind === 'phr' ? AUTO_LOCK_HINT_WITH_PASSPHRASE : AUTO_LOCK_HINT_WITH_PIN}</T></Text>
+              <Text style={[styles.hint, { color: theme.textMuted }]}>{settingsLockKind === 'phr' ? t('settings.autoLock.hintWithPassphrase') : t('settings.autoLock.hintWithPin')}</Text>
             ) : (
             <Text style={[styles.hint, { color: theme.textMuted }]}>
               <T>
@@ -91,7 +90,7 @@ export function PrivacySection({
               </T>
             </Text>
             )}
-            {appPinOn ? <Text style={[styles.hint, { color: theme.textMuted }]}><T>{settingsLockKind === 'phr' ? AUTO_LOCK_WITH_PASSPHRASE_NOTE : AUTO_LOCK_WITH_PIN_NOTE}</T></Text> : null}
+            {appPinOn ? <Text style={[styles.hint, { color: theme.textMuted }]}>{settingsLockKind === 'phr' ? t('settings.autoLock.withPassphraseNote') : t('settings.autoLock.withPinNote')}</Text> : null}
           </>
         ) : authAvailable === false ? (
           <Text style={[styles.hint, { color: theme.textMuted }]}>

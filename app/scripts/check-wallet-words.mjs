@@ -29,7 +29,9 @@
 //      details, amount placeholder and provider hint, the owner-change refusal
 //      recovery.ts makes when it loads, the refusal of inheritance outside a
 //      test network, what a spending-limit check hands on and the over-limit
-//      message it builds, and
+//      message it builds, the app lock's copy for each kind of lock, its
+//      refusals of a new PIN or passphrase, the phrase protection's status
+//      lines and dialogs, and
 //      the status and notes the notification and inbox modules hand to a
 //      screen) for every choice it makes, each rendered with the app's
 //      language set to English and to Spanish, equals the record; a title
@@ -131,6 +133,11 @@ const aaWording = await import('../src/wallet/aa-wording.ts');
 const aaDisplay = await import('../src/wallet/aa-display.ts');
 const aaModule = await import('../src/wallet/aa.ts');
 const walletConnect = await import('../src/wallet/walletconnect.ts');
+const duressModule = await import('../src/wallet/duress.ts');
+const pinModule = await import('../src/wallet/pin.ts');
+const lockModule = await import('../src/wallet/lock.ts');
+const pinCostModule = await import('../src/wallet/pin-cost.ts');
+const phraseProtectionCopy = await import('../src/wallet/phrase-protection-copy.ts');
 const { STORE_KEYS } = await import('../src/wallet/store-keys.ts');
 const { buildSubscription, subscriptionTokenChoices } = await import('../src/wallet/subscriptions.ts');
 const { recurringDueState, recurringGrantFor, recurringMeta } = await import('../src/wallet/recurring.ts');
@@ -185,6 +192,11 @@ const AD = 'src/wallet/aa-display.ts';
 const AA = 'src/wallet/aa.ts';
 const WCM = 'src/wallet/walletconnect.ts';
 const WS = 'src/wallet/wc-sent.ts';
+const DU = 'src/wallet/duress.ts';
+const PN = 'src/wallet/pin.ts';
+const LK = 'src/wallet/lock.ts';
+const PC = 'src/wallet/pin-cost.ts';
+const PP = 'src/wallet/phrase-protection-copy.ts';
 const MULTISIG_KEY = STORE_KEYS.multisig.name;
 // The delegate's short address as the upgrade explanation names it.
 const DELEGATE_SHORT = delegation.shortDelegate(delegation.WALLET_7702_DELEGATE);
@@ -541,6 +553,68 @@ const MOVED = [
   [WS, 'WC_SENT_PENDING_LINE', 'wc.sent.waitingReceipt'],
   [WS, 'WC_SENT_REVERTED_LINE', 'send.aa.reverted'],
   [WS, 'WC_SENT_TIMEOUT_LINE', 'send.aa.noReceipt'],
+  [DU, 'APP_LOCK_BACKUP_NOTE', 'settings.appLock.backupNote'],
+  [DU, 'APP_LOCK_KIND_CHOICE_LABEL', 'settings.appLock.kindLabel'],
+  [DU, 'APP_LOCK_OFF_STATUS', 'settings.appLock.offStatus'],
+  [DU, 'APP_LOCK_SWITCH_LABEL', 'settings.appLock.switch'],
+  [DU, 'APP_PIN_COSTS_NOTE', 'settings.appPin.costs'],
+  [DU, 'APP_PIN_LIMITS_NOTE', 'settings.appPin.limits'],
+  [DU, 'APP_PIN_ON_STATUS', 'settings.appPin.on'],
+  [DU, 'APP_PIN_SECTION_TITLE', 'settings.section.appPin'],
+  [DU, 'APP_PIN_WHAT_NOTE', 'settings.appPin.what'],
+  [DU, 'AUTO_LOCK_WITH_PASSPHRASE_NOTE', 'settings.autoLock.withPassphraseNote'],
+  [DU, 'AUTO_LOCK_WITH_PIN_NOTE', 'settings.autoLock.withPinNote'],
+  [DU, 'DURESS_BACKUP_NOTE', 'settings.duress.pin.backup'],
+  [DU, 'DURESS_EXPLANATION', 'settings.duress.pin.explanation'],
+  [DU, 'DURESS_FUNDING_NOTE', 'settings.duress.funding'],
+  [DU, 'DURESS_HONEST_CLAIM', 'settings.duress.pin.claim'],
+  [DU, 'DURESS_NEEDS_PIN', 'settings.duress.pin.needs'],
+  [DU, 'DURESS_NOT_SET_STATUS', 'settings.duress.pin.notSet'],
+  [DU, 'DURESS_SECTION_TITLE', 'settings.duress.pin.title'],
+  [DU, 'DURESS_SET_STATUS', 'settings.duress.pin.set'],
+  [DU, 'LOCK_SAME_KIND_NOTE', 'settings.appLock.sameKind'],
+  [DU, 'LOCK_STRENGTH_NOTE', 'settings.appLock.strength'],
+  [DU, 'NOTIFICATIONS_OFF_WITH_PASSPHRASE', 'settings.notifications.offWithPassphrase'],
+  [DU, 'NOTIFICATIONS_OFF_WITH_PIN', 'settings.notifications.offWithPin'],
+  [DU, 'PASSPHRASE_ADVICE', 'settings.appLock.passphraseAdvice'],
+  [DU, 'PASSPHRASE_KEYBOARD_NOTE', 'settings.appLock.keyboardNote'],
+  [DU, 'PASSPHRASE_NO_COPY_NOTE', 'settings.appLock.noCopy'],
+  [DU, 'PIN_BACKUP_MISMATCH', 'settings.appLock.backupMismatch'],
+  [DU, 'PIN_PAD_TITLE', 'lock.pin.prompt'],
+  [DU, 'REMOVE_DURESS_CONFIRM_BODY', 'settings.duress.pin.remove.body'],
+  [DU, 'REMOVE_DURESS_CONFIRM_TITLE', 'settings.duress.pin.remove.title'],
+  [DU, 'REMOVE_PIN_CONFIRM_BODY', 'settings.appLock.remove.body'],
+  [DU, 'REMOVE_PIN_CONFIRM_TITLE', 'settings.appPin.remove.title'],
+  [DU, 'REMOVE_PIN_WITH_DURESS_BODY', 'settings.appPin.remove.withDuress'],
+  [DU, 'SCREEN_PROTECTION_WITH_PASSPHRASE_NOTE', 'settings.screenProtection.withPassphrase'],
+  [DU, 'SCREEN_PROTECTION_WITH_PIN_NOTE', 'settings.screenProtection.withPin'],
+  [LK, 'AUTO_LOCK_HINT_WITH_PASSPHRASE', 'settings.autoLock.hintWithPassphrase'],
+  [LK, 'AUTO_LOCK_HINT_WITH_PIN', 'settings.autoLock.hintWithPin'],
+  [PP, 'CANCELLED_TEXT', 'settings.protect.cancelled'],
+  [PP, 'NOT_ATTEMPTED_TEXT', 'settings.protect.notAttempted'],
+  [PP, 'NO_STRONG_BIOMETRICS_TEXT', 'settings.protect.noStrongBiometrics'],
+  [PP, 'POLICY_OFF_TEXT', 'settings.protect.policyOff'],
+  [PP, 'PROTECT_BUTTON_TITLE', 'settings.protect.titleButton'],
+  [PP, 'PROTECT_CONFIRM_MESSAGE', 'settings.protect.message'],
+  [PP, 'PROTECT_CONFIRM_TITLE', 'settings.protect.title'],
+  [PP, 'REVERTED_TEXT', 'settings.protect.reverted'],
+  [PP, 'STANDARD_COPY_NOTE', 'settings.protect.standardCopy'],
+  [PC, 'PIN_COST_BUTTON', 'settings.pinCost.button'],
+  [PC, 'PIN_COST_NATIVE_STOP_NOTE', 'settings.pinCost.nativeStop'],
+  [PC, 'PIN_COST_RESULT_NOTE', 'settings.pinCost.resultNote'],
+  [PC, 'PIN_COST_STOP_BUTTON', 'settings.pinCost.stop'],
+  [PN, 'PASSPHRASE_CONTROL_MESSAGE', 'settings.appLock.phr.control'],
+  [PN, 'PASSPHRASE_EDGE_SPACE_MESSAGE', 'settings.appLock.phr.edgeSpace'],
+  [PN, 'PASSPHRASE_INVALID_TEXT_MESSAGE', 'settings.appLock.phr.invalidText'],
+  [PN, 'PASSPHRASE_LENGTH_MESSAGE', 'settings.appLock.phr.length'],
+  [PN, 'PASSPHRASE_MISMATCH_MESSAGE', 'settings.appLock.phr.mismatch'],
+  [PN, 'PASSPHRASE_NOT_USABLE_MESSAGE', 'settings.appLock.phr.notUsable'],
+  [PN, 'PASSPHRASE_PHRASE_WORDS_MESSAGE', 'settings.appLock.phr.phraseWords'],
+  [PN, 'PASSPHRASE_WAIT_OVER_MESSAGE', 'lock.phr.waitOver'],
+  [PN, 'PIN_FORMAT_MESSAGE', 'settings.appLock.pin.format'],
+  [PN, 'PIN_MISMATCH_MESSAGE', 'settings.appLock.pin.mismatch'],
+  [PN, 'PIN_NOT_USABLE_MESSAGE', 'settings.appLock.pin.notUsable'],
+  [PN, 'PIN_WAIT_OVER_MESSAGE', 'lock.pin.waitOver'],
 ].map(([module, name, key, params]) => ({ module, name, key, params }));
 const MOVED_BY_NAME = new Map(MOVED.map((m) => [m.name, m]));
 const MOVED_KEYS = new Set(MOVED.map((m) => m.key));
@@ -559,6 +633,10 @@ const KEPT = new Map([
   ['ERC7715_LIMITATION_NOTE', 'docs/PERSONAL_AGENT_THREATS.md cites ERC7715_LIMITATION_NOTE by name as the note the approval sheet shows on an ERC-7715 request, and this change does not edit that document'],
   ['SESSIONS_WIPE_WARNING', 'docs/PERSONAL_AGENT_THREATS.md, docs/SESSION_KEYS.md and docs/THREAT_MODEL.md cite SESSIONS_WIPE_WARNING by name as the warning that sessions are lost with the wallet, and this change does not edit those documents'],
   ['REBASING_TOKEN_NOTE', 'docs/THREAT_MODEL.md cites REBASING_TOKEN_NOTE by name as the note shown beside a rebasing token, and tokens.ts rebasingTokenNote still returns it in English for the Home row and the preview, which show it through localize'],
+  ['APP_PIN_LIMITS_NOTE', 'docs/THREAT_MODEL.md (T-09) cites APP_PIN_LIMITS_NOTE in duress.ts by name as the limits that the Settings copy of the app PIN states, and docs/DURESS_WALLET.md names it as the PIN form of the limits note; this change does not edit those documents'],
+  ['DURESS_BACKUP_NOTE', 'docs/DURESS_WALLET.md cites DURESS_BACKUP_NOTE in duress.ts by name as the backup note of the duress PIN, and this change does not edit that document'],
+  ['DURESS_HONEST_CLAIM', 'docs/DURESS_WALLET.md cites DURESS_HONEST_CLAIM by name as the honest claim the Duress PIN section renders, and this change does not edit that document'],
+  ['PIN_NOT_USABLE_MESSAGE', 'docs/DURESS_WALLET.md cites PIN_NOT_USABLE_MESSAGE in pin.ts by name as the one sentence of every refusal of a new PIN that could reveal the other slot, and this change does not edit that document'],
 ]);
 
 // Files that keep a constant of their own under a moved constant's name, with
@@ -596,6 +674,10 @@ const ENGLISH_PLACES = new Map([
     'activityRowSpokenLead speaks its loadingLabel as given, so the label stays English with the app in Spanish'],
   ['src/screens/ColdSignViews.tsx › ColdAaConfirm › aa.fee.selfPaid',
     'the sentence is appended to the worst-case fee sentence in a <Text> that shows it as it is, so it was English with the app in Spanish before the move and stays so (the Send screen\'s confirm shows the same sentence through t())'],
+  ['src/components/LockGate.tsx › LockGate › lock.pin.prompt',
+    'the lock screen hands the PIN pad its prompt as the English the constant had, and the pad shows it through localize when it renders, so the prompt seen before the wallet is unlocked is the same as before the move in either language'],
+  ['src/screens/settings/AppPinSection.tsx › submitBackupWords › settings.appLock.backupMismatch',
+    'end() keeps the text as the section\'s result and shows it only through localize when it renders, so the English kept is shown in the language active then, as the constant was'],
   ['src/screens/settings/WalletConnectSection.tsx › WalletConnectSection › settings.wc.clear.label',
     'AaField gives the label to its Button, which translates an English entry, and as it is to the button of the confirm dialog, so the dialog\'s button was English with the app in Spanish before the move and stays so'],
 ]);
@@ -873,6 +955,7 @@ function leavingRows(env, add) {
   sessionsPreviewRows(env, add, shownNow);
   networkAndSettingsRows(env, add, shownNow);
   smartAccountAndWalletConnectRows(env, add, shownNow);
+  appLockRows(env, add, shownNow);
 }
 
 // Two signers of a multisig, for the rows below (the addresses of the recurring payment's record above).
@@ -1201,6 +1284,66 @@ function smartAccountAndWalletConnectRows(env, add, shownNow) {
   }
 }
 
+/**
+ * The rows of the sentences the app lock's modules hand on (duress.ts,
+ * pin.ts, phrase-protection-copy.ts), all English in either language:
+ *  - 'leaving': every field of the lock's copy for each kind (lockCopy, which
+ *    the app-lock section, the PIN pad and the lock screen show through
+ *    localize, a Button's title or a WarningBox), the Notifications section's
+ *    sentence for each kind, the refusals of a new PIN or passphrase and of a
+ *    second entry that differs (which the PIN pad and the passphrase field
+ *    show through localize), and the phrase protection's status lines, the
+ *    protect dialog's message and the outcome dialogs that name a constant;
+ *  - 'shown': each of them through localize, as the screen that receives it
+ *    shows it.
+ */
+function appLockRows(env, add, shownNow) {
+  const { du, pn, pp } = env;
+  const handedOn = [];
+  for (const kind of ['pin', 'phr']) {
+    const copy = du.lockCopy(kind);
+    for (const [field, value] of Object.entries(copy)) {
+      if (typeof value === 'string') handedOn.push([`lockCopy('${kind}').${field}`, () => du.lockCopy(kind)[field]]);
+      else for (const sub of Object.keys(value)) handedOn.push([`lockCopy('${kind}').${field}.${sub}`, () => du.lockCopy(kind)[field][sub]]);
+    }
+    handedOn.push([`notificationsOffWithLock('${kind}')`, () => du.notificationsOffWithLock(kind)]);
+    handedOn.push([`notUsableMessage('${kind}')`, () => pn.notUsableMessage(kind)]);
+    handedOn.push([`mismatchMessage('${kind}')`, () => pn.mismatchMessage(kind)]);
+  }
+  const phrase = 'legal winner thank year wave sausage worth useful legal winner thank yellow';
+  const refusals = [
+    ['a PIN of five digits', 'pin', '12345', undefined],
+    ['a PIN that is trivially guessed', 'pin', '123456', undefined],
+    ['a passphrase that is too short', 'phr', 'too short', undefined],
+    ['a passphrase that begins with a space', 'phr', ' correct horse battery staple', undefined],
+    ['a passphrase with a tab', 'phr', 'correct horse\tbattery staple', undefined],
+    ['a passphrase with a lone surrogate', 'phr', 'correct horse \uD800 battery staple', undefined],
+    ['a passphrase of one repeated character', 'phr', 'aaaaaaaaaaaaaaaaaaaa', undefined],
+    ['a passphrase with words of the recovery phrase', 'phr', 'legal winner thank year wave horse', { phrase }],
+    ['a duress passphrase that is a near copy of the app passphrase', 'phr', 'correct horse battery staple!', { appSecret: 'correct horse battery staple' }],
+  ];
+  for (const [label, kind, typed, context] of refusals) {
+    handedOn.push([`newLockSecretRefusal of ${label}`, () => String(context === undefined ? pn.newLockSecretRefusal(kind, typed) : pn.newLockSecretRefusal(kind, typed, context))]);
+  }
+  handedOn.push(['pinFormatError of a PIN of five digits', () => String(pn.pinFormatError('12345'))]);
+  const standard = { phrase: 'standard', canProtectNow: true, standardCopyPresent: false, protectedSince: null, detail: null, importedKeys: null };
+  for (const reason of ['no-strong-biometrics', 'not-attempted', 'cancelled', 'reverted', 'policy-off', undefined]) {
+    handedOn.push([`describeProtectionStatus of a phrase in standard storage, reason ${reason ?? '(not given)'}: the status line`, () => String(pp.describeProtectionStatus({ ...standard, reason }).text)]);
+  }
+  handedOn.push(['describeProtectionStatus of a protected phrase with a standard copy still present: the note',
+    () => String(pp.describeProtectionStatus({ ...standard, phrase: 'protected', standardCopyPresent: true, protectedSince: 0 }).note)]);
+  handedOn.push(['protectConfirmMessage with no imported key in standard storage', () => pp.protectConfirmMessage(null)]);
+  handedOn.push(['protectConfirmMessage with one of two imported keys in standard storage', () => pp.protectConfirmMessage({ importedKeys: { standard: 1, total: 2 } })]);
+  handedOn.push(['protectConfirmMessage with two imported keys in standard storage', () => pp.protectConfirmMessage({ importedKeys: { standard: 2, total: 2 } })]);
+  for (const outcome of ['cancelled', 'no-strong-biometrics', 'policy-off']) {
+    handedOn.push([`describeUpgradeOutcome of the outcome ${outcome}`, () => { const d = pp.describeUpgradeOutcome({ outcome, detail: null, importedKeys: null }); return `${d.title}\n${d.message}`; }]);
+  }
+  for (const [label, make] of handedOn) {
+    add('leaving', `as handed on: ${label}`, make);
+    add('shown', `through localize, as the screen that receives it shows it: ${label}`, () => make().split('\n').map(shownNow).join('\n'));
+  }
+}
+
 /** The nearest NAMED function around `node` (a declaration, a const, a property), or '(module)'. */
 function enclosingName(node) {
   for (let p = node.parent; p; p = p.parent) {
@@ -1352,7 +1495,12 @@ function literalParams(node) {
  *  - the Approvals screen's notes.push keeps a note of the scan that the
  *    screen shows in a <Text> as it is;
  *  - a const of a component whose every use is localize(const) is shown
- *    translated (the Activity row's title).
+ *    translated (the Activity row's title);
+ *  - a text handed to localize (or, in the app-lock section, to its
+ *    localizeText) is shown by what receives that call, translated first;
+ *  - LockGate's own PinPad shows its prompt through localize;
+ *  - the app-lock section's end(text, error) keeps the text as its result,
+ *    which it shows only as {localizeText(result.text)}.
  */
 function receiverOf(sf, node) {
   const translated = (i18n, lang, text) => i18n.localizeIn(lang, text);
@@ -1366,6 +1514,10 @@ function receiverOf(sf, node) {
     p = p.parent;
   }
   if (!p) return unknown('the module');
+  if (isLocalizeCall(sf, p) && p.arguments[0] === child) {
+    const outer = receiverOf(sf, p);
+    return { label: outer.label, show: outer.show === null ? null : (i18n, lang, text) => outer.show(i18n, lang, i18n.localizeIn(lang, text)) };
+  }
   if (ts.isJsxExpression(p) && ts.isJsxElement(p.parent)) {
     const tag = p.parent.openingElement.tagName.getText(sf);
     const only = p.parent.children.filter((c) => !(ts.isJsxText(c) && c.containsOnlyTriviaWhiteSpaces)).length === 1;
@@ -1394,6 +1546,13 @@ function receiverOf(sf, node) {
       };
     }
     if (tag === 'ColdSignScanButton' && attr === 'rationale') return { label, show: asIs };
+    if (tag === 'PinPad' && attr === 'prompt') {
+      // LockGate.tsx's own PinPad shows its prompt through localize.
+      const own = sf.statements.find((st) => ts.isFunctionDeclaration(st) && st.name?.text === 'PinPad');
+      return own && own.getText(sf).includes('{localize(prompt)}')
+        ? { label: ` › <PinPad prompt> (this file's own PinPad, through localize)`, show: translated }
+        : unknown('the prompt of a PinPad');
+    }
     if (tag === 'MultisigScanButton' && attr === 'title') {
       return {
         label,
@@ -1434,6 +1593,14 @@ function receiverOf(sf, node) {
     return unknown(`<${tag} ${attr}>`);
   }
   if (ts.isTemplateSpan(p) || (ts.isBinaryExpression(p) && p.operatorToken.kind === ts.SyntaxKind.PlusToken)) return { label: ' › in a longer text', show: asIs };
+  if (ts.isCallExpression(p) && ts.isIdentifier(p.expression) && p.expression.text === 'end' && p.arguments[0] === child) {
+    // The app-lock section's end(text, error) keeps the text as its result and shows it only as
+    // {localizeText(result.text)} (screens/settings/AppPinSection.tsx).
+    const text = sf.getText();
+    return /const end = \(text: string, error: boolean\) => \{[^\n]*\n(?:[^\n]*\n){0,4}?\s*setResult\(\{ text, error \}\);/.test(text) && text.split('result.text').length === 2 && text.includes('{localizeText(result.text)}')
+      ? { label: ' › end (the result line, shown through localize)', show: translated }
+      : unknown('end in a file that shows its result otherwise');
+  }
   if (ts.isPropertyAssignment(p) && ts.isObjectLiteralExpression(p.parent) && ts.isJsxExpression(p.parent.parent) && ts.isJsxAttribute(p.parent.parent.parent) &&
     p.parent.parent.parent.name.getText(sf) === 'clearControl' && p.parent.parent.parent.parent.parent.tagName.getText(sf) === 'AaField') {
     const prop = p.name.getText(sf);
@@ -1513,6 +1680,18 @@ function receiverOf(sf, node) {
   return unknown(ts.SyntaxKind[p.kind]);
 }
 
+/**
+ * Whether `node` is a call of the string table's localize: localize(...) or
+ * tx(...), or localizeText(...) in a file whose component takes localize from
+ * useI18n() under that name (`const { localize: localizeText } = useI18n();`,
+ * the app-lock section).
+ */
+function isLocalizeCall(sf, node) {
+  if (!ts.isCallExpression(node) || !ts.isIdentifier(node.expression)) return false;
+  const name = node.expression.text;
+  return name === 'localize' || name === 'tx' || (name === 'localizeText' && /\blocalize: localizeText \} = useI18n\(\);/.test(sf.getText()));
+}
+
 /** Every use of the identifier `name` in the function around `declaration` (the declaration's own name aside). */
 function usesInFunction(declaration, name) {
   let fn = declaration.parent;
@@ -1551,7 +1730,7 @@ function displaySites(q) {
         const base = { rel, within: enclosingName(n), key: m.key, name: n.text, line, node: n };
         if (ts.isImportSpecifier(p)) {
           // the import itself shows nothing
-        } else if (ts.isCallExpression(p) && ts.isIdentifier(p.expression) && ['localize', 'tx'].includes(p.expression.text) && p.arguments[0] === n) out.push({ ...base, form: 'localized', receiver: receiverOf(sf, p) });
+        } else if (isLocalizeCall(sf, p) && p.arguments[0] === n) out.push({ ...base, form: 'localized', receiver: receiverOf(sf, p) });
         else out.push({ ...base, form: 'bare', receiver: receiverOf(sf, n) });
       }
       ts.forEachChild(n, visit);
@@ -1638,6 +1817,7 @@ const MODULES = {
   [RE]: recurringModule, [DC]: dcaModule, [SU]: subscriptionsModule, [SI]: simulationModule,
   [EP]: endpointProbe, [EU]: endpointUrl, [EC]: evmChain, [RD]: readinessModule, [AI]: accountIds, [ENS]: ensNames, [HC]: historyController, [PK]: passkeysModule, [PF]: portfolioModule, [RK]: riskModule, [SX]: screenProtection, [SN]: sendModule, [SE]: sessionsModule, [SL]: splTokens, [TG]: tokenGas, [TK]: tokensModule,
   [AC]: aaConfigModule, [AW]: aaWording, [AD]: aaDisplay, [AA]: aaModule, [WCM]: walletConnect, [WS]: wcSent,
+  [DU]: duressModule, [PN]: pinModule, [LK]: lockModule, [PC]: pinCostModule, [PP]: phraseProtectionCopy,
 };
 
 /** The values of the moved constants that the modules in `modules` export (after the move: only those KEPT). */
@@ -1663,6 +1843,7 @@ const REAL = {
   re: recurringModule, dc: dcaModule, su: subscriptionsModule, si: simulationModule,
   ep: endpointProbe, eu: endpointUrl, ec: evmChain, rd: readinessModule, ai: accountIds, ens: ensNames, hc: historyController, pk: passkeysModule, pf: portfolioModule, rk: riskModule, sx: screenProtection, sn: sendModule, se: sessionsModule, sl: splTokens, tg: tokenGas, tk: tokensModule,
   aa: aaModule, wcm: walletConnect,
+  du: duressModule, pn: pinModule, pp: phraseProtectionCopy,
 };
 
 // ---------------------------------------------------------------------------
@@ -1945,6 +2126,9 @@ async function mutantEnv(files) {
     })
     : null;
   const ikUrl = files[IK] || i18nUrl ? write(IK, i18nLink) : null;
+  const pnUrl = files[PN] || i18nUrl ? write(PN, i18nLink) : null;
+  const duUrl = files[DU] || pnUrl ? write(DU, { ...i18nLink, ...(pnUrl ? { './pin.ts': pnUrl } : {}) }) : null;
+  const ppUrl = files[PP] || i18nUrl ? write(PP, i18nLink) : null;
   return {
     i18n: i18nUrl ? await import(i18nUrl) : I,
     bo: await import(boUrl),
@@ -1986,6 +2170,9 @@ async function mutantEnv(files) {
     tk: tkUrl ? await import(tkUrl) : tokensModule,
     aa: aaUrl ? await import(aaUrl) : aaModule,
     wcm: wcmUrl ? await import(wcmUrl) : walletConnect,
+    du: duUrl ? await import(duUrl) : duressModule,
+    pn: pnUrl ? await import(pnUrl) : pinModule,
+    pp: ppUrl ? await import(ppUrl) : phraseProtectionCopy,
   };
 }
 
@@ -2708,6 +2895,44 @@ try {
     } catch (e) {
       check(`mutant could be built: ${within} without useI18n()`, false, e instanceof Error ? e.message : String(e));
     }
+  }
+}
+
+// The app lock: duress.ts, pin.ts, phrase-protection-copy.ts and the screens that show their sentences.
+{
+  const overlayOf = (rel, from, to) => {
+    const text = appSource.text(rel);
+    if (text.split(from).length !== 2) throw new Error(`mutation anchor not found once in ${rel}: ${from}`);
+    return createSourceQuery({ overlay: { [rel]: text.replace(from, to) } });
+  };
+  const APS = 'src/screens/settings/AppPinSection.tsx';
+  await mutant('the lock screen hands the PIN pad the passphrase prompt (another entry)', ['screen'], async () =>
+    renderEnv(REAL, overlayOf('src/components/LockGate.tsx', "prompt={translateIn('en', 'lock.pin.prompt')}", "prompt={translateIn('en', 'lock.phr.prompt')}")));
+  await mutant("the app-lock section's backup check ending with another sentence (another entry, through end())", ['screen'], async () =>
+    renderEnv(REAL, overlayOf(APS, "end(translateIn('en', 'settings.appLock.backupMismatch'), true);", "end(translateIn('en', 'settings.appLock.notCompleted'), true);")));
+  await mutant("the app-lock section's status without a lock asking for the switch's label (another entry, inside localizeText)", ['screen'], async () =>
+    renderEnv(REAL, overlayOf(APS, "copy.onStatus : t('settings.appLock.offStatus')", "copy.onStatus : t('settings.appLock.switch')")));
+  await mutant('Settings showing the PIN form of the auto-lock note to a passphrase lock', ['screen'], async () =>
+    renderEnv(REAL, overlayOf('src/screens/settings/PrivacySection.tsx', "t('settings.autoLock.withPassphraseNote')", "t('settings.autoLock.withPinNote')")));
+  try {
+    // (It also calls useFieldLabels, a subscribing hook, so both calls go.)
+    const q = overlayOf(APS, '  const { localize: localizeText } = useI18n();\n  const fieldLabel = useFieldLabels();\n', '');
+    check('mutant caught: AppPinSection without its useI18n() and useFieldLabels() calls', unsubscribedSites(displaySites(q), q).some((s) => s.rel === APS && s.within === 'AppPinSection'));
+  } catch (e) {
+    check('mutant could be built: AppPinSection without useI18n() and useFieldLabels()', false, e instanceof Error ? e.message : String(e));
+  }
+  await mutant("the duress section's status \"no duress PIN is set\" (what the second wallet shows) asking for \"a duress PIN is set\"", ['leaving', 'shown'], async () =>
+    renderEnv(await mutantEnv({ [DU]: [["    duressNotSetStatus: translateIn('en', 'settings.duress.pin.notSet'),", "    duressNotSetStatus: translateIn('en', 'settings.duress.pin.set'),"]] })));
+  await mutant("the passphrase's shared refusal in the active language (t) instead of English", ['leaving'], async () =>
+    renderEnv(await mutantEnv({ [PN]: [["  return kind === 'pin' ? PIN_NOT_USABLE_MESSAGE : translateIn('en', 'settings.appLock.phr.notUsable');", "  return kind === 'pin' ? PIN_NOT_USABLE_MESSAGE : t('settings.appLock.phr.notUsable');"]] })));
+  await mutant("the protect dialog's message in the active language (t) instead of English", ['leaving'], async () =>
+    renderEnv(await mutantEnv({ [PP]: [["  const message = translateIn('en', 'settings.protect.message');", "  const message = t('settings.protect.message');"]] })));
+  try {
+    const loaded = await keptLoadedInSpanish({ [DU]: [["export const DURESS_HONEST_CLAIM = translateIn('en', 'settings.duress.pin.claim');", "export const DURESS_HONEST_CLAIM = t('settings.duress.pin.claim');"]] });
+    check('mutant caught: the kept DURESS_HONEST_CLAIM made with t() is Spanish when its module is loaded with the app in Spanish',
+      loaded.DURESS_HONEST_CLAIM !== before.constants.DURESS_HONEST_CLAIM.en);
+  } catch (e) {
+    check('mutant could be built: the kept duress claim made with t()', false, e instanceof Error ? e.message : String(e));
   }
 }
 

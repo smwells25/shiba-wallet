@@ -21,7 +21,6 @@ import { WIPE_CHECK_TARGET, wipeAfterDeviceCheck } from './settings/wipe-flow';
 import { storageProtection, upgradePhraseProtection, type StorageProtection } from '../wallet/storage';
 import {
   protectConfirmMessage,
-  PROTECT_CONFIRM_TITLE,
   describeProtectionStatus,
   describeRevealFailure,
   describeUpgradeOutcome,
@@ -252,8 +251,8 @@ export function SettingsScreen({ navigation, route }: Props) {
         : 'unknown';
 
   const onProtect = () => {
-    // PROTECT_CONFIRM_MESSAGE, extended when imported keys move too.
-    Alert.alert(localize(PROTECT_CONFIRM_TITLE), localize(protectConfirmMessage(protection)), [
+    // The protect message, extended when imported keys move too.
+    Alert.alert(t('settings.protect.title'), localize(protectConfirmMessage(protection)), [
       { text: tx('Cancel'), style: 'cancel' },
       {
         text: tx('Protect'),

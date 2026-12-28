@@ -4,9 +4,6 @@ import { Button } from '../components';
 import { useTheme } from '../theme';
 import { useI18n } from '../i18n/useI18n';
 import {
-  PIN_COST_BUTTON,
-  PIN_COST_RESULT_NOTE,
-  PIN_COST_STOP_BUTTON,
   measurePinHashCost,
   pinCostFailedText,
   pinCostHint,
@@ -37,7 +34,7 @@ import { typeScale } from '../theme-tokens';
 export function PinCostMeasurement() {
   const theme = useTheme();
   // The module's lines answer in the chosen language; useI18n re-renders on a switch.
-  const { localize } = useI18n();
+  const { t } = useI18n();
   const [running, setRunning] = useState(false);
   const [current, setCurrent] = useState<number | null>(null);
   const [rows, setRows] = useState<readonly PinCostRow[]>([]);
@@ -101,9 +98,9 @@ export function PinCostMeasurement() {
       <Text style={[styles.hint, { color: theme.text }]}>{pinHashPathLine(hashPath)}</Text>
       <Text style={[styles.hint, { color: theme.textMuted }]}>{pinCostHint(hashPath)}</Text>
       {running ? (
-        <Button title={PIN_COST_STOP_BUTTON} variant="secondary" onPress={() => (cancel.current = true)} />
+        <Button title={t('settings.pinCost.stop')} variant="secondary" onPress={() => (cancel.current = true)} />
       ) : (
-        <Button title={PIN_COST_BUTTON} variant="secondary" onPress={start} />
+        <Button title={t('settings.pinCost.button')} variant="secondary" onPress={start} />
       )}
       {rows.map((row) => (
         <Text key={row.log2N} style={[styles.hint, { color: theme.text }]}>{pinCostRowText(row)}</Text>
@@ -123,7 +120,7 @@ export function PinCostMeasurement() {
           >
             {pinCostPlatformText(report.platform, report.hashPath)}
           </Text>
-          <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(PIN_COST_RESULT_NOTE)}</Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}>{t('settings.pinCost.resultNote')}</Text>
         </>
       ) : null}
       {failure ? <Text style={[styles.hint, { color: theme.danger }]}>{failure}</Text> : null}

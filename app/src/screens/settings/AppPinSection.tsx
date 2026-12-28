@@ -3,7 +3,7 @@ import { Alert, Switch, Text, TextInput, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Button, WarningBox, switchColors, useFieldLabels } from '../../components';
 import { useI18n } from '../../i18n/useI18n';
-import { t, tx } from '../../i18n/index';
+import { t, translateIn, tx } from '../../i18n/index';
 import { useTheme } from '../../theme';
 import { useWallet } from '../../wallet/WalletContext';
 import { usePrefs } from '../../wallet/PrefsContext';
@@ -18,19 +18,8 @@ import {
   type LockKind,
 } from '../../wallet/pin';
 import {
-  APP_LOCK_BACKUP_NOTE,
   APP_LOCK_KIND_CHOICES,
-  APP_LOCK_KIND_CHOICE_LABEL,
-  APP_LOCK_OFF_STATUS,
-  APP_LOCK_SWITCH_LABEL,
-  DURESS_FUNDING_NOTE,
   DURESS_MUST_DIFFER,
-  LOCK_SAME_KIND_NOTE,
-  LOCK_STRENGTH_NOTE,
-  PASSPHRASE_ADVICE,
-  PASSPHRASE_KEYBOARD_NOTE,
-  PASSPHRASE_NO_COPY_NOTE,
-  PIN_BACKUP_MISMATCH,
   PIN_BACKUP_PROMPT,
   appLockKind,
   backupCheckLabel,
@@ -189,7 +178,7 @@ export function AppPinSection({ scrollTo }: { scrollTo?: (y: number) => void }) 
     if (step.kind !== 'backup') return;
     const phrase = held.current.phrase;
     if (!phrase || !backupWordsMatch(phrase, step.positions, words)) {
-      end(PIN_BACKUP_MISMATCH, true);
+      end(translateIn('en', 'settings.appLock.backupMismatch'), true);
       return;
     }
     setWords(['', '']);
@@ -320,9 +309,9 @@ export function AppPinSection({ scrollTo }: { scrollTo?: (y: number) => void }) 
     <View style={styles.section} onLayout={(e) => backupReveal.onSectionLayout(e.nativeEvent.layout.y)}>
       <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>{localizeText(copy.sectionTitle)}</Text>
       <View style={styles.toggleRow}>
-        <Text importantForAccessibility="no" accessibilityElementsHidden style={[styles.toggleLabel, { color: theme.text, flexShrink: 1, marginRight: 12 }]}>{localizeText(APP_LOCK_SWITCH_LABEL)}</Text>
+        <Text importantForAccessibility="no" accessibilityElementsHidden style={[styles.toggleLabel, { color: theme.text, flexShrink: 1, marginRight: 12 }]}>{t('settings.appLock.switch')}</Text>
         <Switch {...switchColors(theme)}
-          accessibilityLabel={localizeText(APP_LOCK_SWITCH_LABEL)}
+          accessibilityLabel={t('settings.appLock.switch')}
           accessibilityRole="switch"
           accessibilityState={{ checked: appPinOn, disabled: busy }}
           value={appPinOn}
@@ -332,7 +321,7 @@ export function AppPinSection({ scrollTo }: { scrollTo?: (y: number) => void }) 
       </View>
       {!appPinOn && !busy ? (
         <>
-          <Text style={[styles.hint, { color: theme.text }]}>{localizeText(APP_LOCK_KIND_CHOICE_LABEL)}</Text>
+          <Text style={[styles.hint, { color: theme.text }]}>{t('settings.appLock.kindLabel')}</Text>
           <View style={styles.endpointButtons}>
             {LOCK_KINDS.map((k) => (
               <Button
@@ -347,18 +336,18 @@ export function AppPinSection({ scrollTo }: { scrollTo?: (y: number) => void }) 
           </View>
         </>
       ) : null}
-      <Text style={[styles.hint, { color: theme.textMuted }]}>{localizeText(appPinOn ? copy.onStatus : APP_LOCK_OFF_STATUS)}</Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}>{localizeText(appPinOn ? copy.onStatus : t('settings.appLock.offStatus'))}</Text>
       <Text style={[styles.hint, { color: theme.textMuted }]}>{localizeText(copy.whatNote)}</Text>
       <Text style={[styles.hint, { color: theme.textMuted }]}>{localizeText(copy.limitsNote)}</Text>
-      <Text style={[styles.hint, { color: theme.textMuted }]}>{localizeText(LOCK_STRENGTH_NOTE)}</Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}>{t('settings.appLock.strength')}</Text>
       {shownKind === 'phr' ? (
         <>
-          <Text style={[styles.hint, { color: theme.textMuted }]}>{localizeText(PASSPHRASE_ADVICE)}</Text>
-          <Text style={[styles.hint, { color: theme.textMuted }]}>{localizeText(PASSPHRASE_KEYBOARD_NOTE)}</Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}>{t('settings.appLock.passphraseAdvice')}</Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}>{t('settings.appLock.keyboardNote')}</Text>
         </>
       ) : null}
       <Text style={[styles.hint, { color: theme.textMuted }]}>{localizeText(copy.costsNote)}</Text>
-      {!appPinOn ? <Text style={[styles.hint, { color: theme.textMuted }]}>{localizeText(APP_LOCK_BACKUP_NOTE)}</Text> : null}
+      {!appPinOn ? <Text style={[styles.hint, { color: theme.textMuted }]}>{t('settings.appLock.backupNote')}</Text> : null}
       {appPinOn && !busy ? (
         <View style={styles.endpointButtons}>
           <Button title={copy.changeButton} variant="secondary" onPress={() => start('pin-change')} style={styles.endpointButton} />
@@ -369,9 +358,9 @@ export function AppPinSection({ scrollTo }: { scrollTo?: (y: number) => void }) 
       <Text accessibilityRole="header" style={[styles.subTitle, { color: theme.text }]}>{localizeText(copy.duressTitle)}</Text>
       <Text style={[styles.hint, { color: theme.textMuted }]}>{localizeText(copy.duressExplanation)}</Text>
       <WarningBox>{copy.duressHonestClaim}</WarningBox>
-      <Text style={[styles.hint, { color: theme.textMuted }]}>{localizeText(DURESS_FUNDING_NOTE)}</Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}>{t('settings.duress.funding')}</Text>
       <Text style={[styles.hint, { color: theme.textMuted }]}>{localizeText(copy.duressBackupNote)}</Text>
-      <Text style={[styles.hint, { color: theme.textMuted }]}>{localizeText(LOCK_SAME_KIND_NOTE)}</Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}>{t('settings.appLock.sameKind')}</Text>
       {appPinOn ? (
         <>
           <Text style={[styles.hint, { color: theme.text }]}>{localizeText(duressSet ? copy.duressSetStatus : copy.duressNotSetStatus)}</Text>
@@ -467,7 +456,7 @@ export function AppPinSection({ scrollTo }: { scrollTo?: (y: number) => void }) 
           ) : (
             <PinPad key={`${step.flow}-${step.stage}`} prompt={padPrompt(step)} onComplete={onPad} />
           )}
-          {settingPassphrase ? <Text style={[styles.hint, { color: theme.textMuted }]}>{localizeText(PASSPHRASE_NO_COPY_NOTE)}</Text> : null}
+          {settingPassphrase ? <Text style={[styles.hint, { color: theme.textMuted }]}>{t('settings.appLock.noCopy')}</Text> : null}
           <Button title="Cancel" variant="secondary" onPress={() => end(tx('Nothing was changed.'), false)} />
         </View>
       ) : null}

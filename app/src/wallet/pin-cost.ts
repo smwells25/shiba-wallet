@@ -46,22 +46,18 @@ export const PIN_COST_CEILING_MS = 120_000;
 /** The throwaway input: refused as a PIN by isTriviallyGuessed, so never a real PIN. */
 export const PIN_COST_INPUT = '000000';
 
-export const PIN_COST_BUTTON = 'Measure the PIN hashing cost';
-export const PIN_COST_STOP_BUTTON = 'Stop the measurement';
 export const PIN_COST_HINT =
   'Test networks only. Times the scrypt hash the app PIN uses, on this phone: one hash at each size from N = 2^12 to N = 2^16, ' +
   `so the PIN's cost setting can be chosen from a real figure (the PIN uses N = 2^${PIN_SCRYPT_LOG2_N} today, and unlocking computes two hashes at that size). ` +
   'It uses a random salt and a throwaway input, never your PIN or its record; nothing is stored and nothing leaves this phone. ' +
   'A size that runs longer than 120 seconds is stopped and the larger sizes are skipped.';
-/** Added to the hint when this build hashes natively: the native hash cannot be interrupted. */
-export const PIN_COST_NATIVE_STOP_NOTE =
-  'This build hashes with native scrypt (react-native-quick-crypto), which cannot be interrupted inside one hash: ' +
-  'Stop and the 120-second limit take effect between sizes, and a size already running finishes first.';
-
-/** The hint for the path in use (PIN_COST_HINT, plus the native note on the native path). */
+/**
+ * The hint for the path in use (PIN_COST_HINT, plus, when this build hashes
+ * natively, the note that the native hash cannot be interrupted).
+ */
 export function pinCostHint(path: PinHashPath | null): string {
   // Through the string table (phase 23 item 8, fourth pass); in English
-  // exactly PIN_COST_HINT (plus PIN_COST_NATIVE_STOP_NOTE on the native path).
+  // exactly PIN_COST_HINT (plus the native note on the native path).
   const hint = t('settings.pinCost.hint', { n: PIN_SCRYPT_LOG2_N });
   return path?.kind === 'native' ? `${hint} ${t('settings.pinCost.nativeStop')}` : hint;
 }
@@ -238,9 +234,6 @@ export function pinCostPlatformSpokenText(p: PinCostPlatform, hashPath?: PinCost
     ? t('settings.pinCost.platformHashingSpoken', { ...facts, path: start })
     : t('settings.pinCost.platformHashingChangedSpoken', { ...facts, start, end });
 }
-
-export const PIN_COST_RESULT_NOTE =
-  'Each figure is one hash. Unlocking with the app PIN computes two hashes at the PIN\'s size. Nothing was stored.';
 
 export function pinCostFailedText(detail: string): string {
   // The sentence through the string table (phase 23 item 8, fourth pass);

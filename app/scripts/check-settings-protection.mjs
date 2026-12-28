@@ -23,13 +23,7 @@ import {
   createKeyVault,
 } from '../src/wallet/storage.ts';
 import {
-  CANCELLED_TEXT,
-  NOT_ATTEMPTED_TEXT,
-  PROTECT_BUTTON_TITLE,
-  PROTECT_CONFIRM_MESSAGE,
   protectConfirmMessage,
-  PROTECT_CONFIRM_TITLE,
-  STANDARD_COPY_NOTE,
   describeProtectionStatus,
   describeRevealFailure,
   describeUpgradeOutcome,
@@ -38,6 +32,16 @@ import {
 import { appSource } from './source-query.mjs';
 import ts from 'typescript';
 import { callSites, callsUnder, declarationsIn, functionIn, guardsOf, mutantCaught, readScreen, removed, screenParts } from './screen-parts.mjs';
+import { en as EN_TABLE } from '../src/i18n/en.ts';
+
+// The sentences these names held live only in the string table; they are read from it by key, under the names
+// their module exported them by before.
+const CANCELLED_TEXT = EN_TABLE['settings.protect.cancelled'];
+const NOT_ATTEMPTED_TEXT = EN_TABLE['settings.protect.notAttempted'];
+const PROTECT_BUTTON_TITLE = EN_TABLE['settings.protect.titleButton'];
+const PROTECT_CONFIRM_MESSAGE = EN_TABLE['settings.protect.message'];
+const PROTECT_CONFIRM_TITLE = EN_TABLE['settings.protect.title'];
+const STANDARD_COPY_NOTE = EN_TABLE['settings.protect.standardCopy'];
 
 let passed = 0;
 let failed = 0;
@@ -228,11 +232,12 @@ console.log('check-settings-protection: source rules');
   const src = readScreen(appSource, 'Settings', 'ScrollView');
   check('Settings no longer says "No recovery phrase found"', !/No recovery phrase found/.test(src));
   check('Settings calls upgradePhraseProtection only from the confirm dialog',
-    // Phase 23 item 8: the dialog's title and message are shown through the string table (localize).
-    (src.match(/upgradePhraseProtection\(/g) ?? []).length === 1 && /Alert\.alert\(localize\(PROTECT_CONFIRM_TITLE\), localize\(protectConfirmMessage\(protection\)\)/.test(src));
+    // Phase 23 item 8: the dialog's title and message are shown through the string table (the title asked for by
+    // its key, the message through localize).
+    (src.match(/upgradePhraseProtection\(/g) ?? []).length === 1 && /Alert\.alert\(t\('settings\.protect\.title'\), localize\(protectConfirmMessage\(protection\)\)/.test(src));
   // The same rule asked by structure over every part of the Settings screen (screen-parts.mjs), so it holds
   // wherever the section is written: the one call of upgradePhraseProtection is inside the onPress of the "Protect"
-  // button of Alert.alert(localize(PROTECT_CONFIRM_TITLE), …).
+  // button of Alert.alert(t('settings.protect.title'), …).
   {
     const upgradeProblems = (t) => {
       const problems = [];
@@ -249,7 +254,7 @@ console.log('check-settings-protection: source rules');
           ts.isObjectLiteralExpression(button) &&
           button.properties.some((p) => ts.isPropertyAssignment(p) && p.name.getText() === 'text' && t.normalized(p.initializer) === "tx('Protect')") &&
           ts.isArrayLiteralExpression(list) && ts.isCallExpression(dialog) && t.normalized(dialog.expression) === 'Alert.alert' &&
-          dialog.arguments[2] === list && t.normalized(dialog.arguments[0]) === 'localize(PROTECT_CONFIRM_TITLE)';
+          dialog.arguments[2] === list && t.normalized(dialog.arguments[0]) === "t('settings.protect.title')";
         if (!ok) problems.push(`${c.rel}:${c.line} upgradePhraseProtection is not called from the "Protect" button of the confirm dialog`);
       }
       return problems;

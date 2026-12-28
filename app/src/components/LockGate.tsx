@@ -4,6 +4,7 @@ import { usePreventScreenCapture } from 'expo-screen-capture';
 import { Button, useFieldLabels } from '../components';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
+import { translateIn } from '../i18n/index';
 import { useTheme } from '../theme';
 import { usePrefs } from '../wallet/PrefsContext';
 import { useWallet } from '../wallet/WalletContext';
@@ -22,7 +23,7 @@ import {
   type LockGateState,
 } from '../wallet/lock';
 import { PIN_LENGTH, pinCountdownText, type PinCountdown } from '../wallet/pin';
-import { PIN_PAD_TITLE, appLockKind, lockCopy } from '../wallet/duress';
+import { appLockKind, lockCopy } from '../wallet/duress';
 
 /**
  * Whether the lock overlay is currently up. Consumers that can surface
@@ -259,7 +260,7 @@ export function LockGate({ children }: { children: React.ReactNode }) {
               ) : appPinOn ? (
                 // The same words and the same pad whichever wallet the PIN
                 // would open (docs/DURESS_WALLET.md section 6.5).
-                <PinPad key={awaitingPin ? 'launch' : 'return'} prompt={PIN_PAD_TITLE} onComplete={unlockWithAppPin} />
+                <PinPad key={awaitingPin ? 'launch' : 'return'} prompt={translateIn('en', 'lock.pin.prompt')} onComplete={unlockWithAppPin} />
               ) : (
                 <>
                   <Button title="Unlock" onPress={() => void unlock()} style={styles.button} />

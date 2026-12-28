@@ -179,6 +179,8 @@ const at = (type, status, now) => ({ type, status, now });
 // written to a temporary directory and must each fail.
 {
   const lockMod = await import('../src/wallet/lock.ts');
+  // The auto-lock hints of an app lock live only in the string table; Settings asks for them by key.
+  const { en: EN_TABLE } = await import('../src/i18n/en.ts');
   const { readFileSync: readLockFs, writeFileSync: writeLockFs, mkdtempSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const { join: joinPath } = await import('node:path');
@@ -493,7 +495,7 @@ const at = (type, status, now) => ({ type, status, now });
       'is on (sending and signing still ask for that prompt). The wallet also starts locked every time it is opened afresh (after it was ' +
       'closed, swiped away or stopped by the system). Screen state is kept — locking never discards what you were doing.';
     check('Settings: the auto-lock hint with the app PIN on, exactly (the PIN pad; no "same biometric prompt as sending")',
-      lockMod.AUTO_LOCK_HINT_WITH_PIN === PIN_HINT && !PIN_HINT.includes('biometric prompt as sending'));
+      EN_TABLE['settings.autoLock.hintWithPin'] === PIN_HINT && !PIN_HINT.includes('biometric prompt as sending'));
     // Phase 22 polish: with a passphrase as the app lock the same hint names
     // the passphrase; the PIN sentence above stays word for word.
     const PASSPHRASE_HINT =
@@ -502,18 +504,18 @@ const at = (type, status, now) => ({ type, status, now });
       'passphrase is on (sending and signing still ask for that prompt). The wallet also starts locked every time it is opened ' +
       'afresh (after it was closed, swiped away or stopped by the system). Screen state is kept — locking never discards what you were doing.';
     check('Settings: the auto-lock hint with an app passphrase, exactly (names the passphrase; no "PIN", no "same biometric prompt as sending")',
-      lockMod.AUTO_LOCK_HINT_WITH_PASSPHRASE === PASSPHRASE_HINT && !/\bPIN\b/.test(PASSPHRASE_HINT) && !PASSPHRASE_HINT.includes('biometric prompt as sending'));
-    const LOCK_HINT_EXPR = String.raw`\{settingsLockKind === 'phr' \? AUTO_LOCK_HINT_WITH_PASSPHRASE : AUTO_LOCK_HINT_WITH_PIN\}`;
+      EN_TABLE['settings.autoLock.hintWithPassphrase'] === PASSPHRASE_HINT && !/\bPIN\b/.test(PASSPHRASE_HINT) && !PASSPHRASE_HINT.includes('biometric prompt as sending'));
+    const LOCK_HINT_EXPR = String.raw`\{settingsLockKind === 'phr' \? t\('settings\.autoLock\.hintWithPassphrase'\) : t\('settings\.autoLock\.hintWithPin'\)\}`;
     const hintVariants = (src) =>
       new RegExp(String.raw`\{appPinOn \? \(\s*<Text style=\{\[styles\.hint, \{ color: theme\.textMuted \}\]\}>(?:<T>)?` + LOCK_HINT_EXPR + String.raw`(?:<\/T>)?<\/Text>\s*\) : \(\s*<Text style=\{\[styles\.hint, \{ color: theme\.textMuted \}\]\}>\s*(?:<T>\s*)?When the app has been in the background at least this long`).test(src) &&
       src.includes("const settingsLockKind = React.useSyncExternalStore(appLockKind.subscribe, appLockKind.get);") &&
-      // The import is read in whichever part of the Settings screen draws the hint, so its relative depth may vary.
-      /import \{ AUTO_LOCK_HINT_WITH_PASSPHRASE, AUTO_LOCK_HINT_WITH_PIN \} from '(?:\.\.\/)+wallet\/lock';/.test(src);
+      // The accessor's import is read in whichever part of the Settings screen draws the hint, so its relative depth may vary.
+      /import \{ t \} from '(?:\.\.\/)+i18n\/index';/.test(src);
     check('Settings: the PIN or passphrase variant (by the lock\'s kind) while the app lock is on, the unchanged biometric sentence otherwise (all captured)',
       hintVariants(settingsSrc) && lockHintTrue(settingsSrc));
     const noPinVariant = settingsSrc.replace(new RegExp(String.raw`\{appPinOn \? \(\s*<Text style=\{\[styles\.hint, \{ color: theme\.textMuted \}\]\}>(?:<T>)?` + LOCK_HINT_EXPR + String.raw`(?:<\/T>)?<\/Text>\s*\) : \(`), '{(');
     check('mutant caught: the biometric sentence shown while the app PIN is on', noPinVariant !== settingsSrc && !hintVariants(noPinVariant));
-    const pinOnlyVariant = settingsSrc.replace("settingsLockKind === 'phr' ? AUTO_LOCK_HINT_WITH_PASSPHRASE : AUTO_LOCK_HINT_WITH_PIN", 'AUTO_LOCK_HINT_WITH_PIN');
+    const pinOnlyVariant = settingsSrc.replace("settingsLockKind === 'phr' ? t('settings.autoLock.hintWithPassphrase') : t('settings.autoLock.hintWithPin')", "t('settings.autoLock.hintWithPin')");
     check('mutant caught (polish): the PIN hint shown whatever the lock\'s kind (a passphrase lock saying "PIN")', pinOnlyVariant !== settingsSrc && !hintVariants(pinOnlyVariant));
   }
 }
