@@ -4,6 +4,7 @@ import { encodeFunctionCall } from './abi.js';
 import { domainSeparator, typedDataDigest, type TypedDataDomain, type TypedDataTypes } from './eip712.js';
 import { bigintToHex, keccak, toBytes, toHex, toWord } from './encoding.js';
 import { decodeUint256, encodeErc20Approve } from './erc20.js';
+import { ethCall, MAX_UINT256 } from './eth-read.js';
 import { gasLimitProblems, ImpossibleGasEstimateError, type JsonRpcTransport } from './rpc.js';
 import type { Call } from './smart-account.js';
 import { ENTRYPOINT_V07 } from './userop.js';
@@ -146,7 +147,6 @@ export const CIRCLE_FEE_BIPS_DENOMINATOR = 10_000n;
 /** The only deadline the paymaster ever passes to permit [S, C3]. */
 export const PERMIT_DEADLINE_MAX = (1n << 256n) - 1n;
 
-const MAX_UINT256 = (1n << 256n) - 1n;
 const ONE_ETHER = 10n ** 18n;
 
 /**
@@ -356,10 +356,6 @@ export interface CirclePaymasterState extends CirclePricing {
 
 const IMPLEMENTATION_SLOT = '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc';
 
-async function ethCall(node: JsonRpcTransport, to: string, data: Uint8Array, block = 'latest'): Promise<string> {
-  return (await node('eth_call', [{ to, data: toHex(data) }, block])) as string;
-}
-
 function word(result: string, index: number): string {
   const body = result.startsWith('0x') ? result.slice(2) : result;
   const w = body.slice(index * 64, index * 64 + 64);
@@ -384,7 +380,7 @@ export async function readCirclePaymasterState(
   paymaster: string,
   entryPoint: string = ENTRYPOINT_V07,
 ): Promise<CirclePaymasterState> {
-  const read = (signature: string) => ethCall(node, paymaster, encodeFunctionCall(signature, []));
+  const read = (signature: string) => ethCall(node, paymaster, encodeFunctionCall(signature, []), { nonString: 'cast' });
   const [ep, token, tokenDecimals, price, extra, spread, paused, owner, oracle, impl, info] = await Promise.all([
     read('entryPoint()'),
     read('token()'),
@@ -396,7 +392,7 @@ export async function readCirclePaymasterState(
     read('owner()'),
     read('oracle()'),
     node('eth_getStorageAt', [paymaster, IMPLEMENTATION_SLOT, 'latest']) as Promise<string>,
-    ethCall(node, entryPoint, encodeFunctionCall('getDepositInfo(address)', [{ kind: 'address', value: paymaster }])),
+    ethCall(node, entryPoint, encodeFunctionCall('getDepositInfo(address)', [{ kind: 'address', value: paymaster }]), { nonString: 'cast' }),
   ]);
   return {
     paymaster: toChecksumAddress(toBytes(paymaster)),
@@ -537,10 +533,10 @@ export async function readTokenPermitInfo(
   chainId: bigint,
 ): Promise<TokenPermitInfo> {
   const [name, version, nonce, separator] = await Promise.all([
-    ethCall(node, token, encodeFunctionCall('name()', [])),
-    ethCall(node, token, encodeFunctionCall('version()', [])),
-    ethCall(node, token, encodeFunctionCall('nonces(address)', [{ kind: 'address', value: owner }])),
-    ethCall(node, token, encodeFunctionCall('DOMAIN_SEPARATOR()', [])),
+    ethCall(node, token, encodeFunctionCall('name()', []), { nonString: 'cast' }),
+    ethCall(node, token, encodeFunctionCall('version()', []), { nonString: 'cast' }),
+    ethCall(node, token, encodeFunctionCall('nonces(address)', [{ kind: 'address', value: owner }]), { nonString: 'cast' }),
+    ethCall(node, token, encodeFunctionCall('DOMAIN_SEPARATOR()', []), { nonString: 'cast' }),
   ]);
   const info: TokenPermitInfo = {
     name: decodeAbiString(name),
@@ -567,7 +563,7 @@ export async function readTokenBalanceAndAllowance(
   block = 'latest',
 ): Promise<{ balance: bigint; allowance: bigint }> {
   const [balance, allowance] = await Promise.all([
-    ethCall(node, token, encodeFunctionCall('balanceOf(address)', [{ kind: 'address', value: owner }]), block),
+    ethCall(node, token, encodeFunctionCall('balanceOf(address)', [{ kind: 'address', value: owner }]), { nonString: 'cast', block }),
     ethCall(
       node,
       token,
@@ -575,7 +571,7 @@ export async function readTokenBalanceAndAllowance(
         { kind: 'address', value: owner },
         { kind: 'address', value: spender },
       ]),
-      block,
+      { nonString: 'cast', block },
     ),
   ]);
   return { balance: decodeUint256(word(balance, 0)), allowance: decodeUint256(word(allowance, 0)) };

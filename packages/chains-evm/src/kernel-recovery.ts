@@ -4,6 +4,7 @@ import { toChecksumAddress, type DerivedAccount } from '@shiba-wallet/core';
 import { encodeFunctionCall, encodeSequence, selector as abiSelector } from './abi.js';
 import { keccak, toBytes, toHex, toWord } from './encoding.js';
 import { typedDataDigest, type TypedDataTypes } from './eip712.js';
+import { addressAt, ethCallBytes, requireAddress, sameAddress, wordAt } from './eth-read.js';
 import {
   KERNEL_V3_3,
   createKernelAccountSpec,
@@ -1048,7 +1049,7 @@ export async function readRecoveryProposal(
   modules: KernelRecoveryModules = KERNEL_RECOVERY_MODULES,
 ): Promise<RecoveryProposalState> {
   const hash = typeof proposalHash === 'string' ? toBytes(proposalHash) : proposalHash;
-  const statusWords = await ethCall(
+  const statusWords = await ethCallBytes(
     node,
     modules.weightedEcdsaValidator,
     encodeFunctionCall('proposalStatus(bytes32,address)', [
@@ -1056,7 +1057,7 @@ export async function readRecoveryProposal(
       { kind: 'address', value: account },
     ]),
   );
-  const approvalWords = await ethCall(
+  const approvalWords = await ethCallBytes(
     node,
     modules.weightedEcdsaValidator,
     encodeFunctionCall('getApproval(address,bytes32)', [
@@ -1066,14 +1067,14 @@ export async function readRecoveryProposal(
   );
   if (statusWords.length !== 64 || approvalWords.length !== 64) throw new Error('Unexpected proposal read shape');
   const statuses: RecoveryProposalStatus[] = ['ongoing', 'approved', 'rejected', 'executed'];
-  const statusIndex = Number(word(statusWords, 0));
+  const statusIndex = Number(wordAt(statusWords, 0));
   const status = statuses[statusIndex];
   if (!status) throw new Error(`Unknown proposal status ${statusIndex}`);
   return {
     status,
-    validAfter: Number(word(statusWords, 1)),
-    approvedWeight: Number(word(approvalWords, 0)),
-    passed: word(approvalWords, 1) === 1n,
+    validAfter: Number(wordAt(statusWords, 1)),
+    approvedWeight: Number(wordAt(approvalWords, 0)),
+    passed: wordAt(approvalWords, 1) === 1n,
   };
 }
 
@@ -1096,10 +1097,10 @@ export async function readKernelOwner(
   account: string,
   ecdsaValidator: string = KERNEL_V3_3.ecdsaValidator,
 ): Promise<KernelOwnerState> {
-  const root = await ethCall(node, account, encodeFunctionCall('rootValidator()', []));
+  const root = await ethCallBytes(node, account, encodeFunctionCall('rootValidator()', []));
   if (root.length !== 32) throw new Error('rootValidator() did not return one word; is this a Kernel v3 account?');
   const rootValidator = toHex(root.slice(0, 21));
-  const ownerWord = await ethCall(
+  const ownerWord = await ethCallBytes(
     node,
     ecdsaValidator,
     encodeFunctionCall('ecdsaValidatorStorage(address)', [{ kind: 'address', value: account }]),
@@ -1134,10 +1135,10 @@ export async function readGuardianState(
   modules: KernelRecoveryModules = KERNEL_RECOVERY_MODULES,
 ): Promise<KernelGuardianState> {
   const vId = guardianValidationId(modules);
-  const config = await ethCall(node, account, encodeFunctionCall('validationConfig(bytes21)', [{ kind: 'fixedBytes', value: vId }]));
+  const config = await ethCallBytes(node, account, encodeFunctionCall('validationConfig(bytes21)', [{ kind: 'fixedBytes', value: vId }]));
   if (config.length !== 64) throw new Error('validationConfig() returned an unexpected shape');
   const validationInstalled = !sameAddress(addressAt(config, 1), ZERO_ADDRESS);
-  const allowed = await ethCall(
+  const allowed = await ethCallBytes(
     node,
     account,
     encodeFunctionCall('isAllowedSelector(bytes21,bytes4)', [
@@ -1145,7 +1146,7 @@ export async function readGuardianState(
       { kind: 'fixedBytes', value: toBytes(KERNEL_RECOVERY_SELECTOR) },
     ]),
   );
-  const selectorWords = await ethCall(
+  const selectorWords = await ethCallBytes(
     node,
     account,
     encodeFunctionCall('selectorConfig(bytes4)', [{ kind: 'fixedBytes', value: toBytes(KERNEL_RECOVERY_SELECTOR) }]),
@@ -1156,15 +1157,15 @@ export async function readGuardianState(
     sameAddress(addressAt(selectorWords, 1), modules.recoveryAction) &&
     selectorWords[64] === CALLTYPE_DELEGATECALL;
 
-  const storage = await ethCall(
+  const storage = await ethCallBytes(
     node,
     modules.weightedEcdsaValidator,
     encodeFunctionCall('weightedStorage(address)', [{ kind: 'address', value: account }]),
   );
   if (storage.length !== 128) throw new Error('weightedStorage() returned an unexpected shape');
-  const totalWeight = Number(word(storage, 0));
-  const threshold = Number(word(storage, 1));
-  const delaySeconds = Number(word(storage, 2));
+  const totalWeight = Number(wordAt(storage, 0));
+  const threshold = Number(wordAt(storage, 1));
+  const delaySeconds = Number(wordAt(storage, 2));
   const validatorInitialized = totalWeight !== 0;
   let set: KernelGuardianSet | null = null;
   if (validatorInitialized) {
@@ -1172,7 +1173,7 @@ export async function readGuardianState(
     let current = addressAt(storage, 3);
     for (let i = 0; !sameAddress(current, GUARDIAN_LIST_END); i++) {
       if (i >= MAX_GUARDIANS) throw new Error('Guardian list longer than supported; refusing to continue');
-      const g = await ethCall(
+      const g = await ethCallBytes(
         node,
         modules.weightedEcdsaValidator,
         encodeFunctionCall('guardian(address,address)', [
@@ -1181,7 +1182,7 @@ export async function readGuardianState(
         ]),
       );
       if (g.length !== 64) throw new Error('guardian() returned an unexpected shape');
-      const weight = Number(word(g, 0));
+      const weight = Number(wordAt(g, 0));
       if (weight === 0) throw new Error(`Guardian list is broken at ${current}`);
       guardians.push({ address: current, weight });
       current = addressAt(g, 1);
@@ -1190,7 +1191,7 @@ export async function readGuardianState(
     if (sum !== totalWeight) throw new Error(`Guardian weights sum to ${sum}, but totalWeight is ${totalWeight}`);
     set = { guardians: sortGuardiansDescending(guardians), threshold, delaySeconds };
   }
-  const recoveryAllowed = word(allowed, 0) === 1n;
+  const recoveryAllowed = wordAt(allowed, 0) === 1n;
   return {
     validationInstalled,
     recoveryAllowed,
@@ -1258,7 +1259,7 @@ export async function prepareGuardianRecovery(
   if (!owner.ecdsaRoot) throw new Error('The root validator is not the ECDSA validator; doRecovery would not change the owner');
   if (sameAddress(owner.owner, params.newOwner)) throw new Error('The new owner is already the owner');
   const key = guardianNonceKey(modules, params.parallelKey ?? 0);
-  const nonceBytes = await ethCall(
+  const nonceBytes = await ethCallBytes(
     node,
     params.entryPoint ?? ENTRYPOINT_V07,
     encodeFunctionCall('getNonce(address,uint192)', [
@@ -1266,7 +1267,7 @@ export async function prepareGuardianRecovery(
       { kind: 'uint256', value: key },
     ]),
   );
-  const nonce = word(nonceBytes, 0);
+  const nonce = wordAt(nonceBytes, 0);
   if (nonce >> 64n !== key) throw new Error('EntryPoint.getNonce returned a nonce for a different key');
   const request = buildGuardianRecoveryRequest({
     chainId,
@@ -1762,30 +1763,6 @@ function checkNewOwner(newOwner: string, account: string | undefined, guardians:
   }
 }
 
-async function ethCall(node: JsonRpcTransport, to: string, data: Uint8Array): Promise<Uint8Array> {
-  return toBytes((await node('eth_call', [{ to, data: toHex(data) }, 'latest'])) as string);
-}
-
-function word(bytes: Uint8Array, index: number): bigint {
-  const start = index * 32;
-  if (start + 32 > bytes.length) throw new Error('Return data too short');
-  return BigInt(toHex(bytes.slice(start, start + 32)));
-}
-
-function addressAt(bytes: Uint8Array, index: number): string {
-  const start = index * 32;
-  if (start + 32 > bytes.length) throw new Error('Return data too short');
-  return toChecksumAddress(bytes.slice(start + 12, start + 32));
-}
-
-function requireAddress(value: unknown, what: string): asserts value is string {
-  if (typeof value !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(value)) throw new Error(`${what} must be a 20-byte hex address`);
-}
-
-function sameAddress(a: string, b: string): boolean {
-  return a.toLowerCase() === b.toLowerCase();
-}
-
 // ---------------------------------------------------------------------------
 // Inheritance switch support (phase 14 item 4): roles, delay bounds and
 // approval discovery. Additive; nothing above changes behaviour.
@@ -1876,16 +1853,16 @@ export function decodeGuardianApprovalCall(data: Uint8Array | string): GuardianA
   const sel = toHex(bytes.subarray(0, 4)).toLowerCase();
   const body = bytes.subarray(4);
   const proposalHash = toHex(body.subarray(0, 32)).toLowerCase();
-  if (word(body, 1) >> 160n !== 0n) return null;
+  if (wordAt(body, 1) >> 160n !== 0n) return null;
   const account = addressAt(body, 1);
   if (sel === APPROVE_SELECTOR.toLowerCase()) {
     if (body.length !== 64) return null;
     return { kind: 'approve', proposalHash, account, signatures: [] };
   }
   if (sel !== APPROVE_WITH_SIG_SELECTOR.toLowerCase() || body.length < 128) return null;
-  const offset = word(body, 2);
+  const offset = wordAt(body, 2);
   if (offset !== 96n) return null;
-  const length = word(body, 3);
+  const length = wordAt(body, 3);
   if (length > BigInt(body.length) || body.length < 128 + Number(length)) return null;
   const sigs = body.subarray(128, 128 + Number(length));
   // The contract reads sigs.length / 65 signatures and ignores a remainder.

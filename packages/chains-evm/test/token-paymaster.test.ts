@@ -24,6 +24,7 @@ import {
   parseCirclePaymasterData,
   quoteCircleTokenCharge,
   readCirclePaymasterState,
+  readTokenBalanceAndAllowance,
   readTokenPermitInfo,
   type CirclePaymasterState,
 } from '../src/token-paymaster.js';
@@ -32,6 +33,7 @@ import { ENTRYPOINT_V07, getUserOpHash, type UserOperation } from '../src/userop
 import { toBytes, toHex } from '../src/encoding.js';
 import { selector } from '../src/abi.js';
 import { ImpossibleGasEstimateError, type JsonRpcTransport } from '../src/rpc.js';
+import { ethCallRequest, recordRequests } from './request-log.js';
 
 const PAYMASTER = CIRCLE_TOKEN_PAYMASTER_V07.testnetAddress;
 const USDC = '0x036CbD53842c5426634e7929541eC2318f3dCF7e';
@@ -558,5 +560,56 @@ describe('createCirclePaymasterTransport never hands back a zero paymaster verif
     // An estimate value replaces it, as before.
     const r = (await zero('pm_getPaymasterData', [rpcOp({ paymasterVerificationGasLimit: '0x1' }), ENTRYPOINT_V07, '0x14a34', null])) as Record<string, string>;
     expect(BigInt(r.paymasterVerificationGasLimit!)).toBe(1n);
+  });
+});
+
+describe('the token reads: the exact requests sent, and an answer that is not a string', () => {
+  it('readTokenBalanceAndAllowance reads balanceOf and allowance from the token at the block asked', async () => {
+    const at = recordRequests(fakeNode({ balance: 7n, allowance: 9n, nonce: 0n }).node);
+    expect(await readTokenBalanceAndAllowance(at.node, USDC, ACCOUNT, PAYMASTER, '0x10')).toEqual({ balance: 7n, allowance: 9n });
+    expect(at.requests).toEqual([
+      ethCallRequest(USDC, 'balanceOf(address)', '0x10'),
+      ethCallRequest(USDC, 'allowance(address,address)', '0x10'),
+    ]);
+    const latest = recordRequests(fakeNode({ balance: 7n, allowance: 9n, nonce: 0n }).node);
+    expect(await readTokenBalanceAndAllowance(latest.node, USDC, ACCOUNT, PAYMASTER)).toEqual({ balance: 7n, allowance: 9n });
+    expect(latest.requests).toEqual([
+      ethCallRequest(USDC, 'balanceOf(address)', 'latest'),
+      ethCallRequest(USDC, 'allowance(address,address)', 'latest'),
+    ]);
+  });
+
+  it('readTokenPermitInfo reads name, version, nonces and DOMAIN_SEPARATOR from the token at latest', async () => {
+    const at = recordRequests(fakeNode({ balance: 0n, allowance: 0n, nonce: 4n }).node);
+    await readTokenPermitInfo(at.node, USDC, ACCOUNT, CHAIN);
+    expect(at.requests).toEqual([
+      ethCallRequest(USDC, 'name()'),
+      ethCallRequest(USDC, 'version()'),
+      ethCallRequest(USDC, 'nonces(address)'),
+      ethCallRequest(USDC, 'DOMAIN_SEPARATOR()'),
+    ]);
+  });
+
+  // The token reads pass a node answer on unchecked, typed as a string. A
+  // null answer therefore fails where it is first decoded, with a TypeError,
+  // and not with the sentence "The node returned no eth_call result.".
+  const answering = (signature: string, answer: unknown): JsonRpcTransport => {
+    const inner = fakeNode({ balance: 7n, allowance: 9n, nonce: 4n }).node;
+    return async (method, params) => {
+      if (method === 'eth_call' && (params[0] as { data: string }).data.startsWith(sel(signature))) return answer;
+      return inner(method, params);
+    };
+  };
+
+  it('readTokenPermitInfo: a null name() answer fails as a TypeError where it is decoded', async () => {
+    const failure = readTokenPermitInfo(answering('name()', null), USDC, ACCOUNT, CHAIN);
+    await expect(failure).rejects.toThrow(TypeError);
+    await expect(failure).rejects.toThrow("Cannot read properties of null (reading 'startsWith')");
+  });
+
+  it('readTokenBalanceAndAllowance: a null balanceOf answer fails as a TypeError where it is decoded', async () => {
+    const failure = readTokenBalanceAndAllowance(answering('balanceOf(address)', null), USDC, ACCOUNT, PAYMASTER);
+    await expect(failure).rejects.toThrow(TypeError);
+    await expect(failure).rejects.toThrow("Cannot read properties of null (reading 'startsWith')");
   });
 });

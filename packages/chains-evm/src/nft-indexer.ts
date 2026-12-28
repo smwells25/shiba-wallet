@@ -1,5 +1,6 @@
 import { toChecksumAddress } from '@shiba-wallet/core';
 import { toBytes } from './encoding.js';
+import { MAX_UINT256 } from './eth-read.js';
 
 /**
  * NFT ownership discovery through an indexer.
@@ -157,7 +158,6 @@ export interface AlchemyNftProviderOptions {
 /** Documented maximum and default page size for getNFTsForOwner. */
 export const ALCHEMY_NFT_MAX_PAGE_SIZE = 100;
 
-const MAX_UINT256 = (1n << 256n) - 1n;
 const DECIMAL = /^[0-9]{1,78}$/;
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const HASH = /^0x[0-9a-fA-F]{64}$/;

@@ -50,6 +50,7 @@ import {
   permissionRevokeCall,
   prepareKernelPermissionInstall,
   readKernelPermissionState,
+  readSessionSigner,
   serializeSessionKeyGrant,
   sessionNonceKey,
   sessionStubSignature,
@@ -59,6 +60,7 @@ import {
   type SessionKeyGrant,
 } from '../src/kernel-permissions.js';
 import { KERNEL_V3_3, encodeKernelExecute } from '../src/kernel-account.js';
+import { ethCallRequest, recordRequests } from './request-log.js';
 import { KERNEL_RECOVERY_MODULES, ownerRotationCalls } from '../src/kernel-recovery.js';
 import { KERNEL_WEBAUTHN_VALIDATOR } from '../src/kernel-webauthn.js';
 import { ACTIVITY_SIGNATURES } from '../src/activity-decode.js';
@@ -992,6 +994,52 @@ describe('on-chain state reads (fake node)', () => {
     await expect(
       prepareKernelPermissionInstall(deprecated.node, minimalGrant(), { chainId: CHAIN_ID, account: ACCOUNT, now: NOW }),
     ).rejects.toThrow(/fresh session key/);
+  });
+});
+
+describe('on-chain state reads: the exact requests sent', () => {
+  const EMPTY = {
+    currentNonce: 2,
+    vNonce: 0,
+    hook: '0x0000000000000000000000000000000000000000',
+    signer: '0x0000000000000000000000000000000000000000',
+    policies: [],
+    allowed: false,
+  };
+  const STATE_READS = [
+    ethCallRequest(ACCOUNT, 'currentNonce()'),
+    ethCallRequest(ACCOUNT, 'validationConfig(bytes21)'),
+    ethCallRequest(ACCOUNT, 'permissionConfig(bytes4)'),
+    ethCallRequest(ACCOUNT, 'isAllowedSelector(bytes21,bytes4)'),
+  ];
+
+  it('readKernelPermissionState asks the account its four getters, in order, at latest', async () => {
+    const at = recordRequests(fakeKernelNode(EMPTY).node);
+    await readKernelPermissionState(at.node, ACCOUNT, '0x5dc4ffae');
+    expect(at.requests).toEqual(STATE_READS);
+  });
+
+  it('readSessionSigner asks the ECDSA signer module, not the account, at latest', async () => {
+    const byDefault = recordRequests(fakeKernelNode(EMPTY).node);
+    await readSessionSigner(byDefault.node, ACCOUNT, '0x5dc4ffae');
+    expect(byDefault.requests).toEqual([ethCallRequest(KERNEL_PERMISSION_MODULES.ecdsaSigner, 'signer(bytes32,address)')]);
+    const otherSigner = '0x00000000000000000000000000000000000051C5';
+    const given = recordRequests(fakeKernelNode(EMPTY).node);
+    await readSessionSigner(given.node, ACCOUNT, '0x5dc4ffae', otherSigner);
+    expect(given.requests).toEqual([ethCallRequest(otherSigner, 'signer(bytes32,address)')]);
+  });
+
+  it('prepareKernelPermissionInstall reads the account, then each policy module, then the ECDSA signer', async () => {
+    const policies = kernelPermissionFromGrant(minimalGrant()).policies.map((p) => p.module);
+    expect(policies).toEqual([KERNEL_PERMISSION_MODULES.callPolicy, KERNEL_PERMISSION_MODULES.timestampPolicy]);
+    const at = recordRequests(fakeKernelNode(EMPTY).node);
+    await prepareKernelPermissionInstall(at.node, minimalGrant(), { chainId: CHAIN_ID, account: ACCOUNT, now: NOW });
+    expect(at.requests).toEqual([
+      ...STATE_READS,
+      ethCallRequest(KERNEL_PERMISSION_MODULES.callPolicy, 'status(bytes32,address)'),
+      ethCallRequest(KERNEL_PERMISSION_MODULES.timestampPolicy, 'status(bytes32,address)'),
+      ethCallRequest(KERNEL_PERMISSION_MODULES.ecdsaSigner, 'signer(bytes32,address)'),
+    ]);
   });
 });
 

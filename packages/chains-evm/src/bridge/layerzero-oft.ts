@@ -1,6 +1,6 @@
-import { utf8ToBytes } from '@noble/hashes/utils.js';
 import { encodeFunctionCall, type AbiValue } from '../abi.js';
-import { keccak, toBytes, toHex } from '../encoding.js';
+import { toBytes, toHex } from '../encoding.js';
+import { eventTopic, sameAddress } from '../eth-read.js';
 import type { Call } from '../smart-account.js';
 import type {
   BridgeAsset,
@@ -146,10 +146,6 @@ export const OFT_SENT_EVENT_SIGNATURE = 'OFTSent(bytes32,uint32,address,uint256,
 export const OFT_RECEIVED_EVENT_SIGNATURE = 'OFTReceived(bytes32,uint32,address,uint256)';
 export const PACKET_SENT_EVENT_SIGNATURE = 'PacketSent(bytes,bytes,address)';
 export const UNRECEIVED_TOKEN_CACHED_EVENT_SIGNATURE = 'UnreceivedTokenCached(bytes32,uint8,uint32,address,uint256,bytes)';
-
-function eventTopic(signature: string): string {
-  return toHex(keccak(utf8ToBytes(signature)));
-}
 
 export const OFT_SENT_TOPIC = eventTopic(OFT_SENT_EVENT_SIGNATURE);
 export const OFT_RECEIVED_TOPIC = eventTopic(OFT_RECEIVED_EVENT_SIGNATURE);
@@ -298,10 +294,6 @@ function bytes32Hex(value: string, what: string): string {
 function wordAddress(word: bigint, what: string): string {
   if (word >= 1n << 160n) throw new Error(`The ${what} is not an address: its high 12 bytes are not zero.`);
   return checksumAddress('0x' + word.toString(16).padStart(40, '0'), what);
-}
-
-function sameAddress(a: string, b: string): boolean {
-  return a.toLowerCase() === b.toLowerCase();
 }
 
 function topicIs(log: BridgeLog, topic: string): boolean {

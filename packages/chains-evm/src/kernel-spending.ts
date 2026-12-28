@@ -1,7 +1,7 @@
 import { concatBytes } from '@noble/hashes/utils.js';
-import { toChecksumAddress } from '@shiba-wallet/core';
 import { encodeFunctionCall, encodeSequence, selector as abiSelector, type AbiValue } from './abi.js';
 import { keccak, toBytes, toHex, toWord } from './encoding.js';
+import { addressAt, checksum, ethCallBytes, MAX_UINT256, requireAddress, sameAddress, wordAt } from './eth-read.js';
 import { KERNEL_V3_3, kernelValidatorId } from './kernel-account.js';
 import { KERNEL_MODULE_TYPE_VALIDATOR, readKernelOwner } from './kernel-recovery.js';
 import type { AssetChange } from './asset-diff.js';
@@ -171,7 +171,6 @@ export const KERNEL_EXECUTE_USER_OP_SELECTOR = toHex(
 );
 
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
-const MAX_UINT256 = (1n << 256n) - 1n;
 /** Practical bound on list sizes: the hook loops over every entry in preCheck and postCheck of every operation. */
 export const MAX_SPENDING_LIMIT_ENTRIES = 8;
 
@@ -441,12 +440,12 @@ export async function readSpendingLimitHookState(
 ): Promise<SpendingLimitHookState> {
   requireAddress(account, 'account');
   requireAddress(hook, 'hook');
-  const lengthWord = await ethCall(node, hook, encodeFunctionCall('listLength(address)', [{ kind: 'address', value: account }]));
-  const length = word(lengthWord, 0);
+  const lengthWord = await ethCallBytes(node, hook, encodeFunctionCall('listLength(address)', [{ kind: 'address', value: account }]));
+  const length = wordAt(lengthWord, 0);
   if (length > BigInt(MAX_SPENDING_LIMIT_ENTRIES * 4)) throw new Error(`Unexpected list length ${length}`);
   const limits: SpendingLimit[] = [];
   for (let i = 0n; i < length; i++) {
-    const entry = await ethCall(
+    const entry = await ethCallBytes(
       node,
       hook,
       encodeFunctionCall('spendingLimit(uint256,address)', [
@@ -455,12 +454,12 @@ export async function readSpendingLimitHookState(
       ]),
     );
     if (entry.length !== 64) throw new Error('spendingLimit() returned an unexpected shape');
-    limits.push({ token: addressAt(entry, 0), allowance: word(entry, 1) });
+    limits.push({ token: addressAt(entry, 0), allowance: wordAt(entry, 1) });
   }
-  const root = await ethCall(node, account, encodeFunctionCall('rootValidator()', []));
+  const root = await ethCallBytes(node, account, encodeFunctionCall('rootValidator()', []));
   if (root.length !== 32) throw new Error('rootValidator() did not return one word; is this a Kernel v3 account?');
   const rootValidator = root.slice(0, 21);
-  const config = await ethCall(
+  const config = await ethCallBytes(
     node,
     account,
     encodeFunctionCall('validationConfig(bytes21)', [{ kind: 'fixedBytes', value: rootValidator }]),
@@ -491,7 +490,7 @@ export async function verifySpendingTokens(node: JsonRpcTransport, account: stri
     if (!code || code === '0x') throw new Error(`Token ${token} has no contract code`);
     let result: Uint8Array;
     try {
-      result = await ethCall(node, token, encodeFunctionCall('balanceOf(address)', [{ kind: 'address', value: account }]));
+      result = await ethCallBytes(node, token, encodeFunctionCall('balanceOf(address)', [{ kind: 'address', value: account }]));
     } catch (error) {
       throw new Error(`Token ${token} balanceOf(account) failed: ${(error as Error).message}`);
     }
@@ -769,34 +768,6 @@ function containsPush4(code: Uint8Array, selectorHex: string): boolean {
     }
   }
   return false;
-}
-
-async function ethCall(node: JsonRpcTransport, to: string, data: Uint8Array): Promise<Uint8Array> {
-  return toBytes((await node('eth_call', [{ to, data: toHex(data) }, 'latest'])) as string);
-}
-
-function word(bytes: Uint8Array, index: number): bigint {
-  const start = index * 32;
-  if (start + 32 > bytes.length) throw new Error('Return data too short');
-  return BigInt(toHex(bytes.slice(start, start + 32)));
-}
-
-function addressAt(bytes: Uint8Array, index: number): string {
-  const start = index * 32;
-  if (start + 32 > bytes.length) throw new Error('Return data too short');
-  return toChecksumAddress(bytes.slice(start + 12, start + 32));
-}
-
-function requireAddress(value: unknown, what: string): asserts value is string {
-  if (typeof value !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(value)) throw new Error(`${what} must be a 20-byte hex address`);
-}
-
-function checksum(address: string): string {
-  return toChecksumAddress(toBytes(address));
-}
-
-function sameAddress(a: string, b: string): boolean {
-  return a.toLowerCase() === b.toLowerCase();
 }
 
 /** The root ECDSA validation id (0x01 || validator), for callers that compare readSpendingLimitHookState.rootValidator. */

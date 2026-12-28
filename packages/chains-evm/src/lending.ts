@@ -3,6 +3,7 @@ import { utf8ToBytes } from '@noble/hashes/utils.js';
 import { toChecksumAddress } from '@shiba-wallet/core';
 import { encodeFunctionCall, selector } from './abi.js';
 import { toBytes, toHex } from './encoding.js';
+import { ethCall, hasCode, sameAddress } from './eth-read.js';
 import type { JsonRpcTransport } from './rpc.js';
 import type { Call } from './smart-account.js';
 
@@ -175,7 +176,6 @@ export const LENDING_EVENT_TOPICS = {
 // ---------------------------------------------------------------------------
 
 const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
-const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 function requireAddress(value: string, what: string): void {
   if (typeof value !== 'string' || !ADDRESS_RE.test(value)) throw new Error(`${what} is not an Ethereum address.`);
@@ -323,21 +323,10 @@ export interface ReserveState {
 
 type Tag = string;
 
-async function ethCall(node: JsonRpcTransport, to: string, data: Uint8Array, tag: Tag): Promise<string> {
-  const result = await node('eth_call', [{ to, data: toHex(data) }, tag]);
-  if (typeof result !== 'string') throw new Error('The node returned no eth_call result.');
-  return result;
-}
-
 const view = (node: JsonRpcTransport, to: string, signature: string, tag: Tag) =>
-  ethCall(node, to, encodeFunctionCall(signature, []), tag);
+  ethCall(node, to, encodeFunctionCall(signature, []), { nonString: 'refuse', block: tag });
 const viewAddressArg = (node: JsonRpcTransport, to: string, signature: string, arg: string, tag: Tag) =>
-  ethCall(node, to, encodeFunctionCall(signature, [{ kind: 'address', value: arg }]), tag);
-
-async function hasCode(node: JsonRpcTransport, address: string, tag: Tag): Promise<boolean> {
-  const code = await node('eth_getCode', [address, tag]);
-  return typeof code === 'string' && !/^0x0*$/i.test(code);
-}
+  ethCall(node, to, encodeFunctionCall(signature, [{ kind: 'address', value: arg }]), { nonString: 'refuse', block: tag });
 
 async function resolveTag(node: JsonRpcTransport, blockTag?: bigint): Promise<{ tag: Tag; block: bigint }> {
   if (blockTag !== undefined) return { tag: '0x' + blockTag.toString(16), block: blockTag };
@@ -365,11 +354,11 @@ export async function readReserveState(
   const d = deployment;
   const where = d.networkName;
   const codes = await Promise.all([
-    hasCode(node, d.addressesProvider, tag),
-    hasCode(node, d.pool, tag),
-    hasCode(node, d.dataProvider, tag),
-    hasCode(node, d.asset.address, tag),
-    hasCode(node, d.aToken.address, tag),
+    hasCode(node, d.addressesProvider, { block: tag }),
+    hasCode(node, d.pool, { block: tag }),
+    hasCode(node, d.dataProvider, { block: tag }),
+    hasCode(node, d.asset.address, { block: tag }),
+    hasCode(node, d.aToken.address, { block: tag }),
   ]);
   const names = ["Aave's PoolAddressesProvider", "Aave's Pool", "Aave's data provider", `the ${d.asset.symbol} token`, `Aave's ${d.aToken.symbol} token`];
   const addrs = [d.addressesProvider, d.pool, d.dataProvider, d.asset.address, d.aToken.address];
@@ -397,22 +386,22 @@ export async function readReserveState(
 
   const problems: string[] = [];
   const implementation = asAddress(words(slot, 1)[0]!);
-  if (!same(implementation, d.poolImplementation)) {
+  if (!sameAddress(implementation, d.poolImplementation)) {
     problems.push(`Aave's Pool on ${where} now runs the implementation ${implementation}, not the ${d.poolImplementation} this wallet was checked against.`);
   }
   const revision = words(poolRevision, 1)[0]!;
   if (revision !== d.poolRevision) problems.push(`Aave's Pool on ${where} reports revision ${revision}, not ${d.poolRevision}.`);
   const pPool = asAddress(words(providerPool, 1)[0]!);
-  if (!same(pPool, d.pool)) problems.push(`Aave's PoolAddressesProvider on ${where} names the Pool ${pPool}, not the pinned ${d.pool}.`);
+  if (!sameAddress(pPool, d.pool)) problems.push(`Aave's PoolAddressesProvider on ${where} names the Pool ${pPool}, not the pinned ${d.pool}.`);
   const pData = asAddress(words(providerData, 1)[0]!);
-  if (!same(pData, d.dataProvider)) problems.push(`Aave's PoolAddressesProvider on ${where} names the data provider ${pData}, not the pinned ${d.dataProvider}.`);
+  if (!sameAddress(pData, d.dataProvider)) problems.push(`Aave's PoolAddressesProvider on ${where} names the data provider ${pData}, not the pinned ${d.dataProvider}.`);
   const back = asAddress(words(poolProvider, 1)[0]!);
-  if (!same(back, d.addressesProvider)) problems.push(`Aave's Pool on ${where} names the provider ${back}, not the pinned ${d.addressesProvider}.`);
+  if (!sameAddress(back, d.addressesProvider)) problems.push(`Aave's Pool on ${where} names the provider ${back}, not the pinned ${d.addressesProvider}.`);
   const [aTokenWord] = words(tokens, 3);
   const aToken = asAddress(aTokenWord!);
-  if (!same(aToken, d.aToken.address)) problems.push(`Aave's ${d.asset.symbol} reserve on ${where} uses the aToken ${aToken}, not the pinned ${d.aToken.address}.`);
+  if (!sameAddress(aToken, d.aToken.address)) problems.push(`Aave's ${d.asset.symbol} reserve on ${where} uses the aToken ${aToken}, not the pinned ${d.aToken.address}.`);
   const under = asAddress(words(underlying, 1)[0]!);
-  if (!same(under, d.asset.address)) problems.push(`The aToken ${d.aToken.address} holds ${under}, not ${d.asset.symbol} ${d.asset.address}.`);
+  if (!sameAddress(under, d.asset.address)) problems.push(`The aToken ${d.aToken.address} holds ${under}, not ${d.asset.symbol} ${d.asset.address}.`);
   const cfg = words(config, 10);
   const decimals = cfg[0]!;
   const aDec = words(aDecimals, 1)[0]!;
@@ -559,7 +548,7 @@ export function quoteLendingSupply(args: {
   requireAddress(account, 'The account');
   const fmt = (u: bigint) => formatLendingUnits(u, d.asset.decimals);
   const refusals = sharedRefusals(d, state);
-  if (args.onBehalfOf !== undefined && !same(args.onBehalfOf, account)) refusals.push(LENDING_REFUSALS.supplyRecipient(args.onBehalfOf));
+  if (args.onBehalfOf !== undefined && !sameAddress(args.onBehalfOf, account)) refusals.push(LENDING_REFUSALS.supplyRecipient(args.onBehalfOf));
   if (state.frozen) refusals.push(LENDING_REFUSALS.frozen(d.asset.symbol, d.networkName));
   if (amount <= 0n) refusals.push(LENDING_REFUSALS.zero);
   else {
@@ -594,7 +583,7 @@ export function quoteLendingWithdraw(args: {
   requireAddress(account, 'The account');
   const fmt = (u: bigint) => formatLendingUnits(u, d.asset.decimals);
   const refusals = sharedRefusals(d, state);
-  if (args.to !== undefined && !same(args.to, account)) refusals.push(LENDING_REFUSALS.withdrawRecipient(args.to));
+  if (args.to !== undefined && !sameAddress(args.to, account)) refusals.push(LENDING_REFUSALS.withdrawRecipient(args.to));
   const all = args.amount === 'all';
   const amount = all ? args.supplied : (args.amount as bigint);
   if (all && args.supplied === 0n) refusals.push(LENDING_REFUSALS.noPosition(d.asset.symbol, d.networkName));
@@ -650,7 +639,7 @@ export function checkLendingCalls(calls: readonly Call[], deployment: LendingDep
     if (sel === LENDING_SELECTORS.approve) {
       const w = wordsOf(c.data, 2);
       kinds.push('approve');
-      if (!same(c.to, d.asset.address)) problems.push(`Call ${n} approves on ${c.to}, not on ${d.asset.symbol} ${d.asset.address}.`);
+      if (!sameAddress(c.to, d.asset.address)) problems.push(`Call ${n} approves on ${c.to}, not on ${d.asset.symbol} ${d.asset.address}.`);
       if (!w) problems.push(`Call ${n} is not a well-formed approve.`);
       else {
         if (!addrWord(w[0]!, d.pool)) problems.push(`Call ${n} approves a spender other than Aave's Pool.`);
@@ -660,7 +649,7 @@ export function checkLendingCalls(calls: readonly Call[], deployment: LendingDep
     } else if (sel === LENDING_SELECTORS.supply) {
       const w = wordsOf(c.data, 4);
       kinds.push('supply');
-      if (!same(c.to, d.pool)) problems.push(`Call ${n} supplies to ${c.to}, not to Aave's Pool.`);
+      if (!sameAddress(c.to, d.pool)) problems.push(`Call ${n} supplies to ${c.to}, not to Aave's Pool.`);
       if (!w) problems.push(`Call ${n} is not a well-formed supply.`);
       else {
         if (!addrWord(w[0]!, d.asset.address)) problems.push(`Call ${n} supplies another asset than ${d.asset.symbol}.`);
@@ -672,7 +661,7 @@ export function checkLendingCalls(calls: readonly Call[], deployment: LendingDep
     } else if (sel === LENDING_SELECTORS.withdraw) {
       const w = wordsOf(c.data, 3);
       kinds.push('withdraw');
-      if (!same(c.to, d.pool)) problems.push(`Call ${n} withdraws from ${c.to}, not from Aave's Pool.`);
+      if (!sameAddress(c.to, d.pool)) problems.push(`Call ${n} withdraws from ${c.to}, not from Aave's Pool.`);
       if (!w) problems.push(`Call ${n} is not a well-formed withdraw.`);
       else {
         if (!addrWord(w[0]!, d.asset.address)) problems.push(`Call ${n} withdraws another asset than ${d.asset.symbol}.`);
@@ -797,7 +786,7 @@ function topicAddress(t: string): string {
 export function decodeLendingReceipt(logs: readonly ReceiptLog[], deployment: LendingDeployment): LendingReceipt {
   const out: LendingReceipt = { supplies: [], withdrawals: [], collateralEnabled: [], collateralDisabled: [] };
   for (const log of logs) {
-    if (!same(log.address, deployment.pool)) continue;
+    if (!sameAddress(log.address, deployment.pool)) continue;
     const t0 = (log.topics[0] ?? '').toLowerCase();
     if (t0 === LENDING_EVENT_TOPICS.supply) {
       if (log.topics.length !== 4) throw new Error('A Supply event has the wrong number of topics.');

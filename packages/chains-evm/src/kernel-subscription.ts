@@ -1,5 +1,6 @@
 import { encodeFunctionCall, selector as abiSelector } from './abi.js';
 import { toBytes, toHex, toWord } from './encoding.js';
+import { ethCallBytes, isAddress, MAX_UINT256, sameAddress } from './eth-read.js';
 import {
   KERNEL_PERMISSION_MODULES,
   assertCallsAllowed,
@@ -106,7 +107,6 @@ export const SUBSCRIPTION_MAX_LABEL = 64;
 
 const MAX_UINT48 = (1n << 48n) - 1n;
 const MAX_UINT128 = (1n << 128n) - 1n;
-const MAX_UINT256 = (1n << 256n) - 1n;
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
 
 export interface SubscriptionGrant {
@@ -448,7 +448,7 @@ export async function readSubscriptionState(
     { kind: 'address' as const, value: account },
   ];
   const call = async (to: string, signature: string): Promise<Uint8Array> =>
-    toBytes((await node('eth_call', [{ to, data: toHex(encodeFunctionCall(signature, args)) }, block])) as string);
+    ethCallBytes(node, to, encodeFunctionCall(signature, args), { block });
   const word = (bytes: Uint8Array, i: number): bigint => {
     if (bytes.length < (i + 1) * 32) throw new Error('Policy getter returned an unexpected shape');
     return BigInt(toHex(bytes.slice(i * 32, (i + 1) * 32)));
@@ -578,12 +578,4 @@ export function describeSubscription(
       'returned.',
   ];
   return { sentence, enforced, caveats };
-}
-
-function isAddress(value: unknown): value is string {
-  return typeof value === 'string' && /^0x[0-9a-fA-F]{40}$/.test(value);
-}
-
-function sameAddress(a: string, b: string): boolean {
-  return a.toLowerCase() === b.toLowerCase();
 }

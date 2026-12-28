@@ -1,6 +1,7 @@
 import { formatAssetId, parseAssetId } from '@shiba-wallet/core';
 import { checksumAddress } from '../bridge/util.js';
 import type { TypedDataDomain } from '../eip712.js';
+import { MAX_UINT256, sameAddress } from '../eth-read.js';
 import type { AgentTypedData, PurchaseTerms } from './types.js';
 
 /**
@@ -9,7 +10,7 @@ import type { AgentTypedData, PurchaseTerms } from './types.js';
  * not fully understand rather than guessing.
  */
 
-export const MAX_UINT256 = (1n << 256n) - 1n;
+export { MAX_UINT256 };
 
 /** An error raised when a message from another party is malformed or not acceptable. */
 export class AgentPaymentRefusal extends Error {
@@ -90,9 +91,7 @@ export function address(value: unknown, what: string): string {
   }
 }
 
-export function sameAddress(a: string, b: string): boolean {
-  return a.toLowerCase() === b.toLowerCase();
-}
+export { sameAddress };
 
 /** 0x followed by exactly 2 * `bytes` hex digits. */
 export function hexBytes(value: unknown, bytes: number, what: string): string {

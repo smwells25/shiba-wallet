@@ -7,6 +7,7 @@ import { simulateAssetChanges } from './asset-diff.js';
 import { ZERO_ADDRESS } from './eip7702.js';
 import { toBytes, toHex } from './encoding.js';
 import { encodeErc20Approve, encodeErc20BalanceOf } from './erc20.js';
+import { ethCall, hasCode, sameAddress } from './eth-read.js';
 import type { JsonRpcTransport } from './rpc.js';
 import type { Call } from './smart-account.js';
 
@@ -500,20 +501,8 @@ export function decodeWithdrawalStatuses(result: unknown, requestIds: readonly b
 // Readers
 // ---------------------------------------------------------------------------
 
-async function ethCall(node: JsonRpcTransport, to: string, data: Uint8Array): Promise<string> {
-  const result = await node('eth_call', [{ to, data: toHex(data) }, 'latest']);
-  if (typeof result !== 'string') throw new Error('The node returned no eth_call result.');
-  return result;
-}
-
-const view = (node: JsonRpcTransport, to: string, signature: string) => ethCall(node, to, encodeFunctionCall(signature, []));
-
-async function hasCode(node: JsonRpcTransport, address: string): Promise<boolean> {
-  const code = await node('eth_getCode', [address, 'latest']);
-  return typeof code === 'string' && !/^0x0*$/i.test(code);
-}
-
-const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+const view = (node: JsonRpcTransport, to: string, signature: string) =>
+  ethCall(node, to, encodeFunctionCall(signature, []), { nonString: 'refuse' });
 
 /**
  * Checks a Lido deployment on the connected chain before anything is
@@ -543,9 +532,9 @@ export async function verifyLidoDeployment(node: JsonRpcTransport, deployment: L
   if (symS !== 'stETH') problems.push(`The stETH contract reports the symbol "${symS}", not "stETH".`);
   if (symW !== 'wstETH') problems.push(`The wstETH contract reports the symbol "${symW}", not "wstETH".`);
   if (symQ !== 'unstETH') problems.push(`The withdrawal queue reports the symbol "${symQ}", not "unstETH".`);
-  if (!same(wstStETH, deployment.stETH)) problems.push(`wstETH wraps ${wstStETH}, not Lido's stETH ${deployment.stETH}.`);
+  if (!sameAddress(wstStETH, deployment.stETH)) problems.push(`wstETH wraps ${wstStETH}, not Lido's stETH ${deployment.stETH}.`);
   const queue = decodeStakingAddress(await view(node, locator, 'withdrawalQueue()'));
-  if (!same(queue, deployment.withdrawalQueue)) {
+  if (!sameAddress(queue, deployment.withdrawalQueue)) {
     problems.push(`Lido's locator names the withdrawal queue ${queue}, not the pinned ${deployment.withdrawalQueue}.`);
   }
   return problems;
@@ -619,15 +608,15 @@ export interface LidoBalances {
 
 export async function readLidoBalances(node: JsonRpcTransport, deployment: LidoDeployment, holder: string): Promise<LidoBalances> {
   const [stETH, shares, wstETH] = await Promise.all([
-    ethCall(node, deployment.stETH, encodeErc20BalanceOf(holder)).then(decodeStakingUint),
-    ethCall(node, deployment.stETH, encodeFunctionCall('sharesOf(address)', [{ kind: 'address', value: holder }])).then(decodeStakingUint),
-    ethCall(node, deployment.wstETH, encodeErc20BalanceOf(holder)).then(decodeStakingUint),
+    ethCall(node, deployment.stETH, encodeErc20BalanceOf(holder), { nonString: 'refuse' }).then(decodeStakingUint),
+    ethCall(node, deployment.stETH, encodeFunctionCall('sharesOf(address)', [{ kind: 'address', value: holder }]), { nonString: 'refuse' }).then(decodeStakingUint),
+    ethCall(node, deployment.wstETH, encodeErc20BalanceOf(holder), { nonString: 'refuse' }).then(decodeStakingUint),
   ]);
   const wstETHInStETH =
     wstETH === 0n
       ? 0n
       : decodeStakingUint(
-          await ethCall(node, deployment.wstETH, encodeFunctionCall('getStETHByWstETH(uint256)', [{ kind: 'uint256', value: wstETH }])),
+          await ethCall(node, deployment.wstETH, encodeFunctionCall('getStETHByWstETH(uint256)', [{ kind: 'uint256', value: wstETH }]), { nonString: 'refuse' }),
         );
   return { stETH, shares, wstETH, wstETHInStETH };
 }
@@ -638,9 +627,9 @@ export async function readLidoWithdrawalRequests(
   deployment: LidoDeployment,
   owner: string,
 ): Promise<WithdrawalRequestStatus[]> {
-  const ids = decodeUint256Array(await ethCall(node, deployment.withdrawalQueue, encodeGetWithdrawalRequests(owner)));
+  const ids = decodeUint256Array(await ethCall(node, deployment.withdrawalQueue, encodeGetWithdrawalRequests(owner), { nonString: 'refuse' }));
   if (ids.length === 0) return [];
-  const statuses = decodeWithdrawalStatuses(await ethCall(node, deployment.withdrawalQueue, encodeGetWithdrawalStatus(ids)), ids);
+  const statuses = decodeWithdrawalStatuses(await ethCall(node, deployment.withdrawalQueue, encodeGetWithdrawalStatus(ids), { nonString: 'refuse' }), ids);
   return statuses.sort((a, b) => (a.requestId < b.requestId ? -1 : a.requestId > b.requestId ? 1 : 0));
 }
 
@@ -693,18 +682,18 @@ export async function planLidoClaim(
 ): Promise<LidoClaimPlan | null> {
   const open = requests ?? (await readLidoWithdrawalRequests(node, deployment, owner));
   const ready = open
-    .filter((r) => r.isFinalized && !r.isClaimed && same(r.owner, owner))
+    .filter((r) => r.isFinalized && !r.isClaimed && sameAddress(r.owner, owner))
     .map((r) => r.requestId)
     .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   if (ready.length === 0) return null;
   const lastCheckpointIndex = decodeStakingUint(await view(node, deployment.withdrawalQueue, 'getLastCheckpointIndex()'));
   if (lastCheckpointIndex === 0n) return null;
   const hints = decodeUint256Array(
-    await ethCall(node, deployment.withdrawalQueue, encodeFindCheckpointHints(ready, 1n, lastCheckpointIndex)),
+    await ethCall(node, deployment.withdrawalQueue, encodeFindCheckpointHints(ready, 1n, lastCheckpointIndex), { nonString: 'refuse' }),
   );
   const problem = claimHintsProblem(ready, hints, lastCheckpointIndex);
   if (problem) throw new Error(problem);
-  const claimable = decodeUint256Array(await ethCall(node, deployment.withdrawalQueue, encodeGetClaimableEther(ready, hints)));
+  const claimable = decodeUint256Array(await ethCall(node, deployment.withdrawalQueue, encodeGetClaimableEther(ready, hints), { nonString: 'refuse' }));
   if (claimable.length !== ready.length) throw new Error('The withdrawal queue returned a different number of amounts than requests.');
   if (claimable.some((c) => c === 0n)) throw new Error('A finalized request reports nothing to claim; read the queue again.');
   return {
@@ -738,7 +727,7 @@ export async function resolveRocketPool(node: JsonRpcTransport, deployment: Rock
   }
   const lookup = async (name: string) =>
     decodeStakingAddress(
-      await ethCall(node, deployment.storage, encodeFunctionCall('getAddress(bytes32)', [{ kind: 'fixedBytes', value: rocketContractAddressKey(name) }])),
+      await ethCall(node, deployment.storage, encodeFunctionCall('getAddress(bytes32)', [{ kind: 'fixedBytes', value: rocketContractAddressKey(name) }]), { nonString: 'refuse' }),
     );
   const [depositPool, rETH, settingsDeposit] = await Promise.all([
     lookup('rocketDepositPool'),
@@ -750,9 +739,9 @@ export async function resolveRocketPool(node: JsonRpcTransport, deployment: Rock
     ['rocketTokenRETH', rETH],
     ['rocketDAOProtocolSettingsDeposit', settingsDeposit],
   ] as const) {
-    if (same(address, ZERO_ADDRESS)) throw new Error(`RocketStorage has no ${name} entry on this network.`);
+    if (sameAddress(address, ZERO_ADDRESS)) throw new Error(`RocketStorage has no ${name} entry on this network.`);
   }
-  if (!same(rETH, deployment.rETH)) {
+  if (!sameAddress(rETH, deployment.rETH)) {
     throw new Error(`RocketStorage names rETH ${rETH}, not the pinned ${deployment.rETH}. Nothing was quoted.`);
   }
   const codes = await Promise.all([hasCode(node, depositPool), hasCode(node, rETH), hasCode(node, settingsDeposit)]);
@@ -792,6 +781,7 @@ export async function readRocketPoolState(node: JsonRpcTransport, contracts: Roc
         encodeFunctionCall('getUint(bytes32)', [
           { kind: 'fixedBytes', value: rocketProtocolSettingKey('network', 'network.reth.deposit.delay') },
         ]),
+        { nonString: 'refuse' },
       ).then(decodeStakingUint),
     ]);
   if (depositFee > ROCKET_CALC_BASE) throw new Error('Rocket Pool reports a deposit fee above 100%.');
@@ -815,12 +805,12 @@ export function rocketDepositProblems(state: RocketPoolState, amount: bigint): s
 
 /** rETH.getRethValue(ethAmount): the rETH a net deposit mints at the current rate. */
 export async function readRethValue(node: JsonRpcTransport, rETH: string, ethAmount: bigint): Promise<bigint> {
-  return decodeStakingUint(await ethCall(node, rETH, encodeFunctionCall('getRethValue(uint256)', [{ kind: 'uint256', value: ethAmount }])));
+  return decodeStakingUint(await ethCall(node, rETH, encodeFunctionCall('getRethValue(uint256)', [{ kind: 'uint256', value: ethAmount }]), { nonString: 'refuse' }));
 }
 
 /** rETH.getEthValue(rethAmount): the ETH a burn pays at the current rate. */
 export async function readRethEthValue(node: JsonRpcTransport, rETH: string, rethAmount: bigint): Promise<bigint> {
-  return decodeStakingUint(await ethCall(node, rETH, encodeFunctionCall('getEthValue(uint256)', [{ kind: 'uint256', value: rethAmount }])));
+  return decodeStakingUint(await ethCall(node, rETH, encodeFunctionCall('getEthValue(uint256)', [{ kind: 'uint256', value: rethAmount }]), { nonString: 'refuse' }));
 }
 
 /** The rETH deposit lock of one holder (see the file comment). */
@@ -854,7 +844,7 @@ export async function readRethDepositLock(
   delayBlocks: bigint,
 ): Promise<RethDepositLock> {
   const [last, block] = await Promise.all([
-    ethCall(node, storage, encodeFunctionCall('getUint(bytes32)', [{ kind: 'fixedBytes', value: rocketUserDepositBlockKey(holder) }])).then(
+    ethCall(node, storage, encodeFunctionCall('getUint(bytes32)', [{ kind: 'fixedBytes', value: rocketUserDepositBlockKey(holder) }]), { nonString: 'refuse' }).then(
       decodeStakingUint,
     ),
     node('eth_blockNumber', []).then((b) => {
@@ -943,7 +933,7 @@ export async function stakeOutcomePreview(
     wallet,
   );
   const failed = diff.calls.find((c) => !c.ok);
-  const known = (address: string) => tokens.find((t) => same(t.address, address));
+  const known = (address: string) => tokens.find((t) => sameAddress(t.address, address));
   const received = new Map<string, bigint>();
   const spent = new Map<string, bigint>();
   let sent = 0n;

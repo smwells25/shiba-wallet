@@ -37,6 +37,7 @@ import { SmartAccountClient } from '../src/smart-account.js';
 import { ENTRYPOINT_V07, getUserOpHash, type UserOperation } from '../src/userop.js';
 import { toBytes, toHex } from '../src/encoding.js';
 import type { JsonRpcTransport } from '../src/rpc.js';
+import { ethCallRequest, recordRequests, selectorOf } from './request-log.js';
 
 /*
  * Reference vectors were produced 2026-10-01 with the ZeroDev SDK's own
@@ -356,6 +357,31 @@ describe('on-chain helpers with fake transports', () => {
     const state = await readPasskeyValidatorState(node, ACCOUNT);
     expect(state).toMatchObject({ validationNonce: 3, executeAllowed: true, validNonceFrom: 0, installed: true, publicKey: key });
     expect(state.hook).toBe('0x0000000000000000000000000000000000000001');
+  });
+
+  it('readPasskeyValidatorState asks the account three getters and the validator its storage, in order, at latest', async () => {
+    const word = (v: bigint) => v.toString(16).padStart(64, '0');
+    const answers: Record<string, string> = {
+      [selectorOf('validationConfig(bytes21)')]: '0x' + word(3n) + word(1n),
+      [selectorOf('isAllowedSelector(bytes21,bytes4)')]: '0x' + word(1n),
+      [selectorOf('validNonceFrom()')]: '0x' + word(0n),
+      [selectorOf('webAuthnValidatorStorage(address)')]: '0x' + word(SDK.pubX) + word(SDK.pubY),
+    };
+    const fake: JsonRpcTransport = async (_m, params) => {
+      const answer = answers[(params[0] as { data: string }).data.slice(0, 10)];
+      if (answer === undefined) throw new Error('unexpected call');
+      return answer;
+    };
+    for (const validator of [undefined, '0x00000000000000000000000000000000000000B7']) {
+      const at = recordRequests(fake);
+      await readPasskeyValidatorState(at.node, ACCOUNT, validator);
+      expect(at.requests).toEqual([
+        ethCallRequest(ACCOUNT, 'validationConfig(bytes21)'),
+        ethCallRequest(ACCOUNT, 'isAllowedSelector(bytes21,bytes4)'),
+        ethCallRequest(ACCOUNT, 'validNonceFrom()'),
+        ethCallRequest(validator ?? KERNEL_WEBAUTHN_VALIDATOR.address, 'webAuthnValidatorStorage(address)'),
+      ]);
+    }
   });
 
   it('verifyWebAuthnValidatorDeployment checks the pinned code hash', async () => {

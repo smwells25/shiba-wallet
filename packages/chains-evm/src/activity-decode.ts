@@ -1,10 +1,10 @@
 import { keccak_256 } from '@noble/hashes/sha3.js';
 import { utf8ToBytes } from '@noble/hashes/utils.js';
-import { toChecksumAddress } from '@shiba-wallet/core';
 import { parseSimulationResult } from './asset-diff.js';
 import type { AssetChange } from './asset-diff.js';
 import { recoverEip7702Authority } from './eip7702.js';
 import { toBytes, toHex } from './encoding.js';
+import { checksum, MAX_UINT256 } from './eth-read.js';
 import { KERNEL_V3_3, KERNEL_V3_3_7702_DELEGATE } from './kernel-account.js';
 import { KERNEL_PERMISSION_MODULES } from './kernel-permissions.js';
 import { KERNEL_RECOVERY_MODULES } from './kernel-recovery.js';
@@ -152,8 +152,6 @@ export const PERMIT2_PERMIT_TOPIC = keccakHex('Permit(address,address,address,ui
 
 /** Permit2's "unlimited" amount: IAllowanceTransfer.sol "Setting amount to type(uint160).max sets an unlimited approval". */
 export const PERMIT2_MAX_AMOUNT = (1n << 160n) - 1n;
-/** type(uint256).max, the conventional unlimited ERC-20 allowance. */
-const MAX_UINT256 = (1n << 256n) - 1n;
 
 // ---------------------------------------------------------------------------
 // Pinned contract labels
@@ -303,10 +301,6 @@ class DecodeError extends Error {}
 const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
 const HASH_RE = /^0x[0-9a-fA-F]{64}$/;
 const HEX_RE = /^0x[0-9a-fA-F]*$/;
-
-function checksum(address: string): string {
-  return toChecksumAddress(toBytes(address));
-}
 
 function wordAt(data: Uint8Array, offset: number): bigint {
   if (offset < 0 || offset + 32 > data.length) throw new DecodeError('word out of range');

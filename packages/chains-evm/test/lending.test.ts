@@ -225,6 +225,10 @@ describe('readReserveState replayed from the 2026-11-09 recording', () => {
     const err = await readReserveState(replay({ [callKey(D.dataProvider, reads.encodeFunctionData('getPaused', [D.asset.address]))]: word(2n) }), D, { blockTag: BLOCK }).catch((e) => e);
     expect(err.message).toMatch(/boolean/);
   });
+  it('refuses an answer that is not a string with the read sentence', async () => {
+    const err = await readReserveState(replay({ [callKey(D.dataProvider, reads.encodeFunctionData('getPaused', [D.asset.address]))]: null }), D, { blockTag: BLOCK }).catch((e) => e);
+    expect(err.message).toBe('The node returned no eth_call result.');
+  });
   it('reads paused and frozen flags', async () => {
     const cfg = reads.encodeFunctionData('getReserveConfigurationData', [D.asset.address]);
     const frozenCfg = coder.encode(['uint256', 'uint256', 'uint256', 'uint256', 'uint256', 'bool', 'bool', 'bool', 'bool', 'bool'], [6, 7700, 8000, 10500, 1000, true, true, false, true, true]);

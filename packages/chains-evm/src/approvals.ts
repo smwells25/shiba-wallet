@@ -1,9 +1,9 @@
-import { toChecksumAddress } from '@shiba-wallet/core';
 import { encodeFunctionCall, selector } from './abi.js';
 import { APPROVAL_EVENT_TOPIC, APPROVAL_FOR_ALL_EVENT_TOPIC, MAX_UINT256 } from './asset-diff.js';
-import { bigintToHex, toBytes, toHex } from './encoding.js';
+import { bigintToHex, toHex } from './encoding.js';
 import { decodeUint256, encodeErc20Approve } from './erc20.js';
 import { addressTopic } from './erc20-logs.js';
+import { checksum } from './eth-read.js';
 import type { JsonRpcTransport } from './rpc.js';
 
 /**
@@ -226,10 +226,6 @@ export function topicToLowerAddress(topic: string): string | null {
   const hex = topic.slice(2).toLowerCase();
   if (hex.length !== 64 || !/^0{24}/.test(hex)) return null;
   return '0x' + hex.slice(24);
-}
-
-function checksum(lowerAddress: string): string {
-  return toChecksumAddress(toBytes(lowerAddress));
 }
 
 /** True when a is later on chain than b. */

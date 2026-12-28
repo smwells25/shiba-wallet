@@ -3,6 +3,7 @@ import { toChecksumAddress } from '@shiba-wallet/core';
 import { encodeFunctionCall } from './abi.js';
 import { bigintToHex, keccak, packUint128Pair, toBytes, toHex, toWord } from './encoding.js';
 import { encodeErc20Approve } from './erc20.js';
+import { MAX_UINT256 } from './eth-read.js';
 import { gasLimitProblems, ImpossibleGasEstimateError, type JsonRpcTransport } from './rpc.js';
 import type { Call } from './smart-account.js';
 import { TokenGasChargeAboveLimitError } from './token-paymaster.js';
@@ -132,7 +133,6 @@ export const PIMLICO_ERC20_CONFIG_LENGTH = 117;
 export const PIMLICO_PENALTY_PERCENT = 10n;
 
 const ONE_ETHER = 10n ** 18n;
-const MAX_UINT256 = (1n << 256n) - 1n;
 
 /** The decoded paymasterData (the bytes after paymaster + the two gas limits). */
 export interface PimlicoErc20PaymasterData {

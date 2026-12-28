@@ -531,6 +531,30 @@ describe('chain reads with a fake node', () => {
     expect(q.amountOut).toBe(468_502n);
     expect(q.gasEstimate).toBe(98_332n);
   });
+
+  it('readDcaPool and quoteDcaSwap read at the block they are given, and at latest when none is given', async () => {
+    for (const [block, expected] of [
+      [undefined, 'latest'],
+      ['0x5eed', '0x5eed'],
+    ] as const) {
+      const blocks: unknown[] = [];
+      const node = fakeNode();
+      const spy: JsonRpcTransport = (method, params) => {
+        blocks.push(params[1]);
+        return node(method, params);
+      };
+      await readDcaPool(spy, nativeTerms(), block);
+      await quoteDcaSwap(spy, nativeTerms(), block);
+      expect(blocks.length).toBeGreaterThan(1);
+      expect(blocks.every((b) => b === expected)).toBe(true);
+    }
+  });
+
+  it('refuses an answer that is not a string with the getter it asked', async () => {
+    const empty: JsonRpcTransport = async () => null;
+    await expect(readDcaPool(empty, nativeTerms())).rejects.toThrow(/^getPool\(address,address,uint24\) returned an unexpected shape$/);
+    await expect(quoteDcaSwap(empty, nativeTerms())).rejects.toThrow(/^QuoterV2 returned an unexpected shape$/);
+  });
 });
 
 describe('storage and plain language', () => {

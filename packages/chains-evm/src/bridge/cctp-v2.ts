@@ -1,6 +1,6 @@
-import { utf8ToBytes } from '@noble/hashes/utils.js';
 import { encodeFunctionCall } from '../abi.js';
-import { keccak, toBytes, toHex } from '../encoding.js';
+import { toBytes, toHex } from '../encoding.js';
+import { eventTopic } from '../eth-read.js';
 import type { Call } from '../smart-account.js';
 import type {
   BridgeAsset,
@@ -411,10 +411,6 @@ export const CCTP_MESSAGE_RECEIVED_EVENT_SIGNATURE = 'MessageReceived(address,ui
 export const CCTP_DEPOSIT_FOR_BURN_EVENT_SIGNATURE =
   'DepositForBurn(address,uint256,address,bytes32,uint32,bytes32,bytes32,uint256,uint32,bytes)';
 export const CCTP_MINT_AND_WITHDRAW_EVENT_SIGNATURE = 'MintAndWithdraw(address,uint256,address,uint256)';
-
-function eventTopic(signature: string): string {
-  return toHex(keccak(utf8ToBytes(signature)));
-}
 
 export const CCTP_MESSAGE_SENT_TOPIC = eventTopic(CCTP_MESSAGE_SENT_EVENT_SIGNATURE);
 export const CCTP_MESSAGE_RECEIVED_TOPIC = eventTopic(CCTP_MESSAGE_RECEIVED_EVENT_SIGNATURE);

@@ -1,4 +1,5 @@
 import { encodeFunctionCall, selector } from './abi.js';
+import { MAX_UINT256 } from './eth-read.js';
 
 /**
  * ERC-721 calldata helpers for the wallet's NFT send flow.
@@ -30,8 +31,6 @@ export const ERC721_SAFE_TRANSFER_FROM_SELECTOR: Uint8Array = selector(
 );
 /** keccak256("ownerOf(uint256)")[0:4]. */
 export const ERC721_OWNER_OF_SELECTOR: Uint8Array = selector(ERC721_OWNER_OF_SIGNATURE);
-
-const MAX_UINT256 = (1n << 256n) - 1n;
 
 function assertTokenId(tokenId: bigint): void {
   if (tokenId < 0n || tokenId > MAX_UINT256) {

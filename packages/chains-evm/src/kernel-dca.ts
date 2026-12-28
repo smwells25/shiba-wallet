@@ -2,6 +2,7 @@ import { utf8ToBytes } from '@noble/hashes/utils.js';
 import { encodeFunctionCall, selector as abiSelector } from './abi.js';
 import { keccak, toHex, toWord } from './encoding.js';
 import { encodeErc20Approve } from './erc20.js';
+import { ethCall, isAddress, MAX_UINT256, sameAddress } from './eth-read.js';
 import {
   KERNEL_PERMISSION_MODULES,
   assertCallsAllowed,
@@ -312,7 +313,6 @@ export interface DcaTerms {
 
 const MAX_UINT48 = (1n << 48n) - 1n;
 const MAX_UINT128 = (1n << 128n) - 1n;
-const MAX_UINT256 = (1n << 256n) - 1n;
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
 
 export function dcaDeploymentFor(chainId: bigint): UniswapV3Deployment | null {
@@ -730,7 +730,7 @@ export async function readDcaPool(
   const pinned = dcaPinnedPool(terms.chainId, tokenIn, terms.tokenOut, terms.fee);
   if (!pinned) throw new Error(DCA_UNKNOWN_POOL_REFUSAL);
   const call = async (to: string, signature: string, args: Parameters<typeof encodeFunctionCall>[1] = []) => {
-    const out = (await node('eth_call', [{ to, data: toHex(encodeFunctionCall(signature, args)) }, block])) as string;
+    const out = await ethCall(node, to, encodeFunctionCall(signature, args), { nonString: 'cast', block });
     if (typeof out !== 'string' || !/^0x([0-9a-fA-F]{64})+$/.test(out)) throw new Error(`${signature} returned an unexpected shape`);
     return out;
   };
@@ -798,7 +798,7 @@ export async function quoteDcaSwap(
       ],
     },
   ]);
-  const out = (await node('eth_call', [{ to: deployment.quoterV2, data: toHex(data) }, block])) as string;
+  const out = await ethCall(node, deployment.quoterV2, data, { nonString: 'cast', block });
   if (typeof out !== 'string' || out.length !== 2 + 4 * 64) throw new Error('QuoterV2 returned an unexpected shape');
   const w = (i: number) => BigInt('0x' + out.slice(2 + i * 64, 2 + (i + 1) * 64));
   return { amountOut: w(0), sqrtPriceX96After: w(1), initializedTicksCrossed: Number(w(2)), gasEstimate: w(3) };
@@ -1044,13 +1044,5 @@ export function describeDca(
     'Revoke at any time (one operation signed by your account key). Swaps already made are not undone.',
   ];
   return { sentence, enforced, caveats };
-}
-
-function isAddress(value: unknown): value is string {
-  return typeof value === 'string' && /^0x[0-9a-fA-F]{40}$/.test(value);
-}
-
-function sameAddress(a: string, b: string): boolean {
-  return a.toLowerCase() === b.toLowerCase();
 }
 

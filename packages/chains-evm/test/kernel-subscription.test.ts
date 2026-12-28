@@ -341,6 +341,22 @@ describe('on-chain state and the next pull', () => {
     ]);
   });
 
+  it('asks every getter at the block it is given, and at latest when none is given', async () => {
+    for (const [block, expected] of [
+      [undefined, 'latest'],
+      ['0x1a2b3c', '0x1a2b3c'],
+    ] as const) {
+      const { node } = fakeNode({ status: 1n, interval: 120n, count: 2n, startAt: BigInt(S + 120), allowed: 5n });
+      const blocks: unknown[] = [];
+      const spy: JsonRpcTransport = (method, params) => {
+        blocks.push(params[1]);
+        return node(method, params);
+      };
+      await readSubscriptionState(spy, ACCOUNT, '0x869d0c9f', { validUntil: S + 360 }, KERNEL_PERMISSION_MODULES, block);
+      expect(blocks).toEqual([expected, expected, expected]);
+    }
+  });
+
   it('nextPullAllowedAt follows EntryPoint validAfter <= now <= validUntil', () => {
     const base: SubscriptionChainState = {
       rateLimitStatus: 'live',

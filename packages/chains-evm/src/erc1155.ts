@@ -1,4 +1,5 @@
 import { encodeFunctionCall, selector } from './abi.js';
+import { MAX_UINT256 } from './eth-read.js';
 
 /**
  * ERC-1155 calldata helpers for the wallet's NFT send flow.
@@ -29,8 +30,6 @@ export const ERC1155_SAFE_TRANSFER_FROM_SELECTOR: Uint8Array = selector(
 );
 /** keccak256("balanceOf(address,uint256)")[0:4]. */
 export const ERC1155_BALANCE_OF_SELECTOR: Uint8Array = selector(ERC1155_BALANCE_OF_SIGNATURE);
-
-const MAX_UINT256 = (1n << 256n) - 1n;
 
 function assertUint256(value: bigint, what: string): void {
   if (value < 0n || value > MAX_UINT256) throw new Error(`ERC-1155 ${what} must be a uint256`);

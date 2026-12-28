@@ -29,6 +29,7 @@ import {
   lidoStakeCall,
   lidoWithdrawalAmountProblem,
   planLidoClaim,
+  readLidoBalances,
   readLidoState,
   readLidoWithdrawalRequests,
   readRocketPoolState,
@@ -51,6 +52,7 @@ import {
 } from '../src/staking.js';
 import { toHex } from '../src/encoding.js';
 import type { JsonRpcTransport } from '../src/rpc.js';
+import { ethCallRequest, recordRequests, selectorOf } from './request-log.js';
 
 /**
  * Staking engine tests (phase 18 item 2). Every encoder is compared byte
@@ -212,6 +214,13 @@ describe('on-chain checks replayed from the 2026-10-11 capture', () => {
     const problems = await verifyLidoDeployment(replay(FIXTURE[SEPOLIA].calls, { [noCode]: '0x' }), d);
     expect(problems).toHaveLength(1);
     expect(problems[0]).toMatch(/No contract code at Lido's withdrawal queue/);
+  });
+  it('verifyLidoDeployment refuses an answer that is not a string with the read sentence', async () => {
+    const d = LIDO_DEPLOYMENTS[SEPOLIA]!;
+    const symbolCall = JSON.stringify(['eth_call', [{ to: d.wstETH, data: '0x95d89b41' }, 'latest']]);
+    await expect(verifyLidoDeployment(replay(FIXTURE[SEPOLIA].calls, { [symbolCall]: null }), d)).rejects.toThrow(
+      new Error('The node returned no eth_call result.'),
+    );
   });
   it('readLidoState: Sepolia is paused for withdrawals and its oracle stopped on 2025-07-02', async () => {
     const s = await readLidoState(replay(FIXTURE[SEPOLIA].calls), LIDO_DEPLOYMENTS[SEPOLIA]!);
@@ -418,5 +427,49 @@ describe('stakeOutcomePreview over the asset-diff simulation', () => {
     const r = await stakeOutcomePreview(failing, wallet, [lidoStakeCall(lido, 10n)], lidoPreviewTokens(lido));
     expect(r.ok).toBe(false);
     expect(r.received).toEqual([]);
+  });
+});
+
+describe('readLidoBalances: the exact requests sent', () => {
+  const HOLDER = '0x00000000000000000000000000000000000000A1';
+  const uint = (v: bigint) => AbiCoder.defaultAbiCoder().encode(['uint256'], [v]);
+  // Every read has its own answer, keyed by target and selector, so that a
+  // read sent to the wrong contract is refused rather than answered.
+  function lidoNode(d: { stETH: string; wstETH: string }, wstETHBalance: bigint): JsonRpcTransport {
+    const answers = new Map<string, string>([
+      [`${d.stETH}:${selectorOf('balanceOf(address)')}`, uint(10n)],
+      [`${d.stETH}:${selectorOf('sharesOf(address)')}`, uint(7n)],
+      [`${d.wstETH}:${selectorOf('balanceOf(address)')}`, uint(wstETHBalance)],
+      [`${d.wstETH}:${selectorOf('getStETHByWstETH(uint256)')}`, uint(6n)],
+    ]);
+    return async (method, params) => {
+      const { to, data } = params[0] as { to: string; data: string };
+      const answer = method === 'eth_call' ? answers.get(`${to}:${data.slice(0, 10)}`) : undefined;
+      if (answer === undefined) throw new Error(`unexpected ${method} to ${to} ${data.slice(0, 10)}`);
+      return answer;
+    };
+  }
+
+  it('reads stETH balanceOf and sharesOf from stETH, then balanceOf and getStETHByWstETH from wstETH, at latest', async () => {
+    const d = LIDO_DEPLOYMENTS[SEPOLIA]!;
+    const at = recordRequests(lidoNode(d, 5n));
+    expect(await readLidoBalances(at.node, d, HOLDER)).toEqual({ stETH: 10n, shares: 7n, wstETH: 5n, wstETHInStETH: 6n });
+    expect(at.requests).toEqual([
+      ethCallRequest(d.stETH, 'balanceOf(address)'),
+      ethCallRequest(d.stETH, 'sharesOf(address)'),
+      ethCallRequest(d.wstETH, 'balanceOf(address)'),
+      ethCallRequest(d.wstETH, 'getStETHByWstETH(uint256)'),
+    ]);
+  });
+
+  it('skips getStETHByWstETH when the wstETH balance is zero', async () => {
+    const d = LIDO_DEPLOYMENTS[SEPOLIA]!;
+    const at = recordRequests(lidoNode(d, 0n));
+    expect(await readLidoBalances(at.node, d, HOLDER)).toEqual({ stETH: 10n, shares: 7n, wstETH: 0n, wstETHInStETH: 0n });
+    expect(at.requests).toEqual([
+      ethCallRequest(d.stETH, 'balanceOf(address)'),
+      ethCallRequest(d.stETH, 'sharesOf(address)'),
+      ethCallRequest(d.wstETH, 'balanceOf(address)'),
+    ]);
   });
 });

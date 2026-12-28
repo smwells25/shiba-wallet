@@ -1,7 +1,6 @@
-import { keccak_256 } from '@noble/hashes/sha3.js';
-import { utf8ToBytes } from '@noble/hashes/utils.js';
 import { toChecksumAddress } from '@shiba-wallet/core';
 import { bigintToHex, toHex } from './encoding.js';
+import { eventTopic, MAX_UINT256 } from './eth-read.js';
 import type { JsonRpcTransport } from './rpc.js';
 import { decodeRevertReason } from './simulate.js';
 
@@ -119,10 +118,6 @@ import { decodeRevertReason } from './simulate.js';
 // Event topics — computed with keccak256 over the canonical signatures.
 // ---------------------------------------------------------------------------
 
-function eventTopic(signature: string): string {
-  return toHex(keccak_256(utf8ToBytes(signature)));
-}
-
 /**
  * ERC-20 `Transfer(address indexed _from, address indexed _to, uint256
  * _value)` (EIP-20) and ERC-721 `Transfer(address indexed _from, address
@@ -184,7 +179,7 @@ export function isEip7708TransferLogAddress(address: string): boolean {
 }
 
 /** type(uint256).max — the conventional "unlimited" ERC-20 allowance. */
-export const MAX_UINT256 = (1n << 256n) - 1n;
+export { MAX_UINT256 };
 
 /**
  * Wrapped-ether events. WETH9 (the canonical Wrapped Ether contract,

@@ -36,6 +36,7 @@ import { SmartAccountClient } from '../src/smart-account.js';
 import { ENTRYPOINT_V07, getUserOpHash } from '../src/userop.js';
 import { toBytes, toHex } from '../src/encoding.js';
 import type { JsonRpcTransport } from '../src/rpc.js';
+import { ethCallRequest, recordRequests } from './request-log.js';
 
 const TEST_MNEMONIC =
   'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
@@ -451,5 +452,35 @@ describe('verifyKernelDeployment', () => {
     await expect(verifyKernelDeployment(fakeChain({ isModuleType: word('0x00') }))).rejects.toThrow(
       /validator module/,
     );
+  });
+
+  it('sends the exact requests: the code checks, then each getter to its contract, all at latest', async () => {
+    const at = recordRequests(fakeChain());
+    await verifyKernelDeployment(at.node);
+    expect(at.requests).toEqual([
+      { method: 'eth_getCode', params: [KERNEL_V3_3.factory, 'latest'] },
+      { method: 'eth_getCode', params: [KERNEL_V3_3.implementation, 'latest'] },
+      { method: 'eth_getCode', params: [KERNEL_V3_3.ecdsaValidator, 'latest'] },
+      { method: 'eth_getCode', params: [KERNEL_V3_3.metaFactory, 'latest'] },
+      ethCallRequest(KERNEL_V3_3.factory, 'implementation()'),
+      ethCallRequest(KERNEL_V3_3.implementation, 'entrypoint()'),
+      ethCallRequest(KERNEL_V3_3.implementation, 'accountId()'),
+      ethCallRequest(KERNEL_V3_3.metaFactory, 'approved(address)'),
+      ethCallRequest(KERNEL_V3_3.ecdsaValidator, 'isModuleType(uint256)'),
+    ]);
+  });
+
+  it('without a meta factory, neither checks its code nor asks it', async () => {
+    const at = recordRequests(fakeChain());
+    await verifyKernelDeployment(at.node, { metaFactory: null });
+    expect(at.requests).toEqual([
+      { method: 'eth_getCode', params: [KERNEL_V3_3.factory, 'latest'] },
+      { method: 'eth_getCode', params: [KERNEL_V3_3.implementation, 'latest'] },
+      { method: 'eth_getCode', params: [KERNEL_V3_3.ecdsaValidator, 'latest'] },
+      ethCallRequest(KERNEL_V3_3.factory, 'implementation()'),
+      ethCallRequest(KERNEL_V3_3.implementation, 'entrypoint()'),
+      ethCallRequest(KERNEL_V3_3.implementation, 'accountId()'),
+      ethCallRequest(KERNEL_V3_3.ecdsaValidator, 'isModuleType(uint256)'),
+    ]);
   });
 });

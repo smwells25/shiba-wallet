@@ -8,6 +8,7 @@ import {
 import { encodeFunctionCall, encodeSequence, selector as abiSelector, type AbiValue } from './abi.js';
 import { keccak, toBytes, toHex, toWord } from './encoding.js';
 import { typedDataDigest, type TypedDataTypes } from './eip712.js';
+import { ethCallBytes, isAddress, MAX_UINT256, requireAddress, sameAddress } from './eth-read.js';
 import { KERNEL_EIP712_NAME, KERNEL_V3_3, encodeKernelExecute } from './kernel-account.js';
 import { KERNEL_RECOVERY_MODULES } from './kernel-recovery.js';
 import { KERNEL_WEBAUTHN_VALIDATOR } from './kernel-webauthn.js';
@@ -225,7 +226,6 @@ const GET_NONCE_SIGNATURE = 'getNonce(address,uint192)';
 const MAX_UINT48 = (1n << 48n) - 1n;
 const MAX_UINT64 = (1n << 64n) - 1n;
 const MAX_UINT128 = (1n << 128n) - 1n;
-const MAX_UINT256 = (1n << 256n) - 1n;
 
 // ---------------------------------------------------------------------------
 // Vendor-neutral grant
@@ -1000,8 +1000,7 @@ export async function readKernelPermissionState(
 ): Promise<KernelPermissionState> {
   const pid = asPermissionId(permissionId);
   const vId = permissionValidationId(pid);
-  const call = async (data: Uint8Array): Promise<Uint8Array> =>
-    toBytes((await node('eth_call', [{ to: account, data: toHex(data) }, 'latest'])) as string);
+  const call = async (data: Uint8Array): Promise<Uint8Array> => ethCallBytes(node, account, data);
 
   const nonceWord = await call(encodeFunctionCall('currentNonce()', []));
   if (nonceWord.length !== 32) throw new Error('currentNonce() did not return one word; is this a Kernel v3 account?');
@@ -1066,7 +1065,7 @@ export async function readSessionSigner(
     { kind: 'fixedBytes', value: id },
     { kind: 'address', value: account },
   ]);
-  const out = toBytes((await node('eth_call', [{ to: ecdsaSigner, data: toHex(data) }, 'latest'])) as string);
+  const out = await ethCallBytes(node, ecdsaSigner, data);
   if (out.length !== 32) throw new Error('ECDSASigner.signer returned an unexpected shape');
   return toChecksumAddress(out.slice(12));
 }
@@ -1096,19 +1095,13 @@ export async function prepareKernelPermissionInstall(
   const id = new Uint8Array(32);
   id.set(permissionId, 0);
   for (const policy of permission.policies) {
-    const status = toBytes(
-      (await node('eth_call', [
-        {
-          to: policy.module,
-          data: toHex(
-            encodeFunctionCall('status(bytes32,address)', [
-              { kind: 'fixedBytes', value: id },
-              { kind: 'address', value: context.account },
-            ]),
-          ),
-        },
-        'latest',
-      ])) as string,
+    const status = await ethCallBytes(
+      node,
+      policy.module,
+      encodeFunctionCall('status(bytes32,address)', [
+        { kind: 'fixedBytes', value: id },
+        { kind: 'address', value: context.account },
+      ]),
     );
     if (status.length !== 32) throw new Error(`Policy ${policy.module} status() returned an unexpected shape`);
     if (BigInt(toHex(status)) !== 0n) {
@@ -1681,18 +1674,6 @@ function asPermissionId(permissionId: Uint8Array | string): Uint8Array {
   return bytes;
 }
 
-function isAddress(value: string): boolean {
-  return /^0x[0-9a-fA-F]{40}$/.test(value);
-}
-
-function requireAddress(value: unknown, what: string): void {
-  if (typeof value !== 'string' || !isAddress(value)) throw new Error(`${what} must be a 20-byte hex address`);
-}
-
 function requireUint32(value: number, what: string): void {
   if (!Number.isInteger(value) || value < 0 || value > 0xffffffff) throw new Error(`${what} must be a uint32`);
-}
-
-function sameAddress(a: string, b: string): boolean {
-  return a.toLowerCase() === b.toLowerCase();
 }

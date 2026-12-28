@@ -3,6 +3,7 @@ import { toChecksumAddress, type DerivedAccount } from '@shiba-wallet/core';
 import { encodeFunctionCall, encodeSequence, type AbiValue } from './abi.js';
 import { keccak, toBytes, toHex, toWord } from './encoding.js';
 import { typedDataDigest } from './eip712.js';
+import { ethCallBytes } from './eth-read.js';
 import type { JsonRpcTransport } from './rpc.js';
 import {
   readDelegationStatus,
@@ -649,8 +650,7 @@ export async function verifyKernelDeployment(
     }
   }
 
-  const call = async (to: string, data: Uint8Array): Promise<Uint8Array> =>
-    toBytes((await node('eth_call', [{ to, data: toHex(data) }, 'latest'])) as string);
+  const call = async (to: string, data: Uint8Array): Promise<Uint8Array> => ethCallBytes(node, to, data);
   const wordAddress = (word: Uint8Array, what: string): string => {
     if (word.length !== 32) throw new Error(`${what} returned ${word.length} bytes, expected 32`);
     return toChecksumAddress(word.slice(12));

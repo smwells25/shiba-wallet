@@ -5,6 +5,7 @@ import { concatBytes, utf8ToBytes } from '@noble/hashes/utils.js';
 import { toChecksumAddress, type DerivedAccount } from '@shiba-wallet/core';
 import { encodeFunctionCall, encodeSequence } from './abi.js';
 import { keccak, toBytes, toHex, toWord } from './encoding.js';
+import { ethCall, ethCallBytes } from './eth-read.js';
 import {
   encodeKernelExecute,
   kernelErc1271Digest,
@@ -592,8 +593,7 @@ export async function readPasskeyValidatorState(
   validator: string = KERNEL_WEBAUTHN_VALIDATOR.address,
 ): Promise<PasskeyValidatorState> {
   const vId = webAuthnValidationId(validator);
-  const call = async (to: string, data: Uint8Array): Promise<Uint8Array> =>
-    toBytes((await node('eth_call', [{ to, data: toHex(data) }, 'latest'])) as string);
+  const call = async (to: string, data: Uint8Array): Promise<Uint8Array> => ethCallBytes(node, to, data);
   const word = (bytes: Uint8Array, index: number, what: string): bigint => {
     if (bytes.length < (index + 1) * 32) throw new Error(`${what} returned too little data`);
     return BigInt(toHex(bytes.slice(index * 32, index * 32 + 32)));
@@ -644,14 +644,10 @@ export async function verifyWebAuthnValidatorDeployment(
   if (hash.toLowerCase() !== expectedCodeHash.toLowerCase()) {
     throw new Error(`WebAuthn validator ${validator} runtime code hash is ${hash}, expected ${expectedCodeHash}`);
   }
-  const result = toBytes(
-    (await node('eth_call', [
-      {
-        to: validator,
-        data: toHex(encodeFunctionCall('isModuleType(uint256)', [{ kind: 'uint256', value: MODULE_TYPE_VALIDATOR }])),
-      },
-      'latest',
-    ])) as string,
+  const result = await ethCallBytes(
+    node,
+    validator,
+    encodeFunctionCall('isModuleType(uint256)', [{ kind: 'uint256', value: MODULE_TYPE_VALIDATOR }]),
   );
   if (result.length !== 32 || BigInt(toHex(result)) !== 1n) {
     throw new Error(`${validator} does not report itself as a validator module`);
@@ -674,8 +670,8 @@ export async function detectP256Precompile(node: JsonRpcTransport): Promise<bool
   const invalid = valid.slice();
   invalid[0] = invalid[0]! ^ 0x01;
   try {
-    const ok = (await node('eth_call', [{ to: P256_VERIFY_PRECOMPILE, data: toHex(valid) }, 'latest'])) as string;
-    const bad = (await node('eth_call', [{ to: P256_VERIFY_PRECOMPILE, data: toHex(invalid) }, 'latest'])) as string;
+    const ok = await ethCall(node, P256_VERIFY_PRECOMPILE, valid, { nonString: 'cast' });
+    const bad = await ethCall(node, P256_VERIFY_PRECOMPILE, invalid, { nonString: 'cast' });
     return (
       typeof ok === 'string' &&
       ok.toLowerCase() === toHex(toWord(1n)) &&
