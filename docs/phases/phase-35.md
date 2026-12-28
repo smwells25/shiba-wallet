@@ -1,6 +1,8 @@
 # Phase 35: a cleanup of the technical debt, with a review of the user experience
 
-PHASE 35 IS OPEN since 2026-12-26 ("The opening", after the plan, gives
+PHASE 35 WAS OPEN from 2026-12-26 to 2026-12-28 AND IS CLOSED (its
+closing status is the last section but one; "The opening", after the
+plan, gives
 the Chairperson's answers and what they change in the plan; the entries
 follow it). The sections up to the opening are the proposal as the CTO
 wrote it on 2026-12-26, before the phase was open, after the
@@ -5070,3 +5072,227 @@ transaction hash. The CTO looked at the captures of the second sheet and
 of the form with the notice, and read the closing lines of Run C's
 console. Not checked by the CTO: the other captures and dumps one by
 one; the spoken text beyond what the report quotes.
+
+## Phase 35 closing status (2026-12-28)
+
+Phase 35 opened on 2026-12-26 and is closed on 2026-12-28 by the CTO: of
+the architect's twenty slices nineteen are done and the twentieth waits
+for a decision, the six emulator passes have seen what a device can show
+under the rules for the real wallet, and the Chairperson's message of
+2026-12-27 asked for the next iteration to be prepared "for when phase
+35 is completed and pushed". It is closed with open items, as the phases
+before it were; each stands in docs/OPEN_ITEMS.md under the id given
+here, and nothing is restated. The cleanup is not finished: a second
+iteration follows as phase 36 (the paragraph "Phase 36" below). The
+plan's sixteen items in four stages, the six defects it named, and what
+became of each:
+
+Stage 1, the ground:
+
+1. The census checked. PARTLY: the architect confirmed the census's main
+   findings in the code (p35-0), and each slice confirmed the counts it
+   acted on, several of which were wrong (the constants of slice 10,
+   C-95; the uses the `Notice` piece was planned for, C-80). The
+   reports' lists of "suspected, not confirmed" were not worked through
+   as lists (C-104).
+2. The checks made ready for change. DONE: one shared harness (p35-1,
+   5207f80); questions about the source by its structure and across
+   files and through a React context (p35-2, 2f25d9e; p35-3, 5452b9d;
+   p35-3b, 770c876; p35-s4, fe18288); the byte-for-byte pin of the
+   English replaced by one snapshot with an update command (p35-s1,
+   7cf300e); the checks of Home, Send and Settings asking about parts,
+   with their wiring pins marked (p35-s18, 5876c07; p35-s17). Left: the
+   suites not on the harness (C-65); the limits that the CTO's mutations
+   showed (C-79); the marks of Settings' checks classified by count
+   (C-93).
+3. The runner and the secret scan. DONE (p35-tool; cba2bae, a74a7ae,
+   21d1c39): the scan reads through one process, the runner runs steps
+   side by side and one suite by name under the offline guard. C-75 is
+   closed by it. Left: what the guard does not cover (C-81); checks that
+   fail once under load (C-84).
+4. The small guards. PARTLY: the offline guard hides the secrets folder
+   from every way of reading a file (p35-tool, a74a7ae). NOT DONE, and
+   without a row until now (C-104): the engine's tests type-checked and
+   the engine linted, the compiler option, and one convention for the
+   live scripts.
+5. The records and the documents. DONE for the records (p35-rec: this
+   register, docs/DEVICE_STATE.md, AGENTS.md cut back to rules,
+   decisions, holds and the current phase) and for decision D3, the
+   privacy notice and the documents that described the app of phases 2
+   and 3 (p35-D3, 84b1a2c; p35-docs, 5a214e6). NOT DONE:
+   docs/MAINNET_READINESS.md, docs/AUDIT_SCOPE.md and the feature table,
+   which phase 34 handed over (C-49, C-50, C-51). Left besides: C-68,
+   C-69, C-76, C-85.
+
+Stage 2, the review of the user experience:
+
+6. The flows, on the emulator. DONE (p35-0b); C-64 is closed.
+7. The words. DONE (p35-0).
+8. The look. DONE (p35-0).
+9. Access. DONE (p35-0).
+10. The architect's plan. DONE (p35-0b): twenty slices for stages 3 and
+    4, ten decisions for the Chairperson (Q-02) and a list for a further
+    phase. Its evaluation of the adapter layer of decision D3 did not
+    argue for building it now; the layer stays later, new work, and
+    docs/ARCHITECTURE.md says so.
+
+Stage 3, the structural repairs, carried out as the architect's slices
+(C-80 lists every commit and is closed with this status; what each slice
+leaves has a row of its own):
+
+11. The engine's transport. DONE (slice 2, p35-s2, c99896a). Left: the
+    Bitcoin and Solana halves.
+12. One reader for "was this included?". DONE for a transaction (slice
+    5, p35-s5, 52437ba) and for a smart-account operation (slice 6,
+    p35-s6a and p35-s6b), which removes the cause of the statuses that
+    stayed "waiting". Left: the places the readers do not cover, by the
+    CTO's narrow decisions (C-86, C-89; the product questions Q-26 to
+    Q-31).
+13. The lane guard in the one function every operation is sent through.
+    DONE (slices 7 and 8; p35-s7, 2bd16fe; p35-s8, 2793bf0). C-74 is
+    closed by it, with this status: the guardian recovery's submission
+    has the guard. That is a change in a flow that handles keys, made as
+    a repair and reported (C-92).
+14. One home for the words. PARTLY (slice 1; slice 10 in three parts,
+    p35-s10a, p35-s10b, p35-s10c): a wallet module hands on a key and
+    the string table holds the sentence, for the modules done. Left: 287
+    constants by a direct count of phase 36's architect, 291 by the
+    CTO's subtraction, the difference not explained (C-95); the engine's
+    sentences; the device prompts, which are slice 11 and wait for the
+    reading of a rule (Q-45).
+15. Shared sizes and components. DONE as far as the reviewers' values
+    are settled (slices 3 and 13 to 16): the type scale names the font
+    sizes of 72 files; `Screen`, `Card`, the label-and-value row, the
+    network badge, the consent switch row and the text field are pieces
+    of app/src/ui, each held to a record of what the places drew before.
+    Left: C-83, C-90, C-96, C-98, C-100; the `Notice` piece, cut from
+    slice 16 until a second tone exists.
+16. The largest files split. PARTLY: the smart-account module is a
+    family of seven files (slice 9), Settings is section components
+    (slice 17), the WalletConnect provider draws through a host (slice
+    20) and Swap's flow is apart from its views (slice 19). Left: the
+    send path in aa.ts (C-94), what the wallet folder still takes that
+    draws (C-101), Swap's views (C-102); the wallet provider, the
+    approval sheet and six flows are not started.
+
+Stage 4, the changes to the user experience. Of the ten decisions the
+Chairperson approved two on 2026-12-27 and both are built (slice 12,
+p35-s12: a device check before the final "Wipe wallet", and a
+test-network banner that names its scope; C-91). The others are not
+answered (Q-02). Of the reviewers' small proposals that need no
+decision, a few were made in passing (the notice of a refreshed quote is
+announced, with slice 19; part of the rule that no text is under 12
+points, with slice 13); the rest is not started and goes to phase 36.
+
+The six defects the census found that are not debt. ALL REPAIRED: the
+two unnamed switches (p35-2; not heard with TalkBack, C-66); the session
+revocation's deadline (p35-def, 15f5cbe; C-70 closed); the account list
+that could be written over (p35-def-b, 32ebe4f; C-71 closed), with a way
+out in Settings that no device has shown (C-82); the nine labels that
+stayed English (p35-def, f75c7fa; C-72 closed, C-78); the privacy notice
+(p35-docs); the hand-written base64 (p35-def, eba6d83; C-73 closed).
+
+What a user sees differently after this phase, each made under the
+standing answer of 2026-12-26 on the reviewers' proposals or as a
+repair, and reported to the Chairperson: the device check before the
+wipe and the banner (approved first, Q-02); font sizes moved to the type
+scale by one or two points in many places, with the tables in the
+entries of slice 13; the notice of a refreshed swap quote as a warning
+box that is announced; the guardian recovery's submission refused while
+another operation of the account is unconfirmed (C-92); a notice and
+"Reset account list" when the stored account list cannot be read; spoken
+names for two switches and nine labels in the app's language.
+
+The rules of the phase, as kept. No feature was added. Every slice meant
+to leave behaviour as it is ran the whole offline runner on its tree and
+was tried with mutations of the CTO's own, and the gaps those found were
+closed before the commit or are recorded (C-79). The key vault was not
+restructured and no dependency was upgraded. The demonstration and the
+prototypes stay. Two incidents: the one recorded as "The stash incident
+of 2026-12-27, and the rule that follows from it" (no agent uses `git
+stash`; Q-13); and, recorded here, that on 2026-12-27 the CTO reset the
+uncommitted working tree of a finished review before looking at what it
+held. It held the working copy of a records batch that was already on
+main (83e824d), so nothing was lost; since then a tree is looked at
+before it is reset.
+
+On the emulator. Six passes (p35-emu1 to p35-emu6), all in Expo Go on
+the real wallet but for the wipe, which was tried to completion on the
+development build's throwaway wallet (p35-emu2); that wallet's phrase
+appeared in an agent's output and its address is never funded again
+(docs/THREAT_MODEL.md, F-116). The passes compared captures of the old
+and the new code by script and found no difference a slice did not mean,
+but live data and one-pixel edges that are not explained (C-99, C-103).
+They made two sends of 0.000001 test USDC and one payment of 0.25 test
+USDC from Account 1's smart account, all to the development account.
+What no device has shown is one row (C-82); what the passes found
+besides is C-97 and C-103, and one wording question (Q-43).
+
+Pushing. The Chairperson approved the pushing of this phase on
+2026-12-27 (Q-01, H-05). Eleven pushes are recorded in the entries, each
+with its checks, the last up to 7040fd0 with CI succeeding. The records
+of the two last emulator passes and this closing status are pushed after
+it; that push is recorded where the next phase's record begins. No
+answer names phase 36: its commits stay local until the Chairperson says
+otherwise.
+
+Counts at the close: engine 1,636; app 17,021 across 93 suites;
+repository suites 3,656 across 21 (at phase 34's first push: 1,566;
+14,364 across 75; 3,466 across 19). The phase's last code commit is
+17f8844; the commits after it change documents only. Sixty-eight commits
+carry the phase's name up to 7040fd0.
+
+What the phase delivered, in one paragraph: the causes of the defects
+carried since phase 33 are removed (one transport that keeps a node's
+error, one reader for inclusion, the lane guard in one function); the
+checks can ask about structure and behaviour, so that a file can be
+split without rewriting them, and the largest module, Settings, the
+WalletConnect provider and Swap are split behind records of what they
+did before; the font sizes of 72 files have names, and screens draw
+their content, cards, rows, badges, consent switches and text fields
+through shared pieces; the wallet modules done hand on keys and the
+string table holds the sentences; one register holds everything that is
+open; and two of the Chairperson's decisions on the user experience are
+built and seen.
+
+Phase 36. The Chairperson's message of 2026-12-26 allows a further
+iteration of the cleanup to begin without a further word, and the
+message of 2026-12-27 asked for it to be prepared. An architect on Opus
+has written its plan on 7040fd0, kept with the CTO until the phase's
+record opens: twenty-five slices in four stages (the checks; the words;
+the structure; the reviewers' small proposals), estimated by judgement
+at 304 to 440 builder hours. Three things in it are the Chairperson's to
+decide and are put with this closing: where the mandate feature goes
+(Q-44), whether the key vault's two tables of prompt sentences may read
+the string table (Q-45), and a confirmation before a send to a known
+burn address (Q-46).
+
+Questions the phase put to the Chairperson that are not answered: the
+later half of decision 2 and decisions 3 to 10 of the user experience,
+with the five status words (Q-02); the wording of one risk note (Q-43);
+Q-44 to Q-46. Older ones stand (part 2 of the register), among them the
+lane guard's product questions (Q-26 to Q-31), the audit (Q-09) and the
+old stash (Q-13).
+
+## The phase 35 running status, moved verbatim from AGENTS.md at the close
+
+PHASE 35 IS OPEN since 2026-12-26: the cleanup of the technical debt
+alone (docs/phases/phase-35.md). Its rules: no new feature; a change
+meant to leave behaviour as it is shows it by the runner before and
+after and by mutations; the key vault is not restructured; no dependency
+upgrade; nothing cited as evidence is removed. Done: stage 1, four
+defect repairs, the four reviews and THE ARCHITECT'S PLAN OF TWENTY
+SLICES (p35-0b), of which slices 1 to 9, 12, 14 to 20, 13 (but for files
+that wait for the look's reviewers, C-90) and three parts of 10 are done
+(last code commit 17f8844). Slices 14 to 16, 19, 20: screens draw
+through pieces of app/src/ui, WalletConnect through a host, Swap's flow
+is apart from its views; records hold each (C-96, C-98, C-100 to C-102).
+Slice 10: a wallet module hands on a string id, no second English; 291
+such constants remain (C-95). Of the ten decisions, 1 and 2a are built;
+the others wait (Q-02). Left: 11, which waits (C-80). SEEN ON THE
+EMULATOR (p35-emu1 to p35-emu6): every slice a device runs, two
+smart-account sends, a payment through a connected app; NOT SEEN: what
+C-82 lists; one-pixel edges unexplained (C-99). No agent uses `git
+stash`. For new code: docs/CONTRIBUTING.md. Counts: engine 1,636; app
+17,021 across 93 suites; repo suites 3,656 across 21. Open items: the
+rows of docs/OPEN_ITEMS.md whose "Since" is 35.

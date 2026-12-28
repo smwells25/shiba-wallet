@@ -258,10 +258,10 @@ AGENTS.md` finds the words as they were cited.
 
 ## Phase history
 
-Phases 1 to 34 are closed. One bullet per phase: docs/HISTORY-INDEX.md.
+Phases 1 to 35 are closed. One bullet per phase: docs/HISTORY-INDEX.md.
 Full records: docs/HISTORY.md (1 to 12), docs/HISTORY-phases-13-27.md
 (13 to 27; grep it, never read it whole) and docs/phases/phase-28.md
-to docs/phases/phase-34.md (grep them for the item or pass; in each
+to docs/phases/phase-35.md (grep them for the item or pass; in each
 the closing status and the plan or running status are the last two
 sections).
 
@@ -277,9 +277,10 @@ sources, are in docs/OPEN_ITEMS.md, part 3. These must not be missed:
   Chairperson says they may be pushed.
 - The mandate feature is APPROVED FOR ETHEREUM SEPOLIA, a test
   network, as docs/AGENT_MANDATE_FEATURE.md designs it (2026-12-27);
-  no main network. It is new functionality: NOTHING OF IT IS BUILT IN
-  PHASE 35. No module is installed on any account of the emulator's
-  real wallet until a plan of the build says how it is tested.
+  no main network. It is new functionality, not part of the cleanup,
+  and has no phase yet (Q-44): NOTHING OF IT IS BUILT. No module is
+  installed on any account of the emulator's real wallet until a plan
+  of the build says how it is tested.
 - The limits of phase 31 hold until a new plan says otherwise: test
   networks only; no hosted component; third-party code only at a pinned
   commit, in an isolated folder, after its source has been read, never
@@ -329,23 +330,20 @@ sources, are in docs/OPEN_ITEMS.md, part 3. These must not be missed:
 
 ## Current phase
 
-PHASE 35 IS OPEN since 2026-12-26: the cleanup of the technical debt
-alone (docs/phases/phase-35.md). Its rules: no new feature; a change
-meant to leave behaviour as it is shows it by the runner before and
-after and by mutations; the key vault is not restructured; no dependency
-upgrade; nothing cited as evidence is removed. Done: stage 1, four
-defect repairs, the four reviews and THE ARCHITECT'S PLAN OF TWENTY
-SLICES (p35-0b), of which slices 1 to 9, 12, 14 to 20, 13 (but for files
-that wait for the look's reviewers, C-90) and three parts of 10 are done
-(last code commit 17f8844). Slices 14 to 16, 19, 20: screens draw
-through pieces of app/src/ui, WalletConnect through a host, Swap's flow
-is apart from its views; records hold each (C-96, C-98, C-100 to C-102).
-Slice 10: a wallet module hands on a string id, no second English; 291
-such constants remain (C-95). Of the ten decisions, 1 and 2a are built;
-the others wait (Q-02). Left: 11, which waits (C-80). SEEN ON THE
-EMULATOR (p35-emu1 to p35-emu6): every slice a device runs, two
-smart-account sends, a payment through a connected app; NOT SEEN: what
-C-82 lists; one-pixel edges unexplained (C-99). No agent uses `git
-stash`. For new code: docs/CONTRIBUTING.md. Counts: engine 1,636; app
-17,021 across 93 suites; repo suites 3,656 across 21. Open items: the
-rows of docs/OPEN_ITEMS.md whose "Since" is 35.
+PHASE 35, the first iteration of the cleanup of the technical debt, IS
+CLOSED since 2026-12-28 (closing status: docs/phases/phase-35.md). NO
+PHASE IS OPEN in this commit. PHASE 36, the second iteration of the
+cleanup, is prepared and opens next, under the Chairperson's messages of
+2026-12-26 and 2026-12-27: twenty-five slices in four stages (the
+checks, the words, the structure, the reviewers' small proposals); the
+plan is with the CTO until its record opens as docs/phases/phase-36.md.
+Its rules are phase 35's: no new feature; a change meant to leave
+behaviour as it is shows it by the runner before and after and by
+mutations; the key vault is not restructured; no dependency upgrade;
+nothing cited as evidence is removed. ITS COMMITS ARE NOT APPROVED FOR
+PUSHING (H-05). Waiting for the Chairperson: where the mandate feature
+goes (Q-44), the vault's prompt sentences (Q-45), a confirmation before
+a send to a burn address (Q-46), the decisions on the user experience
+(Q-02). No agent uses `git stash`. For new code: docs/CONTRIBUTING.md.
+Counts: engine 1,636; app 17,021 across 93 suites; repo suites 3,656
+across 21. What is open: docs/OPEN_ITEMS.md.

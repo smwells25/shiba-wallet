@@ -170,3 +170,21 @@ anything out (the rule is in AGENTS.md, under the read-first table).
   finding on third-party code is kept private. Closed with what phase
   33 carried not started, and with two document items taken over by
   phase 35. Full record and closing status: docs/phases/phase-34.md.
+- Phase 35 (2026-12-26 to 2026-12-28): the first iteration of a cleanup
+  of the technical debt, with a review of the user experience by four
+  reviewers and an architect, and no new feature. One register of what
+  is open (docs/OPEN_ITEMS.md) and AGENTS.md cut back to rules; a shared
+  harness and checks that ask about structure and behaviour instead of
+  source text; the secret scan, the offline guard and the runner
+  repaired; six defects the census found repaired. Of the architect's
+  twenty slices nineteen done: one transport that keeps a node's error,
+  one reader for inclusion, the lane guard in one function, the
+  smart-account module, Settings, the WalletConnect provider and Swap
+  split behind records of what they did before, a type scale and shared
+  pieces for screens, cards, rows, badges, switches and text fields, and
+  the sentences of the wallet modules done moved into the string table.
+  Two of the Chairperson's ten decisions on the user experience built (a
+  device check before the wipe; a banner that names its scope); the
+  mandate feature approved for Ethereum Sepolia and not built. Six
+  emulator passes. Closed with a second iteration prepared as phase 36.
+  Full record and closing status: docs/phases/phase-35.md.
