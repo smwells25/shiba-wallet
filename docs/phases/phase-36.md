@@ -962,3 +962,163 @@ With this push every commit of phase 35 is on origin. No commit of phase
 36 is pushed (point 2 above; Q-47).
 
 ## Entries
+
+### p36-s1 (2026-12-28): the flow trace made general (stage 1, slice 36-1; commit 1d3a53a)
+
+One builder on Opus, under a brief of the CTO, in a worktree of its own;
+two patches, the second after the CTO's review. No file under app/src is
+changed.
+
+**What it is.** app/scripts/swap-trace.mjs, which runs the Swap screen
+under Node, is split. The general part is the new
+app/scripts/flow-trace.mjs: the stand-in React, the loader (the screen's
+file, its folder and the stand-ins come from a table; an import without
+a stand-in is still refused), the naming of state, the reading of the
+tree and the runner of scenarios. swap-trace.mjs (868 lines before, 519
+after) is Swap's table on it, with the exports it had. Two pieces are
+new: `recordArguments()`, fakes of effects that record every argument a
+step passes, asked for by the effect's name and a path; and
+`confusableProblems()` with `scenarioConfusableProblems()`, the rule
+that a world gives different values to the roles a step could pass in
+place of one another, declared by kind (address, endpoint, amount, chain
+id), with a list of pairs that are alike on purpose, each with its
+reason. The helper has a suite of its own, check-flow-trace.mjs (123
+checks), built on a small made-up screen held in memory
+(flow-trace-probe.mjs) and on forty broken copies of the helper, each of
+which must be caught by a row that holds on the real one.
+check-swap-flow.mjs runs the probe's rows first (54 checks, "the
+helper's rule: …") and stops with a named line before the record when
+one fails.
+
+**A finding the rule made.** Swap's world failed the new rule in two
+pairs: the "other network" of three scenarios had the id the wallet's
+EVM key is kept under (eip155:1), and the quote's gas equalled the fee
+estimate's gas (250000). Both are repaired in the world (Base Sepolia's
+id; 260000). The record does not change by a byte, which also shows that
+it never saw those two values.
+
+**What the CTO verified.** The functions moved are identical to the old
+ones by text, compared by name with a script, but for the screen and the
+table passed as parameters (`createWorld`, `loadScreen`, the runner).
+The CTO's own record of the 65 scenarios (every trace and every element
+of every view, written by a script of the CTO from the tree before and
+from the tree after) is the same 1,267,293 bytes. app/scripts/fixtures
+and app/src are untouched. Eighteen mutants of the CTO's own, in two
+rounds. On the first patch fourteen failed by a named line, one of them
+(the scenario's world laid under the table's defaults) through Swap's
+record only and not in the helper's own suite; three were not shown
+caught (children kept by name and not by place, and a button title that
+two buttons carry being pressed, both passed; an inherited property read
+as an option by the recorder, whose anchor collided with one of the
+builder's and was answered "not built"); the eighteenth is the prepared
+fee, below. The builder added rows and mutants for those four rules; on
+the second patch seventeen of the eighteen fail by a named line. Three
+of them were run on the tree before as well. The whole offline runner on
+the tree, alone: ALL GREEN (engine 1,636; app 17,198 across 94 suites;
+repository suites 3,656 across 21; 124 steps, 2 skipped; 524 s). The
+secret scan and the private-matter search of the patch: clean.
+
+**What the builder found about the tree before.** Of seventeen mutations
+of the stand-in React, the old check-swap-flow caught six, let eight
+pass with all 184 checks, and ended on three without a named line (two
+aborts, one uncaught error). The plan's sentence that such mutations
+"must fail it as before" assumed more than was true. All seventeen now
+fail both suites by named lines.
+
+**Left open.** - THE RECORD DOES NOT SHOW THE PREPARED FEE. The
+eighteenth mutant (the prepared fee 21 changed to 22) passes both
+suites, on the tree before as on the tree after: the review's fee lines
+are text that is neither a header nor a button, the prepared object is
+shown in the trace by a tag, and the builder read that no row of
+check-swap-flow's third section holds the fee's passage to the review. A
+limit of the record from slice 19 of phase 35, found now (C-102). -
+Where the stand-in React differs from React, read by the builder at the
+installed renderer (React 19.2.3): React runs every cleanup of a commit
+before every new effect, the stand-in runs them effect by effect; React
+does not render for a set of the same value, the stand-in does. And from
+the helper's code: a child is never unmounted and keys are ignored;
+there is no useReducer, useContext or useLayoutEffect (a screen that
+imports one is refused). Left as they are, since changing one changes
+every record; a flow that depends on one of them needs it first (C-79).
+- The runner finds a button by its title, a field by its id and a switch
+by its label among elements named Button, TextField, Switch and Text: a
+screen that draws its own pressable rows needs a step of its own. -
+Swap's world has one account and one endpoint, so the record cannot tell
+the address a transaction was prepared for from the owner, or the
+quote's endpoint from the session's; the third section of
+check-swap-flow holds those with distinct values, and its fakes were not
+moved onto `recordArguments()`. - The builder reports that ESLint run by
+hand finds an error in check-swap-flow.mjs that the runner's lint step
+does not report, and concludes that the step does not lint app/scripts;
+not checked by the CTO. - A slip of the builder, reported by it: one
+run's output was redirected to a file in /tmp, against its brief, and
+deleted at once.
+
+### The Chairperson's answers of 2026-12-28
+
+After the opening the CTO told the Chairperson what waited for them,
+each with the CTO's recommendation as the register held it: Q-47 (may
+phase 36 be pushed: yes, after the same checks), Q-44 (where the mandate
+feature goes: phase 37, after a phase 36 that is the cleanup alone),
+Q-45 (may the key vault's prompt sentences read the string table: yes),
+Q-46 (a confirmation before a send to a known burn address: yes) and
+Q-02 (the decisions on the user experience still open; each taken before
+stage 4 saves rework). The Chairperson answered, word for word:
+
+"your questions waiting on me: / Q-47: approved for phase 36 assuming
+all pre-push checks are complete / Q-44: approved to begin phase 37
+then, please inform if status changes / Q-45: think your recommendation
+works here / Q-46: yes if easily identifiable warn user seems like a
+good feature though not absolutely necessary for MVP / Q-02: all make
+sense to me, agree with your thoughts on ordering too"
+
+(The strokes stand for the line breaks of the message.) The CTO's
+reading, told to the Chairperson in the same conversation before
+anything was done on it:
+
+1. Q-47. The verified commits of phase 36 may be pushed after the
+   pre-push checks recorded with every push, as those of phases 32 to 35
+   (H-05).
+2. Q-44. Order (a): phase 36 stays the cleanup alone, and the mandate
+   feature is phase 37, which may begin when phase 36 closes without
+   being asked again. Until then only its plan is prepared; nothing of
+   it is built during the cleanup. The Chairperson is told if that order
+   changes. The conditions of H-12 stand: Ethereum Sepolia, no main
+   network, and no module on any account of the emulator's real wallet
+   until a plan of the build says how it is tested (H-23).
+3. Q-45. Yes: the two tables of prompt sentences in
+   app/src/wallet/storage.ts may read the string table, with the check
+   the recommendation names (every operation of the vault passes the
+   same key names and the same options before and after and, in English,
+   the same sentence). Nothing else of the vault's file changes; the
+   rule that the vault is not restructured stands. Slice 36-7 goes ahead
+   in its place in the order (H-24).
+4. Q-46. Yes: a warning that asks for a deliberate confirmation before a
+   send to an address on a short fixed list of known burn addresses,
+   which stops nobody who confirms. It is not needed for a first release
+   and has no priority over the rest of stage 4 (H-25).
+5. Q-02. The later half of decision 2 (one test mode for every chain)
+   and decisions 3 to 10 are approved, in the order the CTO recommended
+   (the register's row, and p35-0b of docs/phases/phase-35.md):
+   decisions 4 and 9 first; then 5, 3, 6 and 7, decision 6 after 3 and
+   5; Home (3) and the first run and backup (7) each after a mock-up,
+   which is shown to the Chairperson before the screen is built;
+   decisions 8 and 10 are new work, not part of the cleanup, and are
+   planned later. NOT TAKEN AS ANSWERED: whether the five status words
+   of the review of the words replace the present ones. The register
+   held no recommendation of the CTO for it, the architect of phase 35
+   read it as very significant, and "refused" stays by H-17; the present
+   status words stay until the Chairperson says otherwise (H-26).
+
+**What this changes in the plan.** The plan above was written with these
+questions open. Section 4 of it lists what each decision would block or
+undo: with decision 5 approved, the views of the six payment flows, of
+Swap and of Send's confirm are to be rebuilt on one layout, so splitting
+them as they are would be undone; with decision 4, Settings becomes an
+index of sub-screens; with decision 6, the choice of the paying account
+becomes one piece. The CTO has the plan amended by an architect before
+stage 3's slices on those screens begin: where decisions 4, 9, 5, 6 and
+the later half of 2 go among the twenty-five slices, what of stage 3
+changes, when the two mock-ups are made, and what of it is too large for
+this phase. Stage 1, the words of stage 2 and the slices that touch no
+view (36-16 to 36-21) are not affected and go on.

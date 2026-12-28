@@ -427,17 +427,21 @@ the hook and is handed to the step as a function that reads it; it is never
 read or handed on while the screen renders.
 
 Before a screen is moved to this shape, what it does is recorded from the tree
-before the move, scenario by scenario (`app/scripts/swap-trace.mjs` and
-`check-swap-flow.mjs` show how: the screen run under Node with stand-ins,
-every call and every state set in order), and the new code is held to that
-record. The record is not brought up to date from a later tree: a change of
+before the move, scenario by scenario, and the new code is held to that
+record. `app/scripts/flow-trace.mjs` runs a screen under Node from a table of
+its files and its stand-ins and records every call and every state set in
+order; `swap-trace.mjs`, the Swap screen's table, and `check-swap-flow.mjs`
+show how. The record is not brought up to date from a later tree: a change of
 what the screen does is a change of the record, made and reviewed on its own.
 Then each step is run with recording fakes and planted mutants: its gates in
 their order, the signature last, nothing signed or sent when a gate refuses.
 In the fakes, two arguments that may differ in the app are given different
 values (the address a transaction was prepared for and the owner of the
 moment; the endpoint of a smart-account session and the node's), or a step
-that passes the wrong one goes unseen. The import closure and a reach rule
+that passes the wrong one goes unseen. `recordArguments()` of `flow-trace.mjs`
+makes fakes that record every argument a step passes, and its rule
+`confusableProblems()` holds a table's world to different values for the
+roles it declares. The import closure and a reach rule
 hold the flow module to loading nothing of React Native, storage or the key
 vault.
 
