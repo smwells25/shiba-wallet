@@ -77,20 +77,8 @@ import { en } from '../src/i18n/en.ts';
 import ts from 'typescript';
 import { appSource } from './source-query.mjs';
 import { callSites, elementsIn, guardsOf, mutantCaught, screenParts } from './screen-parts.mjs';
-import { writeModuleCopies } from './harness.mjs';
+import { checkFailuresOnStdout as check, errOf, failed, passed, writeModuleCopies } from './harness.mjs';
 import { es } from '../src/i18n/es.ts';
-
-let passed = 0;
-let failed = 0;
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Mutants: a scratch copy of a module with one rule changed, its relative
@@ -857,7 +845,6 @@ function parallelEnv(mod = aa, pendingModule = pending) {
   return { store: st, chain: ch, stop, sb, kb: { ...sb, accountType: 'kernel-v3.3' } };
 }
 const keyOf = (op) => lanes.laneKeyOfNonce(BigInt(op.nonce));
-const errOf = (p) => p.then(() => null, (e) => e);
 /** Four Send-screen sends while each earlier one still waits, then a fifth quote; on `mod` (an aa.ts copy). */
 async function fourThenFifth(mod = aa, pendingModule = pending) {
   const env = parallelEnv(mod, pendingModule);

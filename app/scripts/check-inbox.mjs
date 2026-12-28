@@ -43,6 +43,7 @@ import { MULTISIG_ALLOWED_ROUTES, WATCH_ONLY_ALLOWED_ROUTES, multisigRouteRefusa
 import { translateIn } from '../src/i18n/index.ts';
 import { appSource, blindSpotList, reachCheckRows } from './source-query.mjs';
 import { readScreen } from './screen-parts.mjs';
+import { checkFailuresOnStdout as check, failed, passed } from './harness.mjs';
 
 // The inbox's sentences live in the string table; the entries the wallet
 // records are English (notifications.ts makes them with translateIn('en', ...)).
@@ -59,18 +60,6 @@ const TAKEOVER_BODY = en('inbox.takeover.body');
 // a new file next to the entry must each be caught.
 function reachRows(spec) {
   for (const [name, ok, detail] of reachCheckRows(appSource, { ...spec, expected: blindSpotList(spec.list), listName: `"${spec.list}"` })) check(name, ok, detail);
-}
-
-let passed = 0;
-let failed = 0;
-function check(name, ok, detail = '') {
-  if (ok) {
-    passed++;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed++;
-    console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
 }
 
 const HERE = dirname(fileURLToPath(import.meta.url));

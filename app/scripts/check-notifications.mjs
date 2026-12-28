@@ -70,18 +70,7 @@ import { translateIn } from '../src/i18n/index.ts';
 // string table; what the wallet posts and hands on is English.
 const en = (key) => translateIn('en', key);
 import { readScreen } from './screen-parts.mjs';
-
-let passed = 0;
-let failed = 0;
-function check(name, ok, detail = '') {
-  if (ok) {
-    passed++;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed++;
-    console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
+import { checkFailuresOnStdout as check, failed, passed } from './harness.mjs';
 
 const appDir = new URL('..', import.meta.url).pathname;
 const read = (rel) => readFileSync(join(appDir, rel), 'utf8');

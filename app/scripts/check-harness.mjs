@@ -7,11 +7,13 @@
 //  1. check prints exactly the lines the scripts printed before they shared
 //     it, on the same streams, and counts the same, for a wide range of
 //     conditions and details (compared with a verbatim copy of the old
-//     function);
+//     function), and checkFailuresOnStdout prints the same lines, all on
+//     standard output, counting into the script-wide counters;
 //  2. the script-wide check, run in a child process as a suite runs it:
 //     `passed` and `failed` are live bindings, cannot be assigned, the
 //     closing line matches the runner's /(\d+) passed, (\d+) failed/, and a
 //     failing check gives exit code 1 through the script's own closing code;
+//     the same for checkFailuresOnStdout, whose lines stay on standard output;
 //  3. separate suites from createSuite count separately;
 //  4. checkRejects and errOf;
 //  5. memoryStore behaves like the copies it replaces;
@@ -286,6 +288,17 @@ async function battery(h, url) {
     });
     expect('check: the exact lines "  ok   holds", "  FAIL does not hold", "  FAIL … — the reason"',
       same(exact, [['out', '  ok   holds'], ['err', '  FAIL does not hold'], ['err', '  FAIL does not hold, with a reason — the reason']]), JSON.stringify(exact));
+    // checkFailuresOnStdout: the same lines, all of them on standard output,
+    // counted into the script-wide counters.
+    const wideBefore = h.counts();
+    const onStdout = await capture(() => {
+      for (const args of calls) h.checkFailuresOnStdout(...args);
+    });
+    const wideAfter = h.counts();
+    expect(`checkFailuresOnStdout: ${calls.length} calls print the same lines as the old function, every one on standard output`,
+      same(onStdout, theirs.map(([, text]) => ['out', text])), `first difference at ${onStdout.findIndex((l, i) => !same(l, ['out', theirs[i]?.[1]]))}`);
+    expect('checkFailuresOnStdout: counts as the old function, into the script-wide counters',
+      wideAfter.passed - wideBefore.passed === refPassed && wideAfter.failed - wideBefore.failed === refFailed, JSON.stringify([wideBefore, wideAfter]));
   });
 
   // 2. The script-wide check in a child process, as a suite uses it.
@@ -324,6 +337,20 @@ async function battery(h, url) {
     ].join('\n'));
     expect('script-wide: all checks holding gives exit code 0, nothing on standard error and "3 passed, 0 failed"',
       green.status === 0 && green.stderr === '' && green.stdout === '  ok   one\n  ok   two\n  ok   three\n3 passed, 0 failed\n', JSON.stringify(green));
+    const onOut = runChild(`child-stdout-${run}.mjs`, [
+      `import { check, checkFailuresOnStdout, passed, failed } from '${url}';`,
+      "checkFailuresOnStdout('first', true, 'never printed');",
+      "checkFailuresOnStdout('second', false, 'because');",
+      "checkFailuresOnStdout('third', false);",
+      "check('fourth', false, 'on standard error');",
+      'console.log(`\\nchild: ${passed} passed, ${failed} failed`);',
+      'if (failed > 0) process.exit(1);',
+      '',
+    ].join('\n'));
+    expect('checkFailuresOnStdout: in a script, its ok and FAIL lines and the closing line are on standard output, in order, with the counters shared with check',
+      onOut.stdout === '  ok   first\n  FAIL second — because\n  FAIL third\n\nchild: 1 passed, 3 failed\n', JSON.stringify(onOut.stdout));
+    expect('checkFailuresOnStdout: in a script, standard error holds only check\'s own FAIL line, and a failure gives exit code 1',
+      onOut.stderr === '  FAIL fourth — on standard error\n' && onOut.status === 1, JSON.stringify(onOut));
   });
 
   // 3. Separate suites.
@@ -540,7 +567,9 @@ const MUTANT_ROOT = join(SCRATCH, 'harness-mutants');
 mkdirSync(MUTANT_ROOT, { recursive: true });
 const MUTANTS = [
   ['the ok line loses a space', 'console.log(`  ok   ${name}`);', 'console.log(`  ok  ${name}`);'],
-  ['a failure printed on standard output', 'console.error(`  FAIL ${name}', 'console.log(`  FAIL ${name}'],
+  ['a failure printed on standard output', 'else console.error(line);', 'else console.log(line);'],
+  ['checkFailuresOnStdout prints its failures on standard error', 'if (failuresOnStdout) console.log(line);', 'if (failuresOnStdout) console.error(line);'],
+  ['checkFailuresOnStdout counts into counters of its own', 'export const checkFailuresOnStdout = makeCheck(scriptWideTally, true);', 'export const checkFailuresOnStdout = makeCheck({ pass() {}, fail() {} }, true);'],
   ['another separator before the detail', "` — ${detail}`", "` - ${detail}`"],
   ['an empty detail printed', "${detail ? ` — ${detail}` : ''}", "${detail !== undefined ? ` — ${detail}` : ''}"],
   ['the script-wide passed counter not counted', '    passed += 1;\n', '\n'],

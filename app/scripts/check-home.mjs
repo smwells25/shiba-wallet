@@ -37,23 +37,10 @@ import * as evmChainModule from '../src/config/evm-chain.ts';
 import { EVM_BASE_SEPOLIA, EVM_MAINNET, EVM_SEPOLIA } from '../src/config/evm-chain.ts';
 import { localDateLabel } from '../src/config/dates.ts';
 import { protectionDate } from '../src/wallet/phrase-protection-copy.ts';
-import { valueReexportSpecifiers } from './harness.mjs';
+import { checkFailuresOnStdout as check, failed, passed, valueReexportSpecifiers } from './harness.mjs';
 import { appSource } from './source-query.mjs';
 import ts from 'typescript';
 import { callSites, declarationsIn, elementsIn, guardsOf, mutantCaught, mutantTree, readScreen, removed, screenParts } from './screen-parts.mjs';
-
-let passed = 0;
-let failed = 0;
-
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
 
 const source = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 

@@ -45,21 +45,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { scanApp, coverageFiles } from './i18n-coverage-scan.mjs';
+import { checkFailuresOnStdout as check, failed, passed } from './harness.mjs';
 import * as I from '../src/i18n/index.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const APP = join(HERE, '..');
-let passed = 0;
-let failed = 0;
-function check(name, ok, detail) {
-  if (ok) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
 let mutants = 0;
 let mutantsCaught = 0;
 function caught(name, wasCaught) {

@@ -69,21 +69,8 @@ import * as pending from '../src/wallet/pending-transactions.ts';
 import * as sessions from '../src/wallet/sessions.ts';
 import * as send from '../src/wallet/send.ts';
 import { en } from '../src/i18n/en.ts';
-import { mutantLoader } from './harness.mjs';
+import { checkFailuresOnStdout as check, errOf, failed, mutantLoader, passed } from './harness.mjs';
 import { inclusionMutants, NULL_MEANS_PENDING, underFakeClock } from './inclusion-mutant.mjs';
-
-let passed = 0;
-let failed = 0;
-function check(name, condition, detail = '') {
-  if (condition) {
-    passed += 1;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed += 1;
-    console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
-const errOf = (p) => p.then(() => null, (e) => e);
 
 // ---------------------------------------------------------------------------
 // Mutants: a scratch copy of sessions.ts with one rule changed, its relative

@@ -5,9 +5,12 @@
 //                                   bindings, so a script that imports them
 //                                   reads `passed` and `failed` exactly as it
 //                                   read its own variables
-//   createSuite()                   the same thing as a separate instance,
-//                                   for a script (or this helper's own suite)
-//                                   that needs counters of its own
+//   checkFailuresOnStdout           the same check, counting into the same
+//                                   two counters, with its failure lines on
+//                                   standard output instead of standard error
+//   createSuite()                   check and its counters as a separate
+//                                   instance, for a script (or this helper's
+//                                   own suite) that needs counters of its own
 //   errOf, checkRejects             reading the error of a promise, and a
 //                                   check that a call is refused
 //   memoryStore(initial)            an in-memory stand-in for AsyncStorage
@@ -20,7 +23,9 @@
 // The output of check is exactly what every script printed before it was
 // shared: "  ok   <name>" on standard output for a check that holds, and
 // "  FAIL <name>" (followed by " — <detail>" when a detail is given) on
-// standard error for one that does not. The closing "N passed, M failed"
+// standard error for one that does not. checkFailuresOnStdout prints the same
+// lines, with the FAIL line on standard output, which is where some suites
+// printed it before they used this file. The closing "N passed, M failed"
 // line, which the CI runner (scripts/ci/run.mjs) requires, and the exit code
 // stay with each script, so that a script's output does not change when it
 // starts to use this file.
@@ -44,16 +49,21 @@ const RELATIVE_IMPORT = /((?:from|import)\s+)'(\.{1,2}\/[^']+)'/g;
 
 /**
  * A check function that counts through `tally` and prints one line per
- * check. The counter is updated before the line is printed.
+ * check. The counter is updated before the line is printed. A failure line
+ * goes to standard error, or to standard output when `failuresOnStdout` is
+ * true (the stream that some suites printed their failures on before they
+ * shared this function).
  */
-function makeCheck(tally) {
+function makeCheck(tally, failuresOnStdout = false) {
   return function check(name, condition, detail = '') {
     if (condition) {
       tally.pass();
       console.log(`  ok   ${name}`);
     } else {
       tally.fail();
-      console.error(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
+      const line = `  FAIL ${name}${detail ? ` — ${detail}` : ''}`;
+      if (failuresOnStdout) console.log(line);
+      else console.error(line);
     }
   };
 }
@@ -99,15 +109,26 @@ export let passed = 0;
 /** Checks that failed so far in this process (a live binding). */
 export let failed = 0;
 
-/** Records one check: `condition` truthy passes; `detail` is printed only on a failure. */
-export const check = makeCheck({
+/** The script-wide counters, shared by the two script-wide check functions below. */
+const scriptWideTally = {
   pass: () => {
     passed += 1;
   },
   fail: () => {
     failed += 1;
   },
-});
+};
+
+/** Records one check: `condition` truthy passes; `detail` is printed only on a failure. */
+export const check = makeCheck(scriptWideTally);
+
+/**
+ * The same as `check`, counting into the same script-wide counters, except
+ * that a failure line goes to standard output instead of standard error. It
+ * is for the suites that printed their failures on standard output before
+ * they shared this file, so that their output stays exactly as it was.
+ */
+export const checkFailuresOnStdout = makeCheck(scriptWideTally, true);
 
 /** The two counters as plain numbers. */
 export function counts() {
