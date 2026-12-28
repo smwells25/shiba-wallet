@@ -3265,3 +3265,373 @@ Slice 36-19 (the typed errors of the Bitcoin, Dogecoin and Solana
 transports) and the second batch of slice 36-4 are being built. The
 emulator pass owed under C-106 (p36-emu1) is running on the real wallet:
 it signs nothing, moves no coin and stores nothing.
+
+### p36-s18 (2026-12-28): one read helper in the EVM engine (stage 3, slice 36-18, the engine's part; commit 02dcdf2)
+
+What was built, by a builder on Opus in a worktree of its own. Only
+files under packages/chains-evm changed (31: twenty source modules, one
+new source module, and ten test files of which two are new). No file of
+the app changed, and the package exports the same names with the same
+values (the builder's lists of the exports before and after are equal at
+run time, and as types differ in one line: `MAX_UINT256` is now defined
+in the new module and exported again where it was).
+
+1. A new internal module, packages/chains-evm/src/eth-read.ts, which
+   index.ts does not export: `MAX_UINT256`, `sameAddress`, `isAddress`,
+   `requireAddress`, `checksum`, `eventTopic`, `ethCall`,
+   `ethCallBytes`, `hasCode`, `wordAt` and `addressAt`. `ethCall` takes
+   what its caller did before with an answer that is not a string:
+   'refuse' throws the sentence "The node returned no eth_call result.",
+   'cast' hands the answer on unchecked. A block is sent as given, and
+   'latest' is sent when none is given.
+2. The copies are merged into it: twelve `MAX_UINT256` (a thirteenth, in
+   packages/core, stays: core cannot import this package), nine
+   `sameAddress`, three each of the checksum, event-topic, `isAddress`
+   and `requireAddress` helpers, the word and address readers, and the
+   hand-written `eth_call` requests of ten modules (kernel-account,
+   kernel-dca, kernel-permissions, kernel-recovery, kernel-spending,
+   kernel-subscription, kernel-webauthn, lending, staking,
+   token-paymaster). Each call site keeps its own behaviour on an answer
+   that is not a string. Copies whose edge cases differ are LEFT as they
+   are, as the plan's risk line asks: two of `sameAddress`
+   (activity-decode.ts and bridge/cctp-v2.ts answer false for a side
+   that is not a string where the merged one throws; the builder's
+   comparison over 3,009 inputs shows 213 and 221 differences), two of
+   the checksum helper and two of `requireAddress` (other messages,
+   other refusals).
+3. Tests: test/eth-read.test.ts (the helper), test/request-log.ts (a
+   wrapper that records every request a reader sends, with the selector
+   computed by ethers and not by the engine's encoder), and tests in
+   eight existing files that hold the exact requests of the readers: the
+   target, the selector, the block and the order. Engine tests: 1,636 to
+   1,680, all of the rise in chains-evm.
+
+The app's part of the plan's slice (its thirty hand-cast reads, none of
+them an `eth_call`, in seventeen files) is NOT in this commit: the brief
+allowed leaving it, and it touches files that slices 36-4 and 36-43 are
+changing. It becomes slice 36-45, to begin after those are in, from "a
+typed read per method that keeps today's BigInt behaviour".
+
+What the CTO verified:
+
+- The diff of the source was read in full (the new module, the ten
+  rewritten modules and the ten small ones); the order of requests is
+  kept because `ethCall` calls the node before its first wait. The tests
+  added in the second round were read in full.
+- A comparison of the CTO's own, from outside: the package built without
+  the patch and with it, 38 calls of its public readers, each run 600
+  times against the same seeded stand-in node, which first learns on the
+  old build how long an answer each selector wants. 22,800 runs: no
+  difference in the requests (order, target, data, block) or in what
+  came back or was thrown. Seven faults planted in the built helper were
+  all noticed, one of them (a case-sensitive `sameAddress`) by a single
+  difference in 7,600 runs. The comparison is shallow for readers that
+  need a consistent chain state: several never got an answer and were
+  compared on their refusals only.
+- Twelve mutants of the CTO's own in the source, against the engine's
+  tests. In the first round eight were caught and four were NOT (the
+  paymaster's balance read at 'latest' whatever block is asked; the Lido
+  shares asked of wstETH; the Kernel deployment check's reads at another
+  block; the session signer read from the account). The gaps were in
+  tests older than the slice; the CTO's comparison did see all four. The
+  slice was sent back for tests of the exact requests. In the second
+  round all twelve are caught, each by a named test.
+- The second round changed no source file: the tree of the source equals
+  the first round's. The builder ran the five changed test files on the
+  base source as well: 188 of 188 pass, so the new tests hold today's
+  behaviour and not the patch's.
+- The staged secret scan was clean (31 files); the search for the
+  private matter of H-04 found nothing in the patch and the message; the
+  CTO's pattern search of the added lines found nothing.
+- The whole offline runner, alone, on the tree committed: ALL GREEN;
+  engine 1,680; app 17,777 across 95 suites (2 live-only skipped);
+  repository suites 3,693 across 21; engine types 0 errors across 5
+  packages; 130 steps passed, 2 skipped; 466.4 s. The tree committed on
+  main equals the one the runner ran on.
+
+Not verified: the builder's own mutation set (54, of which 52 are caught
+and two are argued to be equivalent: a case-sensitive comparison in the
+Lido deployment check, which no test can tell apart while the pinned
+addresses and the decoded answers are both checksummed, and the 'cast'
+of the P-256 probe, whose `try` answers false either way) was read as a
+result and not repeated. The plan counts 38 `eth_call` lines in the
+package; the builder found 37 and could not explain the one.
+
+Found on the way, changed by nothing here (C-109):
+
+- `addressAt`, and with it the reads of an owner or a signer
+  (`readKernelOwner`, `readSessionSigner`, `verifyKernelDeployment`),
+  takes the lower twenty bytes of a word and does not check that the
+  upper twelve are zero. It was so before the slice in each copy.
+- Where a call site hands an answer on unchecked ('cast' and every
+  `ethCallBytes`), a null answer of a node reaches the user as "Cannot
+  read properties of null (reading 'startsWith')". Two of the new tests
+  hold that sentence as it is today, so that a repair has to change them
+  knowingly.
+
+### p36-s19 (2026-12-28): the typed errors of the Bitcoin, Dogecoin and Solana transports (stage 3, slice 36-19; commit 422ac27)
+
+What was built, by a builder on Opus in a worktree of its own, in the
+manner of slice 2 of phase 35. Seven files of packages/chains-solana and
+packages/chains-utxo changed (five source files and two new test files);
+no file of the app changed.
+
+1. packages/chains-solana/src/rpc.ts: `httpTransport` throws a
+   `SolanaRpcRequestError` in its two places, an HTTP status outside 2xx
+   (the body is not read) and a JSON-RPC error answer. The error carries
+   `method`, `httpStatus` and `jsonRpcError` (the node's `code` when it
+   is an integer, its `message` when it is text, its `data` as sent).
+   The message is built from the same expression as before.
+2. packages/chains-utxo/src/transport.ts (Esplora, which Bitcoin uses)
+   and src/blockbook.ts (Blockbook, which Dogecoin uses): the four
+   places throw a `UtxoRequestError` with `operation` ('getUtxos' or
+   'broadcastTx'), `path` (the API's documented path with its
+   placeholder, a constant, never the address or the URL asked),
+   `httpStatus` and `apiError` (the backend's own text). The plan and
+   the brief named transport.ts only, which serves Bitcoin alone; the
+   builder took Blockbook's transport in because the slice names
+   Dogecoin, and the CTO accepts that.
+3. To every reader there is today, each error is the plain Error it was:
+   the same message byte for byte, `name` 'Error', no enumerable field,
+   and no field named `code`, `data`, `status`, `reason`, `cause` or
+   `technical`, which the app's describers read on any error. A reader
+   that wants the fields asks the guard (`isSolanaRpcRequestError`,
+   `isUtxoRequestError`), which knows the error by a registered symbol
+   as well as by its class. Each package's index exports the class, the
+   guard and the types; nothing was removed.
+4. Tests: test/http-transport.test.ts in chains-solana and
+   test/request-error.test.ts in chains-utxo. Engine tests: 1,680 to
+   1,833 (chains-solana 115 to 207, chains-utxo 72 to 133).
+
+NO READER OF THE MESSAGE TEXT WAS MOVED TO THE FIELDS. The builder made
+its own census (eight places in the app read the text of these errors;
+neither engine package does) and found for each either that the same
+text also comes from other sources (the app's own HTTP errors, an EVM
+error, the node's own words inside an answer), or that a rule over the
+fields would decide some input differently: the rule for whether a token
+send was refused decides on the code as text, so a code sent as the
+string "-32002" is a refusal today and would not be one by the typed
+code. The fields are there for a reader written later.
+
+The history readers (chains-utxo's history.ts and blockbook-history.ts)
+and the app's own Blockbook check also throw plain HTTP errors; they are
+not transports and stay as they are.
+
+What the CTO verified:
+
+- The diff of the five source files was read in full.
+- A comparison of the CTO's own, from outside: the two packages built
+  without the patch and with it, eight calls (the Solana transport and
+  client, Esplora and Blockbook, each reading and sending), each run
+  4,000 times against the same seeded stand-in answers (statuses, also
+  missing and not a number; error members of every JSON type; bodies
+  that are not JSON; rejected requests). 32,000 runs: what a reader that
+  does not know the new fields can see of each outcome (the value, or
+  the error's message, name, text form, keys, JSON form, first line of
+  the stack and which old field names it has), and the requests and body
+  reads made, are the same in every run. No new field is enumerable,
+  none has a name an old reader looks for, and none holds the made-up
+  key, the host or the user part of the endpoint's address or the key of
+  the Blockbook header.
+- Sixteen mutants of the CTO's own in the source, against the packages'
+  tests: fifteen caught by named tests. The one NOT caught (a status
+  that is not a number kept in the UTXO error's `httpStatus`, which
+  promises a number or nothing) showed a gap of the new tests in both
+  families; the CTO added one test to each file (19 lines), and each
+  catches the fault. Five of the sixteen are faults an old reader would
+  meet, and the comparison noticed all five; it also noticed the request
+  headers put into a field.
+- The staged secret scan was clean (7 files); the search for the private
+  matter of H-04 found nothing in the patch and the message; the CTO's
+  pattern search of the added lines found only made-up addresses of
+  example hosts and a public test-vector address the repository already
+  holds.
+- The whole offline runner, alone, on the tree committed: ALL GREEN;
+  engine 1,833; app 17,777 across 95 suites (2 live-only skipped);
+  repository suites 3,693 across 21; engine types 0 errors across 5
+  packages; 130 steps passed, 2 skipped; 770.6 s. The tree committed on
+  main equals the one the runner ran on.
+
+Not verified: the builder's table (24,009 values over the app's twelve
+readers and six flows, before and after, no difference outside the typed
+fields) and its 22 mutations were read as results and not repeated; the
+builder's last whole run overlapped another agent's and had one
+timed-out step of chains-evm, which the slice does not touch. The
+classes were not run under Hermes; the symbol mark exists for that case,
+as in chains-evm. No real endpoint was asked.
+
+Found on the way by the builder, changed by nothing here (C-110; the
+first is put to the Chairperson as Q-60):
+
+1. THE SEND OF SOL ITSELF HAS NO TREATMENT OF AN ANSWER THAT DID NOT
+   COME. `sendSol` (app/src/wallet/send.ts) asks for a fresh blockhash,
+   signs and sends at every call, and an error of `sendTransaction`
+   passes through as it is. For an HTTP 5xx, a dropped connection or a
+   body that is not JSON, the describer says "Could not reach the
+   network endpoint. Check your connection.", though the request may
+   have reached the node. A second approval signs with another
+   blockhash, which is another transaction, so both could be included.
+   The Solana token send and the EVM sends treat such an answer as an
+   open outcome (T-92); this send does not. The CTO read `sendSol` and
+   the describer; that the Send screen then returns to the confirmation
+   is from the builder's table, run offline against stand-ins. Not
+   established: how likely the case is on a real endpoint.
+2. A Bitcoin or Dogecoin broadcast answered with an HTTP 5xx gets the
+   same sentence. A second approval sends the same transfer over the
+   same inputs, so no second payment is possible; the words are wrong,
+   the outcome is not.
+3. In the Solana token send, a failure of the transport while the wallet
+   waits for the confirmation is shown as "The transaction failed
+   on-chain." when its message contains "failed:"
+   (app/src/wallet/spl-tokens.ts reads the text). Whether a platform's
+   network failure carries such a message is the builder's statement and
+   was not checked.
+4. A token send's refusal without an integer code counts as an open
+   outcome and not as a refusal; that is the safer side.
+
+### p36-s4b1 (2026-12-28): 42 more sentences read by key (stage 2, slice 36-4, the first half of the second batch; commit d9cccbd)
+
+What was built, by the builder of the first batch, on bc84d71 and
+applied by the CTO on the tip without a conflict. 31 files: 17 under
+app/src, 11 suites and 3 fixtures. The builder split the second batch by
+module: this half is recovery.ts, inheritance.ts, approvals.ts and
+spending-policy.ts; the other half (recurring, dca, subscriptions,
+simulation; 44 constants by the count on bc84d71, not retaken) is not
+begun.
+
+1. 42 constants that repeated an entry of the string table word for word
+   are removed (recovery 12, inheritance 9, approvals 8, spending-policy
+   13), and each place reads the entry by its key. The string table does
+   not change: en.ts, es.ts and the English snapshot are not in the
+   patch.
+2. As in the first batch: a screen asks for the entry in the app's
+   language (`t(key)`); what leaves a module as English asks for the
+   English entry (`translateIn('en', key)`): the title, message and note
+   a spending check returns, which a screen translates when it shows
+   them; the title and the honesty sentence in the error of a recurring
+   payment or swap refused over a limit; the refusal of inheritance
+   outside a test network; the form error of the Guardians screen, which
+   a box translates. dca.ts and recurring.ts change only where they used
+   two of the removed names.
+3. ONE CONSTANT STAYS: `OWNER_ROTATION_IMPORTED_NOT_OFFERED` in
+   recovery.ts. check-i18n holds that recovery.ts imports nothing of the
+   string table, and the builder left that rule as it is; moving the
+   sentence needs a decision on the rule (C-111).
+4. check-wallet-words holds the half against the record of the tree
+   before, retaken by the same method (239 constants where there were
+   197, and 518 rows where there were 430; the 430 old rows and the 197
+   old constants come out byte for byte): 94 to 111. check-bridge counts
+   both places of the read-only sentence, which closes the gap the first
+   batch left (465 to 466). check-dca and check-recurring each gain a
+   check that a refusal over a limit carries the English title and
+   honesty sentence with the app in Spanish too (220 to 221; 257 to
+   258). check-i18n loses the pairs of the removed names (its count
+   stays 494); check-settings-split gains three moves; the other suites
+   read the sentences from the table under the names they had. App
+   checks: 17,777 to 17,797.
+
+What the CTO verified:
+
+- The patch's identity; the diff of the six modules, the eleven screens
+  and components and the ten existing suites, read in full; of
+  check-wallet-words and the records, the builder's account.
+- An own comparison, by the script of the first batch pointed at the
+  four modules: each of the 42 removed constants has an entry with the
+  same English, byte for byte, and the Spanish a screen showed before
+  (looked up by the English text) equals the Spanish of the key now
+  used. Three are read by a key that the script's pattern does not see
+  as newly used (the two scope sentences of Approvals, which were read
+  by key already, and the sentence chosen by a condition); the CTO read
+  those three places.
+- That every component that now reads a sentence by key follows a change
+  of language: each of the eleven calls `useI18n()` (the builder added
+  the call to the guardians' exposure warning, with a mutant).
+- Twenty mutants of the CTO's own in the app's code: the Solana gate's
+  title and message swapped; "Send anyway" offered when the limit does
+  not allow it; the honesty sentence left out of a Solana refusal; the
+  blocked send's alert with another title; the quote note translated
+  where it must stay English; the inheritance refusal with another
+  sentence; a recurring payment's honesty sentence translated; a
+  recurring swap's refusal with another title; two switches announced
+  with another sentence; the Guardians form's refusal with another
+  sentence; the Inheritance screen without its warning on a main
+  network; the heir's note replaced; the import review without its
+  warning; the owner change warned with the record note; a failed check
+  titled as over the limit; the two revoke notes swapped; Settings' hint
+  replaced; the Spending limits screen's warning replaced; Receive with
+  the watched note for a recovered account. All twenty are caught by
+  named lines.
+- The staged secret scan was clean (31 files); the search for the
+  private matter of H-04 found nothing in the patch and the message.
+- The whole offline runner, alone, on the tree committed: ALL GREEN;
+  engine 1,833; app 17,797 across 95 suites (2 live-only skipped);
+  repository suites 3,693 across 21; engine types 0 errors across 5
+  packages; 130 steps passed, 2 skipped; 457.3 s. The tree committed on
+  main equals the one the runner ran on.
+
+Not verified by the CTO: the builder's seventeen planted mutants of the
+pins (all caught by its account) were not repeated; of the roughly
+seventy moved places on screens, seventeen have a planted mutant and the
+rest rest on the rows of check-wallet-words, which the CTO's twenty
+mutants met twelve times. On the emulator the half is owed a look
+(C-106): Settings' "Spending limits" section and the Spending limits
+screen, Guardians, Inheritance, Approvals and Receive for a recovered
+account, in English and in Spanish.
+
+Found, and left as it is:
+
+- check-settings-split takes 122 to 231 seconds alone and has twice run
+  into the runner's limit of 300 seconds on a loaded machine (once in
+  the builder's run, once in the CTO's of this morning); C-111.
+- `check-ui-pieces --update-record` still rewrites fields the suite does
+  not compare, so the builder edited the three changed lines by hand;
+  the stale names in check-i18n's allow-lists stay.
+- history.ts keeps a private sentence under the name `NO_ENDPOINT_NOTE`
+  with other words; it is listed with its reason in check-wallet-words.
+- The builder left an unused name in one screen, which the runner's lint
+  caught, and repaired it before the hand-over.
+
+Next: the second half of the batch (b2), then batch (c).
+
+### p36-s44 (2026-12-28): the repair of the second gap, built and reviewed once (slice 36-44; NOT committed, its commit waits for Q-59)
+
+What was built, by the builder of slice 36-43 on top of it (nine files;
+the patch is kept outside the repository until the commit). Layer 1, in
+the controller: when a successful read of the connections no longer
+lists a connection that the read before listed, its waiting requests
+leave the queue without an answer, one being acted on is detached, the
+arriving ones are marked as left, and one notice names the app by the
+name read before ("Disconnected from X; its N waiting request(s) were
+removed without an answer."); with nothing waiting there is no notice; a
+read that fails ends nothing. Layer 2: at approval, after the device
+prompt and the claim and before anything is signed, the provider asks
+one function of the controller, which reads the connections afresh and
+refuses a request whose connection is not listed ("This connection was
+ended, so the request was not signed."), and also refuses when the list
+cannot be read; then the chain and the account are checked as before.
+Four entries are added to the string table, in English and in a first
+Spanish draft.
+
+What the CTO did: the patch's identity; the source read in full; by
+reading, that a live connection cannot go missing from a successful read
+for a moment (the WalletConnect client is joined to the wallet's list
+once and never taken out of it, and a read that throws is a failed
+read); sixteen mutants of the CTO's own in the app's code. Fifteen made
+a suite fail. ONE DID NOT, AND IT FAILS OPEN: the provider changed to
+pass over a refusal for a connection that is gone signs for it, and
+every suite passes, because the rule over the provider's source holds
+the order of the calls and not that a refusal always leads to the
+decline and the return. Four more were noticed only because a built-in
+mutant of the suite lost its anchor, not by a row of behaviour: the
+account check and the chain check each lost from the new function, a
+busy request of another connection detached, the arriving requests of
+every connection marked as left. The source is accepted as it is; the
+checks are sent back for these three gaps, and both patches are to be
+brought onto the tip.
+
+Not established, as recorded under C-108: the installed client end to
+end and the provider's approve path were read, not run; nothing was run
+on a device. One rare order on the in-app browser's side (a read of the
+connections between the bridge's removal of its record and its own
+event) would word the notice "without an answer" just before the page is
+answered; the outcome is the same.

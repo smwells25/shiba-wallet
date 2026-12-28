@@ -339,15 +339,15 @@ change meant to leave behaviour as it is shows it by the runner before
 and after and by mutations; the key vault is not restructured (H-24); no
 dependency upgrade; nothing cited as evidence is removed. DONE: slices
 36-1 (1d3a53a), 36-2 (e407297), 36-3 (6deda4a), 36-16 (45cb2da), 36-26
-(da83cd7) and the first batch of 36-4 (bc84d71). IN WORK, nothing
-committed: 36-4's next batch, 36-18, 36-19, the emulator pass owed to
-36-16 and 36-4 (C-106), and the repairs of two gaps in what a connected
-app's request can do: 36-43 (C-107; built, reviewed) and 36-44 (C-108).
-THE PLAN IS AMENDED (p36-amend): seventeen slices are added. Phase 37's
-plan is read; the weighing its design asks for is written. WAITING FOR
-THE CHAIRPERSON: the cut (Q-48; until answered, only work every cut
-contains is begun), Q-49 to Q-52, the two repairs' commits (Q-53, Q-59),
-the two mock-ups (Q-54, Q-55), phase 37's Q-56 to Q-58, the five status
-words (Q-02). No agent uses `git stash`. For new code:
-docs/CONTRIBUTING.md. Counts: engine 1,636; app 17,777 across 95 suites;
-repo suites 3,693 across 21. What is open: docs/OPEN_ITEMS.md.
+(da83cd7), 36-18 (02dcdf2), 36-19 (422ac27), and of 36-4 the first batch
+(bc84d71) and half of the second (d9cccbd). IN WORK: the rest of 36-4;
+the emulator pass owed to 36-16 and 36-4 (C-106). BUILT, NOT COMMITTED:
+36-43 (reviewed) and 36-44 (in review), the repairs of two gaps in what
+a connected app's request can do (C-107, C-108). THE PLAN IS AMENDED
+(p36-amend). WAITING FOR THE CHAIRPERSON: the cut (Q-48; until answered,
+only work every cut contains is begun), Q-49 to Q-52, the repairs'
+commits (Q-53, Q-59), a repair of the send of SOL (Q-60), the two
+mock-ups (Q-54, Q-55), phase 37's Q-56 to Q-58, the five status words
+(Q-02). No agent uses `git stash`. For new code: docs/CONTRIBUTING.md.
+Counts: engine 1,833; app 17,797 across 95 suites; repo suites 3,693
+across 21. What is open: docs/OPEN_ITEMS.md.
