@@ -3716,3 +3716,267 @@ by the builder's count, not counted again by the CTO), check-browser
 
 Not committed: 36-43 waits for Q-53 and 36-44 for Q-59. Not established,
 as before: the installed client end to end; nothing was run on a device.
+
+### p36-emu1 (2026-12-28): the emulator pass owed to slice 36-16 and to the first batch of slice 36-4
+
+What the pass was for (C-106): that the twelve stores moved onto one
+reader of the stored envelope (45cb2da) read the records the device
+already holds, and that the screens of the first batch of slice 36-4
+(bc84d71) show their sentences as before, in English and in Spanish. One
+agent drove the AVD "shiba" from 08:32 to 12:56 UTC: the real wallet in
+Expo Go under the old code (7040fd0, a cold start), then under the new
+code (d6da7af, a new Metro, a cold start), the same screens captured in
+both and compared.
+
+Result. 260 pairs of screens (a picture and the screen's text with its
+bounds for each). By the CTO's count of the pass's list, 220 pairs are
+identical in both; in 40 something differs, and for each the pass names
+the cause: the ages and loading states of Activity's rows, a live price,
+gas fees, the text cursor, the keyboard over the note sheet, a form
+scrolled 21 px differently after a field took focus, and one notice on
+the Bridge review whose sentence depends on how old a state the endpoint
+serves. No screen under the new code says that a record could not be
+read, is damaged or was reset. Contacts, the notes, the inheritance
+scan, price alerts, the handle registrations, the accounts, the recovery
+records, the spending limits, the multi-signature accounts, Sessions and
+passkeys show what they showed; no pending transaction was shown before
+or after. The Inbox shows 17 unread before and after.
+
+ONE DIFFERENCE IS NOT EXPLAINED. On pages 4 to 17 of Sessions the
+pictures differ in thin lines at the edges of rows, and the bounds of
+some rows differ by one pixel; every text, description and the order of
+the elements are the same. The pass takes it for the rounding of a
+scroll position and did not show it. The CTO read two of these pairs and
+found only bounds one pixel apart. sessions.ts is one of the twelve
+stores. Owed: the same pages captured twice under the same code (C-112).
+
+Nothing was signed, sent, stored, added or imported; Expo Go's data was
+not cleared; no Gradle ran; the fingerprint was used twice to unlock the
+app, each time after the keyguard was read as not showing.
+
+What the CTO checked afterwards: the emulator and adb as the pass
+reports them; the keyguard not showing; Expo Go in front; Metro one node
+process (89595) listening on 8081 from the worktree wt-app50 at d6da7af,
+started with EXPO_NO_METRO_LAZY=1; port 8081 forwarded alone; nothing on
+8082; the pass's marker file gone; 520 kept files before and 520 after,
+in a folder only the owner can read. The CTO removed the old Metro's
+worktree (wt-app49) after looking at it.
+
+Found by the pass and not caused by these commits (the same before and
+after; C-112): in the Spanish app the refusal and the signer hint of a
+multi-signature account's Spending limits gate are English, and so is
+the confirm button of the Bridge review; a watched account's Home offers
+no Send, Swap or Bridge, so the refusal screens of those three for a
+watched account could not be reached from Home. As found, a dialog of
+Android ("System UI isn't responding", after a hang of the graphics at
+05:03 UTC) lay over Expo Go; the pass answered "Wait".
+
+The pass's own mistakes, by its account: a second Back left Expo Go for
+the launcher once (it was reopened, not locked, no reload); two
+scrolling commands ran at once in Settings once (nothing was pressed);
+one capture showed the WalletConnect project id field and was deleted
+unkept; the picture of the dialog found at the start was deleted before
+it was kept.
+
+Not reached: the watch-only refusals of Send, Swap and Bridge; the rows
+of Activity were not opened (a tap opens the browser); "Refresh status"
+in Sessions was not pressed. Not covered, because the pass was briefed
+before them: the screens of the second batch of slice 36-4 (d9cccbd and
+the half after it), which stay owed (C-106).
+
+### p36-s20a (2026-12-28): six suites onto the shared harness, eleven left as they are (stage 3, slice 36-20, first batch; commit cac868e)
+
+What the slice is: C-65, the check suites of the app that still define a
+check function and counters of their own, moved onto
+app/scripts/harness.mjs without a change in what any of them prints. By
+the pattern `^(async )?function check\(|^const check = ` there are 23
+such files under app/scripts: check-harness itself, which stays; 21
+other suites named check-*; and test-units.mjs, a registered suite the
+plan's count did not include. This batch took seventeen of them.
+check-i18n, check-browser, check-simulation and check-spending-policy
+were left out because other work in flight edits them.
+
+What was done (eight files; 68 lines added, 89 removed). Six suites now
+import their check function and counters from the harness:
+check-direct-revoke, check-home, check-i18n-coverage, check-inbox,
+check-lanes and check-notifications; the first and the fifth also take
+the harness's `errOf`, which is the function they defined. All six
+printed a failure on standard output, where the harness's check prints
+it on standard error, so the harness gets one more export,
+`checkFailuresOnStdout`: the same function, counting into the same two
+script-wide counters, with its failure line on standard output. Without
+it none of the seventeen could have moved without a change of at least
+one byte of a failing run. check-harness holds the new export with four
+checks and two mutants (94 checks and 36 mutants; 88 and 34 before); the
+anchor of one older mutant was rewritten because its text no longer
+exists, and the mutant is still caught. Stores and loaders of the six
+were not moved: each differs from the harness's in behaviour (a stored
+null, counters, a missing `removeItem`, the wording of a missing
+anchor).
+
+The eleven not moved, each with the difference that kept it:
+
+- check-activity and check-token-history print no line for a check that
+  holds (355 and 83 lines would be added), and a failure in another
+  form.
+- check-custom-networks, check-insights and check-nfts print a detail
+  that is not a string as JSON (the harness would print `[object
+  Object]` or a joined list); such calls exist in each.
+- check-names, check-payment-request and check-qr print another form of
+  line (no leading spaces, the detail on a line of its own; check-qr
+  compares two values and prints both).
+- check-readiness prints a detail whenever it is not undefined, so an
+  empty one too; 35 of its calls pass one.
+- check-screen-protection and check-settings-protection ignore the
+  detail their calls pass.
+
+THE CTO'S DECISION: these eleven stay as they are. Moving one would mean
+either changing what it prints when it fails, which is what a person
+reads when something is wrong, or adding a variant to the harness for
+each form, which is the opposite of one shared function. Of the four
+suites left for a second batch, by the builder's reading only check-i18n
+differs in the stream alone and can move the same way, once slice 36-4
+and the two repairs no longer edit it; check-browser, check-simulation
+and check-spending-policy differ in form like the eleven. test-units.mjs
+has check-qr's form.
+
+How sameness was shown. By the builder: each of the seventeen suites run
+on the tree before and after, standard output, standard error and exit
+code saved apart and compared byte for byte, for a passing run and for a
+run with one planted mutation of an app module (the suites themselves
+never edited); all 102 files the same, apart from the process id in a
+warning line of Node and one time inside a detail of check-nfts; a
+control (check-home moved to the plain check) is reported as different.
+By the CTO: the patch's identity and its diff read in full; no other
+writing or reading of the counters in the six suites than the closing
+line; the check function each of the six defined, taken from git as text
+and run as it was, against `checkFailuresOnStdout` over 2,603 argument
+lists each (names, conditions and details of every kind, also ones that
+throw): no difference in a line, a stream, a counter or what is thrown;
+six mutants of the CTO's own in the harness (the new function made the
+old one, every failure on standard output, the detail lost, a trailing
+space, the counters crossed, a failure on both streams): SIX OF SIX
+CAUGHT by named lines of check-harness, and the comparison notices the
+five that concern the new function; the builder's saved failing runs of
+the six compared again by the CTO; the staged secret scan (8 files) and
+the search for the private matter of H-04, nothing; the whole offline
+runner on 1422665 with the patch, alone: ALL GREEN (engine 1,833; app
+17,803 across 95 suites, 2 live-only skipped; repository suites 3,693
+across 21; 130 steps passed, 2 skipped; 456.1 s). The app's count rises
+by the six new checks of check-harness.
+
+Not established: the six suites' failing output was compared for one
+planted failure each; other failures rest on the function-level
+comparison and on the rest of each file being unchanged. Nothing of this
+touches the app's code or a device.
+
+### p36-s4b2 (2026-12-28): 40 more sentences read by key (stage 2, slice 36-4, the second half of the second batch; commit 256ce01)
+
+What was built, by the same builder, on d9cccbd and applied by the CTO
+on the tip (cac868e) without a conflict. 18 files: 8 under app/src, 7
+suites and 3 fixtures. The half is recurring.ts, dca.ts,
+subscriptions.ts and simulation.ts, which hold 44 of the constants (13,
+12, 8 and 11; the builder's recount on d9cccbd gives 124 constants
+outside the app lock, in 32 modules).
+
+1. 40 constants that repeated an entry of the string table word for word
+   are removed (recurring 13, dca 12, simulation 9, subscriptions 6),
+   and each place reads the entry by its key. The string table does not
+   change: en.ts, es.ts and the English snapshot are not in the patch.
+2. As before: a screen asks for the entry in the app's language
+   (`t(key)`); what leaves a module as English asks for the English
+   entry (`translateIn('en', key)`): the reason of a recurring payment
+   or swap whose key is gone, the message of the two confirmation
+   dialogs, the notes of a balance preview that is not available, which
+   the component translates when it shows them, and the reservation note
+   appended to an error of the recurring-swap form, which was English in
+   the Spanish app before and still is.
+3. FOUR CONSTANTS STAY. `SUBSCRIPTION_KEY_WARNING` and
+   `SUBSCRIPTION_KEY_CLIPBOARD_WARNING` stay exported under their names,
+   made from the English entry, because documents cite them by name
+   (docs/THREAT_MODEL.md, T-98; docs/ARCHITECTURE.md;
+   docs/PERSONAL_AGENT_THREATS.md); the screens read the same entries by
+   key. `ENS_NAME_TOKEN_PHRASE` stays because check-i18n holds that it
+   is English in every language. `PREVIEW_AA_NOTE` waits for batch (c):
+   aa.ts imports it and four screens pair it with a sentence of aa.ts.
+4. check-wallet-words holds the half against the record of the tree
+   before, retaken by the same method (281 constants where there were
+   239, and 573 rows where there were 518; the old ones come out byte
+   for byte): 111 to 133. Its new rows include the sentences that reach
+   a screen through a function, in English and in Spanish: the reason
+   and the status lines of a record whose key is gone, the key status of
+   a subscription that expired before its key was handed over, the
+   confirmation messages, a preview with no endpoint, with a method the
+   endpoint does not know and with an answer that cannot be read, and
+   the tags of the pinned staking and lending tokens. check-dca and
+   check-recurring each plant a mutant of their own for the check of a
+   refusal over a limit, which the CTO had asked of the first half (221
+   to 223; 258 to 260). check-i18n loses the pairs of the removed names
+   (its count stays 494). App checks: 17,803 to 17,829.
+
+What the CTO verified:
+
+- The patch's identity; the diff of the four modules, the two screens
+  and the two components, read in full; of the suites and the records,
+  the builder's account.
+- An own comparison, by the script of the first batch pointed at the
+  four modules: each of the 40 removed constants has an entry with the
+  same English, byte for byte, and the Spanish a screen showed before
+  equals the Spanish of the key now used. Seven are read by a key the
+  script's pattern does not see as newly used (the two key status lines
+  and the expired key's status, the two token tags and the two preview
+  notes chosen by a condition); the CTO read those places: the first
+  five read the entry by key before the patch already.
+- That the removed names appear in no file outside app/ but the history
+  records of earlier phases, and in no script under scripts/; inside
+  app/ only in the suites and their fixtures.
+- That every component that now reads a sentence by key calls
+  `useI18n()`.
+- Twenty-two mutants of the CTO's own in the app's code, a catch counted
+  only for a named line: the two key-gone reasons crossed; the payment
+  confirmation ending in Spanish; the swap confirmation ending with the
+  payment's sentence; a preview with no endpoint told as an endpoint
+  that did not answer; the two notes of an unusable answer swapped; the
+  kept key warning made from the clipboard entry; the kept clipboard
+  warning made in Spanish; and fourteen places on the two screens and
+  the two components showing another entry (the swap form's warning, the
+  key holder of the swap review, the setup-gas note, the completed swap,
+  the hand-over warning, the audit notes swapped, the expired
+  subscription, the reservation note, the reminders note, the label of
+  the installed permission id, the payments card note, the preview's
+  unreachable note and footnote, the Copy warning). TWENTY-TWO OF
+  TWENTY-TWO CAUGHT.
+- The staged secret scan was clean (18 files); the search for the
+  private matter of H-04 found nothing in the patch and the message.
+- The whole offline runner, alone, on the tree committed: ALL GREEN
+  (engine 1,833; app 17,829 across 95 suites, 2 live-only skipped;
+  repository suites 3,693 across 21; 130 steps passed, 2 skipped; 372.7
+  s). The tree committed on main equals the one the runner ran on.
+
+Not verified by the CTO: the builder's sixteen planted mutants of the
+pins and its run on the tree before with the new rows (where, by its
+account, only the four lines that claim the move fail) were not
+repeated. What `Alert.alert` shows for the two confirmation messages on
+a device was not looked at; the string handed to it is the same English.
+On the emulator the half is owed a look (C-106): Sessions' list of
+recurring payments and the form of a new one, the recurring-swap form,
+and a balance preview, in English and in Spanish.
+
+Found, and left as it is:
+
+- In Spanish the key holder of a subscription reads "en poder de el
+  comercio" where "del comercio" is right: the phrase is joined from two
+  entries. A sentence's words are not changed by this slice; it goes to
+  the words of slice 36-23 (C-112).
+- T-98 of the threat model names the clipboard warning by its constant;
+  the screen now shows the entry with the same words. The documents
+  could name the entry's key; they are not edited here.
+- A comment in recurring.ts (in `recurringKeyStatusText`) still speaks
+  of "the two constants above", which the patch removed. The CTO saw it
+  while the whole run was going and did not change the tree under it;
+  the builder repairs it in batch (c).
+
+Next: batch (c), the other modules, with `PREVIEW_AA_NOTE`. The repairs
+36-43 and 36-44 touch four of its modules (aa.ts, aa-config.ts,
+activity-sentences.ts, walletconnect.ts) and will be brought onto its
+result.

@@ -51,27 +51,29 @@ the old state moves into the history below.
   WalletConnect connection listed (docs/phases/phase-33.md, p33-25e and
   p33-22d). Expo Go's Home is 136 px short until a reload
   (docs/OPEN_ITEMS.md, C-17).
-- The last recorded processes (2026-12-28 UTC): the emulator 41599 and
-  its caffeinate 41881, started by pass p33-22b after a graceful close;
-  Metro on port 8081 from the scratchpad worktree wt-app49 at 7040fd0
-  (one node process, 39719, started at 03:11 UTC with
-  EXPO_NO_METRO_LAZY=1 and --clear, and without an npm process above it;
-  its log goes to a file that was deleted with the pass's scratch
-  folder; the app served has every slice of phase 35), left by pass
-  p35-emu6. That pass is the last recorded one (docs/phases/phase-35.md,
-  p35-emu6); the CTO found these processes, the forwarding and the
-  keyguard as it reported them. It left Expo Go in front on the real
-  wallet's Home, Account 1, Ethereum Sepolia, light mode, the language
-  "System" (English), Hide amounts off, TalkBack off and every
-  accessibility setting as found, the Google keyboard, only port 8081
-  forwarded, and no WalletConnect connection; Home was 136 px short
-  again (docs/OPEN_ITEMS.md, C-17). On the real wallet it approved two
-  connections to the demonstration's agent Scout as the smart account,
-  signed one purchase approval and made one payment, of 0.25 test USDC
-  from Account 1's smart account to the dev EOA, each approved with the
-  emulated finger after the keyguard was read as not showing; it
-  rejected two purchase approvals and the trial's second payment. Pass
-  p35-emu5 before it signed nothing. The development build was not
+- The last recorded processes (2026-12-28, 12:56 UTC): the emulator
+  41599 and its caffeinate 41881, started by pass p33-22b after a
+  graceful close; Metro on port 8081 from the scratchpad worktree
+  wt-app50 at d6da7af (one node process, 89595, started at 10:55 UTC
+  with EXPO_NO_METRO_LAZY=1 and --clear, and without an npm process
+  above it; the app served has phase 36 up to the first batch of slice
+  36-4), left by pass p36-emu1. That pass is the last recorded one
+  (docs/phases/phase-36.md, p36-emu1); the CTO found these processes,
+  the forwarding and the keyguard as it reported them. It left Expo Go
+  in front on the real wallet's Home, Account 1, Ethereum Sepolia, light
+  mode, the language "System" (English), Hide amounts off, TalkBack off
+  and every accessibility setting as found, the Google keyboard, only
+  port 8081 forwarded, and no WalletConnect connection. It signed
+  nothing, sent nothing and stored nothing: it compared the screens of
+  the real wallet under the old and the new code, in English and in
+  Spanish, and set the language back. It found a dialog of Android over
+  Expo Go ("System UI isn't responding", after a hang of the emulated
+  graphics at 05:03 UTC with nobody driving) and answered "Wait"
+  (docs/OPEN_ITEMS.md, C-112). Pass p35-emu6 before it approved two
+  connections to the demonstration's agent Scout on the real wallet,
+  signed one purchase approval and made one payment of 0.25 test USDC
+  from Account 1's smart account to the dev EOA
+  (docs/phases/phase-35.md, p35-emu6). The development build was not
   touched and still holds no wallet; nothing listens on port 8082.
 - THE ANDROID SYSTEM OF THE AVD RESTARTED BY ITSELF on 2026-12-27 at
   01:42 UTC, before that pass and while nobody drove the emulator (its
@@ -158,9 +160,10 @@ that, each pass that changed Metro left the same state otherwise:
 | p35-emu4 (2026-12-27 UTC) | wt-app47 | 8657107 | process ids 37002 and 37027; the Metro of wt-app46 was stopped and that worktree removed; one send of 0.000001 test USDC from Account 1's smart account; the development build not touched; no WalletConnect connection; TalkBack off and every accessibility setting as found |
 | p35-emu5 (2026-12-27 UTC) | wt-app48 | 07d8888 | process ids 38714 and 38735; the Metro of wt-app47 was stopped; nothing signed, no coin moved, no WalletConnect connection; the development build not touched; TalkBack off and every accessibility setting as found |
 | p35-emu6 (2026-12-28 UTC) | wt-app49 | 7040fd0 | process id 39719; the Metro of wt-app48 was stopped; two connections to Scout approved and ended, one purchase approval signed, one payment of 0.25 test USDC from Account 1's smart account; the development build not touched; no WalletConnect connection left; TalkBack off and every accessibility setting as found |
+| p36-emu1 (2026-12-28 UTC) | wt-app50 | d6da7af | process id 89595; the Metro of wt-app49 was stopped; nothing signed, no coin moved, nothing stored; the language was set to Spanish and back to "System"; the development build not touched; no WalletConnect connection; TalkBack off and every accessibility setting as found |
 
-The older Metro worktrees were removed (wt-app47 and wt-app48 by the
-CTO on 2026-12-28).
+The older Metro worktrees were removed (wt-app47, wt-app48 and
+wt-app49 by the CTO on 2026-12-28).
 
 ### The development build of p32-4a, and the one of p33-22b
 
