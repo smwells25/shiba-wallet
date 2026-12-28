@@ -7,9 +7,17 @@
  * made in a temporary folder, beside a stand-in registry (suites.mjs) and
  * stand-in suites that only sleep, print counts and note which other
  * stand-in suites run at the same time. No real suite is run, and nothing
- * outside the temporary folder is read or written. The stand-in runner is
- * started without this process's NODE_OPTIONS, as `npm test` starts it; it
- * loads its own copy of the guard into every suite.
+ * outside the temporary folder is written. The stand-in runner is started
+ * without this process's NODE_OPTIONS, as `npm test` starts it; it loads its
+ * own copy of the guard into every suite. The stand-in repository has its
+ * own stand-in for the TypeScript compiler, which prints what a check tells
+ * it to, and npm is told to stay offline there, so that `npx tsc` in the
+ * stand-in app can only find the stand-in.
+ *
+ * Outside the temporary folder this suite only reads: the names of the real
+ * engine packages (the folders of packages/), and what the real compiler
+ * says about each package's tsconfig.test.json when asked only to list its
+ * files and to show its settings (no type check is run).
  *
  * What is pinned:
  *  - --suite runs the engine build and the named suites only, under the
@@ -27,7 +35,18 @@
  *    pass although together they take longer, and one that does not is
  *    stopped, with either number of jobs;
  *  - --verbose with several jobs shows each suite's whole output after its
- *    own line, and --help prints the usage text with both options.
+ *    own line, and --help prints the usage text with both options;
+ *  - the typecheck group: one step per engine package, for every folder of
+ *    packages/ and for no other, each started as `tsc -p
+ *    packages/<name>/tsconfig.test.json --noEmit --pretty false` from the
+ *    repository root, then the app's step; each step's line and the summary
+ *    name the package and its number of errors, and a step fails on an
+ *    error line, on an exit code without one, and with several jobs prints
+ *    what it prints with one; with the engine group as well, the summary
+ *    counts the packages of tests and of types apart;
+ *  - each real package's tsconfig.test.json takes in every TypeScript file
+ *    of its src and test folders, sets noEmit, and has the compiler options
+ *    of the package's tsconfig.json otherwise (rootDir apart).
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -54,7 +73,35 @@ const write = (rel, text) => {
   fs.writeFileSync(path.join(ROOT, rel), text);
 };
 for (const file of ['run.mjs', 'offline-guard.mjs']) write(`scripts/ci/${file}`, fs.readFileSync(path.join(HERE, file), 'utf8'));
-write('package.json', `${JSON.stringify({ name: 'stand-in', private: true, scripts: { build: 'node -e ""' } })}\n`);
+write('package.json', `${JSON.stringify({ name: 'stand-in', private: true, workspaces: ['packages/*'], scripts: { build: 'node -e ""' } })}\n`);
+// Stand-ins for the engine's packages, whose `npm run test` prints a vitest
+// summary of two passed tests.
+for (const pkg of ['core', 'chains-evm', 'chains-utxo', 'chains-solana', 'prices']) {
+  write(`packages/${pkg}/package.json`, `${JSON.stringify({ name: `@shiba-wallet/${pkg}`, private: true, scripts: { test: 'node -e "console.log(\'      Tests  2 passed (2)\')"' } })}\n`);
+}
+
+// A stand-in for the engine's TypeScript compiler, where the runner starts it
+// (node_modules/typescript/bin/tsc, run with Node). It notes its arguments
+// and folder in STAND_IN_TSC_LOG under the package named by `-p`, prints the
+// lines STAND_IN_TSC gives for that package and exits with its code.
+write(
+  'node_modules/typescript/bin/tsc',
+  `const fs = require('node:fs');
+const path = require('node:path');
+const args = process.argv.slice(2);
+const project = args[args.indexOf('-p') + 1] ?? '';
+const pkg = path.basename(path.dirname(project)) || '(no -p)';
+fs.writeFileSync(path.join(process.env.STAND_IN_TSC_LOG, pkg), JSON.stringify({ args, cwd: process.cwd() }));
+const script = JSON.parse(process.env.STAND_IN_TSC || '{}')[pkg] ?? {};
+for (const line of script.lines ?? []) console.log(line);
+process.exitCode = script.exit ?? 0;
+`,
+);
+// The app's `npx tsc --noEmit` finds this one in the stand-in app's own bin
+// folder (npm is kept offline in every stand-in run, so it cannot fetch one).
+write('app/package.json', `${JSON.stringify({ name: 'stand-in-app', private: true })}\n`);
+write('app/node_modules/.bin/tsc', '#!/bin/sh\necho "stand-in app tsc $*"\nexit 0\n');
+fs.chmodSync(path.join(ROOT, 'app/node_modules/.bin/tsc'), 0o755);
 
 // The time limit of one suite in these runs: 4 seconds.
 const LIMIT_SECONDS = 4;
@@ -144,22 +191,39 @@ const ALONE = { 'check-solo.mjs': 'a stand-in that must run alone' };
 write('scripts/ci/suites.mjs', REGISTRY(ALONE));
 
 let runNo = 0;
-/** Runs the stand-in runner; answers { code, output, seen: Map(name -> { seen, most }), logs }. */
+// What the stand-in compiler prints for each package in the next runs (see
+// the stand-in above); the checks of the typecheck group set it.
+let tscScript = {};
+/**
+ * Runs the stand-in runner; answers { code, output, seen: Map(name -> { seen, most }), logs,
+ * tsc: Map(package -> { args, cwd }) }.
+ */
 function runner(...args) {
   runNo += 1;
   const running = path.join(ROOT, `running-${runNo}`);
   const seenDir = path.join(ROOT, `seen-${runNo}`);
   const logs = path.join(ROOT, `logs-${runNo}`);
+  const tscLog = path.join(ROOT, `tsc-${runNo}`);
   fs.mkdirSync(running);
   fs.mkdirSync(seenDir);
-  const env = { ...process.env, STAND_IN_RUNNING: running, STAND_IN_SEEN: seenDir, SHIBA_CI_TIMEOUT_SCALE: TIMEOUT_SCALE };
+  fs.mkdirSync(tscLog);
+  const env = {
+    ...process.env,
+    STAND_IN_RUNNING: running,
+    STAND_IN_SEEN: seenDir,
+    STAND_IN_TSC_LOG: tscLog,
+    STAND_IN_TSC: JSON.stringify(tscScript),
+    SHIBA_CI_TIMEOUT_SCALE: TIMEOUT_SCALE,
+    npm_config_offline: 'true',
+  };
   delete env.NODE_OPTIONS;
   delete env.SHIBA_CI_GUARD_LOG;
   delete env.SHIBA_CI_MODE;
   delete env.SHIBA_CI_SKIP_BUNDLE;
   const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'ci', 'run.mjs'), '--logs-dir', logs, ...args], { cwd: ROOT, env, encoding: 'utf8' });
   const seen = new Map(fs.readdirSync(seenDir).map((n) => [n, JSON.parse(fs.readFileSync(path.join(seenDir, n), 'utf8'))]));
-  return { code: r.status, output: `${r.stdout}${r.stderr}`, seen, logs };
+  const tsc = new Map(fs.readdirSync(tscLog).map((n) => [n, JSON.parse(fs.readFileSync(path.join(tscLog, n), 'utf8'))]));
+  return { code: r.status, output: `${r.stdout}${r.stderr}`, seen, logs, tsc };
 }
 const stepLines = (output) => output.split('\n').filter((l) => /^\[\s*\d+\/\d+\] /.test(l));
 const stepNames = (output) => stepLines(output).map((l) => l.replace(/^\[\s*\d+\/\d+\] /, '').split(/\s{2,}/)[0]);
@@ -247,6 +311,149 @@ const verbose = runner('--suite', 'one', '--suite', 'two', '--jobs=2', '--verbos
 const verboseLines = normal(verbose).split('\n');
 const blockAfter = (name) => verboseLines.slice(verboseLines.findIndex((l) => new RegExp(`app: ${name}\\s+PASS`).test(l)) + 1).slice(0, 4).join('\n');
 check('--verbose with two jobs: each suite\'s whole output follows its own line', verbose.code === 0 && ['one', 'two'].every((n) => blockAfter(`check-${n}`) === [`        --- output of <logs>/0${n === 'one' ? 2 : 3}-app-check-${n}.log ---`, `        | check-${n} started`, '        | 3 passed, 0 failed', '        ---'].join('\n')), verbose.output);
+
+// The typecheck group. The engine's packages are the folders of the real
+// repository's packages/ that hold a package.json; the runner must have a
+// step for each of them and for no other.
+const REAL_ROOT = fs.realpathSync(path.resolve(HERE, '..', '..'));
+const PACKAGES = fs
+  .readdirSync(path.join(REAL_ROOT, 'packages'))
+  .filter((n) => fs.existsSync(path.join(REAL_ROOT, 'packages', n, 'package.json')))
+  .sort();
+const TSC_STEP = (pkg) => `engine: tsc --noEmit ${pkg} (src and test)`;
+const tscLine = (r, pkg) => stepLines(r.output).find((l) => l.includes(` ${TSC_STEP(pkg)} `)) ?? '';
+const summaryOf = (r) => r.output.split('\nSummary\n')[1] ?? '';
+{
+  tscScript = {};
+  const r = runner('--only', 'typecheck');
+  const names = stepNames(r.output);
+  const tscNames = names.filter((n) => n.startsWith('engine: tsc'));
+  check('typecheck: the run passes when no package has an error', r.code === 0, r.output);
+  check(
+    'typecheck: one step per folder of packages/, and for no other',
+    PACKAGES.length >= 5 && JSON.stringify([...tscNames].sort()) === JSON.stringify(PACKAGES.map(TSC_STEP).sort()),
+    `packages/: ${PACKAGES.join(', ')}\nsteps: ${tscNames.join(', ')}`,
+  );
+  check(
+    'typecheck: the engine build, then the engine packages in the runner\'s order, then the app',
+    JSON.stringify(names) === JSON.stringify(['engine: build (all five packages)', ...['core', 'chains-evm', 'chains-utxo', 'chains-solana', 'prices'].map(TSC_STEP), 'app: tsc --noEmit']),
+    names.join('\n'),
+  );
+  for (const pkg of PACKAGES) {
+    const seen = r.tsc.get(pkg);
+    check(
+      `typecheck: ${pkg}'s compiler is started from the repository root on its tsconfig.test.json, without emitting and without colours`,
+      seen !== undefined && seen.cwd === ROOT && JSON.stringify(seen.args) === JSON.stringify(['-p', path.join('packages', pkg, 'tsconfig.test.json'), '--noEmit', '--pretty', 'false']),
+      JSON.stringify(seen),
+    );
+    check(`typecheck: ${pkg}'s line says it passed with 0 errors`, /\sPASS {2}0 errors {2}\(/.test(tscLine(r, pkg)), tscLine(r, pkg));
+  }
+  check('typecheck: the app\'s step runs too, and passes', /app: tsc --noEmit\s+PASS/.test(r.output), r.output);
+  check('typecheck: the summary gives the engine\'s errors and the number of packages', /\n {2}engine types: {2}0 errors across 5 packages\n/.test(`\n${summaryOf(r)}`), summaryOf(r));
+}
+{
+  // With the engine's tests: the type checks are not counted among the
+  // packages whose tests ran, and each summary line counts its own steps.
+  tscScript = {};
+  const r = runner('--only', 'engine,typecheck');
+  check(
+    'typecheck with engine: the vitest steps, then the type checks, then the app',
+    r.code === 0 && JSON.stringify(stepNames(r.output)) === JSON.stringify(['engine: build (all five packages)', ...['core', 'chains-evm', 'chains-utxo', 'chains-solana', 'prices'].map((p) => `engine: vitest ${p}`), ...['core', 'chains-evm', 'chains-utxo', 'chains-solana', 'prices'].map(TSC_STEP), 'app: tsc --noEmit']),
+    r.output,
+  );
+  check(
+    'typecheck with engine: the summary counts five packages of tests and five of types',
+    /\n {2}engine vitest: 10 passed, 0 failed across 5 packages\n/.test(`\n${summaryOf(r)}`) && /\n {2}engine types: {2}0 errors across 5 packages\n/.test(`\n${summaryOf(r)}`),
+    summaryOf(r),
+  );
+}
+const TSC_ERRORS = {
+  'chains-utxo': {
+    exit: 2,
+    lines: [
+      "packages/chains-utxo/test/a.test.ts(3,7): error TS2322: Type 'string' is not assignable to type 'number'.",
+      "packages/chains-utxo/test/a.test.ts(9,1): error TS2345: Argument of type 'undefined' is not assignable to parameter of type 'string'.",
+      "  Type 'undefined' is not assignable to type 'string'.",
+      "packages/chains-utxo/test/b.test.ts(1,10): error TS2305: Module '\"x\"' has no exported member 'y'.",
+    ],
+  },
+  prices: { exit: 1, lines: ["error TS5058: The specified path does not exist: 'packages/prices/tsconfig.test.json'."] },
+  core: { exit: 1, lines: ['Something went wrong inside the compiler.'] },
+  'chains-solana': { exit: 0, lines: ["packages/chains-solana/test/c.test.ts(2,2): error TS2304: Cannot find name 'z'."] },
+};
+{
+  tscScript = TSC_ERRORS;
+  const serialTsc = runner('--only', 'typecheck');
+  const parallelTsc = runner('--only', 'typecheck', '--jobs', '3');
+  check('typecheck: a package with errors fails the run', serialTsc.code === 1, serialTsc.output);
+  check(
+    'typecheck: the line of a package with errors names their number and the number of files, not the message\'s second line',
+    /\sFAIL {2}3 error\(s\) in 2 file\(s\); exit code 2 {2}\(/.test(tscLine(serialTsc, 'chains-utxo')),
+    tscLine(serialTsc, 'chains-utxo'),
+  );
+  check('typecheck: an error of the configuration itself is counted', /\sFAIL {2}1 error\(s\) in 1 file\(s\); exit code 1 {2}\(/.test(tscLine(serialTsc, 'prices')), tscLine(serialTsc, 'prices'));
+  check('typecheck: an exit code without an error line fails, and says so', /\sFAIL {2}0 errors; exit code 1; tsc printed no error line {2}\(/.test(tscLine(serialTsc, 'core')), tscLine(serialTsc, 'core'));
+  check('typecheck: an error line fails the step although the compiler exited with 0', /\sFAIL {2}1 error\(s\) in 1 file\(s\) {2}\(/.test(tscLine(serialTsc, 'chains-solana')), tscLine(serialTsc, 'chains-solana'));
+  check('typecheck: a package without errors still passes', /\sPASS {2}0 errors {2}\(/.test(tscLine(serialTsc, 'chains-evm')), tscLine(serialTsc, 'chains-evm'));
+  check(
+    'typecheck: the failing package\'s error lines follow its line',
+    normal(serialTsc).includes(`        | ${TSC_ERRORS['chains-utxo'].lines[0]}\n        | ${TSC_ERRORS['chains-utxo'].lines[1]}`),
+    normal(serialTsc),
+  );
+  check(
+    'typecheck: the summary names each failing package with its errors, or with what stopped it',
+    /\n {2}engine types: {2}5 errors across 5 packages \(core: 0 errors; exit code 1; tsc printed no error line; chains-utxo 3; chains-solana 1; prices 1\)\n/.test(`\n${summaryOf(serialTsc)}`),
+    summaryOf(serialTsc),
+  );
+  check(
+    'typecheck: the FAILED list names the steps of the four failing packages',
+    ['core', 'chains-utxo', 'chains-solana', 'prices'].every((p) => new RegExp(`\\n {2}- ${TSC_STEP(p).replace(/[()]/g, '\\$&')}: `).test(serialTsc.output)) && !serialTsc.output.includes(`  - ${TSC_STEP('chains-evm')}`),
+    serialTsc.output.split('FAILED:')[1],
+  );
+  check('typecheck: three jobs print what one job prints, with the same exit code', parallelTsc.code === serialTsc.code && normal(parallelTsc) === normal(serialTsc), `--- one job ---\n${normal(serialTsc)}\n--- three jobs ---\n${normal(parallelTsc)}`);
+  tscScript = {};
+}
+
+// Each real package's tsconfig.test.json, as the real compiler reads it: every
+// TypeScript file of the package's src and test folders is in it, it emits
+// nothing, and its other compiler options are those of the package's
+// tsconfig.json, which the build uses (rootDir apart, which has to take in the
+// test folder).
+const REAL_TSC = path.join(REAL_ROOT, 'node_modules', 'typescript', 'bin', 'tsc');
+const tsFilesUnder = (dir) =>
+  !fs.existsSync(dir)
+    ? []
+    : fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? tsFilesUnder(path.join(dir, e.name)) : /\.(ts|tsx|mts|cts)$/.test(e.name) ? [path.join(dir, e.name)] : []));
+const realTsc = (...args) => spawnSync(process.execPath, [REAL_TSC, ...args], { cwd: REAL_ROOT, encoding: 'utf8' });
+for (const pkg of PACKAGES) {
+  const config = path.join('packages', pkg, 'tsconfig.test.json');
+  const listed = realTsc('-p', config, '--listFilesOnly');
+  const inConfig = new Set(listed.stdout.split('\n').filter(Boolean).map((f) => path.relative(REAL_ROOT, f)));
+  const onDisk = ['src', 'test'].flatMap((d) => tsFilesUnder(path.join(REAL_ROOT, 'packages', pkg, d))).map((f) => path.relative(REAL_ROOT, f));
+  const missing = onDisk.filter((f) => !inConfig.has(f));
+  const tests = onDisk.filter((f) => f.startsWith(path.join('packages', pkg, 'test') + path.sep));
+  check(
+    `tsconfig.test.json of ${pkg}: every TypeScript file of src and test is checked`,
+    listed.status === 0 && tests.length > 0 && missing.length === 0,
+    `${listed.stderr}${listed.status !== 0 ? listed.stdout : ''}test files: ${tests.length}; not in the config: ${missing.join(', ') || 'none'}`,
+  );
+  const shown = (file) => {
+    const r = realTsc('-p', file, '--showConfig');
+    try {
+      return JSON.parse(r.stdout).compilerOptions ?? null;
+    } catch {
+      return null;
+    }
+  };
+  const test = shown(config);
+  const build = shown(path.join('packages', pkg, 'tsconfig.json'));
+  const without = (o) => JSON.stringify(Object.fromEntries(Object.entries(o ?? {}).filter(([k]) => k !== 'noEmit' && k !== 'rootDir').sort(([a], [b]) => a.localeCompare(b))));
+  check(
+    `tsconfig.test.json of ${pkg}: noEmit, and the compiler options of the package's tsconfig.json otherwise`,
+    test !== null && build !== null && test.noEmit === true && build.noEmit !== true && without(test) === without(build),
+    `test: ${JSON.stringify(test)}\nbuild: ${JSON.stringify(build)}`,
+  );
+}
 
 // RUN_ALONE may only name suites or groups.
 write('scripts/ci/suites.mjs', REGISTRY({ ...ALONE, 'check-nothing.mjs': 'not a suite' }));

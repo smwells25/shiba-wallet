@@ -404,7 +404,7 @@ describe('createErc7677TokenPaymasterTransport never hands back a zero paymaster
   const final = (t: JsonRpcTransport, op: Record<string, string>) => t('pm_getPaymasterData', [op, ENTRYPOINT_V07, '0xaa36a7', null]);
 
   it('refuses final data whose answer sets paymasterVerificationGasLimit to 0', async () => {
-    const err = await final(make({ paymaster: PAYMASTER, paymasterData: LIVE_STUB, paymasterVerificationGasLimit: '0x0' }), rpcOp).catch((e) => e);
+    const err = (await final(make({ paymaster: PAYMASTER, paymasterData: LIVE_STUB, paymasterVerificationGasLimit: '0x0' }), rpcOp).catch((e) => e)) as ImpossibleGasEstimateError;
     expect(err).toBeInstanceOf(ImpossibleGasEstimateError);
     expect(err.source).toBe('paymaster');
     expect(err.problems[0]).toMatch(/^paymasterVerificationGasLimit is 0/);

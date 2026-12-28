@@ -1012,8 +1012,8 @@ describe('a pre-checked estimate stands in for an impossible send-time estimate 
   });
 
   it('never with an EIP-7702 authorization', () => {
-    const auth = { chainId: 1n, address: '0x' + '99'.repeat(20), nonce: 0n, yParity: 0, r: 1n, s: 1n };
-    const op = stubOp({ eip7702Auth: auth } as Partial<UserOperation>);
+    const auth: NonNullable<UserOperation['eip7702Auth']> = { chainId: 1n, address: '0x' + '99'.repeat(20), nonce: 0n, yParity: 0, r: new Uint8Array(32).fill(1), s: new Uint8Array(32).fill(1) };
+    const op = stubOp({ eip7702Auth: auth });
     const pre: PreCheckedGasEstimate = { op, estimate: { callGasLimit: 1n, verificationGasLimit: 1n, preVerificationGas: 1n }, checkedAtMs: NOW, chainId: 1n, entryPoint: ENTRYPOINT_V07 };
     expect(preCheckedEstimateMismatch(pre, op, { chainId: 1n, entryPoint: ENTRYPOINT_V07, nowMs: NOW, clientHasPaymaster: false })).toMatch(/EIP-7702/);
   });

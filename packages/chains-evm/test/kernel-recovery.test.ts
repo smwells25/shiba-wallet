@@ -335,7 +335,7 @@ describe('recovery request and approval assembly', () => {
     const fees = { maxFeePerGas: 3000000000n, maxPriorityFeePerGas: 1000000000n };
     await client.sendCalls(G2, [recoveryCall(request)], fees);
     expect(sent!.callData).toBe(lower(SDK.doRecoveryCallData));
-    expect(BigInt(sent!.nonce)).toBe(SDK.nonce);
+    expect(BigInt(sent!.nonce!)).toBe(SDK.nonce);
     // Same gas fields as the SDK vector, so the whole signature must equal it.
     expect(sent!.signature).toBe(SDK.signature);
 
@@ -830,7 +830,7 @@ describe('inheritance support: roles, delay wrap, approval discovery', () => {
 
   it('scans full blocks for approvals naming the account and recovers the approvers', async () => {
     const request = buildGuardianRecoveryRequest({ chainId: CHAIN_ID, account: ACCOUNT, newOwner: NEW_OWNER, nonce: SDK.nonce });
-    const other = buildGuardianRecoveryRequest({ chainId: CHAIN_ID, account: DEV_OWNER === ACCOUNT ? NEW_OWNER : '0x959E8dF4f03033134A791f887209B75aeb13D95a', newOwner: NEW_OWNER, nonce: SDK.nonce });
+    const other = buildGuardianRecoveryRequest({ chainId: CHAIN_ID, account: '0x959E8dF4f03033134A791f887209B75aeb13D95a', newOwner: NEW_OWNER, nonce: SDK.nonce });
     const withSig = encodeApproveWithSig(request, [signGuardianApproval(G3, toBytes(request.approvalDigest))]);
     const elsewhere = encodeApproveWithSig(other, [signGuardianApproval(G3, toBytes(other.approvalDigest))]);
     const direct = encodeFunctionCall('approve(bytes32,address)', [

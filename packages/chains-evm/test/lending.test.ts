@@ -242,6 +242,8 @@ describe('quotes and refusals', () => {
     expect(checkLendingCalls(q.calls, D, DEV)).toEqual([]);
   });
   const supply = (over: Partial<ReserveState>, amount: bigint, extra: { walletBalance?: bigint; onBehalfOf?: string } = {}) =>
+    // @ts-expect-error TS2379 under exactOptionalPropertyTypes: `onBehalfOf` is passed on as given, undefined when the
+    // test names no beneficiary, as a caller compiled without that option (the app) may pass it.
     quoteLendingSupply({ deployment: D, state: state(over), account: DEV, amount, walletBalance: extra.walletBalance ?? 38_000_000n, onBehalfOf: extra.onBehalfOf });
   it('refuses a frozen, paused or inactive reserve', () => {
     expect(supply({ frozen: true }, 1n).refusals).toEqual([LENDING_REFUSALS.frozen('USDC', 'Arbitrum Sepolia')]);
@@ -269,6 +271,8 @@ describe('quotes and refusals', () => {
     expect(supply({ chain: 'eip155:11155420' }, 1n).refusals).toEqual([LENDING_REFUSALS.wrongState]);
   });
   const withdraw = (over: Partial<ReserveState>, amount: bigint | 'all', supplied: bigint, to?: string) =>
+    // @ts-expect-error TS2379 under exactOptionalPropertyTypes: `to` is passed on as given, undefined when the test names
+    // no recipient, as a caller compiled without that option (the app) may pass it.
     quoteLendingWithdraw({ deployment: D, state: state(over), account: DEV, amount, supplied, to });
   it('quotes a withdrawal of part or all, paid to the account', () => {
     const part = withdraw({}, 40_000n, 100_000n);

@@ -11,7 +11,7 @@ const REQUEST: SwapQuoteRequest = {
 };
 
 function fakeFetch(handler: (url: string, init?: RequestInit) => { status: number; body: unknown }) {
-  const calls: Array<{ url: string; init?: RequestInit }> = [];
+  const calls: Array<{ url: string; init: RequestInit | undefined }> = [];
   const fetchFn = (async (url: string, init?: RequestInit) => {
     calls.push({ url, init });
     const { status, body } = handler(url, init);

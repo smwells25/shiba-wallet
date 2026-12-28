@@ -317,7 +317,7 @@ describe('Kernel v3.3 as an EIP-7702 delegate', () => {
       const rpcOp = calls.find((c) => c.method === method)!.params[0] as Record<string, unknown>;
       expect(rpcOp.factory).toBeUndefined();
       expect(rpcOp.factoryData).toBeUndefined();
-      const auth = rpcOp.eip7702Auth as Record<string, string>;
+      const auth = rpcOp.eip7702Auth as { address: string; chainId: string; nonce: string; r: string; s: string; yParity: string };
       expect(auth.address).toBe(KERNEL_V3_3.implementation);
       expect(auth.chainId).toBe('0xaa36a7');
       expect(auth.nonce).toBe('0x2');

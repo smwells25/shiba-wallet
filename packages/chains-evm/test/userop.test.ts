@@ -75,6 +75,8 @@ describe('EntryPoint v0.7 userOpHash', () => {
   });
 
   it('matches for a minimal op with no factory and no paymaster', () => {
+    // @ts-expect-error TS2375 under exactOptionalPropertyTypes: the optional fields are set to undefined on purpose, as a
+    // caller compiled without that option (the app) may pass them; the engine must read them as absent.
     const minimal: UserOperation = {
       ...baseOp,
       factory: undefined,
@@ -116,6 +118,8 @@ describe('paymasterAndData packing (v0.7 offsets 20/36/52)', () => {
   });
 
   it('is empty without a paymaster', () => {
+    // @ts-expect-error TS2379 under exactOptionalPropertyTypes: `paymaster` is set to undefined on purpose, as a caller
+    // compiled without that option (the app) may pass it; the engine must read it as absent.
     expect(packPaymasterAndData({ ...baseOp, paymaster: undefined }).length).toBe(0);
   });
 });

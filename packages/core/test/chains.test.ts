@@ -108,7 +108,6 @@ describe('EVM key provider', () => {
     nobleLayout.set(sig.subarray(0, 64), 1);
     const recovered = secp256k1.recoverPublicKey(nobleLayout, digest, {
       prehash: false,
-      format: 'recovered',
     });
     expect(bytesToHex(recovered)).toBe(bytesToHex(account.publicKey));
   });

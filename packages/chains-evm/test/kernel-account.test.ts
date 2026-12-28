@@ -276,7 +276,7 @@ describe('Kernel spec', () => {
     const spec = createKernelAccountSpec({ node: transport });
     const owner = ownerAccount();
     const hash = randomBytes(32);
-    const sig = spec.signUserOpHash(owner, hash);
+    const sig = spec.signUserOpHash(owner, hash) as Uint8Array;
     expect(sig.length).toBe(65);
     expect([27, 28]).toContain(sig[64]);
     expect(recoverAddress(hashMessage(hash), toHex(sig))).toBe(owner.address);

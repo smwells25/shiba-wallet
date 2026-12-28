@@ -133,7 +133,7 @@ function tokenAccountBytes(opts: {
   owner: string;
   amount: bigint;
   state?: number;
-  extensions?: Array<{ type: number; data: number[] }>;
+  extensions?: Array<{ type: number; data: number[] }> | undefined;
 }): Uint8Array {
   const base = [
     ...base58.decode(opts.mint),
@@ -202,7 +202,7 @@ describe('parsing real devnet accounts', () => {
     expect(ours.supply).toBe(theirs.supply);
     expect(ours.extensions.map((e) => e.type)).toEqual([3, 12, 1, 4, 16, 14, 18, 19]);
     expect(ours.extensions.map((e) => e.type).filter((t) => ![16].includes(t))).toEqual(
-      getExtensionTypes(theirs.tlvData).filter((t) => t !== undefined && TOKEN_EXTENSION_NAMES[t] !== undefined && t !== 16),
+      getExtensionTypes(theirs.tlvData).filter((t) => t !== undefined && TOKEN_EXTENSION_NAMES[t] !== undefined && (t as number) !== 16),
     );
     const fee = decodeTransferFeeConfig(findExtension(ours.extensions, EXT.TransferFeeConfig)!);
     const theirFee = getTransferFeeConfig(theirs)!;

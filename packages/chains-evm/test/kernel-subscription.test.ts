@@ -187,6 +187,8 @@ describe('grant mapping', () => {
     expect(subscriptionMatchesGrant(sub, grant)).toBe(true);
     expect(subscriptionMatchesGrant({ ...sub, amountPerPeriod: 5_000_001n }, grant)).toBe(false);
     expect(subscriptionMatchesGrant(sub, { ...grant, rateLimit: { count: 3, intervalSeconds: MONTH, startAt: 0 } })).toBe(false);
+    // @ts-expect-error TS2379 under exactOptionalPropertyTypes: the grant's gas budget is removed by setting it to undefined,
+    // as a caller compiled without that option (the app) may; the engine must read it as absent.
     expect(subscriptionMatchesGrant(sub, { ...grant, gasBudgetWei: undefined })).toBe(false);
     expect(
       subscriptionMatchesGrant(sub, { ...grant, calls: [...grant.calls, { target: MERCHANT, selector: null, valueLimit: 1n }] }),
@@ -287,7 +289,7 @@ describe('local pull checks (client-side only; the account cannot refuse batches
       signature: new Uint8Array(0),
     };
     const hash = getUserOpHash(op, ENTRYPOINT_V07, CHAIN_ID);
-    const sig = spec.signUserOpHash(session, hash);
+    const sig = spec.signUserOpHash(session, hash) as Uint8Array;
     expect(sig[0]).toBe(0xff);
     expect(recoverAddress(hashMessage(getBytes(toHex(hash))), toHex(sig.slice(1)))).toBe(SESSION_ADDRESS);
   });

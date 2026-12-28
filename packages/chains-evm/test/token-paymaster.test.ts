@@ -537,7 +537,7 @@ describe('createCirclePaymasterTransport never hands back a zero paymaster verif
       signPermit: (d) => { signed++; return withEthereumV(signer.sign(d)); },
     });
     const op = rpcOp({ verificationGasLimit: '0x0', callGasLimit: '0xcb36', preVerificationGas: '0xdae9', paymasterVerificationGasLimit: '0x0' });
-    const err = await transport('pm_getPaymasterData', [op, ENTRYPOINT_V07, '0x14a34', null]).catch((e) => e);
+    const err = (await transport('pm_getPaymasterData', [op, ENTRYPOINT_V07, '0x14a34', null]).catch((e) => e)) as ImpossibleGasEstimateError;
     expect(err).toBeInstanceOf(ImpossibleGasEstimateError);
     expect(err.source).toBe('paymaster');
     expect(err.problems).toHaveLength(1);

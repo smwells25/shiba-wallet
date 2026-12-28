@@ -100,7 +100,7 @@ function harness() {
     dest: [] as BridgeLog[],
     attestation: { status: 'pending' } as { status: 'pending' } | { status: 'complete'; message: string; attestation: string },
     fetches: 0,
-    destQueries: [] as unknown[],
+    destQueries: [] as Parameters<BridgeEventLogReader>[0][],
   };
   const readSourceReceipt: BridgeReceiptLogReader = async () => state.receipt;
   const readDestinationLogs: BridgeEventLogReader = async (q) => {

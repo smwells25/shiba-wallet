@@ -102,6 +102,8 @@ describe('EIP-1559 signing vs ethers', () => {
   });
 
   it('matches for contract deployment (no to address)', async () => {
+    // @ts-expect-error TS2375 under exactOptionalPropertyTypes: `to` is set to undefined on purpose, as a caller
+    // compiled without that option (the app) may pass it; the engine must read it as absent.
     const tx: Eip1559Transaction = {
       ...baseTx,
       to: undefined,

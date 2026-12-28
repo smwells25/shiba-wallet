@@ -255,7 +255,7 @@ describe('alchemyNftOwnershipProvider', () => {
     });
     const provider = alchemyNftOwnershipProvider('https://x.example/nft/v3/K', { fetchFn });
     const first = await provider.getOwnedNfts(A);
-    const second = await provider.getOwnedNfts(A, { cursor: first.nextCursor });
+    const second = await provider.getOwnedNfts(A, { cursor: first.nextCursor! });
     expect(urls[1]).toContain('pageKey=88434286-7eaa-472d-8739-32a0497c2a18');
     expect(urls[0]).toContain('pageSize=100');
     expect(second.nfts.map((n) => n.tokenId)).toEqual([97n]);

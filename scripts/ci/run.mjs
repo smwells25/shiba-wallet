@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // One command for every automated check in the repository: the engine build
-// and its vitest suites, every app and repository suite, the app's lint and
-// typecheck, and an Android bundle export as a smoke test. Used by
+// and its vitest suites, every app and repository suite, the app's lint, the
+// type check of each engine package's sources together with its tests and of
+// the app, and an Android bundle export as a smoke test. Used by
 // `npm test` at the repository root and by .github/workflows/ci.yml.
 //
 // Usage (from anywhere; paths are resolved from this file):
@@ -21,6 +22,8 @@
 //   --only          Comma-separated subset of: engine, app, repo, lint,
 //                   typecheck, bundle. The engine build always runs first
 //                   because every app and repo step consumes the built packages.
+//                   The typecheck group checks each engine package's sources
+//                   and tests (its tsconfig.test.json) and the app.
 //   --suite         Run only the named app or repository suite, after the
 //                   engine build and under the same offline guard as in a
 //                   whole run. Repeatable. The name is the one in
@@ -66,6 +69,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const APP = path.join(ROOT, 'app');
 const GUARD = path.join(ROOT, 'scripts', 'ci', 'offline-guard.mjs');
 const ENGINE_PACKAGES = ['core', 'chains-evm', 'chains-utxo', 'chains-solana', 'prices'];
+// The TypeScript compiler that `npm run build` uses (the workspaces' own, at
+// the repository root), started directly with this script's Node.
+const TSC = path.join('node_modules', 'typescript', 'bin', 'tsc');
 const GROUPS = ['engine', 'app', 'repo', 'lint', 'typecheck', 'bundle'];
 
 // Per-step timeouts, each counted from the moment that step's process starts.
@@ -283,6 +289,16 @@ function parseVitest(output) {
   };
 }
 
+// tsc, with --pretty false, prints each error on a line of its own:
+// "packages/core/test/x.test.ts(12,5): error TS2345: ...", or, for an error
+// of the configuration itself, "error TS5058: ...". The lines that continue a
+// message are indented and are not counted.
+function parseTsc(output) {
+  const errors = output.split('\n').filter((l) => /^error TS\d+: /.test(l) || /^\S.*\(\d+,\d+\): error TS\d+: /.test(l));
+  const files = new Set(errors.map((l) => l.match(/^(\S.*)\(\d+,\d+\): error TS/)?.[1] ?? '(configuration)'));
+  return { errors: errors.length, files: files.size };
+}
+
 // ESLint's stylish formatter ends with "✖ N problems (E errors, W warnings)"
 // when there is anything to report and prints nothing otherwise.
 function parseEslint(output) {
@@ -434,6 +450,23 @@ function buildPlan(options) {
   }
 
   if (want('typecheck')) {
+    // Each engine package's sources and tests together, under the build's
+    // compiler options (packages/<name>/tsconfig.test.json extends the
+    // package's tsconfig.json). Vitest strips types without checking them,
+    // and the build's tsconfig.json includes src only. --noEmit is given here
+    // as well as in the file, so that nothing is ever written into dist.
+    for (const pkg of ENGINE_PACKAGES) {
+      steps.push({
+        name: `engine: tsc --noEmit ${pkg} (src and test)`,
+        group: 'typecheck',
+        command: process.execPath,
+        args: [TSC, '-p', path.join('packages', pkg, 'tsconfig.test.json'), '--noEmit', '--pretty', 'false'],
+        cwd: ROOT,
+        timeoutMs: TIMEOUTS.typecheck,
+        parse: 'tsc',
+        package: pkg,
+      });
+    }
     steps.push({
       name: 'app: tsc --noEmit',
       group: 'typecheck',
@@ -499,6 +532,12 @@ function evaluate(step, result, guardCounts) {
       if (counts.failed > 0 || counts.passed === 0) ok = false;
       step.counts = counts;
     }
+  } else if (step.parse === 'tsc') {
+    const counts = parseTsc(result.output);
+    detail = counts.errors === 0 ? '0 errors' : `${counts.errors} error(s) in ${counts.files} file(s)`;
+    if (counts.errors > 0) ok = false;
+    else if (!ok && !result.timedOut) notes.push('tsc printed no error line');
+    step.counts = { errors: counts.errors };
   } else if (step.parse === 'eslint') {
     const counts = parseEslint(result.output);
     detail = `${counts.errors} errors, ${counts.warnings} warnings`;
@@ -686,6 +725,16 @@ if (results.some((r) => r.step.group === 'app')) console.log(
 );
 if (results.some((r) => r.step.group === 'repo')) {
   console.log(`  repo suites:   ${sum('repo', 'passed')} passed, ${sum('repo', 'failed')} failed across ${ran('repo')} suites`);
+}
+const typed = results.filter((r) => r.step.parse === 'tsc' && r.status !== 'SKIP');
+if (typed.length > 0) {
+  // Each package that failed is named, with its number of errors, or with
+  // what stopped it when it printed no error (a time limit, a crash, the
+  // engine build).
+  const named = typed
+    .filter((r) => r.status === 'FAIL')
+    .map((r) => (r.step.counts?.errors ? `${r.step.package} ${r.step.counts.errors}` : `${r.step.package}: ${r.detail || 'failed'}`));
+  console.log(`  engine types:  ${typed.reduce((acc, r) => acc + (r.step.counts?.errors ?? 0), 0)} errors across ${typed.length} packages${named.length ? ` (${named.join('; ')})` : ''}`);
 }
 console.log(`  steps:         ${results.length - failed.length - skipped.length} passed, ${failed.length} failed, ${skipped.length} skipped`);
 console.log(`  wall time:     ${fmtSeconds(Date.now() - runStarted)}`);

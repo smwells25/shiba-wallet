@@ -288,7 +288,7 @@ describe('createKernelMultisigSpec', () => {
     const lastSig = '0x' + sig.slice(sig.length - 130);
     const recovered = recoverAddress(hashMessage(uoh), lastSig);
     expect(recovered.toLowerCase()).toBe(S1.address.toLowerCase());
-    expect(sent!.sender.toLowerCase()).toBe(account.toLowerCase());
+    expect(sent!.sender!.toLowerCase()).toBe(account.toLowerCase());
   });
 
   it('refuses when the combined weight is below the threshold', async () => {

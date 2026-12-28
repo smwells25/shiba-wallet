@@ -201,7 +201,7 @@ describe('envelope accepted by an independent decoder and verifier', () => {
       const result = independentlyVerify(envelope, challenge, pk.publicKey);
       expect(result.ok).toBe(true);
       expect(result.usePrecompiled).toBe(i % 3 === 0);
-      expect(result.flags & 0x05).toBe(0x05);
+      expect(result.flags! & 0x05).toBe(0x05);
     }
   });
 
