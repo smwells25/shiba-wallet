@@ -145,16 +145,18 @@ const SECTION_PREAMBLE = /^(const theme = useTheme\(\);|const \{ (?:t|tx|localiz
 const STRING_TABLE_MOVES = [
   ['src/screens/settings/CustomNetworksSection.tsx', "<WarningBox>{t('settings.custom.readOnly')}</WarningBox>", '<WarningBox>{CUSTOM_NETWORKS_READ_ONLY_MESSAGE}</WarningBox>', 'CUSTOM_NETWORKS_READ_ONLY_MESSAGE'],
   ['src/screens/settings/CustomNetworksSection.tsx', "{t('settings.custom.symbolNote')}", '{localize(NATIVE_SYMBOL_NOTE)}', 'NATIVE_SYMBOL_NOTE'],
+  ['src/screens/settings/BackupSection.tsx', "{t('settings.multisig.listHint')}", '{localize(MULTISIG_LIST_HINT)}', 'MULTISIG_LIST_HINT'],
+  ['src/screens/settings/MultisigSection.tsx', "{t('settings.multisig.blurb')}", '{localize(MULTISIG_SETTINGS_BLURB)}', 'MULTISIG_SETTINGS_BLURB'],
 ];
 
 /**
  * Tree `q` with each place of `moves` written back as it was: { q, problems }.
  * A place is written back only when its text now is found exactly once in its
- * file, its text before is in the record's elements, and the id it asks for
- * is the one `record` gives the constant, with the constant's English as its
- * English entry and, in Spanish, what localize made of that English. A place
- * that fails any of these is a problem and is left as it is, so the other
- * rules see it as well.
+ * file, its text before is in the record's elements or in the children of
+ * its scroll, and the id it asks for is the one `record` gives the constant,
+ * with the constant's English as its English entry and, in Spanish, what
+ * localize made of that English. A place that fails any of these is a problem
+ * and is left as it is, so the other rules see it as well.
  */
 function movesWrittenBack(q, before, moves, record, { translateIn, localizeIn } = LANGUAGE) {
   const problems = [];
@@ -164,7 +166,7 @@ function movesWrittenBack(q, before, moves, record, { translateIn, localizeIn } 
     const text = texts.get(rel) ?? q.text(rel);
     const found = text.split(now).length - 1;
     if (found !== 1) { problems.push(`${where} is found ${found} times, not once`); continue; }
-    if (!before.jsx.some((e) => e.includes(norm(was)))) { problems.push(`${where}: the record holds no element with ${was}`); continue; }
+    if (![...before.jsx, ...before.scroll].some((e) => e.includes(norm(was)))) { problems.push(`${where}: the record holds no element with ${was}`); continue; }
     const id = /\bt\('([^']+)'\)/.exec(now)?.[1];
     const recorded = record.constants[constant];
     if (!id || !recorded) { problems.push(`${where}: ${id ? `the record of the wallet's words has no constant ${constant}` : 'it asks for no string id'}`); continue; }

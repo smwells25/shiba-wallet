@@ -74,7 +74,7 @@ import { isEndpointFailure, sanitizeEndpointMessage } from '../config/endpoint-p
 // keep their English and are shown through the accessor where they are
 // rendered; the engine's own sentences (trust statements, time sources,
 // adapter details, fee descriptions, notes) stay as the engine wrote them.
-import { localize, t } from '../i18n/index.ts';
+import { localize, t, translateIn } from '../i18n/index.ts';
 import { spokenShortAddress } from '../a11y.ts';
 
 /**
@@ -164,18 +164,9 @@ export const LAYERZERO_APP_LABEL = 'LayerZero (Stargate)';
 // Copy
 // ---------------------------------------------------------------------------
 
-export const BRIDGE_INTRO =
-  'Bridging moves test ETH or USDC from this network to another test network. A bridge provider carries the transfer, and ' +
-  'you trust the provider’s contracts and verifiers while it is on its way, so each provider below says who that is. ' +
-  'These are test networks: the coins have no value.';
-
-/** Under the provider list: the wallet does not choose. */
-export const BRIDGE_CHOICE_NOTE =
-  'You choose the provider. The wallet lists every provider it knows for this asset and this pair of networks and never picks one for you.';
-
 /**
  * The note under the provider list for the network the form is on (the
- * p21b follow-up): BRIDGE_CHOICE_NOTE where some provider can send from it
+ * p21b follow-up): the entry bridge.choiceNote where some provider can send from it
  * (the destination chips are shown, so "this pair" exists); where none can
  * (Base Sepolia: the chips are hidden and every row says why it cannot
  * serve the network) a sentence naming only the source network; and no note
@@ -288,35 +279,9 @@ export function bridgeAmountHint(asset: 'usdc'): string {
   return asset === 'usdc' ? t('bridge.amount.usdcHint') : '';
 }
 
-/** The "not a promise" framing every time figure carries. */
-export const BRIDGE_TIME_NOT_PROMISE =
-  'A time measured once is not a promise: delivery waits for the verifiers and the executor, and either can take longer.';
-
-/** Shown under a provider row before a live quote exists. */
-export const BRIDGE_FEE_BEFORE_QUOTE = 'Fee: quoted live from the provider’s contracts when you tap Get quotes or Review.';
-
-/**
- * Shown under the provider list when exactly one provider can be chosen
- * (emulator pass p21b, finding 2): the wallet still does not pick it, so
- * the user is told why nothing is selected yet.
- */
-export const BRIDGE_SINGLE_PROVIDER_NOTE = 'One provider serves this route; choose it to continue.';
-
-/**
- * The amount field's placeholder (pass p21b, finding 9). Android gives a
- * TextInput's placeholder to the EditText as its hint, and TalkBack reads
- * the hint of an EMPTY field where a value would be ("0.0002. Edit box for
- * Amount (test ETH)" sounded like a filled-in amount). A worded example
- * cannot be mistaken for a value.
- */
-export const BRIDGE_AMOUNT_PLACEHOLDER = 'Amount, for example 0.0002';
-
-/** The USDC field's placeholder (pass p23-cctp finding: the test-ETH-sized example read oddly on a USDC field). */
-export const BRIDGE_USDC_AMOUNT_PLACEHOLDER = 'Amount, for example 1';
-
-/** The amount field's placeholder for the chosen asset. */
+/** The amount field's placeholder for the chosen asset, in English (the screen translates it where it shows it). */
 export function bridgeAmountPlaceholder(asset: BridgeAssetChoice): string {
-  return asset === 'usdc' ? BRIDGE_USDC_AMOUNT_PLACEHOLDER : BRIDGE_AMOUNT_PLACEHOLDER;
+  return translateIn('en', asset === 'usdc' ? 'bridge.amount.placeholderUsdc' : 'bridge.amount.placeholder');
 }
 
 /**
@@ -333,12 +298,16 @@ export function chosenBridgeProvider(
   return picked !== null && rows.some((r) => r.id === picked && r.selectable) ? picked : null;
 }
 
-/** BRIDGE_SINGLE_PROVIDER_NOTE when exactly one row can be chosen and none is chosen yet, else null. */
+/**
+ * The entry bridge.singleProvider, in English (the screen translates it where
+ * it shows it), when exactly one row can be chosen and none is chosen yet,
+ * else null.
+ */
 export function bridgeProviderChoiceHint(
   rows: readonly Pick<BridgeProviderRow, 'selectable'>[],
   chosen: string | null,
 ): string | null {
-  return chosen === null && rows.filter((r) => r.selectable).length === 1 ? BRIDGE_SINGLE_PROVIDER_NOTE : null;
+  return chosen === null && rows.filter((r) => r.selectable).length === 1 ? translateIn('en', 'bridge.singleProvider') : null;
 }
 
 /**
@@ -470,16 +439,6 @@ export async function broadcastStamped<T>(broadcast: () => Promise<T>, now: () =
   const value = await broadcast();
   return { value, sentAt: now() };
 }
-
-/** The record note. */
-export const BRIDGE_RECORDS_NOTE =
-  'Transfers sent from this screen are kept on this phone (the newest 64) and followed here whenever this screen is open. ' +
-  'The sending transaction also appears in Activity.';
-
-/** Shown when the stored transfer list could not be read (it is then read-only). */
-export const BRIDGE_RECORDS_READ_ONLY_MESSAGE =
-  'The list of bridge transfers on this phone could not be read in full, so it is not changed: transfers sent now are followed only until the app is closed. ' +
-  'Reset the transfer list to start a new one; nothing on the network changes.';
 
 // ---------------------------------------------------------------------------
 // The registry (providers in registration order: LayerZero, then CCTP)
@@ -876,7 +835,7 @@ export function bridgeProviderRows(offer: BridgeOffer, destinationChainId: numbe
       // Where the form hides the destination chips (no provider can send from
       // this network), the reason names only the source network.
       const noRoute = bridgeFormInputsShown(offer) ? noRouteNote(offer.sourceLabel, destinationLabel) : noSourceRouteNote(offer.sourceLabel);
-      const note = status === 'coming' ? BRIDGE_PROVIDER_COMING_NOTE : route === null ? noRoute : null;
+      const note = status === 'coming' ? translateIn('en', 'bridge.providerComing') : route === null ? noRoute : null;
       return {
         id: p.id,
         label: p.label,
@@ -890,9 +849,6 @@ export function bridgeProviderRows(offer: BridgeOffer, destinationChainId: numbe
       };
     });
 }
-
-/** A provider registered but not yet offered for sending (none today; see BRIDGE_PROVIDER_STATUS). */
-export const BRIDGE_PROVIDER_COMING_NOTE = 'Listed for comparison; not offered for sending in this version.';
 
 // ---------------------------------------------------------------------------
 // Readers
@@ -1043,22 +999,6 @@ export function sourceReceiptReader(readers: BridgeReaders): BridgeReceiptLogRea
 export const BRIDGE_LOG_WINDOW_BLOCKS = BRIDGE_SEARCH_WINDOW_BLOCKS;
 /** When an adapter gives no range (no block reader), how far back from the head the reader looks (one window; judgement). */
 export const BRIDGE_LOG_FALLBACK_BLOCKS = 9_000n;
-
-/**
- * No longer shown (pass p23-cctp-recheck): the receiving chain is now
- * searched from the sending transaction's TIME up to a time bound
- * (packages/chains-evm/src/bridge/search.ts), and a CCTP mint is decided
- * by usedNonces, so no transfer is refused as "too old". Kept, unused,
- * because the localisation tables (en.ts bridge.logTooOld /
- * bridge.logTooOldCctp, check-i18n's constants) still pin them; remove them
- * there and here together.
- */
-export const BRIDGE_LOG_TOO_OLD =
-  'This transfer was sent too long ago for the wallet to search the receiving network for it; look up the sending transaction in LayerZero Scan or an explorer.';
-
-/** The same for a CCTP transfer (no longer shown; see BRIDGE_LOG_TOO_OLD). */
-export const BRIDGE_LOG_TOO_OLD_CCTP =
-  'This transfer was sent too long ago for the wallet to search the receiving network for its mint; look up the recipient on that network in an explorer. If the USDC was never minted, anyone can still send the mint with Circle’s attested message.';
 
 /**
  * Answers the tracking may reuse across polls (the screen asks every 15 s).
@@ -1293,7 +1233,7 @@ export interface BridgePlan {
    * read once at the quote (Circle's USDC there, balanceOf, through the
    * built-in endpoints with failover): 'zero', 'held', or 'unknown' when
    * the read failed. Null for test ETH. Decides whether the confirm shows
-   * the paymaster sentence (CCTP_FIRST_MINT_PAYMASTER_NOTE).
+   * the paymaster sentence (cctpFirstMintPaymasterNote).
    */
   recipientDestinationUsdc: 'zero' | 'held' | 'unknown' | null;
 }
@@ -1464,10 +1404,6 @@ function checkCctpQuote(
   };
 }
 
-/** The refusal for test ETH sent to the smart account (Stargate's 2,300-gas delivery). */
-export const BRIDGE_NATIVE_SMART_RECIPIENT_REFUSAL =
-  'Test ETH is bridged only to your regular account: Stargate hands ETH over with a 2,300-gas transfer, which a deployed smart account cannot accept. Nothing was quoted.';
-
 /** The USDC balance refusal (exact amounts, never rounded). */
 export function usdcBalanceRefusal(balance: bigint, amount: bigint, sourceLabel: string): string {
   return t('bridge.refusal.usdcBalance', { balance: formatUnits(balance, 6, 6), source: sourceLabel, amount: formatUnits(amount, 6, 6) });
@@ -1525,7 +1461,7 @@ export async function quoteBridge(request: BridgeQuoteRequestApp): Promise<Bridg
   const route = registry.routes({ sourceChainId, destinationChainId: request.destinationChainId }).find((r) => r.providerId === request.providerId);
   if (!route) throw new BridgeRefusal(noRouteNote(labelOfChain(sourceChainId), destinationProfile.label));
   const asset = routeAsset(route);
-  if (asset === 'native' && recipientKind !== 'regular') throw new BridgeRefusal(BRIDGE_NATIVE_SMART_RECIPIENT_REFUSAL);
+  if (asset === 'native' && recipientKind !== 'regular') throw new BridgeRefusal(translateIn('en', 'bridge.refusal.nativeSmart'));
   if (request.amount <= 0n) throw new BridgeRefusal('Enter an amount greater than zero.');
   if (asset === 'usdc' && route.sourceAsset.kind === 'erc20') {
     // Above the balance: refused before quoting, with both exact figures.
@@ -1829,16 +1765,6 @@ export function cctpPinnedContractLine(tokenMessenger: string, sourceLabel: stri
   return t('bridge.cctp.pinnedContract', { source: sourceLabel, contract: tokenMessenger });
 }
 
-/**
- * The CCTP adapter's note about Circle's USDC fee paymaster, word for word
- * (packages/chains-evm/src/bridge/cctp-v2.ts, the quote's `notes`). The
- * adapter adds it to every quote; the confirm shows it only where it
- * applies (pass p23-cctp): when the recipient's USDC on the receiving
- * network reads 0, or could not be read (cctpFirstMintPaymasterNote).
- */
-export const CCTP_FIRST_MINT_PAYMASTER_NOTE =
-  "Circle's USDC fee paymaster cannot pay for the first mint on a network where this account holds no USDC: it takes its fee before the mint runs.";
-
 /** The paymaster sentence for the confirm, or null when the recipient was seen to hold USDC there. */
 export function cctpFirstMintPaymasterNote(
   state: BridgePlan['recipientDestinationUsdc'] | undefined,
@@ -1887,7 +1813,12 @@ export function cctpPaymasterOfferedOn(caip2: string): boolean {
  * the smart-account fee note on that path.
  */
 function cctpConfirmNotes(plan: BridgePlan): string[] {
-  const notes = plan.quote.notes.filter((n) => n !== CCTP_FIRST_MINT_PAYMASTER_NOTE);
+  // The adapter adds its paymaster note to every quote, in English and word for
+  // word the English of bridge.cctp.firstMintPaymaster
+  // (packages/chains-evm/src/bridge/cctp-v2.ts); it is matched against that
+  // English in every language, because the adapter's note is never translated.
+  const adapterNote = translateIn('en', 'bridge.cctp.firstMintPaymaster');
+  const notes = plan.quote.notes.filter((n) => n !== adapterNote);
   const paymaster = cctpPaymasterOfferedOn(plan.destinationCaip2)
     ? cctpFirstMintPaymasterNote(plan.recipientDestinationUsdc, plan.destinationLabel)
     : null;
@@ -2418,19 +2349,6 @@ export function bridgeTransferFinal(record: Pick<BridgeTransferRecord, 'status'>
 
 /** How often the screen asks while it is open (the brief: every 15 s). */
 export const BRIDGE_TRACK_INTERVAL_MS = 15_000;
-
-/** A smart-account transfer whose bundle transaction is not known and no bundler can be asked. */
-export const BRIDGE_USEROP_WAITING =
-  'Waiting for the bundle transaction that carries the smart-account operation; tracking starts once it is known.';
-/** The bundler has no receipt for the operation yet (eth_getUserOperationReceipt answered null). */
-export const BRIDGE_USEROP_NOT_INCLUDED =
-  'The smart-account operation has not been included yet: the bundler has no receipt for it. Tracking starts once it is included in a bundle transaction.';
-/** The operation was included but reverted (the receipt's success flag is false). */
-export const BRIDGE_USEROP_REVERTED =
-  'The smart-account operation was included but reverted, so nothing was bridged; its network fee was still charged.';
-/** A receipt the wallet does not use (wrong shape, another operation or another sender). */
-export const BRIDGE_USEROP_RECEIPT_MALFORMED =
-  'The bundler’s receipt for the smart-account operation was not in the expected shape, so the wallet did not use it and will ask again.';
 /** The longest revert reason quoted from a receipt (characters; judgement). */
 const USEROP_REASON_MAX = 200;
 
@@ -2445,7 +2363,7 @@ export type BridgeUserOpOutcome =
  * null → not included yet. Otherwise the receipt must be an object whose
  * success flag and bundle transaction hash summarizeAaReceipt (aa.ts) can
  * read, and whose userOpHash and sender, when present, are this record's;
- * anything else is refused with BRIDGE_USEROP_RECEIPT_MALFORMED and the
+ * anything else is refused with the entry bridge.userop.malformed and the
  * record is left as it is. The revert reason is quoted only when it is
  * short hex or short printable text.
  */
@@ -2455,7 +2373,7 @@ export function readBridgeUserOpReceipt(
 ): BridgeUserOpOutcome {
   if (raw === null || raw === undefined) return { kind: 'not-included' };
   const refuse = (): never => {
-    throw new BridgeRefusal(BRIDGE_USEROP_RECEIPT_MALFORMED);
+    throw new BridgeRefusal(translateIn('en', 'bridge.userop.malformed'));
   };
   if (!isObject(raw)) return refuse();
   if (raw.userOpHash !== undefined && (typeof raw.userOpHash !== 'string' || raw.userOpHash.toLowerCase() !== (record.userOpHash ?? '').toLowerCase())) refuse();
@@ -2474,7 +2392,8 @@ export function readBridgeUserOpReceipt(
 
 /** The failed transfer's sentence for a reverted operation, with the receipt's reason when it gave one. */
 export function bridgeUserOpRevertedDetail(reason: string | null): string {
-  return reason === null ? BRIDGE_USEROP_REVERTED : `${BRIDGE_USEROP_REVERTED} The bundler reported this reason: ${reason.replace(/[.\s]+$/, '')}.`;
+  const reverted = translateIn('en', 'bridge.userop.reverted');
+  return reason === null ? reverted : `${reverted} The bundler reported this reason: ${reason.replace(/[.\s]+$/, '')}.`;
 }
 
 /**
@@ -2496,12 +2415,12 @@ export async function trackBridgeTransfer(record: BridgeTransferRecord, readers:
     // receipt first. A found hash is stored through the record writer
     // (only what the strict parse accepts reaches storage) and tracking
     // continues by it in the same pass.
-    if (record.userOpHash === null || !readers.userOpReceipt) return { state: 'unknown', detail: BRIDGE_USEROP_WAITING };
+    if (record.userOpHash === null || !readers.userOpReceipt) return { state: 'unknown', detail: translateIn('en', 'bridge.userop.waiting') };
     const outcome = readBridgeUserOpReceipt(
       await readers.userOpReceipt({ chainId: record.route.sourceChainId, userOpHash: record.userOpHash }),
       record,
     );
-    if (outcome.kind === 'not-included') return { state: 'unknown', detail: BRIDGE_USEROP_NOT_INCLUDED };
+    if (outcome.kind === 'not-included') return { state: 'unknown', detail: translateIn('en', 'bridge.userop.notIncluded') };
     updateBridgeTransfer(record.id, { sourceTxHash: outcome.txHash });
     if (outcome.kind === 'reverted') return { state: 'failed', detail: bridgeUserOpRevertedDetail(outcome.reason) };
     sourceTxHash = outcome.txHash;

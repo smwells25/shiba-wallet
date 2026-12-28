@@ -19,7 +19,7 @@ import {
 import { pickRecordFile } from '../components/RecordFileActions';
 import { useTheme } from '../theme';
 import { T } from '../i18n/T';
-import { localize, t, tx } from '../i18n/index';
+import { t, translateIn, tx } from '../i18n/index';
 import { useI18n } from '../i18n/useI18n';
 import { readinessGate } from '../config/readiness';
 import { MULTISIG_UNVERIFIED_NETWORK_NOTE, multisigNetworkVerified, recordMultisigNetworkCheck } from '../config/evm-chain';
@@ -40,23 +40,7 @@ import {
 } from '../wallet/aa';
 import {
   MAX_MULTISIG_COSIGNERS,
-  MULTISIG_DEPLOY_NOTE,
-  MULTISIG_DEPOSIT_NOTE,
-  MULTISIG_DEPOSIT_ROW_LABEL,
-  MULTISIG_FRESH_DEPLOY_NOTE,
-  MULTISIG_PHRASE_SIGNER_ONLY,
-  MULTISIG_SCAN_APPROVAL_NOTE,
-  MULTISIG_SCAN_APPROVAL_RATIONALE,
-  MULTISIG_SCAN_APPROVAL_TITLE,
-  MULTISIG_SCAN_RECORD_NOTE,
-  MULTISIG_SCAN_RECORD_RATIONALE,
-  MULTISIG_SCAN_RECORD_TITLE,
-  MULTISIG_SCAN_REQUEST_NOTE,
-  MULTISIG_SCAN_REQUEST_RATIONALE,
-  MULTISIG_SCAN_REQUEST_TITLE,
-  MULTISIG_TITLE,
   MultisigAuthCancelledError,
-  REMOVE_MULTISIG_TITLE,
   addMultisigApproval,
   asSentence,
   buildMultisigConfig,
@@ -248,7 +232,7 @@ export function MultisigScreen() {
   const node = useMemo<JsonRpcTransport | null>(() => (nodeUrl ? httpTransport(nodeUrl) : null), [nodeUrl]);
 
   useEffect(() => {
-    navigation.setOptions({ title: localize(MULTISIG_TITLE) });
+    navigation.setOptions({ title: t('readiness.multisig.title') });
   }, [navigation]);
 
   useEffect(() => {
@@ -350,7 +334,7 @@ export function MultisigScreen() {
   const onReviewCreate = () => {
     setError(null);
     if (!phraseSigner) {
-      setError(MULTISIG_PHRASE_SIGNER_ONLY);
+      setError(translateIn('en', 'multisig.phraseSignerOnly'));
       return;
     }
     const check = buildMultisigConfig({ localSigner: phraseSigner, localWeight, cosigners, threshold }, ownAccounts);
@@ -697,7 +681,7 @@ export function MultisigScreen() {
     return shell(
       <>
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>New multi-signature account</T></Text>
-        <Text style={[styles.hint, { color: theme.text }]}>{localize(MULTISIG_FRESH_DEPLOY_NOTE)}</Text>
+        <Text style={[styles.hint, { color: theme.text }]}>{t('multisig.freshDeploy')}</Text>
         {phraseSigner ? (
           <InfoRow
             label={tx('This wallet’s signer (the active account)')}
@@ -707,7 +691,7 @@ export function MultisigScreen() {
             monoValue
           />
         ) : (
-          <WarningBox>{MULTISIG_PHRASE_SIGNER_ONLY}</WarningBox>
+          <WarningBox>{t('multisig.phraseSignerOnly')}</WarningBox>
         )}
         <TextField
           look={recoveryFieldLook}
@@ -795,7 +779,7 @@ export function MultisigScreen() {
     return shell(
       <>
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{t('multisig.review.title', { shape: multisigShapeLabel(reviewed.config) })}</Text>
-        <Text style={[styles.hint, { color: theme.text }]}>{localize(MULTISIG_FRESH_DEPLOY_NOTE)}</Text>
+        <Text style={[styles.hint, { color: theme.text }]}>{t('multisig.freshDeploy')}</Text>
         {preview ? (
           <InfoRow
             label={tx('Account address (not deployed yet)')}
@@ -819,7 +803,7 @@ export function MultisigScreen() {
         {reviewed.warnings.map((w) => (
           <WarningBox key={w}>{w}</WarningBox>
         ))}
-        <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(MULTISIG_DEPLOY_NOTE)}</Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}>{t('multisig.deployNote')}</Text>
         {errorBox}
         {busy ? <ActivityIndicator color={theme.accent} /> : <Button title="Create this multisig" onPress={() => void onCreate()} disabled={readiness !== null || !preview || !node} />}
         {back('create')}
@@ -847,9 +831,9 @@ export function MultisigScreen() {
         <ShareActions text={selected.address} shareTitle="Multisig address" />
         <InfoRow label={tx('Balance')} value={held === undefined ? tx('Loading…') : held.balance === null ? tx('Could not be read') : formatNative(held.balance)} />
         <InfoRow
-          label={localize(MULTISIG_DEPOSIT_ROW_LABEL)}
+          label={t('aa.deposit.row')}
           value={held === undefined ? tx('Loading…') : held.deposit === null ? tx('Could not be read') : formatNative(held.deposit)}
-          sub={localize(MULTISIG_DEPOSIT_NOTE)}
+          sub={t('multisig.depositNote')}
         />
         <Text style={[styles.hint, { color: theme.text }]}>{chainNote ?? tx('Checking the account on-chain…')}</Text>
         {selected.signers.map((s) => (
@@ -936,7 +920,7 @@ export function MultisigScreen() {
           title="Remove from this wallet"
           variant="secondary"
           onPress={() =>
-            Alert.alert(localize(REMOVE_MULTISIG_TITLE), `${removeMultisigMessage(selected)} ${removalPendingSentence()}`, [
+            Alert.alert(t('multisig.remove.title'), `${removeMultisigMessage(selected)} ${removalPendingSentence()}`, [
               { text: tx('Cancel'), style: 'cancel' },
               {
                 text: tx('Remove'),
@@ -972,7 +956,7 @@ export function MultisigScreen() {
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{t('multisig.send.title', { name: multisigDisplayName(selected) })}</Text>
         <Text style={[styles.hint, { color: theme.text }]}>
           {tx('This builds a signing request for the co-signers; nothing is signed or sent until enough of them approve and you submit.')}
-          {selected.deployed.deployed ? '' : ` ${localize(MULTISIG_DEPLOY_NOTE)}`}
+          {selected.deployed.deployed ? '' : ` ${t('multisig.deployNote')}`}
         </Text>
         <View style={styles.toggleRow}>
           {[NATIVE, ...tokens.map((t) => t.assetId)].map((key) => (
@@ -1026,7 +1010,7 @@ export function MultisigScreen() {
           described={multisigOperationCalls(op).map((c) => describeMultisigCall(c, nativeSymbol, tokens))}
           nativeSymbol={nativeSymbol}
         />
-        {op.deploys ? <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(MULTISIG_DEPLOY_NOTE)}</Text> : null}
+        {op.deploys ? <Text style={[styles.hint, { color: theme.textMuted }]}>{t('multisig.deployNote')}</Text> : null}
         <MultisigWeightBar progress={p} />
         {p.approvers.map((a) => (
           <Text key={a.address} style={[styles.hint, { color: theme.text }]}>
@@ -1042,9 +1026,9 @@ export function MultisigScreen() {
             it is not pushed off-screen below them when the keyboard is open. */}
         {errorBox}
         <MultisigScanButton
-          title={MULTISIG_SCAN_APPROVAL_TITLE}
-          rationale={MULTISIG_SCAN_APPROVAL_RATIONALE}
-          note={MULTISIG_SCAN_APPROVAL_NOTE}
+          title={t('multisig.scan.approval')}
+          rationale={t('multisig.scan.approvalRationale')}
+          note={t('multisig.scan.approvalNote')}
           onComplete={(text) => void onAddApproval(text)}
           onError={scanError}
         />
@@ -1194,9 +1178,9 @@ export function MultisigScreen() {
           </T>
         </Text>
         <MultisigScanButton
-          title={MULTISIG_SCAN_RECORD_TITLE}
-          rationale={MULTISIG_SCAN_RECORD_RATIONALE}
-          note={MULTISIG_SCAN_RECORD_NOTE}
+          title={t('multisig.scan.record')}
+          rationale={t('multisig.scan.recordRationale')}
+          note={t('multisig.scan.recordNote')}
           onComplete={onReviewImport}
           onError={scanError}
         />
@@ -1264,9 +1248,9 @@ export function MultisigScreen() {
           </T>
         </Text>
         <MultisigScanButton
-          title={MULTISIG_SCAN_REQUEST_TITLE}
-          rationale={MULTISIG_SCAN_REQUEST_RATIONALE}
-          note={MULTISIG_SCAN_REQUEST_NOTE}
+          title={t('multisig.scan.request')}
+          rationale={t('multisig.scan.requestRationale')}
+          note={t('multisig.scan.requestNote')}
           onComplete={onReviewCosign}
           onError={scanError}
         />
@@ -1365,11 +1349,11 @@ export function MultisigScreen() {
           above), so this visible copy is hidden from screen readers: TalkBack
           read "Multi-signature accounts" twice (pass p20c finding 9). */}
       <Text importantForAccessibility="no" accessibilityElementsHidden style={[styles.title, { color: theme.text }]}>
-        {localize(MULTISIG_TITLE)}
+        {t('readiness.multisig.title')}
       </Text>
       <Text style={[styles.hint, { color: theme.text }]}>
         {tx('An account that needs several signers for every operation: this wallet’s account plus co-signers on other phones, each with a weight, and a threshold.')}{' '}
-        {localize(MULTISIG_FRESH_DEPLOY_NOTE)}
+        {t('multisig.freshDeploy')}
       </Text>
       {records.length === 0 ? (
         <Text style={[styles.hint, { color: theme.textMuted }]}>{t('multisig.list.none', { network: evmChain.label })}</Text>

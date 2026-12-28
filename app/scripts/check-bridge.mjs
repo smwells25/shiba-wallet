@@ -66,9 +66,6 @@ import {
   toHex,
 } from '@shiba-wallet/chains-evm';
 import {
-  BRIDGE_AMOUNT_PLACEHOLDER,
-  BRIDGE_USDC_AMOUNT_PLACEHOLDER,
-  CCTP_FIRST_MINT_PAYMASTER_NOTE,
   bridgeAmountPlaceholder,
   bridgeLinkShown,
   bridgeLiveStatusText,
@@ -77,9 +74,7 @@ import {
   bridgeSwitchTarget,
   cctpFirstMintPaymasterNote,
   cctpPaymasterOfferedOn,
-  BRIDGE_CHOICE_NOTE,
   BRIDGE_FEATURE,
-  BRIDGE_SINGLE_PROVIDER_NOTE,
   broadcastStamped,
   bridgeChoiceNote,
   bridgeFormInputsShown,
@@ -90,11 +85,7 @@ import {
   BridgeQuoteTimeoutError,
   BRIDGE_QUOTE_TIMEOUT_MS,
   providerRowSpokenLabel,
-  BRIDGE_INTRO,
-  BRIDGE_LOG_TOO_OLD,
   BRIDGE_PROVIDER_STATUS,
-  BRIDGE_RECORDS_NOTE,
-  BRIDGE_RECORDS_READ_ONLY_MESSAGE,
   BRIDGE_TRANSFERS_KEY,
   MAX_BRIDGE_TRANSFERS,
   bridgeRecordFromStored,
@@ -103,20 +94,12 @@ import {
   bridgeTransfersWritten,
   loadBridgeTransfers,
   parseBridgeTransfers,
-  BRIDGE_TIME_NOT_PROMISE,
   BRIDGE_TRACK_INTERVAL_MS,
   BRIDGE_TRUST,
-  BRIDGE_USEROP_NOT_INCLUDED,
-  BRIDGE_USEROP_RECEIPT_MALFORMED,
-  BRIDGE_USEROP_REVERTED,
-  BRIDGE_USEROP_WAITING,
   bridgeUserOpRevertedDetail,
   readBridgeUserOpReceipt,
   BridgeRefusal,
   BRIDGE_ASSETS,
-  BRIDGE_LOG_TOO_OLD_CCTP,
-  BRIDGE_NATIVE_SMART_RECIPIENT_REFUSAL,
-  BRIDGE_PROVIDER_COMING_NOTE,
   CCTP_APP_LABEL,
   CCTP_BURN_WORD_OFFSETS,
   CIRCLE_IRIS_SANDBOX_API,
@@ -202,6 +185,28 @@ import { en as EN_TABLE } from '../src/i18n/en.ts';
 import { check, failed, memoryStore, passed } from './harness.mjs';
 import { appSource } from './source-query.mjs';
 import { readScreen } from './screen-parts.mjs';
+import { setActiveLanguage } from '../src/i18n/index.ts';
+
+// The fixed sentences of the bridge live only in the string table
+// (src/i18n/en.ts); the value checks below read each from it by key, under
+// the name its module exported it by before.
+const BRIDGE_AMOUNT_PLACEHOLDER = EN_TABLE['bridge.amount.placeholder'];
+const BRIDGE_USDC_AMOUNT_PLACEHOLDER = EN_TABLE['bridge.amount.placeholderUsdc'];
+const CCTP_FIRST_MINT_PAYMASTER_NOTE = EN_TABLE['bridge.cctp.firstMintPaymaster'];
+const BRIDGE_CHOICE_NOTE = EN_TABLE['bridge.choiceNote'];
+const BRIDGE_SINGLE_PROVIDER_NOTE = EN_TABLE['bridge.singleProvider'];
+const BRIDGE_INTRO = EN_TABLE['bridge.intro'];
+const BRIDGE_LOG_TOO_OLD = EN_TABLE['bridge.logTooOld'];
+const BRIDGE_LOG_TOO_OLD_CCTP = EN_TABLE['bridge.logTooOldCctp'];
+const BRIDGE_RECORDS_NOTE = EN_TABLE['bridge.records.note'];
+const BRIDGE_RECORDS_READ_ONLY_MESSAGE = EN_TABLE['bridge.records.readOnly'];
+const BRIDGE_TIME_NOT_PROMISE = EN_TABLE['bridge.timeNotPromise'];
+const BRIDGE_USEROP_NOT_INCLUDED = EN_TABLE['bridge.userop.notIncluded'];
+const BRIDGE_USEROP_RECEIPT_MALFORMED = EN_TABLE['bridge.userop.malformed'];
+const BRIDGE_USEROP_REVERTED = EN_TABLE['bridge.userop.reverted'];
+const BRIDGE_USEROP_WAITING = EN_TABLE['bridge.userop.waiting'];
+const BRIDGE_NATIVE_SMART_RECIPIENT_REFUSAL = EN_TABLE['bridge.refusal.nativeSmart'];
+const BRIDGE_PROVIDER_COMING_NOTE = EN_TABLE['bridge.providerComing'];
 
 async function rejection(fn) {
   try {
@@ -1222,8 +1227,8 @@ console.log('check-bridge: a smart-account transfer resolved from the bundler’
 
   // MUTANTS.
   const mNo = await bridgeMutant(
-    '    if (record.userOpHash === null || !readers.userOpReceipt) return { state: \'unknown\', detail: BRIDGE_USEROP_WAITING };',
-    '    return { state: \'unknown\', detail: BRIDGE_USEROP_WAITING };',
+    "    if (record.userOpHash === null || !readers.userOpReceipt) return { state: 'unknown', detail: translateIn('en', 'bridge.userop.waiting') };",
+    "    return { state: 'unknown', detail: translateIn('en', 'bridge.userop.waiting') };",
   );
   answer = { userOpHash: USEROP, sender: KERNEL_ACCOUNT_0, success: true, receipt: { transactionHash: SOURCE_TX } };
   const mSt = await mNo.trackBridgeTransfer({ ...rec, sourceTxHash: null }, readers);
@@ -1357,7 +1362,7 @@ console.log('check-bridge: the screen, the route gates, Home and the navigator (
       screen.includes('<TransactionNoteField network={sentNetwork} txid={result.txid} userOpHash={null} />') &&
       screen.includes('setInterval(tick, BRIDGE_TRACK_INTERVAL_MS)'));
   check('the screen loads the stored transfers when it opens, and offers "Reset the transfer list" with the read-only sentence when the list is damaged',
-    screen.includes('loadBridgeTransfers().then(') && screen.includes('<WarningBox>{BRIDGE_RECORDS_READ_ONLY_MESSAGE}</WarningBox>') &&
+    screen.includes('loadBridgeTransfers().then(') && screen.includes("<WarningBox>{t('bridge.records.readOnly')}</WarningBox>") &&
       screen.includes('<Button title="Reset the transfer list" variant="secondary" onPress={onResetTransfers} />') && screen.includes('resetBridgeTransfers(AsyncStorage)'));
   check('a smart-account operation that reverted is stored as failed (it carries the time it was learned)',
     /updateBridgeTransfer\(record\.id, \{\n\s+sourceTxHash: summary\.txHash,\n\s+checkedAt: Date\.now\(\),\n\s+status: \{ state: 'failed'/.test(screen));
@@ -1455,7 +1460,7 @@ console.log('check-bridge: the emulator pass p21b findings (provider choice, spo
     if (!bodyOpenerOk(body[1])) return false;
     const topTexts = body[2].match(/<Text\b[^>]*style=\{\[styles\.body[^>]*>/g) ?? [];
     // Phase 23 item 8 (third pass): the labels and the note through the string table.
-    return ['{localize(row.note)}', "{tx('Who verifies:')} </Text>", "{tx('Who controls:')} </Text>", "{tx('If it does not arrive:')} </Text>", "{tx('Fee (quoted just now):')} </Text>", '{localize(BRIDGE_FEE_BEFORE_QUOTE)}', '{row.measured}', '{row.timeSource}'].every((t) => body[2].includes(t)) &&
+    return ['{localize(row.note)}', "{tx('Who verifies:')} </Text>", "{tx('Who controls:')} </Text>", "{tx('If it does not arrive:')} </Text>", "{tx('Fee (quoted just now):')} </Text>", "{t('bridge.feeBeforeQuote')}", '{row.measured}', '{row.timeSource}'].every((t) => body[2].includes(t)) &&
       topTexts.length === 8 && topTexts.every((t) => /^<Text accessible style=/.test(t));
   };
   check('…the row: the radio control holds only the head; the note, the three trust lines, the fee and the measured time sit in a body that is neither accessible nor focusable, so each Text is its own stop (source)',
@@ -1562,10 +1567,10 @@ console.log('check-bridge: the emulator pass p21b findings (provider choice, spo
   const choiceNoteWired = (src) =>
     src.includes('const choiceNote = offer !== null ? bridgeChoiceNote(offer, rows.length) : null;') &&
     /\{choiceNote \? \(\s*<>\s*<Text accessibilityRole="header" style=\{\[styles\.label, \{ color: theme\.textMuted \}\]\}><T>Choose a provider<\/T><\/Text>\s*<Text style=\{\[styles\.hint, \{ color: theme\.textMuted \}\]\}>\{choiceNote\}<\/Text>/.test(src) &
-    !src.includes('{BRIDGE_CHOICE_NOTE}');
+    !src.includes("{t('bridge.choiceNote')}");
   check('…the screen shows "Choose a provider" and that note only when there is one (source)', choiceNoteWired(screen));
   check('MUTANT (the screen showing the pair sentence everywhere) is caught',
-    !choiceNoteWired(screen.replace('<Text style={[styles.hint, { color: theme.textMuted }]}>{choiceNote}</Text>', '<Text style={[styles.hint, { color: theme.textMuted }]}>{BRIDGE_CHOICE_NOTE}</Text>')));
+    !choiceNoteWired(screen.replace('<Text style={[styles.hint, { color: theme.textMuted }]}>{choiceNote}</Text>', "<Text style={[styles.hint, { color: theme.textMuted }]}>{t('bridge.choiceNote')}</Text>")));
   const m7c = await bridgeMutant("  if (bridgeFormInputsShown(offer)) return t('bridge.choiceNote');", "  return t('bridge.choiceNote');");
   check('MUTANT (the pair sentence where no pair can be chosen) is caught', m7c.bridgeChoiceNote(noSendOffer, 1) !== SEP_NO_PAIR);
 
@@ -2268,7 +2273,7 @@ console.log('check-bridge: mutation checks');
   check('MUTANT (a record without the attested key refused) is caught: a list written before becomes read-only', m16.parseBridgeTransfers(oldDoc).readOnly === true && parseBridgeTransfers(oldDoc).readOnly === false);
   await resetBridgeTransfers();
   // 17. Test ETH to the smart account no longer refused.
-  const m17 = await bridgeMutant("  if (asset === 'native' && recipientKind !== 'regular') throw new BridgeRefusal(BRIDGE_NATIVE_SMART_RECIPIENT_REFUSAL);", '');
+  const m17 = await bridgeMutant("  if (asset === 'native' && recipientKind !== 'regular') throw new BridgeRefusal(translateIn('en', 'bridge.refusal.nativeSmart'));", '');
   const r17 = await rejection(() => m17.quoteBridge(quoteRequest({ recipient: KERNEL_ACCOUNT_0, recipientKind: 'smart-account' })));
   check('MUTANT (test ETH to the smart account allowed) is caught', r17?.message !== BRIDGE_NATIVE_SMART_RECIPIENT_REFUSAL, r17?.message);
   for (const mod of [m6, m10, m11, m12, m13, m14, m15, m16, m17]) await mod.resetBridgeTransfers();
@@ -2364,9 +2369,29 @@ console.log('check-bridge: the emulator pass p23-cctp findings (the Home link, t
   check('…test ETH: nothing read, no paymaster sentence', planA.recipientDestinationUsdc === null && paymasterNotes(planA).length === 0);
   const mPay = await bridgeMutant(
     '    ? cctpFirstMintPaymasterNote(plan.recipientDestinationUsdc, plan.destinationLabel)\n    : null;',
-    '    ? CCTP_FIRST_MINT_PAYMASTER_NOTE\n    : null;',
+    "    ? translateIn('en', 'bridge.cctp.firstMintPaymaster')\n    : null;",
   );
   check('MUTANT (the sentence shown unconditionally, as before) is caught', mPay.bridgeConfirmModel(planHeld).notes.includes(CCTP_FIRST_MINT_PAYMASTER_NOTE));
+  // The adapter's note is never translated, and the confirm leaves it out by
+  // comparing it with the table's English: the comparison holds with the app
+  // in Spanish too.
+  const notesInSpanish = (mod, plan) => {
+    setActiveLanguage('es');
+    try {
+      return mod.bridgeConfirmModel(plan).notes;
+    } finally {
+      setActiveLanguage('en');
+    }
+  };
+  const heldEs = notesInSpanish({ bridgeConfirmModel }, planHeld);
+  check('…with the app in Spanish, holding some USDC there: the adapter\'s English paymaster note is still left out (the filter compares it with the table\'s English)',
+    !heldEs.includes(CCTP_FIRST_MINT_PAYMASTER_NOTE) && heldEs.length === bridgeConfirmModel(planHeld).notes.length, JSON.stringify(heldEs));
+  const mFilterEs = await bridgeMutant(
+    "  const adapterNote = translateIn('en', 'bridge.cctp.firstMintPaymaster');",
+    "  const adapterNote = t('bridge.cctp.firstMintPaymaster');",
+  );
+  check('MUTANT (the adapter\'s note compared with the sentence in the active language) is caught: with the app in Spanish the English note is shown',
+    notesInSpanish(mFilterEs, planHeld).includes(CCTP_FIRST_MINT_PAYMASTER_NOTE));
 
   // Pass p28-emu1 finding 2: the paymaster sentence only for a receiving network where this wallet offers Circle's
   // paymaster at all (token-gas.ts tokenGasPaymasterFor: Base Sepolia and Arbitrum Sepolia); OP Sepolia (no code) and
@@ -2665,7 +2690,7 @@ console.log('check-bridge: pass p23-cctp-recheck — usedNonces decides the mint
     '          readBlock: blockHeaderReader(scoped),\n          searchCache,\n        }\n      : {},\n  );',
     '        }\n      : {},\n  );',
     '    let start = head > BRIDGE_LOG_FALLBACK_BLOCKS ? head - BRIDGE_LOG_FALLBACK_BLOCKS : 0n;',
-    '    if (head > 9_000n * 12n) throw new BridgeRefusal(BRIDGE_LOG_TOO_OLD_CCTP);\n    let start = 0n;',
+    "    if (head > 9_000n * 12n) throw new BridgeRefusal(translateIn('en', 'bridge.logTooOldCctp'));\n    let start = 0n;",
   );
   await mb.resetBridgeTransfers();
   {

@@ -13,13 +13,8 @@ import { QrScanner } from '../components/QrScanner';
 import {
   MULTISIG_ERC1271_REFUSAL,
   MULTISIG_EXPORT_DIRECTORY,
-  MULTISIG_FEES_LINE,
   MULTISIG_FILE_MIME_TYPE,
   MULTISIG_FILE_UTI,
-  MULTISIG_QR_TOO_LARGE,
-  MULTISIG_SCAN_NEXT_TITLE,
-  MULTISIG_SCAN_START_OVER_TITLE,
-  MULTISIG_UNAUDITED_NOTE,
   acceptMultisigQrScan,
   multisigCosignedHistoryDetail,
   multisigCosignedHistoryLine,
@@ -60,9 +55,9 @@ export function MultisigHonesty({ config, localSigner = null }: { config: Multis
   return (
     <Card layout={recoveryCard}>
       {exposure ? <WarningBox>{exposure}</WarningBox> : null}
-      <Text style={[styles.hint, { color: theme.text }]}>{localize(MULTISIG_FEES_LINE)}</Text>
+      <Text style={[styles.hint, { color: theme.text }]}>{t('multisig.feesLine')}</Text>
       <Text style={[styles.hint, { color: theme.text }]}>{localize(MULTISIG_ERC1271_REFUSAL)}</Text>
-      <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(MULTISIG_UNAUDITED_NOTE)}</Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}>{t('multisig.unaudited')}</Text>
     </Card>
   );
 }
@@ -235,7 +230,7 @@ export function MultisigPayloadQr({ payload, caption }: { payload: string; capti
   const parts = splitMultisigQrParts(payload);
   const [page, setPage] = useState(0);
   if (!parts) {
-    return <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(MULTISIG_QR_TOO_LARGE)}</Text>;
+    return <Text style={[styles.hint, { color: theme.textMuted }]}>{t('multisig.qr.tooLarge')}</Text>;
   }
   const total = parts.length;
   const index = Math.min(page, total - 1);
@@ -287,13 +282,13 @@ export function MultisigScanButton({
   return (
     <View style={barStyles.stack}>
       <Button
-        title={scan ? MULTISIG_SCAN_NEXT_TITLE : title}
-        accessibilityLabel={scan ? `${localize(MULTISIG_SCAN_NEXT_TITLE)}: ${localize(title)}` : title}
+        title={scan ? t('multisig.scan.next') : title}
+        accessibilityLabel={scan ? `${t('multisig.scan.next')}: ${localize(title)}` : title}
         variant="secondary"
         onPress={() => setVisible(true)}
       />
       {progress ? <Text style={[styles.hint, { color: theme.text }]}>{progress}</Text> : null}
-      {scan ? <Button title={MULTISIG_SCAN_START_OVER_TITLE} variant="secondary" onPress={startOver} /> : null}
+      {scan ? <Button title={t('multisig.scan.startOver')} variant="secondary" onPress={startOver} /> : null}
       <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(note)}</Text>
       <QrScanner
         visible={visible}

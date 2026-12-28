@@ -29,13 +29,6 @@ import {
 import { useWallet, type AccountView } from '../wallet/WalletContext';
 import { multisigSwitcherA11yLabel, multisigSwitcherNetworkLine } from '../wallet/multisig';
 import {
-  MULTISIG_LIST_HINT,
-  MULTISIG_SWITCHER_LINE,
-  PHRASE_ACCOUNT_WAS_WATCHED_TITLE,
-  SWITCHER_INTRO_TOGGLE,
-  SWITCHER_SCROLL_HINT,
-  WATCH_ONLY_LIST_HINT,
-  WATCH_ONLY_SWITCHER_LINE,
   phraseAccountSameAsWatchedNote,
   switcherListOverflows,
 } from '../wallet/watch-only';
@@ -91,8 +84,8 @@ export function AccountSwitcher({ onManage, onImportKey }: { onManage: () => voi
   const announceOnOpen = Platform.OS === 'ios';
   const [announcer] = useState<OverflowAnnouncer>(() =>
     createOverflowAnnouncer({
-      message: SWITCHER_SCROLL_HINT,
-      // The hint is announced in the active language (slice p29-N); the announcer keeps the English constant.
+      message: translateIn('en', 'switcher.scroll.moreBelow'),
+      // The hint is announced in the active language; the announcer keeps the English sentence.
       announce: (message) => AccessibilityInfo.announceForAccessibility(localize(message)),
       schedule: (run, ms) => setTimeout(run, ms),
       cancel: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
@@ -147,7 +140,7 @@ export function AccountSwitcher({ onManage, onImportKey }: { onManage: () => voi
       const sameKey = phraseAccountSameAsImportedNote(created, accountList);
       if (sameKey) Alert.alert(translateIn('en', 'accounts.importedWas'), sameKey);
       const watched = phraseAccountSameAsWatchedNote(created, watchOnlyAccounts);
-      if (watched) Alert.alert(PHRASE_ACCOUNT_WAS_WATCHED_TITLE, watched);
+      if (watched) Alert.alert(translateIn('en', 'accounts.watchedWas'), watched);
     } catch (e) {
       Alert.alert(tx('Could not add account'), e instanceof Error ? e.message : tx('Unknown error.'));
     } finally {
@@ -188,7 +181,7 @@ export function AccountSwitcher({ onManage, onImportKey }: { onManage: () => voi
             <Text style={[styles.headerAddress, { color: theme.warningText }]}><T>Watch-only — no key in this wallet</T></Text>
           ) : null}
           {activeAccount.multisig ? (
-            <Text style={[styles.headerAddress, { color: theme.warningText }]}><T>{MULTISIG_SWITCHER_LINE}</T></Text>
+            <Text style={[styles.headerAddress, { color: theme.warningText }]}>{t('accounts.switcher.multisigLine')}</Text>
           ) : null}
         </View>
         {busy ? (
@@ -244,21 +237,21 @@ export function AccountSwitcher({ onManage, onImportKey }: { onManage: () => voi
               <View style={styles.introBlock}>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={localize(SWITCHER_INTRO_TOGGLE)}
+                  accessibilityLabel={t('accounts.switcher.whatIsBackedUp')}
                   accessibilityState={{ expanded: introOpen }}
                   accessibilityHint={tx('Shows which accounts your recovery phrase backs up')}
                   onPress={() => setIntroOpen((v) => !v)}
                   hitSlop={8}
                 >
                   <Text style={[styles.introToggle, { color: theme.accent }]} numberOfLines={1}>
-                    {introOpen ? `${localize(SWITCHER_INTRO_TOGGLE)} ▾` : `${localize(SWITCHER_INTRO_TOGGLE)} ▸`}
+                    {introOpen ? `${t('accounts.switcher.whatIsBackedUp')} ▾` : `${t('accounts.switcher.whatIsBackedUp')} ▸`}
                   </Text>
                 </Pressable>
                 {introOpen ? (
                   <Text style={[styles.hint, { color: theme.textMuted }]}>
                     {accountsBackupHint(anyImported, { watchOnly: anyWatched, multisig: anyMultisig })}
-                    {anyWatched ? ` ${localize(WATCH_ONLY_LIST_HINT)}` : ''}
-                    {anyMultisig ? ` ${localize(MULTISIG_LIST_HINT)}` : ''} <T>To watch an address, use Manage accounts.</T>
+                    {anyWatched ? ` ${t('accounts.watchOnly.listHint')}` : ''}
+                    {anyMultisig ? ` ${t('settings.multisig.listHint')}` : ''} <T>To watch an address, use Manage accounts.</T>
                   </Text>
                 ) : null}
               </View>
@@ -308,10 +301,10 @@ export function AccountSwitcher({ onManage, onImportKey }: { onManage: () => voi
                       <Text style={[styles.headerAddress, { color: theme.warningText }]}><T>{SWITCHER_IMPORTED_LINE}</T></Text>
                     ) : null}
                     {item.watchOnly ? (
-                      <Text style={[styles.headerAddress, { color: theme.warningText }]}><T>{WATCH_ONLY_SWITCHER_LINE}</T></Text>
+                      <Text style={[styles.headerAddress, { color: theme.warningText }]}>{t('accounts.switcher.watchOnlyLine')}</Text>
                     ) : null}
                     {item.multisig ? (
-                      <Text style={[styles.headerAddress, { color: theme.warningText }]}><T>{MULTISIG_SWITCHER_LINE}</T></Text>
+                      <Text style={[styles.headerAddress, { color: theme.warningText }]}>{t('accounts.switcher.multisigLine')}</Text>
                     ) : null}
                     {item.multisig ? (
                       // The same signer set has the same address on every
@@ -350,7 +343,7 @@ export function AccountSwitcher({ onManage, onImportKey }: { onManage: () => voi
             return (
               <View collapsable={false} accessibilityLiveRegion="polite" style={overflows ? null : styles.liveRegionIdle}>
                 {overflows ? (
-                  <Text style={[styles.scrollHint, { color: theme.textMuted }]}><T>{SWITCHER_SCROLL_HINT}</T></Text>
+                  <Text style={[styles.scrollHint, { color: theme.textMuted }]}>{t('switcher.scroll.moreBelow')}</Text>
                 ) : null}
               </View>
             );

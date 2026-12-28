@@ -21,16 +21,9 @@ import { EVM_CHAIN_ID } from '../wallet/send';
 import { removalPendingFailure, removalPendingSentence, type ForgetSenderOutcome } from '../wallet/pending-transactions';
 import { useWallet, type AccountView } from '../wallet/WalletContext';
 import { ImportedKeyReveal } from './ImportedKeyReveal';
-import { MULTISIG_ACCOUNTS_HEADING, MULTISIG_ACCOUNTS_LIST_HINT, multisigAccountListLine } from '../wallet/multisig';
+import { multisigAccountListLine } from '../wallet/multisig';
 import { QrScanner } from './QrScanner';
 import {
-  PHRASE_ACCOUNT_WAS_WATCHED_TITLE,
-  REMOVE_WATCH_ONLY_TITLE,
-  WATCH_ADDRESS_BUTTON_HINT,
-  WATCH_ADDRESS_INTRO,
-  WATCH_ADDRESS_PRIVACY_NOTE,
-  WATCH_ONLY_ACCOUNTS_ROW_NOTE,
-  WATCH_ONLY_LIST_HINT,
   phraseAccountSameAsWatchedNote,
   removeWatchOnlyMessage,
   watchAddressFromScan,
@@ -123,7 +116,7 @@ export function AccountsSection({ onImportKey }: { onImportKey: () => void }) {
     const sameKey = out.created ? phraseAccountSameAsImportedNote(out.created, accountList) : null;
     if (sameKey) Alert.alert(t('accounts.importedWas'), sameKey);
     const watched = out.created ? phraseAccountSameAsWatchedNote(out.created, watchOnlyAccounts) : null;
-    if (watched) Alert.alert(localize(PHRASE_ACCOUNT_WAS_WATCHED_TITLE), watched);
+    if (watched) Alert.alert(t('accounts.watchedWas'), watched);
   };
 
   const onWatch = async () => {
@@ -156,7 +149,7 @@ export function AccountsSection({ onImportKey }: { onImportKey: () => void }) {
   // with it (phase 26 item 4).
   const onRemoveWatchOnly = (account: AccountView) => {
     Alert.alert(
-      localize(REMOVE_WATCH_ONLY_TITLE),
+      t('accounts.stopWatching.title'),
       `${removeWatchOnlyMessage(account.name, account.evmAddress ?? tx('unknown address'))} ${removalPendingSentence()}`,
       [
         { text: tx('Keep it'), style: 'cancel' },
@@ -328,7 +321,7 @@ export function AccountsSection({ onImportKey }: { onImportKey: () => void }) {
         </View>
         {account.watchOnly ? (
           <Text style={[styles.address, { color: theme.warningText }]}>
-            {account.evmAddress ?? tx('unknown address')} · {localize(WATCH_ONLY_ACCOUNTS_ROW_NOTE)}
+            {account.evmAddress ?? tx('unknown address')} · {t('accounts.watchOnly.rowNote')}
           </Text>
         ) : account.imported ? (
           <Text style={[styles.address, { color: theme.warningText }]}>
@@ -481,7 +474,7 @@ export function AccountsSection({ onImportKey }: { onImportKey: () => void }) {
       {watchOnlyAccounts.length > 0 ? (
         <>
           <Text accessibilityRole="header" style={[styles.subTitle, { color: theme.text }]}><T>Watch-only accounts</T></Text>
-          <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(WATCH_ONLY_LIST_HINT)}</Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}>{t('accounts.watchOnly.listHint')}</Text>
           <WatchOnlyNotice />
           {watchOnlyAccounts.map(renderRow)}
         </>
@@ -491,8 +484,8 @@ export function AccountsSection({ onImportKey }: { onImportKey: () => void }) {
           is shown when there are none. */}
       {multisigAccounts.length > 0 ? (
         <>
-          <Text accessibilityRole="header" style={[styles.subTitle, { color: theme.text }]}>{localize(MULTISIG_ACCOUNTS_HEADING)}</Text>
-          <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(MULTISIG_ACCOUNTS_LIST_HINT)}</Text>
+          <Text accessibilityRole="header" style={[styles.subTitle, { color: theme.text }]}>{t('readiness.multisig.title')}</Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}>{t('accounts.multisig.listHint')}</Text>
           {multisigAccounts.map((account) => (
             <Text key={account.index} style={[styles.address, { color: theme.textMuted }]}>
               {multisigAccountListLine(account)}
@@ -503,8 +496,8 @@ export function AccountsSection({ onImportKey }: { onImportKey: () => void }) {
       {watchOpen ? (
         <View style={styles.editor}>
           <Text accessibilityRole="header" style={[styles.subTitle, { color: theme.text }]}><T>Watch an address</T></Text>
-          <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(WATCH_ADDRESS_INTRO)}</Text>
-          <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(WATCH_ADDRESS_PRIVACY_NOTE)}</Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}>{t('accounts.watch.intro')}</Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}>{t('accounts.watch.privacy')}</Text>
           <TextField
             look={ON_CARD_FIELD_LOOK}
             theme={theme}
@@ -556,7 +549,7 @@ export function AccountsSection({ onImportKey }: { onImportKey: () => void }) {
           variant="secondary"
           onPress={() => setWatchOpen(true)}
           disabled={busy}
-          accessibilityHint={WATCH_ADDRESS_BUTTON_HINT}
+          accessibilityHint={t('accounts.watch.buttonHint')}
         />
       )}
       <QrScanner

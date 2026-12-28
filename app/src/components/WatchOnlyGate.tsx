@@ -5,8 +5,6 @@ import { Button, WarningBox, WatchOnlyNotice, screenStyle } from '../components'
 import { useTheme } from '../theme';
 import { useWallet } from '../wallet/WalletContext';
 import {
-  MULTISIG_ACCOUNT_NOTICE,
-  MULTISIG_OPEN_SCREEN_BUTTON,
   multisigRouteRefusal,
   multisigSignerHint,
   watchOnlyRouteRefusal,
@@ -57,7 +55,7 @@ export function WatchOnlyRouteGate({
   return (
     <View style={screenStyle(theme)}>
       <ScrollView contentContainerStyle={styles.body}>
-        {multisig ? <WarningBox>{MULTISIG_ACCOUNT_NOTICE}</WarningBox> : <WatchOnlyNotice />}
+        {multisig ? <WarningBox>{t('home.multisig.notice')}</WarningBox> : <WatchOnlyNotice />}
         <Text style={[styles.refusal, { color: theme.text }]} accessibilityRole="text">
           {refusal}
         </Text>
@@ -66,7 +64,7 @@ export function WatchOnlyRouteGate({
             {multisigSignerHint(info.label, accountForEvmAddress(info.localSigner)?.name ?? null, info.localSigner)}
           </Text>
         ) : null}
-        {multisig && onOpenMultisig ? <Button title={MULTISIG_OPEN_SCREEN_BUTTON} onPress={onOpenMultisig} /> : null}
+        {multisig && onOpenMultisig ? <Button title={t('multisig.openScreen')} onPress={onOpenMultisig} /> : null}
         <Text style={[styles.hint, { color: theme.textMuted }]}>
           {activeAccount ? t('watchOnlyGate.activeAccount', { name: activeAccount.name }) : ''}{' '}
           <T>Use the account switcher on Home to change accounts.</T>

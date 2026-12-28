@@ -120,9 +120,6 @@ export function phraseAccountSameAsWatchedNote(
   );
 }
 
-/** Title of that note. */
-export const PHRASE_ACCOUNT_WAS_WATCHED_TITLE = 'You were watching this address';
-
 // ---------------------------------------------------------------------------
 // Which screens a watch-only account may open
 // ---------------------------------------------------------------------------
@@ -342,9 +339,6 @@ export function tokensSendNote(account: { watchOnly: boolean; multisig?: boolean
   return null;
 }
 
-/** The button under every multisig refusal. */
-export const MULTISIG_OPEN_SCREEN_BUTTON = 'Open the Multisig screen';
-
 /** The refusal for opening `routeName` while a multisig is active, or null when allowed. */
 export function multisigRouteRefusal(routeName: string): string | null {
   if (MULTISIG_ALLOWED_ROUTES.includes(routeName)) return null;
@@ -361,51 +355,17 @@ export function multisigRouteRefusal(routeName: string): string | null {
 // Screen copy (pinned by scripts/check-watch-only.mjs)
 // ---------------------------------------------------------------------------
 
-/** The Settings → Accounts introduction to the add form. */
-export const WATCH_ADDRESS_INTRO =
-  'Follow any Ethereum address without its key: its balances, tokens, activity and NFTs appear like an ' +
-  'account’s, but the wallet cannot sign, swap or recover anything for it. A send on an Ethereum network can ' +
-  'still be prepared here and signed by an off-line signer that holds its key.';
-
-// Pass p22b: the short watch-only lines still said "cannot send" after the
-// off-line signer screen (cold signing, phase 22 item 3) made a send for a
-// watched address possible; like the notice reworded in pass p22a they now
-// say the wallet cannot SIGN, and that a send can be prepared for an
-// off-line signer. One place for each, pinned by scripts/check-watch-only.mjs.
-/** The account switcher's line under a watch-only account. */
-export const WATCH_ONLY_SWITCHER_LINE = 'Watch-only — the wallet holds no key; it cannot sign, but a send can be prepared for an off-line signer';
-/** Settings → Accounts: what follows the watched address on its row. */
-export const WATCH_ONLY_ACCOUNTS_ROW_NOTE = 'watch-only, no key in this wallet — it cannot sign; a send can be prepared for an off-line signer';
-/** Settings → Accounts: the hint of the "Watch an address" button. */
-export const WATCH_ADDRESS_BUTTON_HINT =
-  'Follows an Ethereum address without its key. The wallet cannot sign for it; a send for it can be prepared for an off-line signer.';
-
-/** Said once on the add form: watching an address is visible to the services that answer for it. */
-export const WATCH_ADDRESS_PRIVACY_NOTE =
-  'Watching an address reveals your interest in it to the network endpoints and indexers this wallet ' +
-  'uses (Settings → Network endpoints and the history and NFT indexers), because the wallet asks them ' +
-  'about this address.';
-
-/** The account lists' sentence when watch-only accounts exist. */
-export const WATCH_ONLY_LIST_HINT =
-  'Watch-only accounts are addresses this wallet follows without a key; your recovery phrase has ' +
-  'nothing to back up for them.';
-
-export const REMOVE_WATCH_ONLY_TITLE = 'Stop watching this address?';
+// The fixed sentences of watch-only and multi-signature accounts on the
+// screens (the add form's notes, the switcher's lines, the Receive notes, the
+// route gate's notice and button) live only in the string table
+// (src/i18n/en.ts, accounts.watch.*, accounts.switcher.*, receive.*,
+// home.multisig.notice and the like); a screen shows each by its key.
 
 export function removeWatchOnlyMessage(name: string, address: string): string {
   // Through the string table (phase 23 item 8, fourth pass); in English
   // exactly the message this function built before.
   return t('accounts.stopWatching.message', { name, address });
 }
-
-/** Receive for a watch-only account: what the code on the screen is. */
-export const WATCHED_ADDRESS_RECEIVE_NOTE =
-  'This is the address being watched. Anyone can send to it, but this wallet holds no key for it, so it ' +
-  'cannot move anything that arrives there.';
-
-/** Receive's title for a watch-only account. */
-export const WATCHED_ADDRESS_TITLE = 'Watched address';
 
 /** Home's footer for a watch-only account. */
 export function watchOnlyFooterText(name: string): string {
@@ -418,46 +378,6 @@ export function watchOnlyFooterText(name: string): string {
 // A multi-signature account as the ACTIVE account (phase 18 item 3; pinned by
 // scripts/check-multisig.mjs)
 // ---------------------------------------------------------------------------
-
-/** Under the account switcher on Home while a multisig is the active account. */
-export const MULTISIG_ACCOUNT_NOTICE =
-  'Multi-signature account: no single key in this wallet can send from it. Its operations are signing requests ' +
-  'that its co-signers approve on the Multisig screen. It cannot sign messages or connect to apps.';
-
-/** Receive for a multisig: what the code on the screen is, and that moving funds out needs the co-signers. */
-export const MULTISIG_RECEIVE_NOTE =
-  'This is the multi-signature account’s own address. Anyone can send to it, but every operation that moves ' +
-  'anything out of it needs its co-signers’ approvals, built on the Multisig screen.';
-
-/**
- * The account switcher's sentence when multi-signature accounts are listed
- * (next to accountsBackupHint and WATCH_ONLY_LIST_HINT): what the recovery
- * phrase does and does not cover for them. A multisig's signer in this
- * wallet is always a recovery-phrase account (multisig.ts
- * MULTISIG_PHRASE_SIGNER_ONLY), and the record is restored with "Add a
- * multisig from a record" on the Multisig screen.
- */
-export const MULTISIG_LIST_HINT =
-  'Multi-signature accounts have no key of their own: this wallet holds one of their signers, a recovery-phrase ' +
-  'account, and every operation also needs the co-signers. On another phone, add one again from its record on ' +
-  'the Multisig screen.';
-
-/** The switcher's line under a multisig row and under the header while one is active. */
-export const MULTISIG_SWITCHER_LINE = 'Multisig — operations need co-signers; Ethereum networks only';
-
-/**
- * The account switcher's one-line expander above its rows. The full
- * backup text (accountsBackupHint plus WATCH_ONLY_LIST_HINT and
- * MULTISIG_LIST_HINT) opens under it, inside the scrolling list, so it no
- * longer squeezes the rows (emulator re-check of 2026-10-11, finding 1:
- * with a multisig listed, the intro took about eight lines and cut off the
- * last row). Every row the phrase does not back up (imported, watch-only,
- * multisig) keeps its own line saying so.
- */
-export const SWITCHER_INTRO_TOGGLE = 'What is backed up?';
-
-/** Under the switcher's list while rows are still below the visible part. */
-export const SWITCHER_SCROLL_HINT = 'More accounts below — scroll the list.';
 
 /**
  * True while the switcher's list holds more than it shows and the user has

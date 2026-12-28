@@ -98,14 +98,12 @@ import { activityRowSpokenLead, sendLinkHint, spokenLinkText } from '../src/a11y
 import * as cnets from '../src/wallet/custom-networks.ts';
 import { INSECURE_ENDPOINT_MESSAGE } from '../src/config/endpoint-url.ts';
 import * as passkeys from '../src/wallet/passkeys.ts';
-import { MULTISIG_SETTINGS_BLURB } from '../src/wallet/multisig.ts';
 import { SPENDING_HONESTY_SENTENCE, SPENDING_SETTINGS_HINT } from '../src/wallet/spending-policy.ts';
 import { MINIMUM_FEE_REHEARSAL_HINT, MINIMUM_FEE_REHEARSAL_SWITCH_LABEL } from '../src/wallet/send.ts';
 import * as ppc from '../src/wallet/phrase-protection-copy.ts';
 import * as wcm from '../src/wallet/walletconnect.ts';
 import * as pinm from '../src/wallet/pin.ts';
 import * as ikeys from '../src/wallet/imported-keys.ts';
-import { MULTISIG_ACCOUNTS_LIST_HINT } from '../src/wallet/multisig.ts';
 // Phase 23 item 8 (the third pass): Bridge, Multisig and the rest of Home.
 import * as BR from '../src/wallet/bridge.ts';
 import * as MS from '../src/wallet/multisig.ts';
@@ -1997,8 +1995,6 @@ const CONSTANTS = {
   'settings.screenProtection.off': sp.describeScreenProtectionStatus({ state: 'off' }),
   'notice.importedKey': ids.IMPORTED_KEY_NOT_BACKED_UP, 'notice.watchOnly': ids.WATCH_ONLY_NOTICE,
   'home.noChain.imported': ids.IMPORTED_KEY_NO_CHAIN, 'home.noChain.watchOnly': ids.WATCH_ONLY_NO_CHAIN, 'home.noChain.multisig': ids.MULTISIG_NO_CHAIN,
-  'home.multisig.notice': wo.MULTISIG_ACCOUNT_NOTICE, 'receive.multisig.note': wo.MULTISIG_RECEIVE_NOTE,
-  'receive.watched.note': wo.WATCHED_ADDRESS_RECEIVE_NOTE, 'receive.title.watched': wo.WATCHED_ADDRESS_TITLE,
   'receive.recovered.note': RECOVERED_NOT_DERIVABLE_NOTE,
   'receive.smart.notDeployed': aa.SMART_ACCOUNT_NOT_DEPLOYED_NOTE, 'receive.smart.deployed': aa.SMART_ACCOUNT_DEPLOYED_NOTE,
   'receive.smart.label.recovered': aa.smartAccountAddressLabel({ recovered: true, accountType: 'kernel-v3.3' }),
@@ -2029,7 +2025,6 @@ const CONSTANTS = {
   'settings.custom.readOnly': cnets.customNetworksReadOnlyMessage(),
   'settings.insecureEndpoint': INSECURE_ENDPOINT_MESSAGE,
   'settings.passkey.explanation': passkeys.PASSKEY_EXPLANATION, 'settings.passkey.risk': passkeys.PASSKEY_SELF_CALL_RISK, 'settings.passkey.audit': passkeys.PASSKEY_AUDIT_NOTE,
-  'settings.multisig.listHint': wo.MULTISIG_LIST_HINT, 'settings.multisig.blurb': MULTISIG_SETTINGS_BLURB,
   'settings.spending.hint': SPENDING_SETTINGS_HINT, 'settings.spending.honesty': SPENDING_HONESTY_SENTENCE,
   'settings.dev.minFee.switch': MINIMUM_FEE_REHEARSAL_SWITCH_LABEL, 'settings.dev.minFee.hint': MINIMUM_FEE_REHEARSAL_HINT,
   'settings.protect.title': ppc.PROTECT_CONFIRM_TITLE, 'settings.protect.titleButton': ppc.PROTECT_BUTTON_TITLE, 'settings.protect.message': ppc.PROTECT_CONFIRM_MESSAGE,
@@ -2089,10 +2084,6 @@ const CONSTANTS = {
   'settings.notifications.limits': notif.notificationsLimitsNote('android'), 'settings.notifications.limitsIos': notif.notificationsLimitsNote('ios'),
   'settings.notifications.statusOff': notif.describeNotificationsStatus({ state: 'off' }), 'settings.notifications.statusOn': notif.describeNotificationsStatus({ state: 'on' }),
   'settings.notifications.denied': notif.describeNotificationsStatus({ state: 'blocked' }),
-  'accounts.watch.intro': wo.WATCH_ADDRESS_INTRO, 'accounts.watch.privacy': wo.WATCH_ADDRESS_PRIVACY_NOTE, 'accounts.watchOnly.listHint': wo.WATCH_ONLY_LIST_HINT,
-  'accounts.watch.buttonHint': wo.WATCH_ADDRESS_BUTTON_HINT, 'accounts.watchOnly.rowNote': wo.WATCH_ONLY_ACCOUNTS_ROW_NOTE,
-  'accounts.watchedWas': wo.PHRASE_ACCOUNT_WAS_WATCHED_TITLE, 'accounts.stopWatching.title': wo.REMOVE_WATCH_ONLY_TITLE,
-  'accounts.multisig.listHint': MULTISIG_ACCOUNTS_LIST_HINT,
   'sessions.audit': sessionsMod.SESSIONS_AUDIT_NOTE, 'sessions.wipeWarning': sessionsMod.SESSIONS_WIPE_WARNING, 'sessions.installMode': sessionsMod.SESSIONS_INSTALL_MODE_NOTE,
   'sessions.subscription.keyWarning': subsMod.SUBSCRIPTION_KEY_WARNING, 'sessions.installedPermissionId': subsMod.INSTALLED_PERMISSION_ID_LABEL,
   'sessions.subscription.expiredUnhanded': subsMod.SUBSCRIPTION_EXPIRED_UNHANDED_TEXT,
@@ -2119,29 +2110,7 @@ const CONSTANTS = {
   'broadcast.nonceUsed.title': BCAST_HANDED_ON.describe(BCAST_HANDED_ON.unknown('tx', true, 'nonce-used')).title,
   'broadcast.tx.nonceUsedUnlisted': bcast.broadcastOutcomeSentence('tx', false, 'nonce-used'),
   // Phase 23 item 8 (the third pass): the constants Bridge, Multisig and Home show through the accessor.
-  'bridge.intro': BR.BRIDGE_INTRO, 'bridge.choiceNote': BR.BRIDGE_CHOICE_NOTE, 'bridge.timeNotPromise': BR.BRIDGE_TIME_NOT_PROMISE,
-  'bridge.feeBeforeQuote': BR.BRIDGE_FEE_BEFORE_QUOTE, 'bridge.singleProvider': BR.BRIDGE_SINGLE_PROVIDER_NOTE,
-  'bridge.amount.placeholder': BR.BRIDGE_AMOUNT_PLACEHOLDER, 'bridge.amount.placeholderUsdc': BR.BRIDGE_USDC_AMOUNT_PLACEHOLDER,
-  'bridge.records.note': BR.BRIDGE_RECORDS_NOTE, 'bridge.records.readOnly': BR.BRIDGE_RECORDS_READ_ONLY_MESSAGE,
-  'bridge.providerComing': BR.BRIDGE_PROVIDER_COMING_NOTE, 'bridge.refusal.nativeSmart': BR.BRIDGE_NATIVE_SMART_RECIPIENT_REFUSAL,
-  'bridge.logTooOld': BR.BRIDGE_LOG_TOO_OLD, 'bridge.logTooOldCctp': BR.BRIDGE_LOG_TOO_OLD_CCTP,
-  'bridge.userop.waiting': BR.BRIDGE_USEROP_WAITING, 'bridge.userop.notIncluded': BR.BRIDGE_USEROP_NOT_INCLUDED,
-  'bridge.userop.reverted': BR.BRIDGE_USEROP_REVERTED, 'bridge.userop.malformed': BR.BRIDGE_USEROP_RECEIPT_MALFORMED,
-  'bridge.cctp.firstMintPaymaster': BR.CCTP_FIRST_MINT_PAYMASTER_NOTE,
-  'multisig.freshDeploy': MS.MULTISIG_FRESH_DEPLOY_NOTE, 'multisig.feesLine': MS.MULTISIG_FEES_LINE, 'multisig.unaudited': MS.MULTISIG_UNAUDITED_NOTE,
-  'multisig.deployNote': MS.MULTISIG_DEPLOY_NOTE, 'multisig.fundAndRetry': MS.MULTISIG_FUND_AND_RETRY, 'multisig.phraseSignerOnly': MS.MULTISIG_PHRASE_SIGNER_ONLY,
-  'multisig.config.singleSigner': MS.MULTISIG_SINGLE_SIGNER_REFUSAL, 'multisig.approval.submitter': MS.MULTISIG_SUBMITTER_APPROVAL_REFUSAL,
-  'multisig.storeDamaged': MS.MULTISIG_STORE_DAMAGED, 'multisig.remove.title': MS.REMOVE_MULTISIG_TITLE,
-  'multisig.chain.match': MS.MULTISIG_DEPLOYED_MATCH_NOTE, 'multisig.chain.notVisible': MS.MULTISIG_DEPLOYED_NOT_VISIBLE_NOTE,
-  'multisig.depositNote': MS.MULTISIG_DEPOSIT_NOTE, 'multisig.funding.recordedDeploy': MS.MULTISIG_RECORDED_DEPLOY_COST_NOTE,
-  'multisig.funding.recordedLater': MS.MULTISIG_RECORDED_LATER_COST_NOTE, 'multisig.preview.note': MS.MULTISIG_PREVIEW_NOTE,
-  'multisig.preview.undeployed': MS.MULTISIG_PREVIEW_UNDEPLOYED_NOTE, 'multisig.qr.tooLarge': MS.MULTISIG_QR_TOO_LARGE,
-  'multisig.scan.request': MS.MULTISIG_SCAN_REQUEST_TITLE, 'multisig.scan.approval': MS.MULTISIG_SCAN_APPROVAL_TITLE,
-  'multisig.scan.record': MS.MULTISIG_SCAN_RECORD_TITLE, 'multisig.scan.next': MS.MULTISIG_SCAN_NEXT_TITLE,
-  'multisig.scan.startOver': MS.MULTISIG_SCAN_START_OVER_TITLE, 'multisig.scan.requestRationale': MS.MULTISIG_SCAN_REQUEST_RATIONALE,
-  'multisig.scan.approvalRationale': MS.MULTISIG_SCAN_APPROVAL_RATIONALE, 'multisig.scan.recordRationale': MS.MULTISIG_SCAN_RECORD_RATIONALE,
-  'multisig.scan.requestNote': MS.MULTISIG_SCAN_REQUEST_NOTE, 'multisig.scan.recordNote': MS.MULTISIG_SCAN_RECORD_NOTE,
-  'multisig.scan.approvalNote': MS.MULTISIG_SCAN_APPROVAL_NOTE, 'multisig.unverifiedNetwork': MULTISIG_UNVERIFIED_NETWORK_NOTE,
+  'multisig.unverifiedNetwork': MULTISIG_UNVERIFIED_NETWORK_NOTE,
   'multisig.refused.guardians': MS.multisigFeatureRefusal('guardians'), 'multisig.refused.inheritance': MS.multisigFeatureRefusal('inheritance'),
   'multisig.refused.passkeys': MS.multisigFeatureRefusal('passkeys'), 'multisig.refused.sessionKeys': MS.multisigFeatureRefusal('session-keys'),
   'multisig.refused.eip7702': MS.multisigFeatureRefusal('eip7702'), 'multisig.refused.ownerRotation': MS.multisigFeatureRefusal('owner-rotation'),
@@ -2438,8 +2407,20 @@ const isEntryOrDecorated = (text) => I.idOfEnglish(text) !== null || I.localizeI
   check('wiring: …and every call site goes through the accessor (<T>, localize, t, or the Button sink)', Object.values(sites).every(Boolean), JSON.stringify(sites));
   check('…mutant caught (p22b): a Spanish line missing for one of them', !(() => { const e2 = { ...es }; delete e2['accounts.title']; return Object.keys(P22B).every((id) => e2[id] !== undefined); })());
 }
-// No unused ids: every entry is reached from the app's source.
-function unusedIds(table, scans) {
+// Entries that nothing shows any more and that stay in the table until its
+// reviewers remove them, each with the reason. The bridge's two "sent too long
+// ago" sentences have not been shown since the receiving network is searched
+// from the sending transaction's time and a CCTP mint is decided by usedNonces,
+// so no transfer is refused as too old; their English constants were kept,
+// unused, only because this table pinned them. check-bridge still holds their
+// English and how a refusal carrying one would be shown.
+const UNUSED_KEPT = new Map([
+  ['bridge.logTooOld', 'no longer shown: no bridge transfer is refused as too old'],
+  ['bridge.logTooOldCctp', 'no longer shown: no CCTP transfer is refused as too old'],
+]);
+// No unused ids: every entry is reached from the app's source, or is kept
+// unused by UNUSED_KEPT (`kept`).
+function unusedIds(table, scans, kept = UNUSED_KEPT) {
   const app = scans.filter((s) => !s.f.startsWith('src/i18n/en') && !s.f.startsWith('src/i18n/es'));
   const literals = new Set(app.flatMap((s) => [...s.literals]));
   const decorated = new Set([...literals].map((v) => /^(✓\s+)?(.*?)(\s+[↗✓])?$/s.exec(v)?.[2]).filter(Boolean));
@@ -2449,8 +2430,20 @@ function unusedIds(table, scans) {
   const constants = new Set(Object.keys(CONSTANTS));
   return Object.keys(table).filter((id) => {
     const text = table[id];
-    return !(idRefs.has(id) || computed.has(id) || constants.has(id) || literals.has(text) || decorated.has(text));
+    return !(idRefs.has(id) || computed.has(id) || constants.has(id) || kept.has(id) || literals.has(text) || decorated.has(text));
   });
+}
+{
+  // Each kept entry is in the table and is unused without the list, so the
+  // list hides nothing that the app reaches.
+  const keptOk = (kept) => {
+    const without = unusedIds(en, SCANS, new Map());
+    return [...kept.keys()].every((id) => id in en && without.includes(id));
+  };
+  check(`the ${UNUSED_KEPT.size} entries kept unused (${[...UNUSED_KEPT.keys()].join(', ')}) are in the table, and nothing in the app reaches them`, keptOk(UNUSED_KEPT));
+  check('…mutant caught: an entry the app shows (bridge.intro) listed as kept unused', !keptOk(new Map([...UNUSED_KEPT, ['bridge.intro', 'x']])));
+  check('…mutant caught: without the kept list the two entries count as unused',
+    unusedIds(en, SCANS, new Map()).filter((id) => UNUSED_KEPT.has(id)).length === UNUSED_KEPT.size);
 }
 {
   const unused = unusedIds(en, SCANS);
@@ -4062,7 +4055,7 @@ const sameInSpanishN = (c) => (c.fn === 'refusedNote' || c.fn === 'lidoHonestyLi
   // Slice p29-Q added a 27th, the Contacts title (checked in its own section and by check-i18n-coverage), so the count of
   // the 26 titles this slice moved is taken without it.
   const screensOk = (s) => (s.app.replace(" options={{ title: tx('Contacts') }}", '').match(/options=\{\{ title: tx\('/g) ?? []).length === 26 &&
-    s.sw.includes("{anyMultisig ? ` ${localize(MULTISIG_LIST_HINT)}` : ''}") && s.sw.includes('<T>{SWITCHER_SCROLL_HINT}</T>') &&
+    s.sw.includes("{anyMultisig ? ` ${t('settings.multisig.listHint')}` : ''}") && s.sw.includes("{t('switcher.scroll.moreBelow')}") &&
     s.note.includes('<T>Note (private, this phone only)</T>') && s.note.includes("{t('activity.note.privacy')}") &&
     s.mv.includes('{localize(MULTISIG_ERC1271_REFUSAL)}') && (s.inh.match(/• \{localize\(line\)\}/g) ?? []).length === 3 && s.inh.includes('setOptions({ title: localize(INHERITANCE_TITLE) })') &&
     (s.set.match(/\{localize\(network\.note\)\}/g) ?? []).length === 2 && s.up.includes('{upgradeExplanationText()}') &&
@@ -4357,8 +4350,8 @@ const sameInSpanishQ = (c) => c.fn === 'nftTileSpokenLabel' && c.args[0].standar
   // The reused entries the moved texts are built from, with the English they had.
   const reusedOk = (table) => table['send.aa.addressLabel'] === '{label} address' && table['contacts.field.name.placeholder'] === 'For example Alice' &&
     table['settings.section.contacts'] === 'Contacts' && table['activity.amountHidden'] === 'amount hidden' && table['accounts.unknownAddress'] === 'unknown address' &&
-    table['multisig.switcher.spokenRowLabel'] === `{name}, multi-signature account on {network}: ${wo.MULTISIG_SWITCHER_LINE.replace(/^Multisig — /, '')}, {address}`;
-  check('slice p29-Q: the reused entries keep their English ("{label} address", "For example Alice", "Contacts", "amount hidden", "unknown address"), and the multisig row\'s entry holds the visible line MULTISIG_SWITCHER_LINE without its lead',
+    table['multisig.switcher.spokenRowLabel'] === `{name}, multi-signature account on {network}: ${table['accounts.switcher.multisigLine'].replace(/^Multisig — /, '')}, {address}`;
+  check('slice p29-Q: the reused entries keep their English ("{label} address", "For example Alice", "Contacts", "amount hidden", "unknown address"), and the multisig row\'s entry holds the visible line accounts.switcher.multisigLine without its lead',
     reusedOk(en));
 
   // The recorded calls with Spanish active: every answer comes out in Spanish (it differs from the same call in English

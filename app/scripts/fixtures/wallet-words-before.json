@@ -785,6 +785,420 @@
    "params": null,
    "en": "UNTRACKED TOKEN",
    "es": "TOKEN NO SEGUIDO"
+  },
+  "BRIDGE_AMOUNT_PLACEHOLDER": {
+   "key": "bridge.amount.placeholder",
+   "params": null,
+   "en": "Amount, for example 0.0002",
+   "es": "Importe, por ejemplo 0.0002"
+  },
+  "BRIDGE_CHOICE_NOTE": {
+   "key": "bridge.choiceNote",
+   "params": null,
+   "en": "You choose the provider. The wallet lists every provider it knows for this asset and this pair of networks and never picks one for you.",
+   "es": "Tú eliges el proveedor. La billetera muestra todos los proveedores que conoce para este activo y este par de redes, y nunca elige uno por ti."
+  },
+  "BRIDGE_FEE_BEFORE_QUOTE": {
+   "key": "bridge.feeBeforeQuote",
+   "params": null,
+   "en": "Fee: quoted live from the provider’s contracts when you tap Get quotes or Review.",
+   "es": "Comisión: se cotiza en directo desde los contratos del proveedor cuando tocas Obtener cotizaciones o Revisar."
+  },
+  "BRIDGE_INTRO": {
+   "key": "bridge.intro",
+   "params": null,
+   "en": "Bridging moves test ETH or USDC from this network to another test network. A bridge provider carries the transfer, and you trust the provider’s contracts and verifiers while it is on its way, so each provider below says who that is. These are test networks: the coins have no value.",
+   "es": "El puente mueve ETH de prueba o USDC de esta red a otra red de prueba. Un proveedor de puente lleva la transferencia, y confías en los contratos y verificadores del proveedor mientras está en camino, así que cada proveedor de abajo dice quién es. Son redes de prueba: las monedas no tienen valor."
+  },
+  "BRIDGE_LOG_TOO_OLD": {
+   "key": "bridge.logTooOld",
+   "params": null,
+   "en": "This transfer was sent too long ago for the wallet to search the receiving network for it; look up the sending transaction in LayerZero Scan or an explorer.",
+   "es": "Esta transferencia se envió hace demasiado tiempo para que la billetera la busque en la red de recepción; consulta la transacción de envío en LayerZero Scan o en un explorador."
+  },
+  "BRIDGE_LOG_TOO_OLD_CCTP": {
+   "key": "bridge.logTooOldCctp",
+   "params": null,
+   "en": "This transfer was sent too long ago for the wallet to search the receiving network for its mint; look up the recipient on that network in an explorer. If the USDC was never minted, anyone can still send the mint with Circle’s attested message.",
+   "es": "Esta transferencia se envió hace demasiado tiempo para que la billetera busque su acuñación en la red de recepción; consulta la destinataria en esa red en un explorador. Si los USDC nunca se acuñaron, cualquiera puede todavía enviar la acuñación con el mensaje certificado de Circle."
+  },
+  "BRIDGE_NATIVE_SMART_RECIPIENT_REFUSAL": {
+   "key": "bridge.refusal.nativeSmart",
+   "params": null,
+   "en": "Test ETH is bridged only to your regular account: Stargate hands ETH over with a 2,300-gas transfer, which a deployed smart account cannot accept. Nothing was quoted.",
+   "es": "Los ETH de prueba solo se pasan por el puente a tu cuenta normal: Stargate entrega el ETH con una transferencia de 2,300 de gas, que una cuenta inteligente desplegada no puede aceptar. No se cotizó nada."
+  },
+  "BRIDGE_PROVIDER_COMING_NOTE": {
+   "key": "bridge.providerComing",
+   "params": null,
+   "en": "Listed for comparison; not offered for sending in this version.",
+   "es": "Se muestra para comparar; no se ofrece para enviar en esta versión."
+  },
+  "BRIDGE_RECORDS_NOTE": {
+   "key": "bridge.records.note",
+   "params": null,
+   "en": "Transfers sent from this screen are kept on this phone (the newest 64) and followed here whenever this screen is open. The sending transaction also appears in Activity.",
+   "es": "Las transferencias enviadas desde esta pantalla se guardan en este teléfono (las 64 más recientes) y se siguen aquí siempre que esta pantalla está abierta. La transacción de envío también aparece en Actividad."
+  },
+  "BRIDGE_RECORDS_READ_ONLY_MESSAGE": {
+   "key": "bridge.records.readOnly",
+   "params": null,
+   "en": "The list of bridge transfers on this phone could not be read in full, so it is not changed: transfers sent now are followed only until the app is closed. Reset the transfer list to start a new one; nothing on the network changes.",
+   "es": "No se pudo leer completa la lista de transferencias de puente de este teléfono, así que no se cambia: las transferencias enviadas ahora solo se siguen hasta que se cierre la app. Restablece la lista de transferencias para empezar una nueva; nada cambia en la red."
+  },
+  "BRIDGE_SINGLE_PROVIDER_NOTE": {
+   "key": "bridge.singleProvider",
+   "params": null,
+   "en": "One provider serves this route; choose it to continue.",
+   "es": "Un proveedor cubre esta ruta; elígelo para continuar."
+  },
+  "BRIDGE_TIME_NOT_PROMISE": {
+   "key": "bridge.timeNotPromise",
+   "params": null,
+   "en": "A time measured once is not a promise: delivery waits for the verifiers and the executor, and either can take longer.",
+   "es": "Un tiempo medido una vez no es una promesa: la entrega espera a los verificadores y al ejecutor, y cualquiera de ellos puede tardar más."
+  },
+  "BRIDGE_USDC_AMOUNT_PLACEHOLDER": {
+   "key": "bridge.amount.placeholderUsdc",
+   "params": null,
+   "en": "Amount, for example 1",
+   "es": "Importe, por ejemplo 1"
+  },
+  "BRIDGE_USEROP_NOT_INCLUDED": {
+   "key": "bridge.userop.notIncluded",
+   "params": null,
+   "en": "The smart-account operation has not been included yet: the bundler has no receipt for it. Tracking starts once it is included in a bundle transaction.",
+   "es": "La operación de la cuenta inteligente aún no se ha incluido: el bundler no tiene ningún recibo de ella. El seguimiento empieza en cuanto se incluya en una transacción de paquete."
+  },
+  "BRIDGE_USEROP_RECEIPT_MALFORMED": {
+   "key": "bridge.userop.malformed",
+   "params": null,
+   "en": "The bundler’s receipt for the smart-account operation was not in the expected shape, so the wallet did not use it and will ask again.",
+   "es": "El recibo del bundler para la operación de la cuenta inteligente no tenía la forma esperada, así que la billetera no lo usó y volverá a pedirlo."
+  },
+  "BRIDGE_USEROP_REVERTED": {
+   "key": "bridge.userop.reverted",
+   "params": null,
+   "en": "The smart-account operation was included but reverted, so nothing was bridged; its network fee was still charged.",
+   "es": "La operación de la cuenta inteligente se incluyó, pero se revirtió, así que no se pasó nada por el puente; su comisión de red se cobró igualmente."
+  },
+  "BRIDGE_USEROP_WAITING": {
+   "key": "bridge.userop.waiting",
+   "params": null,
+   "en": "Waiting for the bundle transaction that carries the smart-account operation; tracking starts once it is known.",
+   "es": "Esperando la transacción del paquete que lleva la operación de la cuenta inteligente; el seguimiento empieza en cuanto se conozca."
+  },
+  "CCTP_FIRST_MINT_PAYMASTER_NOTE": {
+   "key": "bridge.cctp.firstMintPaymaster",
+   "params": null,
+   "en": "Circle's USDC fee paymaster cannot pay for the first mint on a network where this account holds no USDC: it takes its fee before the mint runs.",
+   "es": "El paymaster de comisiones en USDC de Circle no puede pagar la primera acuñación en una red en la que esta cuenta no tiene USDC: cobra su comisión antes de que se ejecute la acuñación."
+  },
+  "MULTISIG_ACCOUNTS_HEADING": {
+   "key": "readiness.multisig.title",
+   "params": null,
+   "en": "Multi-signature accounts",
+   "es": "Cuentas de firma múltiple"
+  },
+  "MULTISIG_ACCOUNTS_LIST_HINT": {
+   "key": "accounts.multisig.listHint",
+   "params": null,
+   "en": "Listed here for reference only. They are managed on the Multisig screen (Settings → Multi-signature accounts) and cannot be hidden here.",
+   "es": "Se muestran aquí solo como referencia. Se gestionan en la pantalla Multisig (Ajustes → Cuentas de firma múltiple) y no se pueden ocultar aquí."
+  },
+  "MULTISIG_DEPLOYED_MATCH_NOTE": {
+   "key": "multisig.chain.match",
+   "params": null,
+   "en": "Deployed; its signer set and threshold on-chain match this record.",
+   "es": "Desplegada; su conjunto de firmantes y su umbral en la cadena coinciden con este registro."
+  },
+  "MULTISIG_DEPLOYED_NOT_VISIBLE_NOTE": {
+   "key": "multisig.chain.notVisible",
+   "params": null,
+   "en": "Deployed by its first operation (the bundler’s receipt confirmed it), but the network endpoint does not show the account’s code yet, so its signer set could not be compared on-chain. Open the multisig again in a moment.",
+   "es": "Desplegada por su primera operación (el recibo del bundler lo confirmó), pero el punto de conexión de la red aún no muestra el código de la cuenta, así que no se pudo comparar su conjunto de firmantes en la cadena. Vuelve a abrir la cuenta de firma múltiple en un momento."
+  },
+  "MULTISIG_DEPLOY_NOTE": {
+   "key": "multisig.deployNote",
+   "params": null,
+   "en": "Not deployed yet. The first operation deploys the account; it needs the co-signers’ approvals like every operation, and the account pays the network fee from its own balance, so fund the address first.",
+   "es": "Aún no desplegada. La primera operación despliega la cuenta; necesita las aprobaciones de los cofirmantes como cualquier operación, y la cuenta paga la comisión de red con su propio saldo, así que primero envía fondos a la dirección."
+  },
+  "MULTISIG_DEPOSIT_NOTE": {
+   "key": "multisig.depositNote",
+   "params": null,
+   "en": "The EntryPoint holds this deposit for the multisig and takes network fees from it first. It cannot be sent as an amount, and this wallet does not offer a way to withdraw it; later operations use it for their fees.",
+   "es": "El EntryPoint guarda este depósito para la cuenta de firma múltiple y toma primero de él las comisiones de red. No se puede enviar como un importe, y esta billetera no ofrece ninguna forma de retirarlo; las operaciones posteriores lo usan para sus comisiones."
+  },
+  "MULTISIG_DEPOSIT_ROW_LABEL": {
+   "key": "aa.deposit.row",
+   "params": null,
+   "en": "EntryPoint deposit (pays fees first)",
+   "es": "Depósito en el EntryPoint (paga primero las comisiones)"
+  },
+  "MULTISIG_FEES_LINE": {
+   "key": "multisig.feesLine",
+   "params": null,
+   "en": "Co-signers approve the calls and the nonce, not the network fee or paymaster, which the submitter sets.",
+   "es": "Los cofirmantes aprueban las llamadas y el nonce, no la comisión de red ni el paymaster, que fija quien envía."
+  },
+  "MULTISIG_FRESH_DEPLOY_NOTE": {
+   "key": "multisig.freshDeploy",
+   "params": null,
+   "en": "A multi-signature account is always a new account, deployed fresh with its signer set. This wallet never converts an existing account: Kernel keeps the old single-key validator installed when the root signer changes, so a converted account would still obey one key, a backdoor around the co-signers.",
+   "es": "Una cuenta de firma múltiple es siempre una cuenta nueva, desplegada desde cero con su conjunto de firmantes. Esta billetera nunca convierte una cuenta existente: Kernel mantiene instalado el validador antiguo de una sola clave cuando cambia el firmante raíz, así que una cuenta convertida seguiría obedeciendo a una sola clave, una puerta trasera que se salta a los cofirmantes."
+  },
+  "MULTISIG_FUND_AND_RETRY": {
+   "key": "multisig.fundAndRetry",
+   "params": null,
+   "en": "The co-signer approvals stay valid while you fund the multisig, as long as no other operation uses this nonce: fund it, then review and submit again without collecting them again.",
+   "es": "Las aprobaciones de los cofirmantes siguen siendo válidas mientras envías fondos a la cuenta de firma múltiple, siempre que ninguna otra operación use este nonce: envíale fondos y luego vuelve a revisar y enviar sin reunirlas de nuevo."
+  },
+  "MULTISIG_PHRASE_SIGNER_ONLY": {
+   "key": "multisig.phraseSignerOnly",
+   "params": null,
+   "en": "A multi-signature account is created with this wallet’s active recovery-phrase account as one of its signers. Switch to an account from your recovery phrase first (imported keys and watch-only addresses cannot be the wallet’s signer).",
+   "es": "Una cuenta de firma múltiple se crea con la cuenta activa de la frase de recuperación de esta billetera como uno de sus firmantes. Cambia primero a una cuenta de tu frase de recuperación (las claves importadas y las direcciones de solo lectura no pueden ser el firmante de la billetera)."
+  },
+  "MULTISIG_PREVIEW_NOTE": {
+   "key": "multisig.preview.note",
+   "params": null,
+   "en": "Simulated as direct calls from the multisig account. The network fee the multisig pays through the EntryPoint is shown separately above and is not part of this list.",
+   "es": "Simulada como llamadas directas desde la cuenta de firma múltiple. La comisión de red que la cuenta paga a través del EntryPoint se muestra aparte, más arriba, y no forma parte de esta lista."
+  },
+  "MULTISIG_PREVIEW_UNDEPLOYED_NOTE": {
+   "key": "multisig.preview.undeployed",
+   "params": null,
+   "en": "The multisig is not deployed yet: this operation deploys it first, which the simulation leaves out (deploying it moves no funds apart from the network fee).",
+   "es": "La cuenta de firma múltiple aún no está desplegada: esta operación la despliega primero, algo que la simulación deja fuera (desplegarla no mueve fondos aparte de la comisión de red)."
+  },
+  "MULTISIG_QR_TOO_LARGE": {
+   "key": "multisig.qr.tooLarge",
+   "params": null,
+   "en": "Too large for QR codes — use Share, Copy or Save as file instead.",
+   "es": "Demasiado grande para códigos QR: usa Compartir, Copiar o Guardar como archivo."
+  },
+  "MULTISIG_RECORDED_DEPLOY_COST_NOTE": {
+   "key": "multisig.funding.recordedDeploy",
+   "params": null,
+   "en": "For scale only: in this wallet’s recorded test run on Ethereum Sepolia (2026-10-10), the first operation of a 2-of-3 multisig, which also deployed it, was quoted at a worst-case network fee of about 0.0036 to 0.0066 test ETH at different fee levels and actually cost about 0.0020 test ETH. That is a recorded range, not a quote for this operation; fees change.",
+   "es": "Solo como referencia: en la prueba registrada de esta billetera en Ethereum Sepolia (2026-10-10), la primera operación de una cuenta de firma múltiple 2 de 3, que también la desplegó, se cotizó con una comisión de red del peor caso de unos 0.0036 a 0.0066 ETH de prueba según el nivel de comisiones y en realidad costó unos 0.0020 ETH de prueba. Es un rango registrado, no una cotización de esta operación; las comisiones cambian."
+  },
+  "MULTISIG_RECORDED_LATER_COST_NOTE": {
+   "key": "multisig.funding.recordedLater",
+   "params": null,
+   "en": "For scale only: in this wallet’s recorded test run on Ethereum Sepolia (2026-10-10), a later operation of a 2-of-3 multisig was quoted at a worst-case network fee of about 0.0013 to 0.0023 test ETH at different fee levels and actually cost about 0.0008 test ETH. That is a recorded range, not a quote for this operation; fees change.",
+   "es": "Solo como referencia: en la prueba registrada de esta billetera en Ethereum Sepolia (2026-10-10), una operación posterior de una cuenta de firma múltiple 2 de 3 se cotizó con una comisión de red del peor caso de unos 0.0013 a 0.0023 ETH de prueba según el nivel de comisiones y en realidad costó unos 0.0008 ETH de prueba. Es un rango registrado, no una cotización de esta operación; las comisiones cambian."
+  },
+  "MULTISIG_SCAN_APPROVAL_NOTE": {
+   "key": "multisig.scan.approvalNote",
+   "params": null,
+   "en": "A scanned approval is checked exactly like pasted text: its signature must recover to a signer of this multisig for this exact request (these calls at this nonce), or it is refused.",
+   "es": "Una aprobación escaneada se comprueba exactamente igual que un texto pegado: su firma debe corresponder a un firmante de esta cuenta de firma múltiple para esta solicitud exacta (estas llamadas con este nonce), o se rechaza."
+  },
+  "MULTISIG_SCAN_APPROVAL_RATIONALE": {
+   "key": "multisig.scan.approvalRationale",
+   "params": null,
+   "en": "Point the camera at the approval QR code on the co-signer’s phone, or at a signature QR code from another wallet.",
+   "es": "Apunta la cámara al código QR de la aprobación en el teléfono del cofirmante, o al código QR de una firma de otra billetera."
+  },
+  "MULTISIG_SCAN_APPROVAL_TITLE": {
+   "key": "multisig.scan.approval",
+   "params": null,
+   "en": "Scan an approval",
+   "es": "Escanear una aprobación"
+  },
+  "MULTISIG_SCAN_NEXT_TITLE": {
+   "key": "multisig.scan.next",
+   "params": null,
+   "en": "Scan the next part",
+   "es": "Escanear la parte siguiente"
+  },
+  "MULTISIG_SCAN_RECORD_NOTE": {
+   "key": "multisig.scan.recordNote",
+   "params": null,
+   "en": "A scanned record is checked exactly like pasted text: the account address must follow from its signer set, and one of your recovery-phrase accounts must be a signer.",
+   "es": "Un registro escaneado se comprueba exactamente igual que un texto pegado: la dirección de la cuenta debe deducirse de su conjunto de firmantes, y una de tus cuentas de la frase de recuperación debe ser firmante."
+  },
+  "MULTISIG_SCAN_RECORD_RATIONALE": {
+   "key": "multisig.scan.recordRationale",
+   "params": null,
+   "en": "Point the camera at the multisig record QR code on the other signer’s phone. A record in several parts is read one part at a time.",
+   "es": "Apunta la cámara al código QR del registro de la cuenta de firma múltiple en el teléfono del otro firmante. Un registro de varias partes se lee parte a parte."
+  },
+  "MULTISIG_SCAN_RECORD_TITLE": {
+   "key": "multisig.scan.record",
+   "params": null,
+   "en": "Scan a record",
+   "es": "Escanear un registro"
+  },
+  "MULTISIG_SCAN_REQUEST_NOTE": {
+   "key": "multisig.scan.requestNote",
+   "params": null,
+   "en": "A scanned request is checked exactly like pasted text: the wallet recomputes the account address, the call data and the request id from what it read, and you still see every call in full before anything is signed.",
+   "es": "Una solicitud escaneada se comprueba exactamente igual que un texto pegado: la billetera vuelve a calcular la dirección de la cuenta, los datos de llamada y el id. de la solicitud a partir de lo que leyó, y aun así ves cada llamada completa antes de que se firme nada."
+  },
+  "MULTISIG_SCAN_REQUEST_RATIONALE": {
+   "key": "multisig.scan.requestRationale",
+   "params": null,
+   "en": "Point the camera at the signing request QR code on the submitter’s phone. A request in several parts is read one part at a time.",
+   "es": "Apunta la cámara al código QR de la solicitud de firma en el teléfono de quien la envía. Una solicitud de varias partes se lee parte a parte."
+  },
+  "MULTISIG_SCAN_REQUEST_TITLE": {
+   "key": "multisig.scan.request",
+   "params": null,
+   "en": "Scan a request",
+   "es": "Escanear una solicitud"
+  },
+  "MULTISIG_SCAN_START_OVER_TITLE": {
+   "key": "multisig.scan.startOver",
+   "params": null,
+   "en": "Start over",
+   "es": "Empezar de nuevo"
+  },
+  "MULTISIG_SETTINGS_BLURB": {
+   "key": "settings.multisig.blurb",
+   "params": null,
+   "en": "Accounts that need several signers for every operation: this wallet’s account plus co-signers on other phones. Transactions only: a multi-signature account never signs messages, logins or token permits. Test networks only; the signer module has no published audit.",
+   "es": "Cuentas que necesitan varios firmantes para cada operación: la cuenta de esta billetera más cofirmantes en otros teléfonos. Solo transacciones: una cuenta de firma múltiple nunca firma mensajes, inicios de sesión ni permisos de tokens. Solo redes de prueba; el módulo firmante no tiene ninguna auditoría publicada."
+  },
+  "MULTISIG_SINGLE_SIGNER_REFUSAL": {
+   "key": "multisig.config.singleSigner",
+   "params": null,
+   "en": "With these weights and this threshold one signer alone could send operations, which is not a multi-signature account. Raise the threshold or lower the heaviest weight so every operation needs at least two signers.",
+   "es": "Con estos pesos y este umbral, un solo firmante podría enviar operaciones, y eso no es una cuenta de firma múltiple. Sube el umbral o baja el peso mayor para que cada operación necesite al menos dos firmantes."
+  },
+  "MULTISIG_STORE_DAMAGED": {
+   "key": "multisig.storeDamaged",
+   "params": null,
+   "en": "The list of multi-signature accounts on this phone could not be read, so nothing was changed. The accounts themselves are on-chain; import their records again if the list stays unreadable.",
+   "es": "No se pudo leer la lista de cuentas de firma múltiple de este teléfono, así que no se cambió nada. Las propias cuentas están en la cadena; vuelve a importar sus registros si la lista sigue sin poder leerse."
+  },
+  "MULTISIG_SUBMITTER_APPROVAL_REFUSAL": {
+   "key": "multisig.approval.submitter",
+   "params": null,
+   "en": "This approval is from this wallet’s own signer, which submits the operation and signs it last. The signer module counts each signer once, so it cannot also be a co-signer approval.",
+   "es": "Esta aprobación es del propio firmante de esta billetera, que envía la operación y la firma el último. El módulo de firmantes cuenta cada firmante una sola vez, así que no puede ser también la aprobación de un cofirmante."
+  },
+  "MULTISIG_TITLE": {
+   "key": "readiness.multisig.title",
+   "params": null,
+   "en": "Multi-signature accounts",
+   "es": "Cuentas de firma múltiple"
+  },
+  "MULTISIG_UNAUDITED_NOTE": {
+   "key": "multisig.unaudited",
+   "params": null,
+   "en": "The weighted signer module and the Kernel v3.3 account it runs on have no published audit for their deployed versions, so this wallet offers multi-signature accounts on test networks only.",
+   "es": "El módulo de firmantes ponderados y la cuenta Kernel v3.3 sobre la que funciona no tienen ninguna auditoría publicada de sus versiones desplegadas, así que esta billetera solo ofrece cuentas de firma múltiple en redes de prueba."
+  },
+  "REMOVE_MULTISIG_TITLE": {
+   "key": "multisig.remove.title",
+   "params": null,
+   "en": "Remove this multisig from this wallet?",
+   "es": "¿Quitar esta cuenta de firma múltiple de esta billetera?"
+  },
+  "MULTISIG_ACCOUNT_NOTICE": {
+   "key": "home.multisig.notice",
+   "params": null,
+   "en": "Multi-signature account: no single key in this wallet can send from it. Its operations are signing requests that its co-signers approve on the Multisig screen. It cannot sign messages or connect to apps.",
+   "es": "Cuenta de firma múltiple: ninguna clave de esta billetera puede enviar desde ella por sí sola. Sus operaciones son solicitudes de firma que sus cofirmantes aprueban en la pantalla Firma múltiple. No puede firmar mensajes ni conectarse a apps."
+  },
+  "MULTISIG_LIST_HINT": {
+   "key": "settings.multisig.listHint",
+   "params": null,
+   "en": "Multi-signature accounts have no key of their own: this wallet holds one of their signers, a recovery-phrase account, and every operation also needs the co-signers. On another phone, add one again from its record on the Multisig screen.",
+   "es": "Las cuentas de firma múltiple no tienen clave propia: esta billetera tiene uno de sus firmantes, una cuenta de la frase de recuperación, y cada operación necesita además a los cofirmantes. En otro teléfono, vuelve a añadir una a partir de su registro en la pantalla Multisig."
+  },
+  "MULTISIG_OPEN_SCREEN_BUTTON": {
+   "key": "multisig.openScreen",
+   "params": null,
+   "en": "Open the Multisig screen",
+   "es": "Abrir la pantalla Firma múltiple"
+  },
+  "MULTISIG_RECEIVE_NOTE": {
+   "key": "receive.multisig.note",
+   "params": null,
+   "en": "This is the multi-signature account’s own address. Anyone can send to it, but every operation that moves anything out of it needs its co-signers’ approvals, built on the Multisig screen.",
+   "es": "Esta es la dirección propia de la cuenta de firma múltiple. Cualquiera puede enviarle fondos, pero cada operación que mueva algo fuera de ella necesita las aprobaciones de sus cofirmantes, preparadas en la pantalla Firma múltiple."
+  },
+  "MULTISIG_SWITCHER_LINE": {
+   "key": "accounts.switcher.multisigLine",
+   "params": null,
+   "en": "Multisig — operations need co-signers; Ethereum networks only",
+   "es": "Firma múltiple: las operaciones necesitan cofirmantes; solo redes de Ethereum"
+  },
+  "PHRASE_ACCOUNT_WAS_WATCHED_TITLE": {
+   "key": "accounts.watchedWas",
+   "params": null,
+   "en": "You were watching this address",
+   "es": "Estabas vigilando esta dirección"
+  },
+  "REMOVE_WATCH_ONLY_TITLE": {
+   "key": "accounts.stopWatching.title",
+   "params": null,
+   "en": "Stop watching this address?",
+   "es": "¿Dejar de vigilar esta dirección?"
+  },
+  "SWITCHER_INTRO_TOGGLE": {
+   "key": "accounts.switcher.whatIsBackedUp",
+   "params": null,
+   "en": "What is backed up?",
+   "es": "¿Qué está respaldado?"
+  },
+  "SWITCHER_SCROLL_HINT": {
+   "key": "switcher.scroll.moreBelow",
+   "params": null,
+   "en": "More accounts below — scroll the list.",
+   "es": "Hay más cuentas abajo: desplaza la lista."
+  },
+  "WATCHED_ADDRESS_RECEIVE_NOTE": {
+   "key": "receive.watched.note",
+   "params": null,
+   "en": "This is the address being watched. Anyone can send to it, but this wallet holds no key for it, so it cannot move anything that arrives there.",
+   "es": "Esta es la dirección que se vigila. Cualquiera puede enviarle fondos, pero esta billetera no tiene ninguna clave para ella, así que no puede mover nada de lo que llegue allí."
+  },
+  "WATCHED_ADDRESS_TITLE": {
+   "key": "receive.title.watched",
+   "params": null,
+   "en": "Watched address",
+   "es": "Dirección vigilada"
+  },
+  "WATCH_ADDRESS_BUTTON_HINT": {
+   "key": "accounts.watch.buttonHint",
+   "params": null,
+   "en": "Follows an Ethereum address without its key. The wallet cannot sign for it; a send for it can be prepared for an off-line signer.",
+   "es": "Sigue una dirección de Ethereum sin su clave. La billetera no puede firmar por ella; se puede preparar un envío para ella para un firmante sin conexión."
+  },
+  "WATCH_ADDRESS_INTRO": {
+   "key": "accounts.watch.intro",
+   "params": null,
+   "en": "Follow any Ethereum address without its key: its balances, tokens, activity and NFTs appear like an account’s, but the wallet cannot sign, swap or recover anything for it. A send on an Ethereum network can still be prepared here and signed by an off-line signer that holds its key.",
+   "es": "Sigue cualquier dirección de Ethereum sin su clave: sus saldos, tokens, actividad y NFT aparecen como los de una cuenta, pero la billetera no puede firmar, intercambiar ni recuperar nada por ella. Aun así, un envío en una red de Ethereum se puede preparar aquí y lo puede firmar un firmante sin conexión que tenga su clave."
+  },
+  "WATCH_ADDRESS_PRIVACY_NOTE": {
+   "key": "accounts.watch.privacy",
+   "params": null,
+   "en": "Watching an address reveals your interest in it to the network endpoints and indexers this wallet uses (Settings → Network endpoints and the history and NFT indexers), because the wallet asks them about this address.",
+   "es": "Vigilar una dirección revela tu interés por ella a los puntos de conexión de red y a los indexadores que usa esta billetera (Ajustes → Puntos de conexión de red y los indexadores del historial y de NFT), porque la billetera les pregunta por esta dirección."
+  },
+  "WATCH_ONLY_ACCOUNTS_ROW_NOTE": {
+   "key": "accounts.watchOnly.rowNote",
+   "params": null,
+   "en": "watch-only, no key in this wallet — it cannot sign; a send can be prepared for an off-line signer",
+   "es": "solo lectura, sin clave en esta billetera: no puede firmar; se puede preparar un envío para un firmante sin conexión"
+  },
+  "WATCH_ONLY_LIST_HINT": {
+   "key": "accounts.watchOnly.listHint",
+   "params": null,
+   "en": "Watch-only accounts are addresses this wallet follows without a key; your recovery phrase has nothing to back up for them.",
+   "es": "Las cuentas de solo lectura son direcciones que esta billetera sigue sin clave; tu frase de recuperación no tiene nada de lo que hacer copia para ellas."
+  },
+  "WATCH_ONLY_SWITCHER_LINE": {
+   "key": "accounts.switcher.watchOnlyLine",
+   "params": null,
+   "en": "Watch-only — the wallet holds no key; it cannot sign, but a send can be prepared for an off-line signer",
+   "es": "Solo lectura: la billetera no tiene ninguna clave; no puede firmar, pero se puede preparar un envío para un firmante sin conexión"
   }
  },
  "rows": [
@@ -2199,6 +2613,138 @@
    "es": "Un recordatorio del teléfono aparece en la lista a la hora en que estaba programado. Android puede mostrarlo con un poco de retraso y, tras forzar la detención de la app, no lo muestra en absoluto hasta que vuelvas a abrir la billetera."
   },
   {
+   "section": "leaving",
+   "id": "createMultisigRecord on a damaged list of multi-signature accounts: the refusal's message",
+   "en": "The list of multi-signature accounts on this phone could not be read, so nothing was changed. The accounts themselves are on-chain; import their records again if the list stays unreadable.",
+   "es": "The list of multi-signature accounts on this phone could not be read, so nothing was changed. The accounts themselves are on-chain; import their records again if the list stays unreadable."
+  },
+  {
+   "section": "leaving",
+   "id": "createMultisigRecord of a signer set in which one signer could act alone: the refusal's message",
+   "en": "With these weights and this threshold one signer alone could send operations, which is not a multi-signature account. Raise the threshold or lower the heaviest weight so every operation needs at least two signers.",
+   "es": "With these weights and this threshold one signer alone could send operations, which is not a multi-signature account. Raise the threshold or lower the heaviest weight so every operation needs at least two signers."
+  },
+  {
+   "section": "leaving",
+   "id": "parseMultisigAccountFacts of a record in which one signer could act alone: the refusal's message",
+   "en": "With these weights and this threshold one signer alone could send operations, which is not a multi-signature account. Raise the threshold or lower the heaviest weight so every operation needs at least two signers.",
+   "es": "With these weights and this threshold one signer alone could send operations, which is not a multi-signature account. Raise the threshold or lower the heaviest weight so every operation needs at least two signers."
+  },
+  {
+   "section": "leaving",
+   "id": "importRecordsBackup into a damaged list of multi-signature accounts: the failure of its step",
+   "en": "stopped at multisig: The list of multi-signature accounts on this phone could not be read, so nothing was changed. The accounts themselves are on-chain; import their records again if the list stays unreadable.",
+   "es": "stopped at multisig: The list of multi-signature accounts on this phone could not be read, so nothing was changed. The accounts themselves are on-chain; import their records again if the list stays unreadable."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: bridgeAmountPlaceholder for test ETH",
+   "en": "Amount, for example 0.0002",
+   "es": "Amount, for example 0.0002"
+  },
+  {
+   "section": "shown",
+   "id": "the Bridge screen's amount placeholder for test ETH (localize(bridgeAmountPlaceholder(asset)))",
+   "en": "Amount, for example 0.0002",
+   "es": "Importe, por ejemplo 0.0002"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: bridgeAmountPlaceholder for USDC",
+   "en": "Amount, for example 1",
+   "es": "Amount, for example 1"
+  },
+  {
+   "section": "shown",
+   "id": "the Bridge screen's amount placeholder for USDC (localize(bridgeAmountPlaceholder(asset)))",
+   "en": "Amount, for example 1",
+   "es": "Importe, por ejemplo 1"
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: bridgeProviderChoiceHint with one provider to choose and none chosen",
+   "en": "One provider serves this route; choose it to continue.",
+   "es": "One provider serves this route; choose it to continue."
+  },
+  {
+   "section": "shown",
+   "id": "the Bridge screen's provider hint (localize(providerChoiceHint))",
+   "en": "One provider serves this route; choose it to continue.",
+   "es": "Un proveedor cubre esta ruta; elígelo para continuar."
+  },
+  {
+   "section": "leaving",
+   "id": "quoteBridge of test ETH to a smart account: the refusal's message",
+   "en": "Test ETH is bridged only to your regular account: Stargate hands ETH over with a 2,300-gas transfer, which a deployed smart account cannot accept. Nothing was quoted.",
+   "es": "Test ETH is bridged only to your regular account: Stargate hands ETH over with a 2,300-gas transfer, which a deployed smart account cannot accept. Nothing was quoted."
+  },
+  {
+   "section": "leaving",
+   "id": "readBridgeUserOpReceipt of a receipt not in the expected shape: the refusal's message",
+   "en": "The bundler’s receipt for the smart-account operation was not in the expected shape, so the wallet did not use it and will ask again.",
+   "es": "The bundler’s receipt for the smart-account operation was not in the expected shape, so the wallet did not use it and will ask again."
+  },
+  {
+   "section": "leaving",
+   "id": "the detail a smart-account bridge transfer keeps in its stored record: bridgeUserOpRevertedDetail without a reason",
+   "en": "The smart-account operation was included but reverted, so nothing was bridged; its network fee was still charged.",
+   "es": "The smart-account operation was included but reverted, so nothing was bridged; its network fee was still charged."
+  },
+  {
+   "section": "shown",
+   "id": "the tracking card's line for that stored detail (bridgeStatusSentence, localize): bridgeUserOpRevertedDetail without a reason",
+   "en": "The smart-account operation was included but reverted, so nothing was bridged; its network fee was still charged.",
+   "es": "La operación de la cuenta inteligente se incluyó, pero se revirtió, así que no se pasó nada por el puente; su comisión de red se cobró igualmente."
+  },
+  {
+   "section": "leaving",
+   "id": "the detail a smart-account bridge transfer keeps in its stored record: bridgeUserOpRevertedDetail with the receipt's reason",
+   "en": "The smart-account operation was included but reverted, so nothing was bridged; its network fee was still charged. The bundler reported this reason: 0x08c379a0.",
+   "es": "The smart-account operation was included but reverted, so nothing was bridged; its network fee was still charged. The bundler reported this reason: 0x08c379a0."
+  },
+  {
+   "section": "shown",
+   "id": "the tracking card's line for that stored detail (bridgeStatusSentence, localize): bridgeUserOpRevertedDetail with the receipt's reason",
+   "en": "The smart-account operation was included but reverted, so nothing was bridged; its network fee was still charged. The bundler reported this reason: 0x08c379a0.",
+   "es": "The smart-account operation was included but reverted, so nothing was bridged; its network fee was still charged. The bundler reported this reason: 0x08c379a0."
+  },
+  {
+   "section": "leaving",
+   "id": "the detail a smart-account bridge transfer keeps in its stored record: trackBridgeTransfer with no bundler to ask",
+   "en": "Waiting for the bundle transaction that carries the smart-account operation; tracking starts once it is known.",
+   "es": "Waiting for the bundle transaction that carries the smart-account operation; tracking starts once it is known."
+  },
+  {
+   "section": "shown",
+   "id": "the tracking card's line for that stored detail (bridgeStatusSentence, localize): trackBridgeTransfer with no bundler to ask",
+   "en": "Waiting for the bundle transaction that carries the smart-account operation; tracking starts once it is known.",
+   "es": "Esperando la transacción del paquete que lleva la operación de la cuenta inteligente; el seguimiento empieza en cuanto se conozca."
+  },
+  {
+   "section": "leaving",
+   "id": "the detail a smart-account bridge transfer keeps in its stored record: trackBridgeTransfer when the bundler has no receipt yet",
+   "en": "The smart-account operation has not been included yet: the bundler has no receipt for it. Tracking starts once it is included in a bundle transaction.",
+   "es": "The smart-account operation has not been included yet: the bundler has no receipt for it. Tracking starts once it is included in a bundle transaction."
+  },
+  {
+   "section": "shown",
+   "id": "the tracking card's line for that stored detail (bridgeStatusSentence, localize): trackBridgeTransfer when the bundler has no receipt yet",
+   "en": "The smart-account operation has not been included yet: the bundler has no receipt for it. Tracking starts once it is included in a bundle transaction.",
+   "es": "La operación de la cuenta inteligente aún no se ha incluido: el bundler no tiene ningún recibo de ella. El seguimiento empieza en cuanto se incluya en una transacción de paquete."
+  },
+  {
+   "section": "shown",
+   "id": "multisigFundsLine with a balance and a deposit (the multisig list's row)",
+   "en": "500000000000000 wei · EntryPoint deposit (pays fees first): 697000000000000 wei",
+   "es": "500000000000000 wei · Depósito en el EntryPoint (paga primero las comisiones): 697000000000000 wei"
+  },
+  {
+   "section": "screen",
+   "id": "src/components/AccountSwitcher.tsx › AccountSwitcher › createOverflowAnnouncer's message (kept, and announced through localize when the list overflows) › switcher.scroll.moreBelow #1",
+   "en": "More accounts below — scroll the list.",
+   "es": "Hay más cuentas abajo: desplaza la lista."
+  },
+  {
    "section": "screen",
    "id": "src/components/AccountSwitcher.tsx › add › when sameKey › Alert.alert title › accounts.importedWas #1",
    "en": "This key was already imported",
@@ -2206,9 +2752,81 @@
   },
   {
    "section": "screen",
+   "id": "src/components/AccountSwitcher.tsx › add › when watched › Alert.alert title › accounts.watchedWas #1",
+   "en": "You were watching this address",
+   "es": "You were watching this address"
+  },
+  {
+   "section": "screen",
+   "id": "src/components/AccountSwitcher.tsx › AccountSwitcher › when activeAccount.multisig › accounts.switcher.multisigLine #1",
+   "en": "Multisig — operations need co-signers; Ethereum networks only",
+   "es": "Firma múltiple: las operaciones necesitan cofirmantes; solo redes de Ethereum"
+  },
+  {
+   "section": "screen",
+   "id": "src/components/AccountSwitcher.tsx › AccountSwitcher › <Pressable accessibilityLabel> › accounts.switcher.whatIsBackedUp #1",
+   "en": "What is backed up?",
+   "es": "¿Qué está respaldado?"
+  },
+  {
+   "section": "screen",
+   "id": "src/components/AccountSwitcher.tsx › AccountSwitcher › when introOpen › in a longer text › accounts.switcher.whatIsBackedUp #1",
+   "en": "What is backed up?",
+   "es": "¿Qué está respaldado?"
+  },
+  {
+   "section": "screen",
+   "id": "src/components/AccountSwitcher.tsx › AccountSwitcher › when not introOpen › in a longer text › accounts.switcher.whatIsBackedUp #1",
+   "en": "What is backed up?",
+   "es": "¿Qué está respaldado?"
+  },
+  {
+   "section": "screen",
+   "id": "src/components/AccountSwitcher.tsx › AccountSwitcher › when introOpen and anyWatched › in a longer text › accounts.watchOnly.listHint #1",
+   "en": "Watch-only accounts are addresses this wallet follows without a key; your recovery phrase has nothing to back up for them.",
+   "es": "Las cuentas de solo lectura son direcciones que esta billetera sigue sin clave; tu frase de recuperación no tiene nada de lo que hacer copia para ellas."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/AccountSwitcher.tsx › AccountSwitcher › when introOpen and anyMultisig › in a longer text › settings.multisig.listHint #1",
+   "en": "Multi-signature accounts have no key of their own: this wallet holds one of their signers, a recovery-phrase account, and every operation also needs the co-signers. On another phone, add one again from its record on the Multisig screen.",
+   "es": "Las cuentas de firma múltiple no tienen clave propia: esta billetera tiene uno de sus firmantes, una cuenta de la frase de recuperación, y cada operación necesita además a los cofirmantes. En otro teléfono, vuelve a añadir una a partir de su registro en la pantalla Multisig."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/AccountSwitcher.tsx › AccountSwitcher › when item.watchOnly › accounts.switcher.watchOnlyLine #1",
+   "en": "Watch-only — the wallet holds no key; it cannot sign, but a send can be prepared for an off-line signer",
+   "es": "Solo lectura: la billetera no tiene ninguna clave; no puede firmar, pero se puede preparar un envío para un firmante sin conexión"
+  },
+  {
+   "section": "screen",
+   "id": "src/components/AccountSwitcher.tsx › AccountSwitcher › when item.multisig › accounts.switcher.multisigLine #1",
+   "en": "Multisig — operations need co-signers; Ethereum networks only",
+   "es": "Firma múltiple: las operaciones necesitan cofirmantes; solo redes de Ethereum"
+  },
+  {
+   "section": "screen",
+   "id": "src/components/AccountSwitcher.tsx › AccountSwitcher › when overflows › switcher.scroll.moreBelow #1",
+   "en": "More accounts below — scroll the list.",
+   "es": "Hay más cuentas abajo: desplaza la lista."
+  },
+  {
+   "section": "screen",
    "id": "src/components/AccountsSection.tsx › onAdd › when sameKey › Alert.alert title › accounts.importedWas #1",
    "en": "This key was already imported",
    "es": "Esta clave ya estaba importada"
+  },
+  {
+   "section": "screen",
+   "id": "src/components/AccountsSection.tsx › onAdd › when watched › Alert.alert title › accounts.watchedWas #1",
+   "en": "You were watching this address",
+   "es": "Estabas vigilando esta dirección"
+  },
+  {
+   "section": "screen",
+   "id": "src/components/AccountsSection.tsx › onRemoveWatchOnly › Alert.alert title › accounts.stopWatching.title #1",
+   "en": "Stop watching this address?",
+   "es": "¿Dejar de vigilar esta dirección?"
   },
   {
    "section": "screen",
@@ -2239,6 +2857,48 @@
    "id": "src/components/AccountsSection.tsx › onRevealImported › Alert.alert message › accounts.revealImported.message #1",
    "en": "Make sure no one can see your screen. Anyone who sees this key controls the account. Keeping a copy of it is the only backup this account has.",
    "es": "Asegúrate de que nadie pueda ver tu pantalla. Quien vea esta clave controla la cuenta. Guardar una copia de ella es la única copia de seguridad que tiene esta cuenta."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/AccountsSection.tsx › renderRow › when account.watchOnly › accounts.watchOnly.rowNote #1",
+   "en": "watch-only, no key in this wallet — it cannot sign; a send can be prepared for an off-line signer",
+   "es": "solo lectura, sin clave en esta billetera: no puede firmar; se puede preparar un envío para un firmante sin conexión"
+  },
+  {
+   "section": "screen",
+   "id": "src/components/AccountsSection.tsx › AccountsSection › when watchOnlyAccounts.length > 0 › accounts.watchOnly.listHint #1",
+   "en": "Watch-only accounts are addresses this wallet follows without a key; your recovery phrase has nothing to back up for them.",
+   "es": "Las cuentas de solo lectura son direcciones que esta billetera sigue sin clave; tu frase de recuperación no tiene nada de lo que hacer copia para ellas."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/AccountsSection.tsx › AccountsSection › when multisigAccounts.length > 0 › readiness.multisig.title #1",
+   "en": "Multi-signature accounts",
+   "es": "Cuentas de firma múltiple"
+  },
+  {
+   "section": "screen",
+   "id": "src/components/AccountsSection.tsx › AccountsSection › when multisigAccounts.length > 0 › accounts.multisig.listHint #1",
+   "en": "Listed here for reference only. They are managed on the Multisig screen (Settings → Multi-signature accounts) and cannot be hidden here.",
+   "es": "Se muestran aquí solo como referencia. Se gestionan en la pantalla Multisig (Ajustes → Cuentas de firma múltiple) y no se pueden ocultar aquí."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/AccountsSection.tsx › AccountsSection › when watchOpen › accounts.watch.intro #1",
+   "en": "Follow any Ethereum address without its key: its balances, tokens, activity and NFTs appear like an account’s, but the wallet cannot sign, swap or recover anything for it. A send on an Ethereum network can still be prepared here and signed by an off-line signer that holds its key.",
+   "es": "Sigue cualquier dirección de Ethereum sin su clave: sus saldos, tokens, actividad y NFT aparecen como los de una cuenta, pero la billetera no puede firmar, intercambiar ni recuperar nada por ella. Aun así, un envío en una red de Ethereum se puede preparar aquí y lo puede firmar un firmante sin conexión que tenga su clave."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/AccountsSection.tsx › AccountsSection › when watchOpen › accounts.watch.privacy #1",
+   "en": "Watching an address reveals your interest in it to the network endpoints and indexers this wallet uses (Settings → Network endpoints and the history and NFT indexers), because the wallet asks them about this address.",
+   "es": "Vigilar una dirección revela tu interés por ella a los puntos de conexión de red y a los indexadores que usa esta billetera (Ajustes → Puntos de conexión de red y los indexadores del historial y de NFT), porque la billetera les pregunta por esta dirección."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/AccountsSection.tsx › AccountsSection › when not watchOpen › <Button accessibilityHint> › accounts.watch.buttonHint #1",
+   "en": "Follows an Ethereum address without its key. The wallet cannot sign for it; a send for it can be prepared for an off-line signer.",
+   "es": "Sigue una dirección de Ethereum sin su clave. La billetera no puede firmar por ella; se puede preparar un envío para ella para un firmante sin conexión."
   },
   {
    "section": "screen",
@@ -2326,6 +2986,18 @@
   },
   {
    "section": "screen",
+   "id": "src/components/WatchOnlyGate.tsx › WatchOnlyRouteGate › when multisig › <WarningBox> › home.multisig.notice #1",
+   "en": "Multi-signature account: no single key in this wallet can send from it. Its operations are signing requests that its co-signers approve on the Multisig screen. It cannot sign messages or connect to apps.",
+   "es": "Cuenta de firma múltiple: ninguna clave de esta billetera puede enviar desde ella por sí sola. Sus operaciones son solicitudes de firma que sus cofirmantes aprueban en la pantalla Firma múltiple. No puede firmar mensajes ni conectarse a apps."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/WatchOnlyGate.tsx › WatchOnlyRouteGate › when multisig && onOpenMultisig › <Button title> › multisig.openScreen #1",
+   "en": "Open the Multisig screen",
+   "es": "Abrir la pantalla Firma múltiple"
+  },
+  {
+   "section": "screen",
    "id": "src/screens/ActivityScreen.tsx › EntryRow › when failedIncoming › the const title, shown only through localize(title) › activity.failedIncoming #1",
    "en": "Failed — nothing was received",
    "es": "Fallida: no se recibió nada"
@@ -2353,6 +3025,48 @@
    "id": "src/screens/ActivityScreen.tsx › NoteEditor › activity.note.privacy #1",
    "en": "Notes are kept on this phone and are not sent anywhere. They are deleted when the wallet is wiped. A records backup (Settings → Records backup) includes them, and your recovery phrase restores them from it. Hide amounts does not hide them.",
    "es": "Las notas se guardan en este teléfono y no se envían a ningún sitio. Se eliminan cuando se borra la billetera. Una copia de los registros (Ajustes → Copia de seguridad de los registros) las incluye, y tu frase de recuperación las restaura desde ella. Ocultar importes no las oculta."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/BridgeScreen.tsx › onAaSend › when summary.success === false › a stored bridge record's status detail (bridgeStatusSentence shows it through localize) › bridge.userop.reverted #1",
+   "en": "The smart-account operation was included but reverted, so nothing was bridged; its network fee was still charged.",
+   "es": "La operación de la cuenta inteligente se incluyó, pero se revirtió, así que no se pasó nada por el puente; su comisión de red se cobró igualmente."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/BridgeScreen.tsx › BridgeScreen › when phase === 'success' && plan && (result || aaResult) › bridge.records.note #1",
+   "en": "Transfers sent from this screen are kept on this phone (the newest 64) and followed here whenever this screen is open. The sending transaction also appears in Activity.",
+   "es": "Las transferencias enviadas desde esta pantalla se guardan en este teléfono (las 64 más recientes) y se siguen aquí siempre que esta pantalla está abierta. La transacción de envío también aparece en Actividad."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/BridgeScreen.tsx › BridgeScreen › when phase === 'success' && plan && (result || aaResult) and recordsReadOnly › <WarningBox> › bridge.records.readOnly #1",
+   "en": "The list of bridge transfers on this phone could not be read in full, so it is not changed: transfers sent now are followed only until the app is closed. Reset the transfer list to start a new one; nothing on the network changes.",
+   "es": "No se pudo leer completa la lista de transferencias de puente de este teléfono, así que no se cambia: las transferencias enviadas ahora solo se siguen hasta que se cierre la app. Restablece la lista de transferencias para empezar una nueva; nada cambia en la red."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/BridgeScreen.tsx › BridgeScreen › bridge.intro #1",
+   "en": "Bridging moves test ETH or USDC from this network to another test network. A bridge provider carries the transfer, and you trust the provider’s contracts and verifiers while it is on its way, so each provider below says who that is. These are test networks: the coins have no value.",
+   "es": "El puente mueve ETH de prueba o USDC de esta red a otra red de prueba. Un proveedor de puente lleva la transferencia, y confías en los contratos y verificadores del proveedor mientras está en camino, así que cada proveedor de abajo dice quién es. Son redes de prueba: las monedas no tienen valor."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/BridgeScreen.tsx › BridgeScreen › when records.length > 0 || recordsReadOnly › bridge.records.note #1",
+   "en": "Transfers sent from this screen are kept on this phone (the newest 64) and followed here whenever this screen is open. The sending transaction also appears in Activity.",
+   "es": "Las transferencias enviadas desde esta pantalla se guardan en este teléfono (las 64 más recientes) y se siguen aquí siempre que esta pantalla está abierta. La transacción de envío también aparece en Actividad."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/BridgeScreen.tsx › BridgeScreen › when records.length > 0 || recordsReadOnly and recordsReadOnly › <WarningBox> › bridge.records.readOnly #1",
+   "en": "The list of bridge transfers on this phone could not be read in full, so it is not changed: transfers sent now are followed only until the app is closed. Reset the transfer list to start a new one; nothing on the network changes.",
+   "es": "No se pudo leer completa la lista de transferencias de puente de este teléfono, así que no se cambia: las transferencias enviadas ahora solo se siguen hasta que se cierre la app. Restablece la lista de transferencias para empezar una nueva; nada cambia en la red."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/BridgeViews.tsx › ProviderRadioRow › when row.selectable and not quote › bridge.feeBeforeQuote #1",
+   "en": "Fee: quoted live from the provider’s contracts when you tap Get quotes or Review.",
+   "es": "Comisión: se cotiza en directo desde los contratos del proveedor cuando tocas Obtener cotizaciones o Revisar."
   },
   {
    "section": "screen",
@@ -2560,6 +3274,30 @@
   },
   {
    "section": "screen",
+   "id": "src/screens/HomeScreen.tsx › renderChainCard › when isEvm && multisig and hideAmounts › in a longer text › aa.deposit.row #1",
+   "en": "EntryPoint deposit (pays fees first)",
+   "es": "Depósito en el EntryPoint (paga primero las comisiones)"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/HomeScreen.tsx › renderChainCard › when isEvm && multisig and not hideAmounts › in a longer text › aa.deposit.row #1",
+   "en": "EntryPoint deposit (pays fees first)",
+   "es": "Depósito en el EntryPoint (paga primero las comisiones)"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/HomeScreen.tsx › renderChainCard › when isEvm && multisig › aa.deposit.row #1",
+   "en": "EntryPoint deposit (pays fees first)",
+   "es": "Depósito en el EntryPoint (paga primero las comisiones)"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/HomeScreen.tsx › HomeScreen › when multisig › <WarningBox> › home.multisig.notice #1",
+   "en": "Multi-signature account: no single key in this wallet can send from it. Its operations are signing requests that its co-signers approve on the Multisig screen. It cannot sign messages or connect to apps.",
+   "es": "Cuenta de firma múltiple: ninguna clave de esta billetera puede enviar desde ella por sí sola. Sus operaciones son solicitudes de firma que sus cofirmantes aprueban en la pantalla Firma múltiple. No puede firmar mensajes ni conectarse a apps."
+  },
+  {
+   "section": "screen",
    "id": "src/screens/HomeScreen.tsx › HomeScreen › when activeAccount && (delegation.status?.kind === 'other' || delegation.status?.kind === 'contract') and delegation.status.kind === 'other' › in a longer text › home.delegation.foreign #1",
    "en": "This is not the wallet's Kernel delegate. If you did not do this, revoke it now.",
    "es": "Este no es el delegado Kernel de la billetera. Si no lo hiciste tú, revócalo ahora."
@@ -2650,6 +3388,174 @@
   },
   {
    "section": "screen",
+   "id": "src/screens/MultisigScreen.tsx › MultisigScreen › the screen title (navigation.setOptions) › readiness.multisig.title #1",
+   "en": "Multi-signature accounts",
+   "es": "Cuentas de firma múltiple"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/MultisigScreen.tsx › onReviewCreate › when !phraseSigner › setError (the state shown only as <WarningBox>{error}</WarningBox>) › multisig.phraseSignerOnly #1",
+   "en": "A multi-signature account is created with this wallet’s active recovery-phrase account as one of its signers. Switch to an account from your recovery phrase first (imported keys and watch-only addresses cannot be the wallet’s signer).",
+   "es": "Una cuenta de firma múltiple se crea con la cuenta activa de la frase de recuperación de esta billetera como uno de sus firmantes. Cambia primero a una cuenta de tu frase de recuperación (las claves importadas y las direcciones de solo lectura no pueden ser el firmante de la billetera)."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/MultisigScreen.tsx › MultisigScreen › when phase === 'create' › multisig.freshDeploy #1",
+   "en": "A multi-signature account is always a new account, deployed fresh with its signer set. This wallet never converts an existing account: Kernel keeps the old single-key validator installed when the root signer changes, so a converted account would still obey one key, a backdoor around the co-signers.",
+   "es": "Una cuenta de firma múltiple es siempre una cuenta nueva, desplegada desde cero con su conjunto de firmantes. Esta billetera nunca convierte una cuenta existente: Kernel mantiene instalado el validador antiguo de una sola clave cuando cambia el firmante raíz, así que una cuenta convertida seguiría obedeciendo a una sola clave, una puerta trasera que se salta a los cofirmantes."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/MultisigScreen.tsx › MultisigScreen › when phase === 'create' and not phraseSigner › <WarningBox> › multisig.phraseSignerOnly #1",
+   "en": "A multi-signature account is created with this wallet’s active recovery-phrase account as one of its signers. Switch to an account from your recovery phrase first (imported keys and watch-only addresses cannot be the wallet’s signer).",
+   "es": "Una cuenta de firma múltiple se crea con la cuenta activa de la frase de recuperación de esta billetera como uno de sus firmantes. Cambia primero a una cuenta de tu frase de recuperación (las claves importadas y las direcciones de solo lectura no pueden ser el firmante de la billetera)."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/MultisigScreen.tsx › MultisigScreen › when phase === 'create-review' && reviewed › multisig.freshDeploy #1",
+   "en": "A multi-signature account is always a new account, deployed fresh with its signer set. This wallet never converts an existing account: Kernel keeps the old single-key validator installed when the root signer changes, so a converted account would still obey one key, a backdoor around the co-signers.",
+   "es": "Una cuenta de firma múltiple es siempre una cuenta nueva, desplegada desde cero con su conjunto de firmantes. Esta billetera nunca convierte una cuenta existente: Kernel mantiene instalado el validador antiguo de una sola clave cuando cambia el firmante raíz, así que una cuenta convertida seguiría obedeciendo a una sola clave, una puerta trasera que se salta a los cofirmantes."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/MultisigScreen.tsx › MultisigScreen › when phase === 'create-review' && reviewed › multisig.deployNote #1",
+   "en": "Not deployed yet. The first operation deploys the account; it needs the co-signers’ approvals like every operation, and the account pays the network fee from its own balance, so fund the address first.",
+   "es": "Aún no desplegada. La primera operación despliega la cuenta; necesita las aprobaciones de los cofirmantes como cualquier operación, y la cuenta paga la comisión de red con su propio saldo, así que primero envía fondos a la dirección."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/MultisigScreen.tsx › MultisigScreen › when phase === 'detail' && selected › <InfoRow label> › aa.deposit.row #1",
+   "en": "EntryPoint deposit (pays fees first)",
+   "es": "Depósito en el EntryPoint (paga primero las comisiones)"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/MultisigScreen.tsx › MultisigScreen › when phase === 'detail' && selected › <InfoRow sub> › multisig.depositNote #1",
+   "en": "The EntryPoint holds this deposit for the multisig and takes network fees from it first. It cannot be sent as an amount, and this wallet does not offer a way to withdraw it; later operations use it for their fees.",
+   "es": "El EntryPoint guarda este depósito para la cuenta de firma múltiple y toma primero de él las comisiones de red. No se puede enviar como un importe, y esta billetera no ofrece ninguna forma de retirarlo; las operaciones posteriores lo usan para sus comisiones."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/MultisigScreen.tsx › MultisigScreen › Alert.alert title › multisig.remove.title #1",
+   "en": "Remove this multisig from this wallet?",
+   "es": "¿Quitar esta cuenta de firma múltiple de esta billetera?"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/MultisigScreen.tsx › MultisigScreen › when phase === 'send-form' && selected and not selected.deployed.deployed › in a longer text › multisig.deployNote #1",
+   "en": "Not deployed yet. The first operation deploys the account; it needs the co-signers’ approvals like every operation, and the account pays the network fee from its own balance, so fund the address first.",
+   "es": "Aún no desplegada. La primera operación despliega la cuenta; necesita las aprobaciones de los cofirmantes como cualquier operación, y la cuenta paga la comisión de red con su propio saldo, así que primero envía fondos a la dirección."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/MultisigScreen.tsx › MultisigScreen › when phase === 'collect' && selected && op and op.deploys › multisig.deployNote #1",
+   "en": "Not deployed yet. The first operation deploys the account; it needs the co-signers’ approvals like every operation, and the account pays the network fee from its own balance, so fund the address first.",
+   "es": "Aún no desplegada. La primera operación despliega la cuenta; necesita las aprobaciones de los cofirmantes como cualquier operación, y la cuenta paga la comisión de red con su propio saldo, así que primero envía fondos a la dirección."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/MultisigScreen.tsx › MultisigScreen › when phase === 'collect' && selected && op › <MultisigScanButton title> › multisig.scan.approval #1",
+   "en": "Scan an approval\n[spoken while a code is half read] Scan the next part: Scan an approval",
+   "es": "Escanear una aprobación\n[spoken while a code is half read] Escanear la parte siguiente: Escanear una aprobación"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/MultisigScreen.tsx › MultisigScreen › when phase === 'collect' && selected && op › <MultisigScanButton rationale> › multisig.scan.approvalRationale #1",
+   "en": "Point the camera at the approval QR code on the co-signer’s phone, or at a signature QR code from another wallet.",
+   "es": "Apunta la cámara al código QR de la aprobación en el teléfono del cofirmante, o al código QR de una firma de otra billetera."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/MultisigScreen.tsx › MultisigScreen › when phase === 'collect' && selected && op › <MultisigScanButton note> › multisig.scan.approvalNote #1",
+   "en": "A scanned approval is checked exactly like pasted text: its signature must recover to a signer of this multisig for this exact request (these calls at this nonce), or it is refused.",
+   "es": "Una aprobación escaneada se comprueba exactamente igual que un texto pegado: su firma debe corresponder a un firmante de esta cuenta de firma múltiple para esta solicitud exacta (estas llamadas con este nonce), o se rechaza."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/MultisigScreen.tsx › MultisigScreen › when phase === 'import' › <MultisigScanButton title> › multisig.scan.record #1",
+   "en": "Scan a record\n[spoken while a code is half read] Scan the next part: Scan a record",
+   "es": "Escanear un registro\n[spoken while a code is half read] Escanear la parte siguiente: Escanear un registro"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/MultisigScreen.tsx › MultisigScreen › when phase === 'import' › <MultisigScanButton rationale> › multisig.scan.recordRationale #1",
+   "en": "Point the camera at the multisig record QR code on the other signer’s phone. A record in several parts is read one part at a time.",
+   "es": "Apunta la cámara al código QR del registro de la cuenta de firma múltiple en el teléfono del otro firmante. Un registro de varias partes se lee parte a parte."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/MultisigScreen.tsx › MultisigScreen › when phase === 'import' › <MultisigScanButton note> › multisig.scan.recordNote #1",
+   "en": "A scanned record is checked exactly like pasted text: the account address must follow from its signer set, and one of your recovery-phrase accounts must be a signer.",
+   "es": "Un registro escaneado se comprueba exactamente igual que un texto pegado: la dirección de la cuenta debe deducirse de su conjunto de firmantes, y una de tus cuentas de la frase de recuperación debe ser firmante."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/MultisigScreen.tsx › MultisigScreen › when phase === 'cosign-input' › <MultisigScanButton title> › multisig.scan.request #1",
+   "en": "Scan a request\n[spoken while a code is half read] Scan the next part: Scan a request",
+   "es": "Escanear una solicitud\n[spoken while a code is half read] Escanear la parte siguiente: Escanear una solicitud"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/MultisigScreen.tsx › MultisigScreen › when phase === 'cosign-input' › <MultisigScanButton rationale> › multisig.scan.requestRationale #1",
+   "en": "Point the camera at the signing request QR code on the submitter’s phone. A request in several parts is read one part at a time.",
+   "es": "Apunta la cámara al código QR de la solicitud de firma en el teléfono de quien la envía. Una solicitud de varias partes se lee parte a parte."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/MultisigScreen.tsx › MultisigScreen › when phase === 'cosign-input' › <MultisigScanButton note> › multisig.scan.requestNote #1",
+   "en": "A scanned request is checked exactly like pasted text: the wallet recomputes the account address, the call data and the request id from what it read, and you still see every call in full before anything is signed.",
+   "es": "Una solicitud escaneada se comprueba exactamente igual que un texto pegado: la billetera vuelve a calcular la dirección de la cuenta, los datos de llamada y el id. de la solicitud a partir de lo que leyó, y aun así ves cada llamada completa antes de que se firme nada."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/MultisigScreen.tsx › MultisigScreen › readiness.multisig.title #1",
+   "en": "Multi-signature accounts",
+   "es": "Cuentas de firma múltiple"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/MultisigScreen.tsx › MultisigScreen › multisig.freshDeploy #1",
+   "en": "A multi-signature account is always a new account, deployed fresh with its signer set. This wallet never converts an existing account: Kernel keeps the old single-key validator installed when the root signer changes, so a converted account would still obey one key, a backdoor around the co-signers.",
+   "es": "Una cuenta de firma múltiple es siempre una cuenta nueva, desplegada desde cero con su conjunto de firmantes. Esta billetera nunca convierte una cuenta existente: Kernel mantiene instalado el validador antiguo de una sola clave cuando cambia el firmante raíz, así que una cuenta convertida seguiría obedeciendo a una sola clave, una puerta trasera que se salta a los cofirmantes."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/MultisigViews.tsx › MultisigHonesty › multisig.feesLine #1",
+   "en": "Co-signers approve the calls and the nonce, not the network fee or paymaster, which the submitter sets.",
+   "es": "Los cofirmantes aprueban las llamadas y el nonce, no la comisión de red ni el paymaster, que fija quien envía."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/MultisigViews.tsx › MultisigHonesty › multisig.unaudited #1",
+   "en": "The weighted signer module and the Kernel v3.3 account it runs on have no published audit for their deployed versions, so this wallet offers multi-signature accounts on test networks only.",
+   "es": "El módulo de firmantes ponderados y la cuenta Kernel v3.3 sobre la que funciona no tienen ninguna auditoría publicada de sus versiones desplegadas, así que esta billetera solo ofrece cuentas de firma múltiple en redes de prueba."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/MultisigViews.tsx › MultisigPayloadQr › when !parts › multisig.qr.tooLarge #1",
+   "en": "Too large for QR codes — use Share, Copy or Save as file instead.",
+   "es": "Demasiado grande para códigos QR: usa Compartir, Copiar o Guardar como archivo."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/MultisigViews.tsx › MultisigScanButton › when scan › <Button title> › multisig.scan.next #1",
+   "en": "Scan the next part",
+   "es": "Escanear la parte siguiente"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/MultisigViews.tsx › MultisigScanButton › when scan › in a longer text › multisig.scan.next #1",
+   "en": "Scan the next part",
+   "es": "Escanear la parte siguiente"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/MultisigViews.tsx › MultisigScanButton › when scan › <Button title> › multisig.scan.startOver #1",
+   "en": "Start over",
+   "es": "Empezar de nuevo"
+  },
+  {
+   "section": "screen",
    "id": "src/screens/PriceAlertsScreen.tsx › PriceAlertsScreen › priceAlerts.intro #1",
    "en": "Follow the price of a coin and, if you like, set an alert for when it goes above or below a price you choose. Prices come from CoinGecko in US dollars, the same source as the rest of the wallet; nothing else leaves this phone. Alerts are advisory: the wallet never buys, sells or sends anything because of one.",
    "es": "Sigue el precio de una moneda y, si quieres, crea una alerta para cuando suba o baje de un precio que elijas. Los precios vienen de CoinGecko en dólares estadounidenses, la misma fuente que el resto de la billetera; nada más sale de este teléfono. Las alertas son solo informativas: la billetera nunca compra, vende ni envía nada por una alerta."
@@ -2701,6 +3607,24 @@
    "id": "src/screens/PriceAlertsScreen.tsx › PriceAlertsScreen › priceAlerts.how.storage #1",
    "en": "The watchlist and the alerts are kept only on this phone. They are not backed up by your recovery phrase.",
    "es": "La lista de seguimiento y las alertas se guardan solo en este teléfono. Tu frase de recuperación no las respalda."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ReceiveScreen.tsx › ReceiveScreen › when watchOnly › the screen title (navigation.setOptions) › receive.title.watched #1",
+   "en": "Watched address",
+   "es": "Dirección vigilada"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ReceiveScreen.tsx › ReceiveScreen › when watchOnly › receive.watched.note #1",
+   "en": "This is the address being watched. Anyone can send to it, but this wallet holds no key for it, so it cannot move anything that arrives there.",
+   "es": "Esta es la dirección que se vigila. Cualquiera puede enviarle fondos, pero esta billetera no tiene ninguna clave para ella, así que no puede mover nada de lo que llegue allí."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ReceiveScreen.tsx › ReceiveScreen › when multisig › receive.multisig.note #1",
+   "en": "This is the multi-signature account’s own address. Anyone can send to it, but every operation that moves anything out of it needs its co-signers’ approvals, built on the Multisig screen.",
+   "es": "Esta es la dirección propia de la cuenta de firma múltiple. Cualquiera puede enviarle fondos, pero cada operación que mueva algo fuera de ella necesita las aprobaciones de sus cofirmantes, preparadas en la pantalla Firma múltiple."
   },
   {
    "section": "screen",
@@ -2836,6 +3760,12 @@
   },
   {
    "section": "screen",
+   "id": "src/screens/settings/BackupSection.tsx › BackupSection › when multisigAccounts.length > 0 › settings.multisig.listHint #1",
+   "en": "Multi-signature accounts have no key of their own: this wallet holds one of their signers, a recovery-phrase account, and every operation also needs the co-signers. On another phone, add one again from its record on the Multisig screen.",
+   "es": "Las cuentas de firma múltiple no tienen clave propia: esta billetera tiene uno de sus firmantes, una cuenta de la frase de recuperación, y cada operación necesita además a los cofirmantes. En otro teléfono, vuelve a añadir una a partir de su registro en la pantalla Multisig."
+  },
+  {
+   "section": "screen",
    "id": "src/screens/settings/CustomNetworksSection.tsx › CustomNetworksSection › when readOnly › <WarningBox> › settings.custom.readOnly #1",
    "en": "The saved custom networks could not be read, so nothing was changed. Use “Reset custom networks” in Settings → Developer to start a fresh list.",
    "es": "No se pudieron leer las redes personalizadas guardadas, así que no se cambió nada. Usa «Restablecer las redes personalizadas» en Ajustes → Desarrollador para empezar una lista nueva."
@@ -2845,6 +3775,12 @@
    "id": "src/screens/settings/CustomNetworksSection.tsx › CustomNetworksSection › when adding › settings.custom.symbolNote #1",
    "en": "The coin’s symbol is your word: EVM networks do not publish their coin’s symbol on-chain, so the wallet cannot check it and shows it exactly as you type it.",
    "es": "El símbolo de la moneda es el que tú indicas: las redes EVM no publican en la cadena el símbolo de su moneda, así que la billetera no puede comprobarlo y lo muestra exactamente como lo escribes."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/MultisigSection.tsx › MultisigSection › settings.multisig.blurb #1",
+   "en": "Accounts that need several signers for every operation: this wallet’s account plus co-signers on other phones. Transactions only: a multi-signature account never signs messages, logins or token permits. Test networks only; the signer module has no published audit.",
+   "es": "Cuentas que necesitan varios firmantes para cada operación: la cuenta de esta billetera más cofirmantes en otros teléfonos. Solo transacciones: una cuenta de firma múltiple nunca firma mensajes, inicios de sesión ni permisos de tokens. Solo redes de prueba; el módulo firmante no tiene ninguna auditoría publicada."
   }
  ]
 }

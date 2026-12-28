@@ -4,7 +4,6 @@ import { T } from '../../i18n/T';
 import { useI18n } from '../../i18n/useI18n';
 import { useTheme } from '../../theme';
 import type { AccountView } from '../../wallet/WalletContext';
-import { MULTISIG_LIST_HINT } from '../../wallet/watch-only';
 import { styles } from './styles';
 
 /**
@@ -33,7 +32,7 @@ export function BackupSection({
   onReveal: () => void;
 }) {
   const theme = useTheme();
-  const { t, tx, localize } = useI18n();
+  const { t, tx } = useI18n();
   return (
       <View style={styles.section}>
         <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>Backup</T></Text>
@@ -65,7 +64,7 @@ export function BackupSection({
           </Text>
         ) : null}
         {multisigAccounts.length > 0 ? (
-          <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(MULTISIG_LIST_HINT)}</Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}>{t('settings.multisig.listHint')}</Text>
         ) : null}
         {revealed ? (
           <View style={styles.revealBlock}>

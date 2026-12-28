@@ -125,37 +125,12 @@ import { EVM_PROFILES, MULTISIG_VERIFIED_NETWORKS, multisigNetworkVerified } fro
 import {
   MULTISIG_ACCOUNT_PAYLOAD,
   MULTISIG_APPROVAL_PAYLOAD,
-  MULTISIG_DEPLOYED_MATCH_NOTE,
-  MULTISIG_DEPLOYED_NOT_VISIBLE_NOTE,
   MULTISIG_DEPLOYMENT,
-  MULTISIG_DEPLOY_NOTE,
-  MULTISIG_DEPOSIT_ROW_LABEL,
-  MULTISIG_FEES_LINE,
-  MULTISIG_FUND_AND_RETRY,
-  MULTISIG_RECORDED_DEPLOY_COST_NOTE,
-  MULTISIG_RECORDED_LATER_COST_NOTE,
-  MULTISIG_FRESH_DEPLOY_NOTE,
   MULTISIG_REQUEST_PAYLOAD,
-  MULTISIG_SINGLE_SIGNER_REFUSAL,
-  MULTISIG_STORE_DAMAGED,
-  MULTISIG_SUBMITTER_APPROVAL_REFUSAL,
-  MULTISIG_UNAUDITED_NOTE,
   MULTISIG_FILE_MIME_TYPE,
   MULTISIG_FILE_NAME_PATTERN,
   MULTISIG_FILE_UTI,
   MULTISIG_QR_PART_MAX_BYTES,
-  MULTISIG_QR_TOO_LARGE,
-  MULTISIG_SCAN_APPROVAL_NOTE,
-  MULTISIG_SCAN_APPROVAL_RATIONALE,
-  MULTISIG_SCAN_APPROVAL_TITLE,
-  MULTISIG_SCAN_NEXT_TITLE,
-  MULTISIG_SCAN_RECORD_NOTE,
-  MULTISIG_SCAN_RECORD_RATIONALE,
-  MULTISIG_SCAN_RECORD_TITLE,
-  MULTISIG_SCAN_REQUEST_NOTE,
-  MULTISIG_SCAN_REQUEST_RATIONALE,
-  MULTISIG_SCAN_REQUEST_TITLE,
-  MULTISIG_SCAN_START_OVER_TITLE,
   MultisigAuthCancelledError,
   acceptMultisigQrScan,
   externalApprovalSignature,
@@ -180,8 +155,6 @@ import {
   multisigCosignedHistoryDetail,
   multisigPreviewNote,
   multisigRiskTarget,
-  MULTISIG_PREVIEW_NOTE,
-  MULTISIG_PREVIEW_UNDEPLOYED_NOTE,
   MAX_MULTISIG_COSIGNED_HISTORY,
   createMultisigRecord,
   describeMultisigCall,
@@ -202,8 +175,6 @@ import {
   multisigFundingFigure,
   multisigFundsLine,
   multisigListEntries,
-  MULTISIG_ACCOUNTS_HEADING,
-  MULTISIG_ACCOUNTS_LIST_HINT,
   multisigAccountListLine,
   multisigSwitcherA11yLabel,
   multisigSwitcherNetworkLine,
@@ -238,6 +209,44 @@ import { en as EN_TABLE } from '../src/i18n/en.ts';
 import { check, failed, passed, writeModuleCopies } from './harness.mjs';
 import { appSource } from './source-query.mjs';
 import { readScreen } from './screen-parts.mjs';
+
+// The fixed sentences of the multi-signature accounts live only in the string
+// table (src/i18n/en.ts); the value checks below read each from it by key,
+// under the name its module exported it by before.
+const MULTISIG_DEPLOYED_MATCH_NOTE = EN_TABLE['multisig.chain.match'];
+const MULTISIG_DEPLOYED_NOT_VISIBLE_NOTE = EN_TABLE['multisig.chain.notVisible'];
+const MULTISIG_DEPLOY_NOTE = EN_TABLE['multisig.deployNote'];
+const MULTISIG_DEPOSIT_ROW_LABEL = EN_TABLE['aa.deposit.row'];
+const MULTISIG_FEES_LINE = EN_TABLE['multisig.feesLine'];
+const MULTISIG_FUND_AND_RETRY = EN_TABLE['multisig.fundAndRetry'];
+const MULTISIG_RECORDED_DEPLOY_COST_NOTE = EN_TABLE['multisig.funding.recordedDeploy'];
+const MULTISIG_RECORDED_LATER_COST_NOTE = EN_TABLE['multisig.funding.recordedLater'];
+const MULTISIG_FRESH_DEPLOY_NOTE = EN_TABLE['multisig.freshDeploy'];
+const MULTISIG_SINGLE_SIGNER_REFUSAL = EN_TABLE['multisig.config.singleSigner'];
+const MULTISIG_STORE_DAMAGED = EN_TABLE['multisig.storeDamaged'];
+const MULTISIG_SUBMITTER_APPROVAL_REFUSAL = EN_TABLE['multisig.approval.submitter'];
+const MULTISIG_UNAUDITED_NOTE = EN_TABLE['multisig.unaudited'];
+const MULTISIG_QR_TOO_LARGE = EN_TABLE['multisig.qr.tooLarge'];
+const MULTISIG_SCAN_APPROVAL_NOTE = EN_TABLE['multisig.scan.approvalNote'];
+const MULTISIG_SCAN_APPROVAL_RATIONALE = EN_TABLE['multisig.scan.approvalRationale'];
+const MULTISIG_SCAN_APPROVAL_TITLE = EN_TABLE['multisig.scan.approval'];
+const MULTISIG_SCAN_NEXT_TITLE = EN_TABLE['multisig.scan.next'];
+const MULTISIG_SCAN_RECORD_NOTE = EN_TABLE['multisig.scan.recordNote'];
+const MULTISIG_SCAN_RECORD_RATIONALE = EN_TABLE['multisig.scan.recordRationale'];
+const MULTISIG_SCAN_RECORD_TITLE = EN_TABLE['multisig.scan.record'];
+const MULTISIG_SCAN_REQUEST_NOTE = EN_TABLE['multisig.scan.requestNote'];
+const MULTISIG_SCAN_REQUEST_RATIONALE = EN_TABLE['multisig.scan.requestRationale'];
+const MULTISIG_SCAN_REQUEST_TITLE = EN_TABLE['multisig.scan.request'];
+const MULTISIG_SCAN_START_OVER_TITLE = EN_TABLE['multisig.scan.startOver'];
+const MULTISIG_PREVIEW_NOTE = EN_TABLE['multisig.preview.note'];
+const MULTISIG_PREVIEW_UNDEPLOYED_NOTE = EN_TABLE['multisig.preview.undeployed'];
+const MULTISIG_ACCOUNTS_HEADING = EN_TABLE['readiness.multisig.title'];
+const MULTISIG_ACCOUNTS_LIST_HINT = EN_TABLE['accounts.multisig.listHint'];
+const MULTISIG_OPEN_SCREEN_BUTTON = EN_TABLE['multisig.openScreen'];
+const MULTISIG_LIST_HINT = EN_TABLE['settings.multisig.listHint'];
+const MULTISIG_SWITCHER_LINE = EN_TABLE['accounts.switcher.multisigLine'];
+const SWITCHER_INTRO_TOGGLE = EN_TABLE['accounts.switcher.whatIsBackedUp'];
+const SWITCHER_SCROLL_HINT = EN_TABLE['switcher.scroll.moreBelow'];
 
 async function caught(fn) {
   try {
@@ -512,7 +521,7 @@ console.log('check-multisig: honesty lines (exact text)');
   const views = readFileSync(join(HERE, '..', 'src', 'screens', 'MultisigViews.tsx'), 'utf8');
   check('screen: every phase goes through shell(), which renders <MultisigHonesty> with this phone’s signer (source pin)', (screen.match(/return shell\(/g) ?? []).length >= 13 && /<MultisigHonesty config=\{config\} localSigner=\{localSigner\} \/>/.test(screen) && !/return \(\s*<ScrollView/.test(screen));
   check('screen: the readiness card is in the shell and every starting button is disabled when gated', /readinessCard/.test(screen) && (screen.match(/disabled=\{readiness !== null/g) ?? []).length >= 8);
-  check('views: the honesty block shows the exposure (with this phone’s signer), fees, message refusal and audit lines', /multisigExposureLine\(config, localSigner\)/.test(views) && /MULTISIG_FEES_LINE/.test(views) && /MULTISIG_ERC1271_REFUSAL/.test(views) && /MULTISIG_UNAUDITED_NOTE/.test(views));
+  check('views: the honesty block shows the exposure (with this phone’s signer), fees, message refusal and audit lines', /multisigExposureLine\(config, localSigner\)/.test(views) && /t\('multisig\.feesLine'\)/.test(views) && /MULTISIG_ERC1271_REFUSAL/.test(views) && /t\('multisig\.unaudited'\)/.test(views));
   check('screen: the list, the co-signer review and every record phase pass this phone’s signer to the exposure line',
     /multisigExposureLine\(multisigConfigOf\(r\), r\.localSigner\)/.test(screen) && /r\.config,\s*r\.signer\.address,/.test(screen) && (screen.match(/selected\.localSigner,\n\s*\);/g) ?? []).length >= 5 && /reviewed\.config,\s*phraseSigner,/.test(screen));
   // Phase 20 item 3: the multisig confirm shows the balance-change preview
@@ -1040,7 +1049,7 @@ console.log('check-multisig: funding refusals (findings 3 and 4 of the 2026-10-1
   check('fund-and-retry note, exact', MULTISIG_FUND_AND_RETRY === 'The co-signer approvals stay valid while you fund the multisig, as long as no other operation uses this nonce: fund it, then review and submit again without collecting them again.');
   const screenSrc = readFileSync(join(HERE, '..', 'src', 'screens', 'MultisigScreen.tsx'), 'utf8');
   check('screen: both the quote and the submit failure go through multisigSubmitErrorText (no unconditional fund-and-retry)',
-    (screenSrc.match(/setError\(await submitErrorText\(e\)\)/g) ?? []).length === 2 && /multisigSubmitErrorText\(e, \{/.test(screenSrc) && !/MULTISIG_FUND_AND_RETRY/.test(screenSrc) && /setLastQuote\(\{ recordId: selected\.id, requestId: op\.requestId, fee: prepared\.quote\.fee, amount: prepared\.quote\.amount \}\)/.test(screenSrc));
+    (screenSrc.match(/setError\(await submitErrorText\(e\)\)/g) ?? []).length === 2 && /multisigSubmitErrorText\(e, \{/.test(screenSrc) && !/multisig\.fundAndRetry/.test(screenSrc) && /setLastQuote\(\{ recordId: selected\.id, requestId: op\.requestId, fee: prepared\.quote\.fee, amount: prepared\.quote\.amount \}\)/.test(screenSrc));
 }
 
 // ===========================================================================
@@ -1144,7 +1153,7 @@ console.log('check-multisig: deployment refresh, deposit, own addresses (finding
       MULTISIG_DEPOSIT_ROW_LABEL === 'EntryPoint deposit (pays fees first)' && multisigFundsLine(undefined, fmt) === 'Balance loading…',
     multisigFundsLine({ balance: 507_000_000_000_000n, deposit: DEP }, fmt));
   check('screen: the detail view shows the deposit row with its note, and the list uses multisigFundsLine',
-    /label=\{localize\(MULTISIG_DEPOSIT_ROW_LABEL\)\}/.test(screenSrc) && /sub=\{localize\(MULTISIG_DEPOSIT_NOTE\)\}/.test(screenSrc) && /multisigFundsLine\(funds\[r\.address\], formatNative\)/.test(screenSrc) && /readMultisigFunds\(node, r\.address\)/.test(screenSrc));
+    /label=\{t\('aa\.deposit\.row'\)\}/.test(screenSrc) && /sub=\{t\('multisig\.depositNote'\)\}/.test(screenSrc) && /multisigFundsLine\(funds\[r\.address\], formatNative\)/.test(screenSrc) && /readMultisigFunds\(node, r\.address\)/.test(screenSrc));
 
   // (8) The wallet's own multisig addresses, named as every screen names them.
   const own = await ownMultisigAddresses(SEPOLIA, fresh);
@@ -1238,7 +1247,7 @@ console.log('check-multisig: mutation checks (broken copies must be caught)');
   check('M1 caught: the mutant goes to the bundler instead of refusing with the threshold sentence', m1e?.message !== multisigThresholdNotReached(1, 2) && bundler.calls.some((c) => c.method === 'eth_estimateUserOperationGas'));
 
   // M2 — the submitter rule: the local signer's approval accepted.
-  const m2 = await importMutant('src/wallet/multisig.ts', '  if (sameAddress(added.address, record.localSigner)) throw new Error(MULTISIG_SUBMITTER_APPROVAL_REFUSAL);\n', '');
+  const m2 = await importMutant('src/wallet/multisig.ts', "  if (sameAddress(added.address, record.localSigner)) throw new Error(translateIn('en', 'multisig.approval.submitter'));\n", '');
   const own = JSON.stringify(approveMultisigRequest(op.request, S0));
   let m2ok = false;
   try {
@@ -1511,11 +1520,11 @@ console.log('check-multisig: the multisig as an account in the switcher (phase 1
   check('every refused route of the main stack names its feature in the multisig refusal', routes.length >= 20 && unnamed.length === 0, unnamed.join(', '));
   const gate = read('src/components/WatchOnlyGate.tsx');
   check('the route gate refuses through multisigRouteRefusal for a multisig, with the notice, the signer hint and a button to the Multisig screen',
-    /: multisig\s*\? multisigRouteRefusal\(routeName\)/.test(gate) && gate.includes('{multisig ? <WarningBox>{MULTISIG_ACCOUNT_NOTICE}</WarningBox> : <WatchOnlyNotice />}') &&
+    /: multisig\s*\? multisigRouteRefusal\(routeName\)/.test(gate) && gate.includes("{multisig ? <WarningBox>{t('home.multisig.notice')}</WarningBox> : <WatchOnlyNotice />}") &&
       gate.includes('multisigSignerHint(info.label, accountForEvmAddress(info.localSigner)?.name ?? null, info.localSigner)') &&
-      gate.includes('<Button title={MULTISIG_OPEN_SCREEN_BUTTON} onPress={onOpenMultisig} />') &&
+      gate.includes("<Button title={t('multisig.openScreen')} onPress={onOpenMultisig} />") &&
       gate.includes("onOpenMultisig: () => navigation.navigate('Multisig')"));
-  check('the signer hint and the button (exact)', wo.MULTISIG_OPEN_SCREEN_BUTTON === 'Open the Multisig screen' &&
+  check('the signer hint and the button (exact)', MULTISIG_OPEN_SCREEN_BUTTON === 'Open the Multisig screen' &&
     wo.multisigSignerHint('Multisig 2 (2-of-3)', 'Account 1', S0.address) ===
       `This wallet’s signer for Multisig 2 (2-of-3) is Account 1 (${S0.address}). While Multisig 2 (2-of-3) is the active account, the Multisig screen only shows it; to build, approve or submit its operations, switch to that account on Home first.`);
   check('…the hint no longer tells the user to switch and THEN open the screen the button beside it opens (finding 7d)',
@@ -1572,11 +1581,11 @@ console.log('check-multisig: the multisig as an account in the switcher (phase 1
       ik.accountsBackupHint(false, { watchOnly: true }) === 'Every account here except the watch-only ones comes from your one recovery phrase — backing up the phrase backs up all of those.');
     check('…never "Every account comes from your one recovery phrase" while a multisig or watch-only account is listed',
       [[false, { multisig: true }], [true, { multisig: true }], [false, { watchOnly: true }], [true, { watchOnly: true, multisig: true }]].every(([i, k]) => !ik.accountsBackupHint(i, k).startsWith('Every account comes from') && !ik.accountsBackupHint(i, k).startsWith('Every account except')));
-    check('the multisig list sentence (exact)', wo.MULTISIG_LIST_HINT ===
+    check('the multisig list sentence (exact)', MULTISIG_LIST_HINT ===
       'Multi-signature accounts have no key of their own: this wallet holds one of their signers, a recovery-phrase account, and every operation also needs the co-signers. On another phone, add one again from its record on the Multisig screen.');
     const switcher = read('src/components/AccountSwitcher.tsx');
     const switcherOk = (src) => src.includes('{accountsBackupHint(anyImported, { watchOnly: anyWatched, multisig: anyMultisig })}') &&
-      src.includes("{anyMultisig ? ` ${localize(MULTISIG_LIST_HINT)}` : ''}") && src.includes('const anyMultisig = multisigAccounts.length > 0;');
+      src.includes("{anyMultisig ? ` ${t('settings.multisig.listHint')}` : ''}") && src.includes('const anyMultisig = multisigAccounts.length > 0;');
     check('the switcher passes the listed keyless kinds and adds the multisig sentence (source)', switcherOk(switcher));
     check('…the old call (imported only) fails the check', !switcherOk(switcher.replace('{accountsBackupHint(anyImported, { watchOnly: anyWatched, multisig: anyMultisig })}', '{accountsBackupHint(anyImported)}')));
 
@@ -1587,7 +1596,7 @@ console.log('check-multisig: the multisig as an account in the switcher (phase 1
     // the list's header (closed by default; opened, it scrolls with the
     // rows); a hint shows while rows are still below.
     check('switcher expander and scroll hint (exact)',
-      wo.SWITCHER_INTRO_TOGGLE === 'What is backed up?' && wo.SWITCHER_SCROLL_HINT === 'More accounts below — scroll the list.');
+      SWITCHER_INTRO_TOGGLE === 'What is backed up?' && SWITCHER_SCROLL_HINT === 'More accounts below — scroll the list.');
     const ov = wo.switcherListOverflows;
     check('switcherListOverflows: content taller than the list and not at the end → true; at the end, shorter, or sizes unknown → false',
       ov({ listHeight: 400, contentHeight: 520, scrollY: 0 }) === true &&
@@ -1614,7 +1623,7 @@ console.log('check-multisig: the multisig as an account in the switcher (phase 1
         !/<Text/.test(modal.slice(titleAt + '><T>Accounts</T></Text>'.length, listAt)));
       need('the backup text sits in the list header, before the rows', headerAt > listAt && hintAt > headerAt && rowsAt > hintAt);
       need('the backup text renders only when the expander is open', /\{introOpen \? \(\s*<Text style=\{\[styles\.hint/.test(modal));
-      need('the expander is one line with its label', modal.includes('numberOfLines={1}') && modal.includes('SWITCHER_INTRO_TOGGLE') &&
+      need('the expander is one line with its label', modal.includes('numberOfLines={1}') && modal.includes("t('accounts.switcher.whatIsBackedUp')") &&
         modal.includes('accessibilityState={{ expanded: introOpen }}') && modal.includes('onPress={() => setIntroOpen((v) => !v)}'));
       need('the list grows and shrinks between the title and the buttons', modal.includes('style={styles.listArea}') &&
         /listArea: \{\s*flexGrow: 1,\s*flexShrink: 1,\s*\}/.test(src));
@@ -1629,7 +1638,7 @@ console.log('check-multisig: the multisig as an account in the switcher (phase 1
           modal.includes('onMomentumScrollEnd={(e) => setScrollY(e.nativeEvent.contentOffset.y)}'));
       need('the scroll hint sits between the list and the buttons',
         modal.indexOf('switcherListOverflows({ listHeight, contentHeight, scrollY })') > listEnd &&
-          modal.indexOf('{SWITCHER_SCROLL_HINT}') > listEnd && modal.indexOf('{SWITCHER_SCROLL_HINT}') < addAt);
+          modal.indexOf("{t('switcher.scroll.moreBelow')}") > listEnd && modal.indexOf("{t('switcher.scroll.moreBelow')}") < addAt);
       need('the expander closes each time the list opens', /setIntroOpen\(false\);\s*setScrollY\(0\);(?:\s*\/\/[^\n]*)*\s*setListHeight\(0\);\s*setContentHeight\(0\);\s*setOpen\(true\);/.test(src));
       return p;
     };
@@ -1639,7 +1648,7 @@ console.log('check-multisig: the multisig as an account in the switcher (phase 1
       ['M-switcher-1 intro back above the list',
         'ListHeaderComponent={\n              <View style={styles.introBlock}>',
         'ListHeaderComponent={\n              <View style={styles.introBlock}>'],
-      ['M-switcher-2 no scroll hint', '{SWITCHER_SCROLL_HINT}', "{''}"],
+      ['M-switcher-2 no scroll hint', "{t('switcher.scroll.moreBelow')}", "{''}"],
       ['M-switcher-3 intro always open', '{introOpen ? (\n                  <Text style={[styles.hint', '{true ? (\n                  <Text style={[styles.hint'],
       ['M-switcher-4 scrollbar fades', '            persistentScrollbar\n', ''],
       ['M-switcher-5 (phase 29 finding 7) no drag-end offset', '            onScrollEndDrag={(e) => setScrollY(e.nativeEvent.contentOffset.y)}\n', ''],
@@ -1667,7 +1676,7 @@ console.log('check-multisig: the multisig as an account in the switcher (phase 1
     need('multisig from the active account', src.includes('const multisig = activeAccount?.multisig === true;'));
     need('noKey covers multisig', src.includes('const noKey = watchOnly || multisig;'));
     // Phase 22 item 6: the sentence sits in the string-table marker <T>.
-    need('the co-signer sentence', src.includes('{multisig ? <Text style={[styles.note, { color: theme.text }]}><T>{MULTISIG_RECEIVE_NOTE}</T></Text> : null}'));
+    need('the co-signer sentence', src.includes("{multisig ? <Text style={[styles.note, { color: theme.text }]}>{t('receive.multisig.note')}</Text> : null}"));
     need('the label (the account name line)', src.includes('{activeAccount.name}\n          {delegationLabelSuffix(delegation.status)}'));
     need('the QR code of the address', src.includes('<QRCode value={account.address}'));
     need('no payment request', src.includes('account && !watchOnly && !multisig ? familyForSlot(account.chainId) : null'));
@@ -1682,7 +1691,7 @@ console.log('check-multisig: the multisig as an account in the switcher (phase 1
   for (const [name, from, to] of [
     ['M21 Send offered on Receive (noKey without multisig)', 'const noKey = watchOnly || multisig;', 'const noKey = watchOnly;'],
     ['M22 request card for a multisig', 'account && !watchOnly && !multisig ? familyForSlot', 'account && !watchOnly ? familyForSlot'],
-    ['M23 co-signer sentence dropped', '{multisig ? <Text style={[styles.note, { color: theme.text }]}><T>{MULTISIG_RECEIVE_NOTE}</T></Text> : null}', ''],
+    ['M23 co-signer sentence dropped', "{multisig ? <Text style={[styles.note, { color: theme.text }]}>{t('receive.multisig.note')}</Text> : null}", ''],
   ]) {
     check(`mutation anchor present (${name})`, receive.includes(from));
     check(`${name}: caught`, receiveProblems(receive.replace(from, to)).length > 0);
@@ -1696,7 +1705,7 @@ console.log('check-multisig: the multisig as an account in the switcher (phase 1
     // Phase 22 item 6: the sentence is the string-table template 'Only send {symbol} on the {network} network to this address. …'.
     src.includes("{t('receive.onlySend', { symbol: coinSymbol, network: networkName })}") &&
     !/Only send \{account\.symbol\} on the \{account\.name\} network/.test(src) &&
-    src.includes("title: watchOnly ? localize(WATCHED_ADDRESS_TITLE) : account ? t('receive.title.coin', { symbol: coinSymbol }) : tx('Receive'),");
+    src.includes("title: watchOnly ? t('receive.title.watched') : account ? t('receive.title.coin', { symbol: coinSymbol }) : tx('Receive'),");
   check('Receive names the active network and its coin (every account, multisig included)', receiveNetworkOk(receive));
   check('…the old "Only send {account.symbol} on the {account.name} network" fails the check',
     !receiveNetworkOk(receive.replace("{t('receive.onlySend', { symbol: coinSymbol, network: networkName })}", "{t('receive.onlySend', { symbol: account.symbol, network: account.name })}")));
@@ -1705,7 +1714,7 @@ console.log('check-multisig: the multisig as an account in the switcher (phase 1
   const sw = read('src/components/AccountSwitcher.tsx');
   check('the switcher lists multisigs last, with their shape label (the view name), a "Multisig" chip and the co-signer line',
     sw.includes('const visible = [...accountList.filter((a) => !a.hidden), ...watchOnlyAccounts, ...multisigAccounts];') &&
-      sw.includes('>Multisig</Text>') && (sw.match(/\{MULTISIG_SWITCHER_LINE\}/g) ?? []).length === 2);
+      sw.includes('>Multisig</Text>') && (sw.match(/\{t\('accounts\.switcher\.multisigLine'\)\}/g) ?? []).length === 2);
   const msScreen = read('src/screens/MultisigScreen.tsx');
   check('the Multisig screen never takes an active multisig as this wallet’s signer',
     msScreen.includes('activeAccount && !activeAccount.imported && !activeAccount.watchOnly && !activeAccount.multisig ? activeAddress : null'));
@@ -1733,7 +1742,7 @@ console.log('check-multisig: Settings → Accounts lists multisigs read-only (ph
       settings.includes('const keylessListed = watchOnlyAccounts.length > 0 || multisigAccounts.length > 0;') &&
       // Phase 23 item 8: both through the string table, English unchanged.
       settings.includes("{!keylessListed\n              ? tx('One recovery phrase backs up ALL of your accounts") &&
-      settings.includes('{multisigAccounts.length > 0 ? (\n          <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(MULTISIG_LIST_HINT)}</Text>');
+      settings.includes("{multisigAccounts.length > 0 ? (\n          <Text style={[styles.hint, { color: theme.textMuted }]}>{t('settings.multisig.listHint')}</Text>");
     check('Settings → Accounts passes the listed keyless kinds; the Backup text says "ALL" only without watch-only or multisig accounts and explains multisigs (source)',
       backupOk(accSrc, settingsSrc));
     check('…the old Accounts call (imported only) fails the check',
@@ -1793,8 +1802,8 @@ console.log('check-multisig: Settings → Accounts lists multisigs read-only (ph
     return (
       src.includes('    multisigAccounts,\n  } = useWallet();') &&
       // Phase 23 item 8: the heading and the hint through the string table (localize).
-      block.includes('{localize(MULTISIG_ACCOUNTS_HEADING)}</Text>') &&
-      block.includes('{localize(MULTISIG_ACCOUNTS_LIST_HINT)}</Text>') &&
+      block.includes("{t('readiness.multisig.title')}</Text>") &&
+      block.includes("{t('accounts.multisig.listHint')}</Text>") &&
       block.includes('{multisigAccounts.map((account) => (') &&
       block.includes('{multisigAccountListLine(account)}') &&
       // Read-only: no buttons, links, switches or handlers in the list.
@@ -1951,13 +1960,13 @@ console.log('check-multisig: phase 19 item 1 — QR codes in parts, scanning, fi
   const importPhase = phaseOf('import', "if (phase === 'import-review'");
   const scanWired = (src, title, done) => new RegExp(`<MultisigScanButton\\s+title=\\{${title}\\}[\\s\\S]{0,200}onComplete=\\{${done.replace(/[()]/g, '\\$&')}\\}`).test(src);
   check('co-signer side: "Scan a request" hands the scanned text to onReviewCosign — the paste button\'s reader — and the file button to reviewCosign',
-    scanWired(cosignInput, 'MULTISIG_SCAN_REQUEST_TITLE', 'onReviewCosign') && cosignInput.includes('onPress={() => onReviewCosign(cosignInput)}') && cosignInput.includes('onPress={() => void pickInto(reviewCosign)}') &&
+    scanWired(cosignInput, "t\\('multisig\\.scan\\.request'\\)", 'onReviewCosign') && cosignInput.includes('onPress={() => onReviewCosign(cosignInput)}') && cosignInput.includes('onPress={() => void pickInto(reviewCosign)}') &&
       /const reviewCosign = \(text: string\) => \{\s*setError\(null\);\s*setCosignReview\(\s*reviewMultisigRequestAsCosigner\(text,/.test(screen));
   check('submitting side: "Scan an approval" hands the scanned text to onAddApproval — the paste button\'s reader — and the file button to addApproval',
-    scanWired(collect, 'MULTISIG_SCAN_APPROVAL_TITLE', '(text) => void onAddApproval(text)') && collect.includes('onPress={() => void onAddApproval(approvalInput)}') &&
+    scanWired(collect, "t\\('multisig\\.scan\\.approval'\\)", '(text) => void onAddApproval(text)') && collect.includes('onPress={() => void onAddApproval(approvalInput)}') &&
       /const onPickApprovalFile = \(\) => pickInto\(addApproval\);/.test(screen) && /const \{ op: next \} = addMultisigApproval\(selected, op, text\);/.test(screen));
   check('adding a multisig: "Scan a record" hands the text to onReviewImport, the paste reader; the file button to reviewImport',
-    scanWired(importPhase, 'MULTISIG_SCAN_RECORD_TITLE', 'onReviewImport') && importPhase.includes('onPress={() => onReviewImport(importInput)}') && importPhase.includes('onPress={() => void pickInto(reviewImport)}'));
+    scanWired(importPhase, "t\\('multisig\\.scan\\.record'\\)", 'onReviewImport') && importPhase.includes('onPress={() => onReviewImport(importInput)}') && importPhase.includes('onPress={() => void pickInto(reviewImport)}'));
   check('the request, approval and record QR codes are shown through MultisigPayloadQr (parts when needed); no single oversized code is left',
     screen.includes("<MultisigPayloadQr payload={payload} caption={tx('Multisig signing request')} />") && screen.includes("<MultisigPayloadQr payload={cosignPayload} caption={tx('Multisig approval')} />") &&
       screen.includes("<MultisigPayloadQr payload={exported.json} caption={tx('Multisig account record')} />") && !/multisigQrValue\(/.test(screen) && !/exported\.qrValue/.test(screen));
@@ -2155,7 +2164,7 @@ console.log('check-multisig: pass p20c (TalkBack and dark mode) findings 5, 9 an
   check('…mutant caught: the old phrase row (no label: the ✓ and the children were read)', !rowsOk(sw.replace(': { accessibilityLabel: switcherRowSpokenLabel(item) })}', ': {})}')));
   // Slice p29-Q: the label is built through the string table, so the anchor is now its entry: the entry's English must
   // hold the visible line (MULTISIG_SWITCHER_LINE without its "Multisig — " lead) exactly where the function put it.
-  const { MULTISIG_SWITCHER_LINE: switcherLine } = await import('../src/wallet/watch-only.ts');
+  const switcherLine = MULTISIG_SWITCHER_LINE;
   check('…the multisig row label speaks its visible line (MULTISIG_SWITCHER_LINE) and no 42-character address (source)',
     read('src/wallet/multisig.ts').includes("return t('multisig.switcher.spokenRowLabel', {") &&
       EN_TABLE['multisig.switcher.spokenRowLabel'] === `{name}, multi-signature account on {network}: ${switcherLine.replace(/^Multisig — /, '')}, {address}` &&
@@ -2177,8 +2186,8 @@ console.log('check-multisig: pass p20c (TalkBack and dark mode) findings 5, 9 an
     ms.includes("label={t('multisig.detail.qrLabel', { address: spokenShortAddress(selected.address) })}") &&
       EN_TABLE['multisig.detail.qrLabel'] === 'the multisig account’s address, {address}');
   check('…"Multi-signature accounts" is spoken once: the header bar keeps it, the in-screen copy is hidden from screen readers (source)',
-    ms.includes('navigation.setOptions({ title: localize(MULTISIG_TITLE) });') &&
-      /<Text importantForAccessibility="no" accessibilityElementsHidden style=\{\[styles\.title, \{ color: theme\.text \}\]\}>\s*\{localize\(MULTISIG_TITLE\)\}/.test(ms));
+    ms.includes("navigation.setOptions({ title: t('readiness.multisig.title') });") &&
+      /<Text importantForAccessibility="no" accessibilityElementsHidden style=\{\[styles\.title, \{ color: theme\.text \}\]\}>\s*\{t\('readiness\.multisig\.title'\)\}/.test(ms));
   // (17) The exposure warning is drawn as a warning.
   const exposureOk = (src) => src.includes('<Text style={[styles.hint, { color: theme.warningText }]}>{multisigExposureLine(multisigConfigOf(r), r.localSigner)}</Text>');
   check('finding 17: the multisig list card draws the exposure warning in the warning text colour, not muted grey (source)', exposureOk(ms));
@@ -2212,7 +2221,7 @@ console.log('check-multisig: pass p20c (TalkBack and dark mode) findings 5, 9 an
   // Pass p20d finding 8: "More accounts below" was never spoken; it is now
   // announced when it appears, by an always-mounted polite live region.
   const liveOk = (src) =>
-    /<View collapsable=\{false\} accessibilityLiveRegion="polite" style=\{overflows \? null : styles\.liveRegionIdle\}>\s*\{overflows \? \(\s*<Text style=\{\[styles\.scrollHint, \{ color: theme\.textMuted \}\]\}><T>\{SWITCHER_SCROLL_HINT\}<\/T><\/Text>\s*\) : null\}\s*<\/View>/.test(src) &&
+    /<View collapsable=\{false\} accessibilityLiveRegion="polite" style=\{overflows \? null : styles\.liveRegionIdle\}>\s*\{overflows \? \(\s*<Text style=\{\[styles\.scrollHint, \{ color: theme\.textMuted \}\]\}>\{t\('switcher\.scroll\.moreBelow'\)\}<\/Text>\s*\) : null\}\s*<\/View>/.test(src) &&
     /liveRegionIdle: \{\s*position: 'absolute',\s*width: 0,\s*height: 0,\s*\}/.test(src);
   check('p20d finding 8: the scroll hint sits in an always-mounted polite live region (a real native view; out of the flow while empty), so it is announced when it appears (source)', liveOk(sw));
   check('…mutant caught: the hint mounted on its own again (nothing for Android to announce a change of)',
@@ -2225,7 +2234,8 @@ console.log('check-multisig: pass p20c (TalkBack and dark mode) findings 5, 9 an
   // createOverflowAnnouncer), the live region kept for its reappearance.
   {
     const a11y = await import('../src/a11y.ts');
-    const { SWITCHER_SCROLL_HINT: HINT, switcherListOverflows } = await import('../src/wallet/watch-only.ts');
+    const { switcherListOverflows } = await import('../src/wallet/watch-only.ts');
+    const HINT = SWITCHER_SCROLL_HINT;
     // A fake AccessibilityInfo counting announcements, with fake timers.
     const harness = (create = a11y.createOverflowAnnouncer) => {
       const said = [];
@@ -2289,7 +2299,7 @@ console.log('check-multisig: pass p20c (TalkBack and dark mode) findings 5, 9 an
     const wireOk = (src) =>
       src.includes("const announceOnOpen = Platform.OS === 'ios';") &&
       src.includes('announce: (message) => AccessibilityInfo.announceForAccessibility(localize(message)),') &&
-      src.includes('message: SWITCHER_SCROLL_HINT,') &&
+      src.includes("message: translateIn('en', 'switcher.scroll.moreBelow'),") &&
       /if \(!announceOnOpen\) return;\s*if \(open\) announcer\.opened\(\);\s*else announcer\.closed\(\);/.test(src) &&
       /if \(!announceOnOpen \|\| !open\) return;\s*announcer\.update\(\{\s*measured: listHeight > 0 && contentHeight > 0,\s*overflows: switcherListOverflows\(\{ listHeight, contentHeight, scrollY \}\),\s*\}\);/.test(src) &&
       /setScrollY\(0\);[^]*?setListHeight\(0\);\s*setContentHeight\(0\);\s*setOpen\(true\);/.test(src) &&
@@ -2412,7 +2422,7 @@ console.log('check-multisig: phase 23 item 8 — the co-signer card captions');
 const read2 = (rel) => readFileSync(join(HERE, '..', rel), 'utf8');
 /** Phase 26 item 4: the removal dialog's body, then the pending-list sentence; a failed pending-list step is named. */
 const MS_PENDING_SENTENCE_OK = (screen) =>
-  screen.includes('Alert.alert(localize(REMOVE_MULTISIG_TITLE), `${removeMultisigMessage(selected)} ${removalPendingSentence()}`, [') &&
+  screen.includes("Alert.alert(t('multisig.remove.title'), `${removeMultisigMessage(selected)} ${removalPendingSentence()}`, [") &&
   screen.includes('const failure = removalPendingFailure(pending);') && screen.includes('if (failure) Alert.alert(failure.title, failure.body);');
 // ===========================================================================
 console.log('check-multisig: removing a record forgets its pending-list entries (phase 26 item 4)');

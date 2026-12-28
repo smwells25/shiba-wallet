@@ -9,7 +9,6 @@ import { localize, t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
 import {
-  BRIDGE_FEE_BEFORE_QUOTE,
   bridgeLiveStatusText,
   bridgeRecordDestinationLines,
   bridgeSpokenText,
@@ -201,7 +200,7 @@ export function ProviderRadioRow({
               {quote.fee}. {quote.arrives}
             </Text>
           ) : (
-            <Text accessible style={[styles.body, { color: theme.textMuted }]}>{localize(BRIDGE_FEE_BEFORE_QUOTE)}</Text>
+            <Text accessible style={[styles.body, { color: theme.textMuted }]}>{t('bridge.feeBeforeQuote')}</Text>
           )
         ) : null}
         {row.measured ? <Text accessible style={[styles.body, { color: theme.text }]}>{row.measured}</Text> : null}

@@ -32,14 +32,13 @@ import { createSendRefreshTracker, reloadNowAndLater } from '../wallet/home-refr
 import { ChainAccount, useWallet } from '../wallet/WalletContext';
 import { AccountSwitcher } from '../components/AccountSwitcher';
 import {
-  MULTISIG_ACCOUNT_NOTICE,
   multisigFooterText,
   multisigOtherNetworkNote,
   watchOnlyFooterText,
 } from '../wallet/watch-only';
 import { COLD_SIGN_HOME_LINK } from '../wallet/cold-signing';
 import { httpTransport } from '@shiba-wallet/chains-evm';
-import { MULTISIG_DEPOSIT_ROW_LABEL, readMultisigFunds } from '../wallet/multisig';
+import { readMultisigFunds } from '../wallet/multisig';
 import { getEndpoint } from '../config/networks';
 import { BITCOIN_MAINNET_SLOT, BITCOIN_SIGNET_NETWORK, SOLANA_DEVNET_CAIP2, SOLANA_DEVNET_NETWORK } from '../config/defaults';
 import { OfflineNotice } from '../wallet/connectivity';
@@ -934,8 +933,8 @@ export function HomeScreen({ navigation }: Props) {
             style={[styles.address, { color: theme.textMuted }]}
             accessibilityLabel={
               hideAmounts
-                ? `${localize(MULTISIG_DEPOSIT_ROW_LABEL)}: ${tx('hidden')}`
-                : `${localize(MULTISIG_DEPOSIT_ROW_LABEL)}: ${
+                ? `${t('aa.deposit.row')}: ${tx('hidden')}`
+                : `${t('aa.deposit.row')}: ${
                     shownDeposit === null
                       ? tx('loading')
                       : shownDeposit.deposit === null
@@ -944,7 +943,7 @@ export function HomeScreen({ navigation }: Props) {
                   }`
             }
           >
-            {localize(MULTISIG_DEPOSIT_ROW_LABEL)}:{' '}
+            {t('aa.deposit.row')}:{' '}
             {shownDeposit === null
               ? tx('loading…')
               : shownDeposit.deposit === null
@@ -1099,7 +1098,7 @@ export function HomeScreen({ navigation }: Props) {
             <WatchOnlyNotice show={watchOnly} />
             {/* A multisig account says, every time it is shown, that its
                 operations need the co-signers (and where it is recorded). */}
-            {multisig ? <WarningBox>{MULTISIG_ACCOUNT_NOTICE}</WarningBox> : null}
+            {multisig ? <WarningBox>{t('home.multisig.notice')}</WarningBox> : null}
             {multisigNetworkNote ? <WarningBox>{multisigNetworkNote}</WarningBox> : null}
             <OfflineNotice />
             {activeAccount && delegation.status?.kind === 'kernel-v3.3' ? (

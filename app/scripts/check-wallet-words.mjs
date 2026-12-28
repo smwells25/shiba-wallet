@@ -24,7 +24,9 @@
 //      the smart-account request's caption, the notifications handed to the
 //      phone and the inbox entries recorded, the refusals of a damaged
 //      price-alert list and of unreadable custom networks and the records
-//      restore's failure for each, the message after a key is imported, and
+//      restore's failure for each, the message after a key is imported, the
+//      refusals of the multi-signature and bridge modules, the bridge's status
+//      details, amount placeholder and provider hint, and
 //      the status and notes the notification and inbox modules hand to a
 //      screen) for every choice it makes, each rendered with the app's
 //      language set to English and to Spanish, equals the record; a title
@@ -69,7 +71,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import ts from 'typescript';
-import { BROADCAST_TIMEOUT_MS, BroadcastTimeoutError, BroadcastUnansweredError, serializeSessionKeyGrant } from '@shiba-wallet/chains-evm';
+import { BROADCAST_TIMEOUT_MS, BroadcastTimeoutError, BroadcastUnansweredError, LAYERZERO_OFT_PROVIDER_ID, serializeSessionKeyGrant } from '@shiba-wallet/chains-evm';
 import { check, failed, memoryStore, passed, writeModuleCopies } from './harness.mjs';
 import { appSource, createSourceQuery } from './source-query.mjs';
 
@@ -94,6 +96,10 @@ const customNetworks = await import('../src/wallet/custom-networks.ts');
 const activitySentences = await import('../src/wallet/activity-sentences.ts');
 const notesModule = await import('../src/wallet/notes.ts');
 const tokenDiscovery = await import('../src/wallet/token-discovery.ts');
+const multisigModule = await import('../src/wallet/multisig.ts');
+const bridgeModule = await import('../src/wallet/bridge.ts');
+const watchOnly = await import('../src/wallet/watch-only.ts');
+const { STORE_KEYS } = await import('../src/wallet/store-keys.ts');
 const { buildSubscription, subscriptionTokenChoices } = await import('../src/wallet/subscriptions.ts');
 const { recurringDueState, recurringGrantFor, recurringMeta } = await import('../src/wallet/recurring.ts');
 const { DCA_SOURCE } = await import('../src/wallet/sessions.ts');
@@ -114,6 +120,10 @@ const CN = 'src/wallet/custom-networks.ts';
 const AS = 'src/wallet/activity-sentences.ts';
 const NO = 'src/wallet/notes.ts';
 const TD = 'src/wallet/token-discovery.ts';
+const MS = 'src/wallet/multisig.ts';
+const BR = 'src/wallet/bridge.ts';
+const WO = 'src/wallet/watch-only.ts';
+const MULTISIG_KEY = STORE_KEYS.multisig.name;
 // The delegate's short address as the upgrade explanation names it.
 const DELEGATE_SHORT = delegation.shortDelegate(delegation.WALLET_7702_DELEGATE);
 
@@ -249,6 +259,75 @@ const MOVED = [
   [TD, 'FIND_TOKENS_WARNING', 'tokens.find.warning'],
   [TD, 'KNOWN_STAKING_TOKEN_TAG', 'tokens.found.tagStaking'],
   [TD, 'UNTRACKED_TOKEN_TAG', 'tokens.found.tagUntracked'],
+  [BR, 'BRIDGE_AMOUNT_PLACEHOLDER', 'bridge.amount.placeholder'],
+  [BR, 'BRIDGE_CHOICE_NOTE', 'bridge.choiceNote'],
+  [BR, 'BRIDGE_FEE_BEFORE_QUOTE', 'bridge.feeBeforeQuote'],
+  [BR, 'BRIDGE_INTRO', 'bridge.intro'],
+  [BR, 'BRIDGE_LOG_TOO_OLD', 'bridge.logTooOld'],
+  [BR, 'BRIDGE_LOG_TOO_OLD_CCTP', 'bridge.logTooOldCctp'],
+  [BR, 'BRIDGE_NATIVE_SMART_RECIPIENT_REFUSAL', 'bridge.refusal.nativeSmart'],
+  [BR, 'BRIDGE_PROVIDER_COMING_NOTE', 'bridge.providerComing'],
+  [BR, 'BRIDGE_RECORDS_NOTE', 'bridge.records.note'],
+  [BR, 'BRIDGE_RECORDS_READ_ONLY_MESSAGE', 'bridge.records.readOnly'],
+  [BR, 'BRIDGE_SINGLE_PROVIDER_NOTE', 'bridge.singleProvider'],
+  [BR, 'BRIDGE_TIME_NOT_PROMISE', 'bridge.timeNotPromise'],
+  [BR, 'BRIDGE_USDC_AMOUNT_PLACEHOLDER', 'bridge.amount.placeholderUsdc'],
+  [BR, 'BRIDGE_USEROP_NOT_INCLUDED', 'bridge.userop.notIncluded'],
+  [BR, 'BRIDGE_USEROP_RECEIPT_MALFORMED', 'bridge.userop.malformed'],
+  [BR, 'BRIDGE_USEROP_REVERTED', 'bridge.userop.reverted'],
+  [BR, 'BRIDGE_USEROP_WAITING', 'bridge.userop.waiting'],
+  [BR, 'CCTP_FIRST_MINT_PAYMASTER_NOTE', 'bridge.cctp.firstMintPaymaster'],
+  [MS, 'MULTISIG_ACCOUNTS_HEADING', 'readiness.multisig.title'],
+  [MS, 'MULTISIG_ACCOUNTS_LIST_HINT', 'accounts.multisig.listHint'],
+  [MS, 'MULTISIG_DEPLOYED_MATCH_NOTE', 'multisig.chain.match'],
+  [MS, 'MULTISIG_DEPLOYED_NOT_VISIBLE_NOTE', 'multisig.chain.notVisible'],
+  [MS, 'MULTISIG_DEPLOY_NOTE', 'multisig.deployNote'],
+  [MS, 'MULTISIG_DEPOSIT_NOTE', 'multisig.depositNote'],
+  [MS, 'MULTISIG_DEPOSIT_ROW_LABEL', 'aa.deposit.row'],
+  [MS, 'MULTISIG_FEES_LINE', 'multisig.feesLine'],
+  [MS, 'MULTISIG_FRESH_DEPLOY_NOTE', 'multisig.freshDeploy'],
+  [MS, 'MULTISIG_FUND_AND_RETRY', 'multisig.fundAndRetry'],
+  [MS, 'MULTISIG_PHRASE_SIGNER_ONLY', 'multisig.phraseSignerOnly'],
+  [MS, 'MULTISIG_PREVIEW_NOTE', 'multisig.preview.note'],
+  [MS, 'MULTISIG_PREVIEW_UNDEPLOYED_NOTE', 'multisig.preview.undeployed'],
+  [MS, 'MULTISIG_QR_TOO_LARGE', 'multisig.qr.tooLarge'],
+  [MS, 'MULTISIG_RECORDED_DEPLOY_COST_NOTE', 'multisig.funding.recordedDeploy'],
+  [MS, 'MULTISIG_RECORDED_LATER_COST_NOTE', 'multisig.funding.recordedLater'],
+  [MS, 'MULTISIG_SCAN_APPROVAL_NOTE', 'multisig.scan.approvalNote'],
+  [MS, 'MULTISIG_SCAN_APPROVAL_RATIONALE', 'multisig.scan.approvalRationale'],
+  [MS, 'MULTISIG_SCAN_APPROVAL_TITLE', 'multisig.scan.approval'],
+  [MS, 'MULTISIG_SCAN_NEXT_TITLE', 'multisig.scan.next'],
+  [MS, 'MULTISIG_SCAN_RECORD_NOTE', 'multisig.scan.recordNote'],
+  [MS, 'MULTISIG_SCAN_RECORD_RATIONALE', 'multisig.scan.recordRationale'],
+  [MS, 'MULTISIG_SCAN_RECORD_TITLE', 'multisig.scan.record'],
+  [MS, 'MULTISIG_SCAN_REQUEST_NOTE', 'multisig.scan.requestNote'],
+  [MS, 'MULTISIG_SCAN_REQUEST_RATIONALE', 'multisig.scan.requestRationale'],
+  [MS, 'MULTISIG_SCAN_REQUEST_TITLE', 'multisig.scan.request'],
+  [MS, 'MULTISIG_SCAN_START_OVER_TITLE', 'multisig.scan.startOver'],
+  [MS, 'MULTISIG_SETTINGS_BLURB', 'settings.multisig.blurb'],
+  [MS, 'MULTISIG_SINGLE_SIGNER_REFUSAL', 'multisig.config.singleSigner'],
+  [MS, 'MULTISIG_STORE_DAMAGED', 'multisig.storeDamaged'],
+  [MS, 'MULTISIG_SUBMITTER_APPROVAL_REFUSAL', 'multisig.approval.submitter'],
+  [MS, 'MULTISIG_TITLE', 'readiness.multisig.title'],
+  [MS, 'MULTISIG_UNAUDITED_NOTE', 'multisig.unaudited'],
+  [MS, 'REMOVE_MULTISIG_TITLE', 'multisig.remove.title'],
+  [WO, 'MULTISIG_ACCOUNT_NOTICE', 'home.multisig.notice'],
+  [WO, 'MULTISIG_LIST_HINT', 'settings.multisig.listHint'],
+  [WO, 'MULTISIG_OPEN_SCREEN_BUTTON', 'multisig.openScreen'],
+  [WO, 'MULTISIG_RECEIVE_NOTE', 'receive.multisig.note'],
+  [WO, 'MULTISIG_SWITCHER_LINE', 'accounts.switcher.multisigLine'],
+  [WO, 'PHRASE_ACCOUNT_WAS_WATCHED_TITLE', 'accounts.watchedWas'],
+  [WO, 'REMOVE_WATCH_ONLY_TITLE', 'accounts.stopWatching.title'],
+  [WO, 'SWITCHER_INTRO_TOGGLE', 'accounts.switcher.whatIsBackedUp'],
+  [WO, 'SWITCHER_SCROLL_HINT', 'switcher.scroll.moreBelow'],
+  [WO, 'WATCHED_ADDRESS_RECEIVE_NOTE', 'receive.watched.note'],
+  [WO, 'WATCHED_ADDRESS_TITLE', 'receive.title.watched'],
+  [WO, 'WATCH_ADDRESS_BUTTON_HINT', 'accounts.watch.buttonHint'],
+  [WO, 'WATCH_ADDRESS_INTRO', 'accounts.watch.intro'],
+  [WO, 'WATCH_ADDRESS_PRIVACY_NOTE', 'accounts.watch.privacy'],
+  [WO, 'WATCH_ONLY_ACCOUNTS_ROW_NOTE', 'accounts.watchOnly.rowNote'],
+  [WO, 'WATCH_ONLY_LIST_HINT', 'accounts.watchOnly.listHint'],
+  [WO, 'WATCH_ONLY_SWITCHER_LINE', 'accounts.switcher.watchOnlyLine'],
 ].map(([module, name, key, params]) => ({ module, name, key, params }));
 const MOVED_BY_NAME = new Map(MOVED.map((m) => [m.name, m]));
 const MOVED_KEYS = new Set(MOVED.map((m) => m.key));
@@ -269,6 +348,14 @@ const KEPT = new Map([
 const ENGLISH_PLACES = new Map([
   ['src/components/AccountSwitcher.tsx › add › accounts.importedWas',
     'the alert title was the constant, handed to Alert.alert untranslated, so it stays English with the app in Spanish (Settings → Accounts shows the same title through t())'],
+  ['src/components/AccountSwitcher.tsx › add › accounts.watchedWas',
+    'the alert title was the constant, handed to Alert.alert untranslated, so it stays English with the app in Spanish (Settings → Accounts shows the same title through t())'],
+  ['src/components/AccountSwitcher.tsx › AccountSwitcher › switcher.scroll.moreBelow',
+    'the overflow announcer is made once, when the switcher mounts, and keeps its message; it announces the message through localize, so the English it keeps is spoken in the language active when the list overflows'],
+  ['src/screens/BridgeScreen.tsx › onAaSend › bridge.userop.reverted',
+    'the status detail is stored in the bridge record and shown later by bridgeStatusSentence through localize, so the stored English is shown in the language active when the record is read'],
+  ['src/screens/MultisigScreen.tsx › onReviewCreate › multisig.phraseSignerOnly',
+    'the screen keeps the text in its error state and shows it only as <WarningBox>{error}</WarningBox>, which translates an English entry when it renders, so a change of language while the warning is shown still changes it'],
   ['src/screens/ActivityScreen.tsx › EntryRow › activity.failedIncoming',
     'the row\'s title is made in English, like the direction label it stands in for, and shown only through localize(title)'],
   ['src/screens/ActivityScreen.tsx › EntryRow › activity.row.loading',
@@ -543,6 +630,76 @@ function leavingRows(env, add) {
     add('leaving', `as handed on: ${label}`, make);
     add('shown', `through localize, as Settings (the status, the limits note) and the Inbox (the scheduled note) show it: ${label}`, () => shownNow(make()));
   }
+  multisigBridgeRows(env, add, shownNow, refusal);
+}
+
+// Two signers of a multisig, for the rows below (the addresses of the recurring payment's record above).
+const SIGNER_A = '0x9858EfFD232B4033E47d90003D41EC34EcaEda94';
+const SIGNER_B = '0x69F0EC265702D0891b0AEF8e79ddDC3277ef7E8a';
+const ONE_CAN_ACT = { signers: [{ address: SIGNER_A, weight: 1 }, { address: SIGNER_B, weight: 1 }], threshold: 1, delaySeconds: 0 };
+const TWO_OF_TWO = { ...ONE_CAN_ACT, threshold: 2 };
+// A smart-account bridge transfer whose bundle transaction is not known yet, as the record store keeps it.
+const BRIDGE_USEROP_RECORD = {
+  id: 'bridge-record-1', providerId: LAYERZERO_OFT_PROVIDER_ID, sourceCaip2: DUE_CHAIN, sourceTxHash: null, userOpHash: H_OP, sender: DUE_ACCOUNT,
+  route: { sourceChainId: 11155111, destinationChainId: 11155420 },
+};
+// Readers that refuse every request: the rows below must not need the network.
+const NO_NETWORK = { transportFor: () => async () => { throw new Error('no network in this check'); } };
+
+/**
+ * The rows of the sentences multisig.ts and bridge.ts hand on:
+ *  - 'leaving': the refusals (errors' messages) of a damaged list of
+ *    multi-signature accounts and of a signer set in which one signer could
+ *    act alone, and the records restore's failure for the damaged list; the
+ *    Bridge screen's amount placeholder and provider hint as handed on; the
+ *    refusal of test ETH to a smart account and of a receipt not in the
+ *    expected shape; and the details a smart-account bridge transfer keeps in
+ *    its stored record. Each is made with the app in the row's language and
+ *    must be English in both, as the constants were;
+ *  - 'shown': how the Bridge screen and its tracking card show them
+ *    (localize), and the multisig list's funds line, which names the deposit
+ *    row in the app's language.
+ */
+function multisigBridgeRows(env, add, shownNow, refusal) {
+  const { ms, br, rb } = env;
+  const damagedStore = () => memoryStore({ [MULTISIG_KEY]: 'not json' });
+  add('leaving', 'createMultisigRecord on a damaged list of multi-signature accounts: the refusal\'s message', () =>
+    refusal(() => ms.createMultisigRecord({ chain: DUE_CHAIN, config: TWO_OF_TWO, localSigner: SIGNER_A }, damagedStore())));
+  add('leaving', 'createMultisigRecord of a signer set in which one signer could act alone: the refusal\'s message', () =>
+    refusal(() => ms.createMultisigRecord({ chain: DUE_CHAIN, config: ONE_CAN_ACT, localSigner: SIGNER_A }, memoryStore())));
+  add('leaving', 'parseMultisigAccountFacts of a record in which one signer could act alone: the refusal\'s message', () =>
+    refusal(async () => ms.parseMultisigAccountFacts({ chainId: '11155111', account: DUE_ACCOUNT, signers: ONE_CAN_ACT.signers, threshold: 1, delaySeconds: 0, index: '0', ...ms.MULTISIG_DEPLOYMENT })));
+  add('leaving', 'importRecordsBackup into a damaged list of multi-signature accounts: the failure of its step', () =>
+    restoreFailure(rb, { [MULTISIG_KEY]: JSON.stringify({ version: 1, nextSlot: 0, records: [] }) }, damagedStore()));
+  const placeholders = [['test ETH', 'native'], ['USDC', 'usdc']];
+  for (const [label, asset] of placeholders) {
+    add('leaving', `as handed on: bridgeAmountPlaceholder for ${label}`, () => br.bridgeAmountPlaceholder(asset));
+    add('shown', `the Bridge screen's amount placeholder for ${label} (localize(bridgeAmountPlaceholder(asset)))`, () => shownNow(br.bridgeAmountPlaceholder(asset)));
+  }
+  const hint = () => br.bridgeProviderChoiceHint([{ selectable: true }, { selectable: false }], null);
+  add('leaving', 'as handed on: bridgeProviderChoiceHint with one provider to choose and none chosen', hint);
+  add('shown', 'the Bridge screen\'s provider hint (localize(providerChoiceHint))', () => shownNow(hint()));
+  add('leaving', 'quoteBridge of test ETH to a smart account: the refusal\'s message', () =>
+    refusal(() => br.quoteBridge({
+      caip2: DUE_CHAIN, destinationChainId: 11155420, providerId: LAYERZERO_OFT_PROVIDER_ID, amount: 10n ** 14n, sender: DUE_ACCOUNT, senderKind: 'regular',
+      recipient: SIGNER_B, recipientKind: 'smart-account', nativeSymbol: 'test ETH', readers: NO_NETWORK,
+    })));
+  add('leaving', 'readBridgeUserOpReceipt of a receipt not in the expected shape: the refusal\'s message', () =>
+    refusal(async () => br.readBridgeUserOpReceipt('not a receipt', BRIDGE_USEROP_RECORD)));
+  const details = [
+    ['bridgeUserOpRevertedDetail without a reason', async () => br.bridgeUserOpRevertedDetail(null)],
+    ['bridgeUserOpRevertedDetail with the receipt\'s reason', async () => br.bridgeUserOpRevertedDetail('0x08c379a0')],
+    ['trackBridgeTransfer with no bundler to ask', async () => (await br.trackBridgeTransfer(BRIDGE_USEROP_RECORD, NO_NETWORK)).detail],
+    ['trackBridgeTransfer when the bundler has no receipt yet', async () =>
+      (await br.trackBridgeTransfer(BRIDGE_USEROP_RECORD, { ...NO_NETWORK, userOpReceipt: async () => null })).detail],
+  ];
+  for (const [label, make] of details) {
+    add('leaving', `the detail a smart-account bridge transfer keeps in its stored record: ${label}`, make);
+    add('shown', `the tracking card's line for that stored detail (bridgeStatusSentence, localize): ${label}`, async () =>
+      br.bridgeStatusSentence({ status: { state: 'unknown', detail: await madeWith(env.i18n, 'en', make) }, checkError: null, destinationLabel: 'OP Sepolia' }));
+  }
+  add('shown', 'multisigFundsLine with a balance and a deposit (the multisig list\'s row)', () =>
+    ms.multisigFundsLine({ balance: 5n * 10n ** 14n, deposit: 697n * 10n ** 12n }, (wei) => `${wei} wei`));
 }
 
 /** The nearest NAMED function around `node` (a declaration, a const, a property), or '(module)'. */
@@ -724,6 +881,18 @@ function receiverOf(sf, node) {
       };
     }
     if (tag === 'ColdSignScanButton' && attr === 'rationale') return { label, show: asIs };
+    if (tag === 'MultisigScanButton' && attr === 'title') {
+      return {
+        label,
+        show: (i18n, lang, text) =>
+          `${i18n.localizeIn(lang, text)}\n[spoken while a code is half read] ${i18n.translateIn(lang, 'multisig.scan.next')}: ${i18n.localizeIn(lang, text)}`,
+      };
+    }
+    if (tag === 'MultisigScanButton' && (attr === 'rationale' || attr === 'note')) return { label, show: translated };
+    if (tag === 'InfoRow' && attr === 'sub') {
+      const own = sf.statements.some((s) => ts.isFunctionDeclaration(s) && s.name?.text === 'InfoRow');
+      return own ? unknown('the sub line of this file\'s own InfoRow') : { label, show: asIs };
+    }
     if (tag === 'ColdSignPayloadQr' && attr === 'caption') {
       const kind = element.attributes.properties.find((a) => ts.isJsxAttribute(a) && a.name.getText(sf) === 'kind');
       if (kind?.initializer?.getText(sf) === '{COLD_AA_QR_KIND}') return { label: `${label} (handed on; the smart-account kind shows its own caption)`, show: asIs };
@@ -749,6 +918,35 @@ function receiverOf(sf, node) {
   if (ts.isPropertyAssignment(p) && p.name.getText(sf) === 'loadingLabel' && ts.isObjectLiteralExpression(p.parent) &&
     ts.isCallExpression(p.parent.parent) && p.parent.parent.expression.getText(sf) === 'activityRowSpokenLead') {
     return { label: " › activityRowSpokenLead's loadingLabel (spoken as given)", show: asIs };
+  }
+  if (ts.isCallExpression(p) && ts.isIdentifier(p.expression) && p.expression.text === 'setError' && p.arguments[0] === child) {
+    // The screen keeps the text in its state; it is a receiver these rules know only when every read of that state is
+    // `error ? <WarningBox>{error}</WarningBox> : …` (the box translates an English entry).
+    const reads = [];
+    const visit = (n) => {
+      if (ts.isIdentifier(n) && n.text === 'error') {
+        const named = (ts.isPropertyAssignment(n.parent) || ts.isPropertyAccessExpression(n.parent)) && n.parent.name === n;
+        if (!named && !ts.isBindingElement(n.parent)) reads.push(n);
+      }
+      ts.forEachChild(n, visit);
+    };
+    visit(sf);
+    const inBox = (n) => ts.isJsxExpression(n.parent) && ts.isJsxElement(n.parent.parent) && n.parent.parent.openingElement.tagName.getText(sf) === 'WarningBox' &&
+      ts.isConditionalExpression(n.parent.parent.parent) && n.parent.parent.parent.condition.getText(sf) === 'error';
+    const asCondition = (n) => ts.isConditionalExpression(n.parent) && n.parent.condition === n && reads.some((r) => r !== n && inBox(r) && r.parent.parent.parent === n.parent);
+    if (reads.length === 2 && reads.every((n) => inBox(n) || asCondition(n))) {
+      return { label: ' › setError (the state shown only as <WarningBox>{error}</WarningBox>)', show: translated };
+    }
+    return unknown('setError in a file that reads its error otherwise');
+  }
+  if (ts.isPropertyAssignment(p) && p.name.getText(sf) === 'detail' && ts.isObjectLiteralExpression(p.parent) && ts.isPropertyAssignment(p.parent.parent) &&
+    p.parent.parent.name.getText(sf) === 'status' && ts.isObjectLiteralExpression(p.parent.parent.parent) && ts.isCallExpression(p.parent.parent.parent.parent) &&
+    p.parent.parent.parent.parent.expression.getText(sf) === 'updateBridgeTransfer') {
+    return { label: " › a stored bridge record's status detail (bridgeStatusSentence shows it through localize)", show: translated };
+  }
+  if (ts.isPropertyAssignment(p) && p.name.getText(sf) === 'message' && ts.isObjectLiteralExpression(p.parent) && ts.isCallExpression(p.parent.parent) &&
+    p.parent.parent.expression.getText(sf) === 'createOverflowAnnouncer') {
+    return { label: " › createOverflowAnnouncer's message (kept, and announced through localize when the list overflows)", show: translated };
   }
   if (ts.isVariableDeclaration(p) && ts.isIdentifier(p.name) && child === p.initializer) {
     const name = p.name.text;
@@ -881,7 +1079,7 @@ async function renderRows(rows) {
 const MODULES = {
   [BO]: bcast, [PT]: pending, [CS]: coldSign, [CA]: coldAa, [DL]: delegation,
   [IB]: inboxModule, [NT]: notifications, [PA]: priceAlerts, [RB]: recordsBackup, [IK]: importedKeys, [CN]: customNetworks,
-  [AS]: activitySentences, [NO]: notesModule, [TD]: tokenDiscovery,
+  [AS]: activitySentences, [NO]: notesModule, [TD]: tokenDiscovery, [MS]: multisigModule, [BR]: bridgeModule, [WO]: watchOnly,
 };
 
 /** The values of the moved constants that the modules in `modules` export (after the move: only those KEPT). */
@@ -903,6 +1101,7 @@ function exportedOutsideKept(modules = MODULES) {
 const REAL = {
   i18n: I, bo: bcast, wc: wcSent, pt: pending, cs: coldSign, ca: coldAa, dl: delegation,
   ib: inboxModule, nt: notifications, pa: priceAlerts, rb: recordsBackup, ik: importedKeys, cn: customNetworks,
+  ms: multisigModule, br: bridgeModule,
 };
 
 // ---------------------------------------------------------------------------
@@ -1131,8 +1330,12 @@ async function mutantEnv(files) {
   const ntUrl = files[NT] || ibUrl ? write(NT, { ...i18nLink, ...(ibUrl ? { './inbox.ts': ibUrl } : {}) }) : null;
   const paUrl = files[PA] || i18nUrl ? write(PA, i18nLink) : null;
   const cnUrl = files[CN] || i18nUrl ? write(CN, i18nLink) : null;
-  const rbUrl = files[RB] || paUrl || cnUrl
-    ? write(RB, { ...i18nLink, ...(paUrl ? { './price-alerts.ts': paUrl } : {}), ...(cnUrl ? { './custom-networks.ts': cnUrl } : {}) })
+  const msUrl = files[MS] || i18nUrl ? write(MS, i18nLink) : null;
+  const brUrl = files[BR] || i18nUrl ? write(BR, i18nLink) : null;
+  const rbUrl = files[RB] || paUrl || cnUrl || msUrl
+    ? write(RB, {
+      ...i18nLink, ...(paUrl ? { './price-alerts.ts': paUrl } : {}), ...(cnUrl ? { './custom-networks.ts': cnUrl } : {}), ...(msUrl ? { './multisig.ts': msUrl } : {}),
+    })
     : null;
   const ikUrl = files[IK] || i18nUrl ? write(IK, i18nLink) : null;
   return {
@@ -1149,6 +1352,8 @@ async function mutantEnv(files) {
     cn: cnUrl ? await import(cnUrl) : customNetworks,
     rb: rbUrl ? await import(rbUrl) : recordsBackup,
     ik: ikUrl ? await import(ikUrl) : importedKeys,
+    ms: msUrl ? await import(msUrl) : multisigModule,
+    br: brUrl ? await import(brUrl) : bridgeModule,
   };
 }
 
@@ -1370,6 +1575,40 @@ try {
   });
 }
 
+// The multi-signature, bridge and watch-only modules: what they hand on in
+// English, and one word of one sentence of each.
+{
+  const englishMutants = [
+    ["the refusal of a write to a damaged multisig list in the active language (t) instead of English (the error and the restore failure)", ['leaving'],
+      { [MS]: [["  return translateIn('en', 'multisig.storeDamaged');", "  return t('multisig.storeDamaged');"]] }],
+    ["the bridge's failed-operation detail in the active language (t) instead of English (a status detail that is stored)", ['leaving'],
+      { [BR]: [["  const reverted = translateIn('en', 'bridge.userop.reverted');", "  const reverted = t('bridge.userop.reverted');"]] }],
+    ["the bridge's amount placeholder in the active language (t) instead of English", ['leaving'],
+      { [BR]: [["  return translateIn('en', asset === 'usdc' ? 'bridge.amount.placeholderUsdc' : 'bridge.amount.placeholder');", "  return t(asset === 'usdc' ? 'bridge.amount.placeholderUsdc' : 'bridge.amount.placeholder');"]] }],
+  ];
+  for (const [label, sections, files] of englishMutants) {
+    let caughtByRule = null;
+    await mutant(label, sections, async () => {
+      const rows = await renderEnv(await mutantEnv(files));
+      caughtByRule = englishWhateverTheLanguage(rows).differing.length > 0;
+      return rows;
+    });
+    check(`…and caught by the rule that what leaves is the same English in both languages: ${label}`, caughtByRule === true);
+  }
+  await mutant('one word of a moved sentence changed in English (multisig.config.singleSigner, the refusal of a set where one signer can act alone)', ['leaving'], async () => {
+    const [from, to] = oneWord('en', 'multisig.config.singleSigner');
+    return renderEnv(await mutantEnv({ 'src/i18n/en.ts': [[from, to]] }));
+  });
+  await mutant('one word of a moved sentence changed in Spanish (bridge.userop.notIncluded, a stored status detail shown by bridgeStatusSentence)', ['shown'], async () => {
+    const [from, to] = oneWord('es', 'bridge.userop.notIncluded');
+    return renderEnv(await mutantEnv({ 'src/i18n/es.ts': [[from, to]] }));
+  });
+  await mutant('one word of a moved sentence changed in Spanish (accounts.watch.intro, Settings → Accounts before an address is watched)', ['screen'], async () => {
+    const [from, to] = oneWord('es', 'accounts.watch.intro');
+    return renderEnv(await mutantEnv({ 'src/i18n/es.ts': [[from, to]] }));
+  });
+}
+
 // The screens of this move.
 {
   /** Tree with `rel` changed by each [from, to] pair in turn (an anchor not found is an error). */
@@ -1403,6 +1642,18 @@ try {
       const q = overlaid(ASW, "Alert.alert(translateIn('en', 'accounts.importedWas'), sameKey)", "Alert.alert(t('accounts.importedWas'), sameKey)");
       return displaySites(q).filter((s) => s.form === 'english' && englishPlace(s) === `${ASW} › add › accounts.importedWas`).length !== 1;
     }],
+    // The four places below show the same text through t() as through the
+    // English they keep, in the language active when they are made; only the
+    // rule of the listed places tells them apart.
+    ...[
+      [ASW, 'add', 'accounts.watchedWas', "Alert.alert(translateIn('en', 'accounts.watchedWas'), watched)", "Alert.alert(t('accounts.watchedWas'), watched)"],
+      [ASW, 'AccountSwitcher', 'switcher.scroll.moreBelow', "message: translateIn('en', 'switcher.scroll.moreBelow'),", "message: t('switcher.scroll.moreBelow'),"],
+      ['src/screens/BridgeScreen.tsx', 'onAaSend', 'bridge.userop.reverted', "detail: translateIn('en', 'bridge.userop.reverted') }", "detail: t('bridge.userop.reverted') }"],
+      ['src/screens/MultisigScreen.tsx', 'onReviewCreate', 'multisig.phraseSignerOnly', "setError(translateIn('en', 'multisig.phraseSignerOnly'))", "setError(t('multisig.phraseSignerOnly'))"],
+    ].map(([rel, within, key, from, to]) => [`a listed English place gone (${rel} › ${within} hands on ${key} through t())`, () => {
+      const q = overlaid(rel, from, to);
+      return displaySites(q).filter((s) => s.form === 'english' && englishPlace(s) === `${rel} › ${within} › ${key}`).length !== 1;
+    }]),
     ['Settings → Accounts, made to call neither useI18n() nor useFieldLabels(), shows a moved sentence through t() in its render', () => {
       const q = overlaid(ACS, ...ACS_HOOK, `<Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>Accounts</T></Text>`,
         `<Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>{t('accounts.removeImported.title')}</Text>`);

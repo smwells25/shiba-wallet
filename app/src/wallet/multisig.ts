@@ -49,7 +49,6 @@ import {
 import { sanitizeAccountName, shortAccountAddress } from './accounts.ts';
 import { QR_MAX_BYTES, extractFirstJsonObject, utf8Length } from './recovery.ts';
 import {
-  AA_DEPOSIT_ROW_LABEL,
   AaFeeRoseError,
   AaFundingError,
   MULTISIG_CONFIG_BUNDLE_REFUSAL,
@@ -74,7 +73,7 @@ import { evmProfileByCaip2 } from '../config/evm-chain.ts';
 // (2-of-3)", part of those texts), the call descriptions (stored in each
 // operation's summary and shared with the co-signers), the device prompt
 // titles, and the engine's own sentences.
-import { localize, t } from '../i18n/index.ts';
+import { localize, t, translateIn } from '../i18n/index.ts';
 
 /**
  * Multi-signature accounts in the app (feature 24, phase 17 item 1), built
@@ -141,22 +140,6 @@ import { localize, t } from '../i18n/index.ts';
 // Screen copy (pinned by scripts/check-multisig.mjs)
 // ---------------------------------------------------------------------------
 
-export const MULTISIG_TITLE = 'Multi-signature accounts';
-
-/** The Settings section's sentence above its "Multi-signature accounts" button (for the CTO's Settings link). */
-export const MULTISIG_SETTINGS_BLURB =
-  'Accounts that need several signers for every operation: this wallet’s account plus co-signers on other phones. ' +
-  'Transactions only: a multi-signature account never signs messages, logins or token permits. Test networks only; ' +
-  'the signer module has no published audit.';
-
-/** Settings → Accounts: the heading of the read-only list of multi-signature accounts. */
-export const MULTISIG_ACCOUNTS_HEADING = 'Multi-signature accounts';
-
-/** Settings → Accounts: the sentence under that heading. */
-export const MULTISIG_ACCOUNTS_LIST_HINT =
-  'Listed here for reference only. They are managed on the Multisig screen (Settings → Multi-signature ' +
-  'accounts) and cannot be hidden here.';
-
 /**
  * One line of the Settings → Accounts list of multi-signature accounts:
  * shape label, short address and network, for example
@@ -204,7 +187,7 @@ export function multisigSwitcherA11yLabel(account: {
   // co-signers; Ethereum networks only") is spoken too, and the address in
   // the short form the row shows (TalkBack read all 42 characters).
   // Through the string table (slice p29-Q; the device pass p29-emu3 heard it in English with Spanish active). In
-  // English exactly the label built here before: the entry's English holds the visible line MULTISIG_SWITCHER_LINE
+  // English exactly the label built here before: the entry's English holds the visible line accounts.switcher.multisigLine
   // without its "Multisig — " lead, which check-i18n and check-multisig prove. The account switcher is the only
   // caller and the label is only spoken. The account's name (multisigDisplayName, a shared text) and the network
   // name go in as they are.
@@ -215,53 +198,8 @@ export function multisigSwitcherA11yLabel(account: {
   });
 }
 
-/** Why a multisig is deployed fresh (shown on the create form and the overview). */
-export const MULTISIG_FRESH_DEPLOY_NOTE =
-  'A multi-signature account is always a new account, deployed fresh with its signer set. This wallet never ' +
-  'converts an existing account: Kernel keeps the old single-key validator installed when the root signer ' +
-  'changes, so a converted account would still obey one key, a backdoor around the co-signers.';
-
-/** What co-signers approve, and what they do not. */
-export const MULTISIG_FEES_LINE =
-  'Co-signers approve the calls and the nonce, not the network fee or paymaster, which the submitter sets.';
-
-/** The audit status, shown on every multisig screen. */
-export const MULTISIG_UNAUDITED_NOTE =
-  'The weighted signer module and the Kernel v3.3 account it runs on have no published audit for their deployed ' +
-  'versions, so this wallet offers multi-signature accounts on test networks only.';
-
 /** Re-exported: the engine's plain reason a multisig never signs messages. */
 export { MULTISIG_ERC1271_REFUSAL, MULTISIG_CONFIG_BUNDLE_REFUSAL };
-
-/** How the account's first operation deploys it. */
-export const MULTISIG_DEPLOY_NOTE =
-  'Not deployed yet. The first operation deploys the account; it needs the co-signers’ approvals like every ' +
-  'operation, and the account pays the network fee from its own balance, so fund the address first.';
-
-/**
- * Appended to a FUNDING refusal only (an AaFundingError, or a bundler AA21
- * "didn't pay prefund"), never to a fee-rose or any other refusal, where
- * funding is not the remedy (finding 3 of the 2026-10-10 emulator pass).
- */
-export const MULTISIG_FUND_AND_RETRY =
-  'The co-signer approvals stay valid while you fund the multisig, as long as no other operation uses this ' +
-  'nonce: fund it, then review and submit again without collecting them again.';
-
-/** Refusal when the active account is not a recovery-phrase account. */
-export const MULTISIG_PHRASE_SIGNER_ONLY =
-  'A multi-signature account is created with this wallet’s active recovery-phrase account as one of its signers. ' +
-  'Switch to an account from your recovery phrase first (imported keys and watch-only addresses cannot be the ' +
-  'wallet’s signer).';
-
-/** App policy: at least two signers for every operation. */
-export const MULTISIG_SINGLE_SIGNER_REFUSAL =
-  'With these weights and this threshold one signer alone could send operations, which is not a multi-signature ' +
-  'account. Raise the threshold or lower the heaviest weight so every operation needs at least two signers.';
-
-/** Refusal when the wallet's own signer's approval is pasted on the submitting side. */
-export const MULTISIG_SUBMITTER_APPROVAL_REFUSAL =
-  'This approval is from this wallet’s own signer, which submits the operation and signs it last. The signer ' +
-  'module counts each signer once, so it cannot also be a co-signer approval.';
 
 /** The fewest signers of `signers` whose weights reach `threshold` (heaviest first), or null when all of them together do not. */
 function fewestSignersFor(signers: readonly { weight: number }[], threshold: number): number | null {
@@ -427,7 +365,7 @@ function parseWeight(raw: string, where: string): number | string {
  * through the send flow's validateRecipient (EIP-55: a wrong checksum is
  * refused); the engine's validateMultisigConfig then applies the module's
  * rules; the app adds its own policy that every operation needs at least
- * two signers (MULTISIG_SINGLE_SIGNER_REFUSAL). A co-signer that is another
+ * two signers (the entry multisig.config.singleSigner). A co-signer that is another
  * account of this wallet is allowed but warned about.
  */
 export function buildMultisigConfig(draft: MultisigDraft, ownAccounts: readonly OwnAccount[] = []): MultisigConfigCheck {
@@ -814,10 +752,15 @@ function reviveRecord(v: unknown): MultisigRecord | null {
   }
 }
 
-/** Thrown by every write when the stored list exists but cannot be read (nothing is overwritten). */
-export const MULTISIG_STORE_DAMAGED =
-  'The list of multi-signature accounts on this phone could not be read, so nothing was changed. The accounts ' +
-  'themselves are on-chain; import their records again if the list stays unreadable.';
+/**
+ * The message thrown by every write when the stored list exists but cannot be
+ * read (nothing is overwritten). It stays in English because it is an error
+ * message that other modules pass on (records-backup reports it as a failed
+ * step); a screen translates it when it shows it.
+ */
+export function multisigStoreDamagedMessage(): string {
+  return translateIn('en', 'multisig.storeDamaged');
+}
 
 /**
  * The stored list: { version: 1, nextSlot, records: [record, …], cosigned:
@@ -900,7 +843,7 @@ function notifyMultisigStoreChanged(): void {
 
 async function mutate<T>(store: KeyValueStore, fn: (state: StoreState) => T): Promise<T> {
   const { state, damaged } = await readStore(store);
-  if (damaged) throw new Error(MULTISIG_STORE_DAMAGED);
+  if (damaged) throw new Error(multisigStoreDamagedMessage());
   const out = fn(state);
   await writeStore(state, store);
   return out;
@@ -937,7 +880,7 @@ export async function listMultisigCosignerApprovals(
  * Stores that this phone approved `review`'s request (after the signature
  * was made). A second approval of the same request by the same account
  * replaces the first entry (newest time); the list keeps the newest
- * MAX_MULTISIG_COSIGNED_HISTORY. Throws MULTISIG_STORE_DAMAGED when the
+ * MAX_MULTISIG_COSIGNED_HISTORY. Throws multisigStoreDamagedMessage() when the
  * stored list cannot be read (cosignWithGate treats that as best effort).
  */
 export async function recordMultisigCosignerApproval(
@@ -1082,7 +1025,7 @@ export async function createMultisigRecord(
   assertFeatureAllowed('kernel-smart-account', params.chain);
   validateMultisigConfig(params.config);
   if ((params.config.delaySeconds ?? 0) !== 0) throw new Error('This wallet creates multisig accounts without a delay.');
-  if (multisigExposure(params.config).operationMinimumSigners < 2) throw new Error(MULTISIG_SINGLE_SIGNER_REFUSAL);
+  if (multisigExposure(params.config).operationMinimumSigners < 2) throw new Error(translateIn('en', 'multisig.config.singleSigner'));
   if (!params.config.signers.some((s) => sameAddress(s.address, params.localSigner))) {
     throw new Error('This wallet’s signer must be one of the multisig’s signers.');
   }
@@ -1159,8 +1102,6 @@ export async function renameMultisigRecord(id: number, rawName: string, store: K
   });
 }
 
-export const REMOVE_MULTISIG_TITLE = 'Remove this multisig from this wallet?';
-
 export function removeMultisigMessage(record: MultisigRecord): string {
   return t('multisig.remove.body', { name: multisigDisplayName(record), address: record.address });
 }
@@ -1234,7 +1175,7 @@ export function parseMultisigAccountFacts(value: unknown): { facts: MultisigAcco
   }
   const config: MultisigConfig = { signers, threshold: v.threshold, delaySeconds: 0 };
   validateMultisigConfig(config);
-  if (multisigExposure(config).operationMinimumSigners < 2) throw new Error(MULTISIG_SINGLE_SIGNER_REFUSAL);
+  if (multisigExposure(config).operationMinimumSigners < 2) throw new Error(translateIn('en', 'multisig.config.singleSigner'));
   const predicted = multisigAddressFor(config, BigInt(v.index), deployment);
   if (predicted.toLowerCase() !== v.account.toLowerCase()) {
     throw new Error(`The account address ${v.account} is not the address of this signer set (${predicted}). Nothing was added.`);
@@ -1460,14 +1401,6 @@ export async function markMultisigDeployed(
   });
 }
 
-/** The detail view's line when the record and the chain agree (kept verbatim from the first slice). */
-export const MULTISIG_DEPLOYED_MATCH_NOTE = 'Deployed; its signer set and threshold on-chain match this record.';
-
-/** When the receipt said deployed but the node does not show the code yet (an endpoint a few blocks behind). */
-export const MULTISIG_DEPLOYED_NOT_VISIBLE_NOTE =
-  'Deployed by its first operation (the bundler’s receipt confirmed it), but the network endpoint does not show ' +
-  'the account’s code yet, so its signer set could not be compared on-chain. Open the multisig again in a moment.';
-
 /** The detail view's deployment line for what the chain and the record say. */
 export function multisigChainNote(record: Pick<MultisigRecord, 'deployed'>, state: MultisigChainState): string {
   if (state.deployed) {
@@ -1529,14 +1462,6 @@ export async function refreshMultisigListDeployments(
   return changed;
 }
 
-/** The multisig's EntryPoint deposit row label (aa.ts AA_DEPOSIT_ROW_LABEL, as on every smart-account confirm). */
-export const MULTISIG_DEPOSIT_ROW_LABEL = AA_DEPOSIT_ROW_LABEL;
-
-/** Under the deposit row: aa.ts AA_DEPOSIT_NOTE in the multisig's words (no Max button on this screen). */
-export const MULTISIG_DEPOSIT_NOTE =
-  'The EntryPoint holds this deposit for the multisig and takes network fees from it first. It cannot be sent as ' +
-  'an amount, and this wallet does not offer a way to withdraw it; later operations use it for their fees.';
-
 /** What a multisig holds: its balance and its EntryPoint deposit, each null when it could not be read. */
 export interface MultisigFunds {
   balance: bigint | null;
@@ -1565,7 +1490,7 @@ export function multisigFundsLine(funds: MultisigFunds | undefined, format: (wei
   if (!funds) return t('multisig.funds.loading');
   const balance = funds.balance === null ? t('multisig.funds.unknown') : format(funds.balance);
   const deposit = funds.deposit === null ? t('home.deposit.unreadable') : format(funds.deposit);
-  return t('multisig.funds.line', { balance, label: localize(MULTISIG_DEPOSIT_ROW_LABEL), deposit });
+  return t('multisig.funds.line', { balance, label: t('aa.deposit.row'), deposit });
 }
 
 /**
@@ -1591,31 +1516,6 @@ export async function ownMultisigAddresses(
 // ---------------------------------------------------------------------------
 // Submit errors: which advice goes with which refusal
 // ---------------------------------------------------------------------------
-
-/**
- * Figures from this wallet's recorded live run (AGENTS.md, phase 17 item 1,
- * "MULTI-SIGNATURE ACCOUNTS PROVEN LIVE IN-APP", 2026-10-10, Ethereum
- * Sepolia, a 2-of-3 with weights 1): the deploying first operation was quoted
- * at a worst case of 0.0066 ETH (2.31 gwei) and later 0.00369334246196974 ETH
- * total for a 0.0001 ETH send, i.e. a worst-case fee of about 0.0036 ETH, and
- * cost 0.002042 ETH; the second operation (nonce 1, no deployment) estimated
- * 1,001,071 gas, a worst case of about 0.0023 ETH at 2.31 gwei and
- * 0.001306547839675704 ETH at the 652 Mwei level it was sent at, and cost
- * 0.000765397384254224 ETH. Shown ONLY on Ethereum Sepolia, only when no
- * estimate of this operation is known, and always as a recorded figure, not a
- * quote.
- */
-export const MULTISIG_RECORDED_DEPLOY_COST_NOTE =
-  'For scale only: in this wallet’s recorded test run on Ethereum Sepolia (2026-10-10), the first operation of ' +
-  'a 2-of-3 multisig, which also deployed it, was quoted at a worst-case network fee of about 0.0036 to 0.0066 ' +
-  'test ETH at different fee levels and actually cost about 0.0020 test ETH. That is a recorded range, not a quote ' +
-  'for this operation; fees change.';
-
-export const MULTISIG_RECORDED_LATER_COST_NOTE =
-  'For scale only: in this wallet’s recorded test run on Ethereum Sepolia (2026-10-10), a later operation of a ' +
-  '2-of-3 multisig was quoted at a worst-case network fee of about 0.0013 to 0.0023 test ETH at different fee ' +
-  'levels and actually cost about 0.0008 test ETH. That is a recorded range, not a quote for this operation; fees ' +
-  'change.';
 
 /** The last accepted quote of an operation, kept by the screen for the funding figure. */
 export interface MultisigLastQuote {
@@ -1677,7 +1577,7 @@ export function multisigFundingFigure(p: {
  * describeAaError's title and detail (the multisig's own funding wording
  * comes from aa.ts), then — ONLY for a funding refusal (an AaFundingError, or
  * a bundler AA21 "didn't pay prefund") — the funding figure when the
- * bundler's estimate itself was refused, and MULTISIG_FUND_AND_RETRY. A
+ * bundler's estimate itself was refused, and the entry multisig.fundAndRetry. A
  * fee-rose refusal (AaFeeRoseError) or any other error never gets the funding
  * advice (finding 3 of the 2026-10-10 emulator pass).
  */
@@ -1898,7 +1798,7 @@ export function multisigRequestShareText(record: MultisigRecord, op: MultisigOpe
     'MULTISIG SIGNING REQUEST — Shiba Wallet\n' +
     `Account: ${record.address}\nNetwork: ${evmProfileByCaip2(record.chain)?.label ?? record.chain}\n` +
     `Nonce: ${op.nonce}\nRequest id: ${op.requestId}\n${op.summary}\n\n` +
-    `${MULTISIG_FEES_LINE} Check the calls with the requester before you approve.\n\n` +
+    `${translateIn('en', 'multisig.feesLine')} Check the calls with the requester before you approve.\n\n` +
     'Shiba Wallet: Multisig → Approve a request (as a co-signer), then paste everything below.\n\n' +
     encodeMultisigRequestPayload(record, op) +
     '\n\nOther wallets: sign this EIP-712 typed data (eth_signTypedData_v4) with the co-signer address and send ' +
@@ -2028,7 +1928,7 @@ function addApprovalChecked(
     approval = parseMultisigApproval({ signer: v.signer, signature: typeof v.signature === 'string' ? v.signature.toLowerCase() : v.signature });
   }
   const added = verifyMultisigApproval(op.request, approval, multisigConfigOf(record));
-  if (sameAddress(added.address, record.localSigner)) throw new Error(MULTISIG_SUBMITTER_APPROVAL_REFUSAL);
+  if (sameAddress(added.address, record.localSigner)) throw new Error(translateIn('en', 'multisig.approval.submitter'));
   if (op.approvals.some((a) => sameAddress(a.signer, added.address))) {
     throw new Error(t('multisig.approval.duplicate', { address: added.address }));
 
@@ -2138,22 +2038,6 @@ export function multisigSubmitApprovalsLine(p: MultisigWeightProgress): string {
 export function multisigThresholdNotReached(weight: number, threshold: number): string {
   return t('multisig.bar.thresholdNotReached', { weight, threshold });
 }
-
-/**
- * The multisig confirm's balance-change preview (phase 20 item 3): the
- * operation's calls simulated with eth_simulateV1 as direct calls from the
- * multisig account (BalanceChangePreview, as the Send screen does for a
- * smart account). A multisig that is not deployed yet is simulated the same
- * way — calls from an address with no code — and the note says the
- * deployment itself is not part of the simulation.
- */
-export const MULTISIG_PREVIEW_NOTE =
-  'Simulated as direct calls from the multisig account. The network fee the multisig pays through the ' +
-  'EntryPoint is shown separately above and is not part of this list.';
-
-export const MULTISIG_PREVIEW_UNDEPLOYED_NOTE =
-  'The multisig is not deployed yet: this operation deploys it first, which the simulation leaves out ' +
-  '(deploying it moves no funds apart from the network fee).';
 
 export function multisigPreviewNote(deployed: boolean): string {
   return deployed ? t('multisig.preview.note') : `${t('multisig.preview.note')} ${t('multisig.preview.undeployed')}`;
@@ -2622,9 +2506,6 @@ export function multisigQrPagedNote(total: number): string {
   return t('multisig.qr.paged', { total });
 }
 
-/** Shown when a payload is too large even for the parts (never for the payloads the screens build). */
-export const MULTISIG_QR_TOO_LARGE = 'Too large for QR codes — use Share, Copy or Save as file instead.';
-
 /**
  * Refuses one part of a multi-part QR code pasted (or read by a scanner that
  * does not join parts) where a whole payload is expected.
@@ -2635,31 +2516,6 @@ function refusePastedQrPart(text: string): void {
     throw new Error(t('multisig.qr.pastedPart', { n: m[1]!, total: m[2]! }));
   }
 }
-
-/** Scan button titles and the sentences next to them (Multisig screen). */
-export const MULTISIG_SCAN_REQUEST_TITLE = 'Scan a request';
-export const MULTISIG_SCAN_APPROVAL_TITLE = 'Scan an approval';
-export const MULTISIG_SCAN_RECORD_TITLE = 'Scan a record';
-export const MULTISIG_SCAN_NEXT_TITLE = 'Scan the next part';
-export const MULTISIG_SCAN_START_OVER_TITLE = 'Start over';
-export const MULTISIG_SCAN_REQUEST_RATIONALE =
-  'Point the camera at the signing request QR code on the submitter’s phone. A request in several parts is read one part at a time.';
-export const MULTISIG_SCAN_APPROVAL_RATIONALE =
-  'Point the camera at the approval QR code on the co-signer’s phone, or at a signature QR code from another wallet.';
-export const MULTISIG_SCAN_RECORD_RATIONALE =
-  'Point the camera at the multisig record QR code on the other signer’s phone. A record in several parts is read one part at a time.';
-/** Under the request scan button (co-signer side). */
-export const MULTISIG_SCAN_REQUEST_NOTE =
-  'A scanned request is checked exactly like pasted text: the wallet recomputes the account address, the call data ' +
-  'and the request id from what it read, and you still see every call in full before anything is signed.';
-/** Under the record scan button (adding a multisig from another signer's record). */
-export const MULTISIG_SCAN_RECORD_NOTE =
-  'A scanned record is checked exactly like pasted text: the account address must follow from its signer set, ' +
-  'and one of your recovery-phrase accounts must be a signer.';
-/** Under the approval scan button (submitting side). */
-export const MULTISIG_SCAN_APPROVAL_NOTE =
-  'A scanned approval is checked exactly like pasted text: its signature must recover to a signer of this multisig ' +
-  'for this exact request (these calls at this nonce), or it is refused.';
 
 // ---------------------------------------------------------------------------
 // Files (export through the share sheet, import through the document picker)

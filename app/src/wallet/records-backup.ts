@@ -103,11 +103,11 @@ import {
 import { MAINNET_TOKENS_KEY, addToken, isTokenChain, listTokens, tokenStoreKey } from './tokens.ts';
 import { loadRecoveryRecords, saveRecoveryMetadata } from './recovery.ts';
 import {
-  MULTISIG_STORE_DAMAGED,
   exportMultisigAccount,
   importMultisigRecord,
   listMultisigRecords,
   multisigListEntries,
+  multisigStoreDamagedMessage,
   parseMultisigAccountImport,
   renameMultisigRecord,
   type OwnAccount,
@@ -971,7 +971,7 @@ async function restoreMultisig(
   if (!seen) throw new StepFailure(RECORDS_BACKUP_BAD_CONTENTS);
   report.inBackup = seen.records.length + seen.dropped;
   refuse(report, RECORD_REFUSED_REASON, seen.dropped);
-  if ((await multisigListEntries(store)) === null) throw new StepFailure(MULTISIG_STORE_DAMAGED);
+  if ((await multisigListEntries(store)) === null) throw new StepFailure(multisigStoreDamagedMessage());
   for (const record of seen.records) {
     const live = await listMultisigRecords(undefined, store);
     if (live.some((l) => l.chain === record.chain && sameText(l.address, record.address))) {

@@ -4019,9 +4019,9 @@
     "component": "src/components/RecoveryViews.tsx#InfoRow",
     "within": "MultisigScreen",
     "attributes": {
-     "label": "{localize(MULTISIG_DEPOSIT_ROW_LABEL)}",
+     "label": "{t('aa.deposit.row')}",
      "value": "{held === undefined ? tx('Loading…') : held.deposit === null ? tx('Could not be read') : formatNative(held.deposit)}",
-     "sub": "{localize(MULTISIG_DEPOSIT_NOTE)}"
+     "sub": "{t('multisig.depositNote')}"
     },
     "spreads": [],
     "children": ""

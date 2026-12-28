@@ -10,7 +10,7 @@ import { readinessGate } from '../config/readiness';
 import { sanitizeEndpointMessage } from '../config/endpoint-probe';
 import { useTheme } from '../theme';
 import { T } from '../i18n/T';
-import { localize, t, tx } from '../i18n/index';
+import { localize, t, translateIn, tx } from '../i18n/index';
 import { useI18n } from '../i18n/useI18n';
 import { BalanceChangePreview } from '../components/BalanceChangePreview';
 import { RiskWarnings } from '../components/RiskWarnings';
@@ -58,11 +58,7 @@ import {
 import { PREVIEW_AA_NOTE } from '../wallet/simulation';
 import {
   BRIDGE_ASSETS,
-  BRIDGE_INTRO,
-  BRIDGE_RECORDS_NOTE,
-  BRIDGE_RECORDS_READ_ONLY_MESSAGE,
   BRIDGE_TRACK_INTERVAL_MS,
-  BRIDGE_USEROP_REVERTED,
   BridgeRefusal,
   broadcastStamped,
   bridgeAmountHint,
@@ -775,7 +771,7 @@ export function BridgeScreen({ navigation }: Props) {
             updateBridgeTransfer(record.id, {
               sourceTxHash: summary.txHash,
               checkedAt: Date.now(),
-              status: { state: 'failed', detail: BRIDGE_USEROP_REVERTED },
+              status: { state: 'failed', detail: translateIn('en', 'bridge.userop.reverted') },
             });
           } else if (summary.txHash) {
             updateBridgeTransfer(record.id, { sourceTxHash: summary.txHash });
@@ -868,8 +864,8 @@ export function BridgeScreen({ navigation }: Props) {
         ) : null}
         <Text accessibilityRole="header" style={[styles.stepTitle, { color: theme.text }]}><T>Where the transfer is</T></Text>
         {transferCards(sentRecordId)}
-        <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(BRIDGE_RECORDS_NOTE)}</Text>
-        {recordsReadOnly ? <WarningBox>{BRIDGE_RECORDS_READ_ONLY_MESSAGE}</WarningBox> : null}
+        <Text style={[styles.hint, { color: theme.textMuted }]}>{t('bridge.records.note')}</Text>
+        {recordsReadOnly ? <WarningBox>{t('bridge.records.readOnly')}</WarningBox> : null}
         {sentNetwork && aaResult ? <TransactionNoteField network={sentNetwork} txid={aaResult.txHash} userOpHash={aaResult.userOpHash} /> : null}
         {sentNetwork && !aaResult && result ? <TransactionNoteField network={sentNetwork} txid={result.txid} userOpHash={null} /> : null}
         <Button
@@ -1101,7 +1097,7 @@ export function BridgeScreen({ navigation }: Props) {
   return (
     <Screen key="bridge-form" style={screenStyle(theme)} layout={confirmContent} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
-      <Text style={[styles.hint, { color: theme.text }]}>{localize(BRIDGE_INTRO)}</Text>
+      <Text style={[styles.hint, { color: theme.text }]}>{t('bridge.intro')}</Text>
       <Text accessibilityRole="header" style={[styles.label, { color: theme.textMuted }]}><T>Asset to bridge</T></Text>
       <View style={styles.choiceRow}>
         {BRIDGE_ASSETS.map((a) => (
@@ -1268,10 +1264,10 @@ export function BridgeScreen({ navigation }: Props) {
       {records.length > 0 || recordsReadOnly ? (
         <>
           <Text accessibilityRole="header" style={[styles.stepTitle, { color: theme.text }]}><T>Transfers sent from this screen</T></Text>
-          <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(BRIDGE_RECORDS_NOTE)}</Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}>{t('bridge.records.note')}</Text>
           {recordsReadOnly ? (
             <>
-              <WarningBox>{BRIDGE_RECORDS_READ_ONLY_MESSAGE}</WarningBox>
+              <WarningBox>{t('bridge.records.readOnly')}</WarningBox>
               <Button title="Reset the transfer list" variant="secondary" onPress={onResetTransfers} />
             </>
           ) : null}

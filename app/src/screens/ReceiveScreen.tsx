@@ -19,9 +19,6 @@ import { BitcoinSignetBanner } from '../components/BitcoinSignetBanner';
 import { badgeSymbol, bitcoinSignetText } from '../wallet/bitcoin-signet';
 import { IMPORTED_KEY_NO_CHAIN, IMPORTED_KEY_PATH, MULTISIG_NO_CHAIN, WATCH_ONLY_NO_CHAIN } from '../wallet/account-ids';
 import {
-  MULTISIG_RECEIVE_NOTE,
-  WATCHED_ADDRESS_RECEIVE_NOTE,
-  WATCHED_ADDRESS_TITLE,
   multisigOtherNetworkNote,
 } from '../wallet/watch-only';
 import { evmProfileByCaip2 } from '../config/evm-chain';
@@ -150,7 +147,7 @@ export function ReceiveScreen({ route, navigation }: Props) {
 
   useEffect(() => {
     navigation.setOptions({
-      title: watchOnly ? localize(WATCHED_ADDRESS_TITLE) : account ? t('receive.title.coin', { symbol: coinSymbol }) : tx('Receive'),
+      title: watchOnly ? t('receive.title.watched') : account ? t('receive.title.coin', { symbol: coinSymbol }) : tx('Receive'),
     });
   }, [navigation, account, watchOnly, coinSymbol, language, t, tx, localize]);
 
@@ -220,9 +217,9 @@ export function ReceiveScreen({ route, navigation }: Props) {
       <ImportedKeyNotice show={activeAccount?.imported === true} />
       <WatchOnlyNotice show={watchOnly} />
       {watchOnly ? (
-        <Text style={[styles.note, { color: theme.text }]}><T>{WATCHED_ADDRESS_RECEIVE_NOTE}</T></Text>
+        <Text style={[styles.note, { color: theme.text }]}>{t('receive.watched.note')}</Text>
       ) : null}
-      {multisig ? <Text style={[styles.note, { color: theme.text }]}><T>{MULTISIG_RECEIVE_NOTE}</T></Text> : null}
+      {multisig ? <Text style={[styles.note, { color: theme.text }]}>{t('receive.multisig.note')}</Text> : null}
       {multisigInfo && multisigInfo.chain !== evmChain.caip2 ? (
         <WarningBox>
           {multisigOtherNetworkNote(multisigInfo.label, evmProfileByCaip2(multisigInfo.chain)?.label ?? multisigInfo.chain, evmChain.label)}

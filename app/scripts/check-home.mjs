@@ -517,7 +517,7 @@ function homeMultisigSafetyProblems(q) {
   };
   const boxes = elementsIn(q, parts, 'WarningBox');
   need('multisig from the active account', decl('multisig').join() === 'activeAccount?.multisig === true');
-  need('the notice under the switcher', boxes.some((e) => e.childText === '{MULTISIG_ACCOUNT_NOTICE}' && under(e, 'multisig')));
+  need('the notice under the switcher', boxes.some((e) => e.childText === "{t('home.multisig.notice')}" && under(e, 'multisig')));
   need('the other-network note', boxes.some((e) => e.childText === '{multisigNetworkNote}' && under(e, 'multisigNetworkNote')) &&
     decl('multisigNetworkNote').some((init) => /^multisigInfo && multisigInfo\.chain !== evmChain\.caip2 \? multisigOtherNetworkNote\(/.test(init ?? '')));
   need('Bitcoin, Dogecoin and Solana not available', elementsIn(q, parts, 'UnavailableChains')
@@ -543,7 +543,7 @@ function homeMultisigProblems(home) {
     home.includes("{isEvm && multisig\n            ? cardLink('multisig-operations', 'Multisig', () => navigation.navigate('Multisig'), 'Opens this multisig’s operations')"));
   need('Activity, NFTs and Approvals stay linked', /cardLink\('activity'/.test(home) && /isEvm \? cardLink\('nfts'/.test(home) && /cardLink\('approvals', 'Approvals'/.test(home));
   need('the EntryPoint deposit read with the Multisig screen\'s reader', home.includes('readMultisigFunds(httpTransport(endpoint.url), multisigAddress)'));
-  need('the deposit row', home.includes("{localize(MULTISIG_DEPOSIT_ROW_LABEL)}:{' '}") && home.includes('maskAmount(formatBalanceDisplay(shownDeposit.deposit, 18), hideAmounts)'));
+  need('the deposit row', home.includes("{t('aa.deposit.row')}:{' '}") && home.includes('maskAmount(formatBalanceDisplay(shownDeposit.deposit, 18), hideAmounts)'));
   need('no guardian-recovery link', /\{noKey \? null : \(\s*<>\s*\{activeAccount\?\.imported \? null : \(/.test(home));
   need('the multisig footer', home.includes('{multisigFooterText(activeAccount.name)}'));
   return problems;
@@ -558,7 +558,7 @@ function homeMultisigProblems(home) {
   for (const [name, from, to] of [
     ['M-h1 Send offered from a multisig (noKey without multisig)', 'const noKey = watchOnly || multisig;', 'const noKey = watchOnly;'],
     ['M-h2 the Multisig operations link dropped', "cardLink('multisig-operations',", "cardLink('multisig-gone',"],
-    ['M-h3 the deposit row dropped', "{localize(MULTISIG_DEPOSIT_ROW_LABEL)}:{' '}", ''],
+    ['M-h3 the deposit row dropped', "{t('aa.deposit.row')}:{' '}", ''],
   ]) {
     // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
     check(`wiring: mutation anchor present (${name})`, home.includes(from));
@@ -569,7 +569,7 @@ function homeMultisigProblems(home) {
   const homeBox = (text) => (q) => elementsIn(q, screenParts(q, 'Home'), 'WarningBox').filter((e) => e.childText === text);
   const sentenceOf = (e) => e.node.attributes.properties.find((a) => ts.isJsxAttribute(a) && a.name.getText(e.node.getSourceFile()) === 'sentence')?.initializer?.expression;
   for (const [name, edit] of [
-    ['M-h4 the notice dropped', { node: (q) => homeBox('{MULTISIG_ACCOUNT_NOTICE}')(q).map((e) => e.element), to: removed, what: "Home's multisig notice" }],
+    ['M-h4 the notice dropped', { node: (q) => homeBox("{t('home.multisig.notice')}")(q).map((e) => e.element), to: removed, what: "Home's multisig notice" }],
     ['M-h5 the other-network note shown as plain text',
       { node: (q) => homeBox('{multisigNetworkNote}')(q).map((e) => e.element), to: (text) => text.replaceAll('WarningBox', 'Text'), what: "Home's other-network note" }],
     ['M-h6 the other chains given the watch-only sentence',
@@ -580,18 +580,17 @@ function homeMultisigProblems(home) {
     check(`${name}: caught`, ...mutantCaught(appSource, [edit], (t) => homeMultisigSafetyProblems(t).length > 0));
   }
   const {
-    MULTISIG_ACCOUNT_NOTICE,
-    MULTISIG_RECEIVE_NOTE,
-    MULTISIG_SWITCHER_LINE,
     multisigFooterText,
     multisigOtherNetworkNote,
   } = await import('../src/wallet/watch-only.ts');
   const { MULTISIG_NO_CHAIN } = await import('../src/wallet/account-ids.ts');
-  check('the notice (exact)', MULTISIG_ACCOUNT_NOTICE ===
+  // The notice, the Receive sentence and the switcher line live only in the string table.
+  const { en } = await import('../src/i18n/en.ts');
+  check('the notice (exact)', en['home.multisig.notice'] ===
     'Multi-signature account: no single key in this wallet can send from it. Its operations are signing requests that its co-signers approve on the Multisig screen. It cannot sign messages or connect to apps.');
-  check('the Receive sentence (exact)', MULTISIG_RECEIVE_NOTE ===
+  check('the Receive sentence (exact)', en['receive.multisig.note'] ===
     'This is the multi-signature account’s own address. Anyone can send to it, but every operation that moves anything out of it needs its co-signers’ approvals, built on the Multisig screen.');
-  check('the switcher line (exact)', MULTISIG_SWITCHER_LINE === 'Multisig — operations need co-signers; Ethereum networks only');
+  check('the switcher line (exact)', en['accounts.switcher.multisigLine'] === 'Multisig — operations need co-signers; Ethereum networks only');
   check('the not-available sentence (exact)', MULTISIG_NO_CHAIN ===
     'Not available for a multi-signature account. A multisig is an Ethereum smart account; it has no address on this network.');
   check('the other-network note (exact)', multisigOtherNetworkNote('Multisig 2 (2-of-3)', 'Ethereum Sepolia', 'Base Sepolia') ===
@@ -784,7 +783,7 @@ console.log('check-home: phase 23 item 8 — the third localisation pass (the re
     src.includes("accessibilityHint={tx('Opens the account upgrade screen')}") && src.includes("accessibilityHint={tx('Opens the account upgrade screen to review this')}") &&
     src.includes("accessibilityHint={tx('Opens the guardians screen')}") && src.includes("t('home.recovered.line', {") &&
     src.includes("t('home.delegation.foreign')") &&
-    src.includes("? `${localize(MULTISIG_DEPOSIT_ROW_LABEL)}: ${tx('hidden')}`") && src.includes("? tx('loading')") && src.includes("? tx('loading…')") &&
+    src.includes("? `${t('aa.deposit.row')}: ${tx('hidden')}`") && src.includes("? tx('loading')") && src.includes("? tx('loading…')") &&
     (src.match(/tx\('could not be read'\)/g) ?? []).length === 2;
   // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('wiring: the account-upgrade, recovered-account and multisig-deposit lines go through the string table (source)', wiredOk(home));

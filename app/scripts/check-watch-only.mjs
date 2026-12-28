@@ -79,12 +79,8 @@ import {
   setActiveAccount,
 } from '../src/wallet/accounts.ts';
 import {
-  REMOVE_WATCH_ONLY_TITLE,
-  WATCH_ADDRESS_PRIVACY_NOTE,
   WATCH_ONLY_ALLOWED_ROUTES,
   WATCH_ONLY_WC_REFUSAL,
-  WATCHED_ADDRESS_RECEIVE_NOTE,
-  WATCHED_ADDRESS_TITLE,
   checkWatchAddress,
   phraseAccountSameAsWatchedNote,
   removeWatchOnlyMessage,
@@ -107,6 +103,13 @@ import { check, failed, passed } from './harness.mjs';
 import { appSource, blindSpotList, reachCheckRows } from './source-query.mjs';
 import ts from 'typescript';
 import { callSites, declarationsIn, elementsIn, guardsOf, mutantCaught, screenParts } from './screen-parts.mjs';
+
+// The fixed sentences of watch-only accounts live only in the string table
+// (src/i18n/en.ts); the checks below read them from it by key.
+const WATCH_ADDRESS_PRIVACY_NOTE = appSource.catalogText('accounts.watch.privacy', 'en');
+const WATCHED_ADDRESS_RECEIVE_NOTE = appSource.catalogText('receive.watched.note', 'en');
+const WATCHED_ADDRESS_TITLE = appSource.catalogText('receive.title.watched', 'en');
+const REMOVE_WATCH_ONLY_TITLE = appSource.catalogText('accounts.stopWatching.title', 'en');
 
 // Checks that FOLLOW CALLS across files (scripts/source-query.mjs, reachCheckRows):
 // from an entry (a function, or a whole file) no forbidden name is reachable
@@ -152,7 +155,7 @@ function receiveWatchOnlyProblems(receive) {
   // Phase 18 item 3: a multisig account shares the read-only form (noKey).
   need('noKey covers watch-only (and multisig) accounts', receive.includes('const noKey = watchOnly || multisig;'));
   need('the notice and the watched-address sentence',
-    receive.includes('<WatchOnlyNotice show={watchOnly} />') && receive.includes('{WATCHED_ADDRESS_RECEIVE_NOTE}'));
+    receive.includes('<WatchOnlyNotice show={watchOnly} />') && receive.includes("{t('receive.watched.note')}"));
   need('the QR code and the address stay', receive.includes('<QRCode value={account.address}') && receive.includes('{account.address}'));
   // Phase 22 item 6: the title through the string table ('Send {symbol}').
   need('Send hidden', receive.includes("{noKey ? null : (\n        <Button\n          title={t('home.token.send', { symbol: account.symbol })}"));
@@ -795,7 +798,7 @@ console.log('check-watch-only: honesty and the screens (source checks)');
   const acc = src('components/AccountsSection.tsx');
   check('Settings → Accounts: a "Watch an address" form with paste, scan, name and the privacy note',
     // Phase 23 item 8: the note through the string table (localize), English unchanged.
-    /title="Watch an address"/.test(acc) && /Clipboard\.getStringAsync\(\)/.test(acc) && /setWatchAddress\(watchAddressFromScan\(data\)\)/.test(acc) && /\{localize\(WATCH_ADDRESS_PRIVACY_NOTE\)\}/.test(acc));
+    /title="Watch an address"/.test(acc) && /Clipboard\.getStringAsync\(\)/.test(acc) && /setWatchAddress\(watchAddressFromScan\(data\)\)/.test(acc) && /\{t\('accounts\.watch\.privacy'\)\}/.test(acc));
   check('Settings → Accounts: the watch-only group shows the notice and a "Watch-only" tag', /<WatchOnlyNotice \/>/.test(acc) && /'Watch-only'/.test(acc));
   const removeBody = acc.slice(acc.indexOf('const onRemoveWatchOnly'), acc.indexOf('const onHide'));
   check('Remove: ONE confirmation, no device check (no secret exists)', (removeBody.match(/Alert\.alert\(/g) ?? []).length === 1 && !/requireLocalAuth/.test(removeBody) && /removeWatchOnly\(account\.index\)/.test(removeBody));
@@ -827,11 +830,17 @@ console.log('check-watch-only: honesty and the screens (source checks)');
     REMOVE_WATCH_ONLY_TITLE === 'Stop watching this address?' && removeWatchOnlyMessage('W', WATCHED) === `W (${WATCHED}) is removed from this wallet. Nothing secret is deleted, because the wallet never held a key for it, and nothing on-chain changes. You can watch it again at any time.`);
   check('Settings → Accounts: no Hide for a watch-only account', /!account\.imported && !account\.watchOnly && account\.index !== 0 && !active/.test(acc));
   const sw = src('components/AccountSwitcher.tsx');
-  check('the switcher lists watch-only accounts with a label', /\.\.\.watchOnlyAccounts, \.\.\.multisigAccounts\]/.test(sw) && sw.includes('{WATCH_ONLY_SWITCHER_LINE}'));
+  check('the switcher lists watch-only accounts with a label', /\.\.\.watchOnlyAccounts, \.\.\.multisigAccounts\]/.test(sw) && sw.includes("{t('accounts.switcher.watchOnlyLine')}"));
   // Pass p22b: the switcher row, the Settings → Accounts row and the "Watch
   // an address" hint and intro still said "cannot send" after the off-line
   // signer screen made a send for a watched address possible.
-  const WO = await import('../src/wallet/watch-only.ts');
+  // The four lines live only in the string table; each is read by its key.
+  const WO = Object.fromEntries(Object.entries({
+    WATCH_ONLY_SWITCHER_LINE: 'accounts.switcher.watchOnlyLine',
+    WATCH_ONLY_ACCOUNTS_ROW_NOTE: 'accounts.watchOnly.rowNote',
+    WATCH_ADDRESS_BUTTON_HINT: 'accounts.watch.buttonHint',
+    WATCH_ADDRESS_INTRO: 'accounts.watch.intro',
+  }).map(([name, key]) => [name, appSource.catalogText(key, 'en')]));
   const p22bLines = {
     WATCH_ONLY_SWITCHER_LINE: 'Watch-only — the wallet holds no key; it cannot sign, but a send can be prepared for an off-line signer',
     WATCH_ONLY_ACCOUNTS_ROW_NOTE: 'watch-only, no key in this wallet — it cannot sign; a send can be prepared for an off-line signer',
@@ -845,8 +854,8 @@ console.log('check-watch-only: honesty and the screens (source checks)');
     !linesOk({ ...WO, WATCH_ADDRESS_INTRO: 'Follow any Ethereum address without its key: its balances, tokens, activity and NFTs appear like an account’s, but the wallet cannot send, sign or recover anything for it.' }));
   check('…and the screens use them (no "cannot send or sign" left in the switcher or Settings → Accounts)',
     // Phase 23 item 8: the row note and the intro through the string table (localize).
-    acc.includes("{account.evmAddress ?? tx('unknown address')} · {localize(WATCH_ONLY_ACCOUNTS_ROW_NOTE)}") && acc.includes('accessibilityHint={WATCH_ADDRESS_BUTTON_HINT}') &&
-      acc.includes('{localize(WATCH_ADDRESS_INTRO)}') && !/cannot send or sign/.test(acc) && !/cannot send or sign/.test(sw));
+    acc.includes("{account.evmAddress ?? tx('unknown address')} · {t('accounts.watchOnly.rowNote')}") && acc.includes("accessibilityHint={t('accounts.watch.buttonHint')}") &&
+      acc.includes("{t('accounts.watch.intro')}") && !/cannot send or sign/.test(acc) && !/cannot send or sign/.test(sw));
   const gate = src('components/WatchOnlyGate.tsx');
   check('the route gate refuses through watchOnlyRouteRefusal and renders the notice instead of the screen',
     /const refusal = activeAccount\?\.watchOnly\s*\? watchOnlyRouteRefusal\(routeName\)\s*: multisig\s*\? multisigRouteRefusal\(routeName\)\s*: null;/.test(gate) &&
