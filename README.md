@@ -93,9 +93,10 @@ API keys and the development wallet live only in the git-ignored
 
 `npm test` runs `scripts/ci/run.mjs` in offline mode: the engine build and
 vitest for all five packages, every offline app script suite (network and
-`.dev-wallet/` blocked), `expo lint` with zero warnings allowed, the app's
-`tsc --noEmit`, and an Android bundle export as a smoke test. It prints pass
-and fail counts per step. `npm run test:live` adds the live suites for
+`.dev-wallet/` blocked), `expo lint` with zero warnings allowed,
+`tsc --noEmit` over each engine package's sources and tests and over the
+app, and an Android bundle export as a smoke test. It prints pass and fail
+counts per step. `npm run test:live` adds the live suites for
 local use. GitHub Actions (`.github/workflows/ci.yml`) runs the same
 offline command on every push and pull request, after a secret scan of the
 whole tree; it uses no secrets.

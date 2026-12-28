@@ -338,15 +338,15 @@ docs/phases/phase-36.md). Its rules are phase 35's: no new feature; a
 change meant to leave behaviour as it is shows it by the runner before
 and after and by mutations; the key vault is not restructured (H-24: its
 prompt sentences may read the string table); no dependency upgrade;
-nothing cited as evidence is removed. DONE AND PUSHED: slices 36-1
-(1d3a53a), a general flow trace, and 36-2 (e407297), two blind spots of
-the reach checks. HANDED BACK AND BEING VERIFIED, nothing committed:
-36-3 and 36-16 (C-105). THE PLAN IS AMENDED (p36-amend) for the
-decisions on the user experience approved on 2026-12-28 (H-26):
-seventeen slices are added, 36-26 to 36-42, and the phase about doubles.
-WAITING FOR THE CHAIRPERSON: the cut of the phase (Q-48; until answered,
-only work every cut contains is begun), the test mode (Q-49), the
-confirm layout's rules (Q-50), "Pay from" (Q-51), two new functions
-(Q-52), the five status words (Q-02). No agent uses `git stash`. For new
-code: docs/CONTRIBUTING.md. Counts: engine 1,636; app 17,243 across 94
-suites; repo suites 3,656 across 21. What is open: docs/OPEN_ITEMS.md.
+nothing cited as evidence is removed. DONE: slices 36-1 (1d3a53a), 36-2
+(e407297), 36-3 (6deda4a; the engine's tests are type-checked) and 36-16
+(45cb2da; one reader of the stored envelope; an emulator pass is owed,
+C-106). IN WORK, nothing committed: 36-4, 36-26, and 36-43, the repair
+of a gap in what a connected app may ask (C-107). THE PLAN IS AMENDED
+(p36-amend): seventeen slices are added. The plan of phase 37 is handed
+back and under review. WAITING FOR THE CHAIRPERSON: the cut (Q-48; until
+answered, only work every cut contains is begun), Q-49 to Q-52, the
+repair's commit (Q-53), the two mock-ups (Q-54, Q-55), the five status
+words (Q-02). No agent uses `git stash`. For new code:
+docs/CONTRIBUTING.md. Counts: engine 1,636; app 17,676 across 95 suites;
+repo suites 3,693 across 21. What is open: docs/OPEN_ITEMS.md.

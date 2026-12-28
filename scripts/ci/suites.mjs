@@ -491,7 +491,10 @@ export const REPO_SCRIPTS = {
   // against stand-in suites in a temporary copy of the runner: the accepted
   // and refused suite names, the same printed result, totals and exit code
   // with one job and with three, every suite's own time limit, and the
-  // steps listed in RUN_ALONE kept apart from the others.
+  // steps listed in RUN_ALONE kept apart from the others. Also the type
+  // checks of the engine's packages: one step per package, started on its
+  // tsconfig.test.json, against a stand-in compiler, and each real
+  // configuration read through the real compiler's file listing.
   'scripts/ci/check-run.mjs': { kind: 'offline', summary: 'counts' },
 };
 

@@ -2452,3 +2452,330 @@ completed with success (Linux), seen at 05:54 UTC.
 
 Not pushed, because not committed: slices 36-3 and 36-16, which their
 builders handed back and the CTO is verifying.
+
+### p36-s3 (2026-12-28): the engine's tests are type-checked (stage 1, slice 36-3; commit 6deda4a)
+
+What was built, by a builder on Opus in a worktree of its own: vitest
+strips types without checking them, and each engine package's
+tsconfig.json includes its src folder only, so nothing compiled the
+engine's tests (25,670 lines in 64 files, by the builder's count; the
+census said 25,277). Now something does.
+
+1. Each of the five packages gets a `tsconfig.test.json` that extends
+   the package's own tsconfig.json, sets `noEmit` and `rootDir: "."`,
+   and includes src and test.
+2. scripts/ci/run.mjs gains five steps in its typecheck group, before
+   the app's, named `engine: tsc --noEmit <pkg> (src and test)`. Each
+   starts the workspace's own compiler (TypeScript 5.9.3, the one `npm
+   run build` uses) from the repository root on the package's
+   tsconfig.test.json, without emitting and without colours. A step
+   fails on any error line, also when the compiler exits with 0, and on
+   an exit code without an error line. The summary gains the line
+   `engine types: N errors across 5 packages` and names each failing
+   package. `npm run typecheck` covers the engine's tests as well.
+3. The first run found 41 errors in 18 test files (core 1, chains-evm
+   37, chains-utxo 1, chains-solana 2, prices 0), none a defect of the
+   engine; no file under packages/*/src changes. All are repaired in the
+   tests without changing or removing an assertion: six explicit
+   `undefined` values for an optional property are kept and carry a
+   named `@ts-expect-error` (the app compiles without
+   `exactOptionalPropertyTypes`, so such values do reach the engine);
+   five types the tests had written too narrowly are widened; four
+   values the test data always provides get a `!`; four results are
+   narrowed with `as` before assertions that check the narrowed type;
+   and four places the types showed to be dead or mis-shaped are
+   corrected.
+4. scripts/ci/check-run.mjs grows from 36 checks to 73: a stand-in
+   compiler in its stand-in repository, and the real compiler's file
+   listing over each real tsconfig.test.json.
+
+What the CTO verified, on main at e407297 with the patch:
+
+- The whole diff was read, every changed test line included. Three of
+  the builder's statements were checked at their sources:
+  `recoverPublicKey` of the installed @noble/curves 2.4.0 reads only
+  `prehash` among its options, so the removed `format: 'recovered'` had
+  no effect; the two constants compared in kernel-recovery.test.ts are
+  different addresses, so the removed condition always gave the same
+  value; `preCheckedEstimateMismatch` in smart-account.ts tests only
+  whether an authorization is present, so the reshaped stand-in changes
+  nothing it reads.
+- The staged secret scan was clean and the search for the private matter
+  of H-04 found nothing, in the patch and in the message.
+- Evidence of the CTO's own: the type-check group on the clean tree
+  passes with 0 errors and writes nothing (the 294 files under
+  packages/*/dist have the same digests before and after, and nothing is
+  left unstaged or untracked). Six type errors of six kinds planted at
+  once, one or two per package, one of them in a file that is not a
+  test: each engine step failed with its own count, the app's step
+  passed, and the build's output was unchanged.
+- Ten mutants of the CTO's own, of the runner and of the configurations
+  (one error line not failing a step; the compiler started in the app
+  folder; an exit code without an error line passing; the summary naming
+  every package; the engine steps after the app's; colours left on; the
+  packages in the reverse order; continuation lines counted as errors;
+  core checked without `strict`; chains-solana's tests checked only
+  through what they import): each is caught by a named line of
+  check-run.
+- The whole offline runner, alone, on the tree committed: ALL GREEN;
+  engine 1,636; app 17,243 across 94 suites (2 live-only skipped); repo
+  suites 3,693 across 21 (check-run 36 to 73); engine types 0 errors
+  across 5 packages; 129 steps passed, 2 skipped (131 steps, five more
+  than before); 387.0 s. The five new steps took 3.5, 10.8, 3.6, 3.5 and
+  2.4 seconds.
+
+What it answers in the register: the type-checking of the engine's tests
+in C-104 (item 4). Linting the engine, the compiler option that refuses
+syntax the checks cannot load, and the convention for the live scripts
+stay open there.
+
+Not verified, and left: check-run's stand-in for `npx tsc` relies on npm
+finding the stand-in app's local compiler with npm forced offline, which
+was tried on macOS only; CI on Linux shows it at the next push. The
+builder ran `npx` twice against its brief, both times offline, and said
+so. The per-file test counts are equal before and after for all 63 test
+files; the test names were not compared. check-run takes about 60
+seconds instead of about 38. The lending tests' two suppressions each
+cover a whole one-line call. docs/CONTRIBUTING.md and README.md are
+brought into line with this entry; the header comment of
+.github/workflows/ci.yml still names only the app's type check and is
+left, because whether this machine's credential may push a change to a
+workflow file has not been tried (C-104).
+
+### p36-s16 (2026-12-28): one reader of the stored envelope (stage 3, slice 36-16; commit 45cb2da)
+
+What was built, by a builder on Opus in a worktree of its own, in two
+patches (the second after the CTO's review of the first, and brought
+onto e407297):
+
+1. A helper, app/src/wallet/stored-envelope.ts, which imports nothing.
+   `parseEnvelope(text, format)` answers absent for no text, and
+   otherwise the first of these that fails: the text is JSON
+   (`not-json`), it is a plain object (`not-an-object`), its version
+   field, under the spelling the store declares and no other, holds
+   exactly the store's version (`version`), the store's own cleaning
+   function accepts it (`shape`); or the cleaned body.
+   `readEnvelope(read, format)` calls the store's own read once and
+   answers `storage` for a read that fails. `encodeEnvelope(header,
+   fields)` writes the version field first and then the fields in the
+   order given, and refuses a field named `version`, `v` or like an
+   array index.
+2. Twelve stores moved onto it, holding fourteen storage keys: contacts,
+   notes, the takeover scan of inheritance, price alerts, pending
+   transactions, the prepared handle registrations (the one store that
+   spells the field `v`), accounts, recovery (records, and recoveries in
+   progress), spending limits (policies, and their history), multisig,
+   sessions and passkeys. No storage key, no spelling on disk and no
+   stored byte changes, and what each store does with each outcome is
+   what it did.
+3. A record of the tree before
+   (app/scripts/fixtures/store-envelope-before.json), made by a helper
+   (store-envelope-trace.mjs) that drives each store through its own
+   exported functions against a recording stand-in for the storage, with
+   a fixed clock and fixed random bytes: the text written for each
+   state, and for every stored text (none, a failed read, empty, not
+   JSON, behind a byte-order mark, JSON that is not an object, other
+   versions, the other spelling, both spellings, an extra field, each
+   field wrong or missing, valid records) what every read answers, every
+   storage call in order and what the storage holds afterwards. A new
+   suite, check-store-envelope.mjs (432 checks), holds the tree to it,
+   holds the helper to its own rules with mutants, shows that the helper
+   loads nothing and reaches no storage, vault or network call, and runs
+   mutants of the stores' use of the helper.
+4. Three existing checks follow: check-storage-seam's contacts mutant is
+   re-anchored (110 as before); check-aa-split expects
+   stored-envelope.ts in the load order of aa.ts, before inclusion.ts,
+   with a mutant for its position (80 to 81); the list of places the
+   reach checks cannot see into gains the helper's two parameters
+   (`format.clean`, `read`) in twelve reviewed lists and a list of the
+   helper's own.
+
+Not moved: the key vault (storage.ts) and the app lock (pin.ts), which
+the phase's rules exclude; and the inbox, notifications, bridge and
+custom-network stores, which the builder did not trace (the inbox reads
+the entries of a record of another version, which the helper's outcomes
+do not allow). The plan's count was wrong: of the 22 files a search for
+an envelope version finds, four are not stores in the device's storage
+(a QR payload, the backup file's format, a hand-over payload, a paging
+cursor), so there are 16 store files holding 18 keys apart from the two
+excluded.
+
+What the CTO verified:
+
+- The diff of all twelve stores and of the helper was read line by line
+  on the first patch; the app/src part of the second patch is the
+  first's, byte for byte, and app/src is the same at 96e8419 and at
+  e407297. The difference between the two patches was read: the rule on
+  the byte-order mark, its two mutants and its scenario.
+- Evidence of the CTO's own, with both trees' modules loaded in one
+  process and driven through the same functions over stored texts the
+  record does not hold (several hundred random mutations of each valid
+  text, and a list of odd top levels): 24,460 calls compared, none
+  different, on the first patch and again on the second. Three faults
+  planted in the helper (a loose version comparison, a failed read
+  answered as absent, the version field written last) were each detected
+  by this comparison.
+- The record re-made by the CTO from the tree before: the traces of 12
+  of 12 stores equal the fixture (336 scenarios).
+- Sixteen mutants of the CTO's own (at least one per store, three in the
+  helper). On the first patch fifteen were caught by named lines and one
+  passed: a byte-order mark removed before the text is parsed. The code
+  was right and the checks lacked a line; the second patch adds the rule
+  "the stored text is parsed exactly as stored: nothing trimmed or
+  repaired", two mutants and the scenario for all fourteen keys. On the
+  second patch all sixteen are caught by named lines of
+  check-store-envelope.
+- The staged secret scan was clean, the search for the private matter of
+  H-04 found nothing in the patch and the message, and every 64-digit
+  hexadecimal value the fixture adds was traced to a stand-in of the
+  trace helper (repeated digits, a secret of 32 zero digits and sixteen
+  times `5a`, commitments computed from it, a test passkey's public
+  coordinate).
+- The whole offline runner, alone, on the tree committed: ALL GREEN;
+  engine 1,636; app 17,676 across 95 suites (2 live-only skipped;
+  check-store-envelope 432, new; check-aa-split 80 to 81); repo suites
+  3,693 across 21; engine types 0 errors across 5 packages; 130 steps
+  passed, 2 skipped; 420.4 s. The tree committed on main equals the one
+  the runner ran on.
+
+What the record shows of today's behaviour, unchanged by the slice and
+for a later decision (C-106):
+
+- Recoveries in progress: a record that cannot be read answers an empty
+  list with no mark of damage, so a screen cannot tell it from none, and
+  `removeRecoveryProgress` then returns without doing anything.
+- Spending limits: `entries` as an empty array is accepted as a valid
+  empty record (an array with elements is refused); the store's two
+  reasons for a failure, `unreadable` and `damaged`, are told apart by
+  no caller.
+- The takeover scan of inheritance writes over a record it could not
+  read; the code says this is deliberate, as only the scan's bookkeeping
+  is lost.
+- Multisig: `listMultisigRecords` answers an empty list for a record
+  that cannot be read as for none, while `multisigListEntries` answers
+  null.
+- Price alerts, pending transactions, the handle registrations and the
+  takeover scan reject on a failed read, where the other stores answer.
+
+What differs, however small: the stores that read through `readEnvelope`
+take one or two more microtask ticks per read; contacts and notes no
+longer carry the version field in memory; aa.ts loads one more file.
+
+Not verified: nothing was run on a device, so nothing shows the moved
+stores reading the real wallet's stored records; the record holds the
+functions the trace helper lists for each store, not every exported
+function (the others are held by the stores' own suites, whose counts
+are unchanged). An emulator pass after a cold start is owed (C-106):
+Home, the account switcher, Activity, Contacts, Sessions and Settings'
+spending limits on the real wallet show what they showed, with no
+message that a record could not be read.
+
+### p36-gap (2026-12-28): a connected app may ask the regular account to call a smart account it owns (found by reading, confirmed by a probe; not repaired)
+
+Found by the architect who prepared the plan of phase 37, by reading,
+and put to the CTO as unconfirmed. Slice p31-2 of phase 31 made the rule
+of decision D6 that a connected app never gets a call that changes the
+account itself: `touchesOwnAccount` (app/src/wallet/walletconnect.ts)
+refuses, before the approval sheet, a call with data whose target is the
+account the connection is bound to, and any call to a module that holds
+the account's security settings. On a connection made with the regular
+account the bound account is the regular account. Its key is also the
+owner of the smart account at the same index, and the request parser is
+not told that account's address.
+
+What the CTO established, on main at e407297, with a probe that loads
+the app's own parser under Node with stand-in addresses, signs nothing
+and sends nothing: `parseWcRequest`, bound to a regular account, answers
+the own-account refusal for an `eth_sendTransaction` to the bound
+address with call data, and accepts as an ordinary transaction the same
+request to another address, with `execute` data, with `installModule`
+data and with arbitrary data. A search of app/src found no later
+refusal: the risk card names a recipient that is one of the wallet's own
+addresses and does not refuse.
+
+What is not established: the effect on a chain. That the owner's key may
+call a Kernel v3.3 account's management functions in a plain transaction
+is the repository's reading of Kernel
+(packages/chains-evm/src/kernel-spending.ts, header, reason 2), and the
+wallet's own direct revocation of a session relies on it; no such
+transaction from a connected app was sent, and none will be. By reading,
+`wallet_sendCalls` is refused on a regular-account connection ("offered
+only on connections made with a smart account"), so the path is
+`eth_sendTransaction`; the builder of the repair shows that by a check,
+and reads which other smart accounts a regular account's key controls
+(an imported key's, a multi-signature account it co-signs).
+
+What it means: with one confirmation on the general approval sheet, a
+connected app could have the regular account install a module on the
+user's smart account, change who controls it, or have it send what it
+holds. The user must confirm; what the sheet shows for such a call was
+not looked at. The smart account works on test networks only in this
+version (the readiness row `kernel-smart-account`), and the app has no
+release. It is the app's own parser and has nothing to do with the
+finding of H-04. The threat model's row F-105 describes p31-2's refusals
+and does not name this path.
+
+What the CTO does: the repair is slice 36-43, briefed and being built in
+a worktree (a call with data to a smart account the bound regular
+account owns is refused before the sheet; a plain transfer to it stays
+allowed). It changes what a connected app may ask on a flow that moves
+funds, so its commit waits for the Chairperson (Q-53). Register: C-107.
+
+### p36-mock (2026-12-28): the two mock-ups are drawn (slices 36-36 and 36-37)
+
+Two reviewers of the user experience, on Opus, each drew one static page
+from the code at e407297, reading only: .local/p36/mockups/home.html
+(decisions 3 and 6: Home, the smart account on Home, the account
+switcher) and .local/p36/mockups/backup.html (decision 7: Welcome,
+Backup, the check of the backup, Import, a new screen after the backup,
+the Settings reveal). Both are kept outside the repository. Each shows
+today beside the proposal, the states, dark, Spanish, a small phone and
+large text, the order a screen reader would read, the new and changed
+strings as drafts, and the values that are not tokens.
+
+What the CTO checked: neither page has a script, a link or an outside
+resource; every address is repeated digits and no address of the
+emulator's wallets appears; the backup page shows "word 1" to "word 24"
+and "choice A" to "choice F" and no word list words as a phrase; the
+search for the private matter of H-04 found nothing. Slices of both
+pages were rendered on this machine and looked at; the whole of neither
+was seen drawn. One sentence of the backup page's summary said that a
+message "names the word" where the design names only the position of a
+word; the CTO corrected it.
+
+The choices each page leaves, with the reviewers' recommendations, are
+put to the Chairperson (Q-54 for Home, Q-55 for the first run and
+backup), as the approval of 2026-12-28 asked (H-26). Slices 36-38 and
+36-41 are not begun before the answers.
+
+What the reviewers found that differs from the reviews or the amendment,
+to be carried into the briefs: an account upgraded with EIP-7702 has no
+second row (`loadSmartAccountAddress` answers null for it); Receive
+shows the smart account only when its settings are complete, and Home
+needs the same rule; the account switcher is a full-screen window, not a
+sheet; a new wallet starts on Ethereum's main network, where the smart
+account is not offered, so the screen after the backup must say so; a
+failed save after the check may be partial (the phrase is stored before
+the accounts), so the screen may say that the phrase stays the same and
+not that nothing was saved; the check of the backup shuffles its choices
+with `sort(() => Math.random() - 0.5)`, which is a biased shuffle; Home
+would read the smart account's address and balance on every load, which
+the builder holds against docs/PRIVACY.md before it is built. None of
+these was verified by the CTO beyond the reviewers' citations.
+
+### The plan of phase 37 is handed back (2026-12-28)
+
+The architect's plan of the mandate feature's build (the Chairperson's
+answer to Q-44, H-23) is written and kept outside the repository
+(.local/p37/architect-plan.md, 1,101 lines, read only, on main at
+e407297). Nothing of the feature is built. By the architect's estimates,
+which are judgements: twelve slices and the reviewers' mock-ups, 160 to
+230 builder hours against the design's 126 to 176; every step that moves
+coins runs in the development build on a new throwaway wallet on
+Ethereum Sepolia, never on the real wallet; the agent is a script with a
+key of its own, never an AI model. The plan corrects a number of the
+design's citations of the code and names steps of its testing that no
+rule allows yet. The CTO has read its first page, its part on today's
+code and its questions, and has not yet reviewed the whole; its
+questions are put to the Chairperson after that review. The gap of entry
+p36-gap came from this plan.

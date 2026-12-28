@@ -88,12 +88,12 @@ is missing it refuses the commit instead of skipping the scan.
 
 | Command | What it runs |
 |---|---|
-| `npm test` | Everything, offline: engine build and vitest (five packages), every offline app suite, the repository suites (listed in `REPO_SCRIPTS` in `scripts/ci/suites.mjs` and run from the repository root), `expo lint` with zero warnings allowed, the app's `tsc --noEmit`, and `expo export --platform android` as a bundle smoke test. This is what CI runs. |
+| `npm test` | Everything, offline: engine build and vitest (five packages), every offline app suite, the repository suites (listed in `REPO_SCRIPTS` in `scripts/ci/suites.mjs` and run from the repository root), `expo lint` with zero warnings allowed, `tsc --noEmit` over the src and test folders of each engine package (its `tsconfig.test.json`) and over the app, and `expo export --platform android` as a bundle smoke test. This is what CI runs. |
 | `npm run test:live` | The same plus the live suites and live sections (read-only requests to public endpoints, and to keyed endpoints when `.dev-wallet/env` provides the keys). Developer machines only. |
 | `npm run test:engine` | Engine build and vitest only. |
 | `npm run test:app` | Engine build and the app script suites only. |
 | `npm run lint` | Engine build and `expo lint`. |
-| `npm run typecheck` | Engine build (which type-checks the engine sources) and the app's `tsc --noEmit`. |
+| `npm run typecheck` | Engine build, then `tsc --noEmit` over the src and test folders of each engine package (`packages/<pkg>/tsconfig.test.json`, which extends the package's own `tsconfig.json` and emits nothing), then the app's `tsc --noEmit`. Vitest does not check types, so this is the only step that compiles the engine's tests. A test that passes an explicit `undefined` for an optional property on purpose (the app compiles without `exactOptionalPropertyTypes`, so such a value can reach the engine) keeps the value and carries a `@ts-expect-error` comment that names the error code and the reason; a suppression that is no longer needed fails the step. |
 | `npm run bundle` | Engine build and the Android bundle export. |
 
 All of these call `scripts/ci/run.mjs`; pass extra options after `--`, for
@@ -537,6 +537,27 @@ from a later one in a whole `import type` statement. New smart-account
 code goes into the file of its subject, `aa.ts` exports its name, and
 the rest of the app goes on importing from `aa.ts` alone;
 `check-aa-split` names what it finds otherwise.
+
+### A store that keeps a record in the device's storage
+
+A module that keeps a versioned record (an object with a `version`
+field, written as JSON under one storage key) does not read or write the
+envelope by hand. It declares an `EnvelopeFormat` (the spelling of the
+version field, the version, and its own cleaning function) and uses
+`readEnvelope` or `parseEnvelope` and `encodeEnvelope` of
+`app/src/wallet/stored-envelope.ts`. What the store does with each
+outcome (absent, read, or unreadable with a reason) stays the store's
+own decision, and a record that cannot be read is never written over
+without a reason written beside the code.
+
+`app/scripts/check-store-envelope.mjs` holds every such store to a
+record of what it read and wrote before it used the helper
+(`app/scripts/fixtures/store-envelope-before.json`). A new store is
+added to the table in `app/scripts/store-envelope-trace.mjs`; a store
+moved onto the helper later has its scenarios recorded from the tree
+before it moves (`node scripts/check-store-envelope.mjs --record
+--stores <name>`, in a worktree). The key vault (`storage.ts`) and the
+app lock (`pin.ts`) do not use the helper.
 
 ### Adding an app suite
 
