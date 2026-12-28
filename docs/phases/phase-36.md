@@ -5138,3 +5138,146 @@ Not established: nothing was run on a device. For an emulator pass: the
 Lend form and its reviews are on Arbitrum Sepolia, and the pass p36-emu2
 does not change the real wallet's network, so Lend waits for a pass that
 may.
+
+### The ninth push of phase 36 (2026-12-28)
+
+Under the same answer (H-05), the CTO pushed `5bf9f23..5e2b94a` at 23:26
+UTC on 2026-12-28: three commits, 938c683 (slice 36-46), 6497db1 (slice
+36-9) and 5e2b94a (the records of the eighth push and of the two
+slices). The checks before the push, all on 5e2b94a: the whole offline
+runner in the main checkout, read before the push, ALL GREEN (engine
+1,833; app 18,881 across 98 suites, 2 live-only skipped; repository
+suites 3,693 across 21; engine types 0 errors across 5 packages; 133
+steps passed, 2 skipped; 581.4 s, the CTO's mutants of slice 36-6
+running on the same machine); the secret scan of each of the three
+trees, clean (891 files in the first, 897 in each of the others, 7
+binary files skipped); the CTO's own search of the 7,841 added lines and
+the 125 message lines, with nothing found but 86 lines of
+app/scripts/fixtures/lend-trace-before.json that hold one of five
+stand-in values of 64 hexadecimal digits (one byte repeated 32 times),
+one of them inside a block explorer's address, and addresses of stand-in
+hosts and of two block explorers; the search for the private matter of
+H-04, nothing; no commit from before the history of 2026-12-26 was
+rebuilt reachable from main. CI on 5e2b94a: completed, success (read at
+23:40 UTC).
+
+### p36-s6 (2026-12-28): the device prompts read by key, in the app's language (stage 2, slice 36-6; commit 84df0a7)
+
+Built by the builder of slices 36-4 and 36-5, handed back twice: first
+against the tree of slice 36-5, then, because slice 36-9 had moved the
+Lend screen's handlers in the meantime, made again on top of slices
+36-46 and 36-9 as two patches, the second for the Lend flow's three
+prompts. The two are committed together.
+
+What it does. Every device prompt outside the key vault's file (the
+system's fingerprint, face or passcode prompt, asked through
+`requireLocalAuth` or a read of the recovery phrase) asks for its title
+through the string table, in the app's language. Until now the titles
+were English literals, templates and constants, by an older rule that
+prompt titles stay English. 68 entries are new (`prompt.*`, one
+delimited block at the end of en.ts and of es.ts), and the Lend
+approval's existing entry is asked in the app's language. The fallback
+prompt of wallet/biometric.ts gives its Cancel button the entry
+common.cancel. The bridge's two title functions take the way they are
+asked as a second argument, English by default, so that the bridge's
+buttons and its confirm stay English and only the prompts follow the
+language. Ten constants that held titles are removed (three of
+spending-policy.ts, one each of duress.ts, lock.ts and
+bitcoin-signet.ts, four local ones); no file used them any more.
+`stakingActionTitle` and `lendingActionTitle` stay, English, for the
+checks that compare the labels with them. The key vault's own table of
+prompts (storage.ts) is slice 36-7 and is not touched. 62 files, 1,374
+lines added and 343 removed; the patch ids are
+d2283d6027663a1778c5a354667471160b2c2cc6 and
+dfdccdfdad82a7f4fc85da9e6351799326335d78, both applied unchanged.
+
+WHAT A USER SEES. In English, nothing: every title is the text it was.
+In Spanish, the device prompts are in Spanish for the first time, as
+drafts that no Spanish reader has reviewed (the review is on hold, part
+3 of the register). Among them are the prompts that name an amount (the
+sends, swap, staking, lend, bridge, the multisig weight), a spending
+limit (send over it, loosen, remove, reset), the recovery phrase
+(reveal, the backup check, the reads to create an account or to check an
+imported key) and who controls an account (guardians, heirs, the owner
+key, passkeys, the upgrade, sessions, a connected app's requests). The
+drafts use the words the Spanish app already uses ("contraseña" for the
+passphrase, "llave de acceso" for the passkey, "billetera"). The CTO
+took the change as one the reviewers' work asked for (the words of the
+app in one table, slice 36-6 of the approved plan) and not as a very
+significant one: no flow, gate or sentence of English changes; it is
+reported to the Chairperson with the list.
+
+What the CTO verified:
+
+- The whole diff of the source read, every removed literal against its
+  entry: no gate, order or argument of a signature changes; only where
+  the title comes from. Six prompts take a title that another function
+  made (Handle's job title, the multisig submission, the Solana token
+  send, the wipe, the app lock's two reads); each of those titles was
+  already made through the table or is made so by this slice.
+- A RECORDING OF EVERY PROMPT'S TEXT, taken by the CTO with the
+  builder's script on a fresh tree at the commit before and on the tree
+  after the first patch: 112 rows, byte for byte the builder's files;
+  compared by a script of the CTO's own, the English is identical in 112
+  of 112 and the Spanish changed in 105 (one prompt was asked through
+  the table already; six only pass a title on). The Lend flow's three
+  prompts are held by check-lending by behaviour, in English and in
+  Spanish.
+- The new suite check-device-prompts read whole, and the changed lines
+  of the other twenty-one suites (of check-i18n and check-settings-split
+  only the new and the removed checks): the order checks are anchored on
+  the calls as they are written now; one check of the old rule in
+  check-i18n (a staking prompt built through the label is refused) is
+  reversed on purpose.
+- The CTO's own FORTY-FOUR mutants in the app's code, every one planted,
+  the suites of each mutant's subject run before the two general ones:
+  FORTY-FOUR fail a named line; 23 first in a suite of their own
+  subject. TWELVE are caught only by the pin of the call's text in
+  check-device-prompts, and by no check of behaviour among the suites
+  run for them: a connected app's transaction or session grant asked as
+  a signature and the connect prompt without the app's name; the
+  guardians' and the heirs' removal and veto swapped; upgrading and
+  undoing swapped; a new account asked with the import prompt; an
+  allowance asked as an operator approval; a recurring payment asked as
+  a subscription; the multisig weight and threshold swapped; the count
+  and the token of an NFT send. A change of one of those calls must be
+  made in the pin on purpose, which is what holds them.
+- Both patches on 5e2b94a give the tree the runner ran on; the staged
+  secret scan clean (62 files); the search for the private matter of
+  H-04 nothing; the whole offline runner, alone, on the tree committed:
+  ALL GREEN (engine 1,833; app 18,933 across 99 suites, 2 live-only
+  skipped; repository suites 3,693 across 21; engine types 0 errors
+  across 5 packages; 134 steps passed, 2 skipped; 558.6 s). The tree on
+  main equals the one the runner ran on.
+
+Decided by the CTO at the review: the one hunk in
+app/src/wallet/spl-tokens.ts (the Solana token send's prompt through the
+entry of the SOL send) stays in the slice; slice 36-46, which edited
+other lines of that file, was committed beneath it.
+
+LEFT OPEN (C-119): (1) THE SPANISH DRAFTS OF THE 68 TITLES ARE NOT
+REVIEWED; three are composed of parts (`prompt.send.nftToken` fills the
+item of the NFT prompts; `prompt.staking.fromSmart` and
+`prompt.lend.fromSmart` wrap an action label that begins with an
+infinitive), which a reviewer must read as whole sentences. (2) Texts of
+the bridge that stay English in the Spanish app: the success view's
+line, the Approve button of the USDC step and the Send buttons of both
+confirms (BridgeScreen.tsx), all made by the two title functions with
+their English default; a confirm model's `title` that no screen draws.
+(3) `Alert.alert('Not connected', …)` in WalletConnectContext.tsx is an
+English literal beside the prompt now asked by key; not a prompt, not
+changed. (4) Twelve mutants held only by the pin (above). (5) NOT
+ESTABLISHED: whether the first prompt after a cold start (the unlock, or
+the read that shows the accounts) can be asked before the stored
+language is in force; at launch the device's language is applied first
+and the stored choice a moment later, by the comment of
+i18n/app-language.ts, and nothing was run for it. (6) C-116 (1) named
+`PIN_BACKUP_PROMPT` and `UNLOCK_PROMPT` among the constants without an
+entry; both now have one. Which wallet sees the app lock's prompts (the
+builder's reading of LockGate.tsx and duress.ts, not run): the unlock
+prompt only a wallet without an app lock, so never the second wallet;
+the two reads of the app lock's section both wallets.
+
+Not established: nothing was seen on a device. For an emulator pass: one
+send's prompt in English and in Spanish on the real wallet, cancelled;
+the fallback's "Cancelar"; Lend's prompt with the Lend form (C-106).
