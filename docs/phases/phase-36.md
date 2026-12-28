@@ -2779,3 +2779,229 @@ rule allows yet. The CTO has read its first page, its part on today's
 code and its questions, and has not yet reviewed the whole; its
 questions are put to the Chairperson after that review. The gap of entry
 p36-gap came from this plan.
+
+### The second push of phase 36 (2026-12-28)
+
+Under the same answer (H-05), the CTO pushed `e407297..bf21e00` at 07:01
+UTC on 2026-12-28: four commits, 99dd12e (the plan amended, the record
+of slice 36-2, the first push), 6deda4a (slice 36-3), 45cb2da (slice
+36-16) and bf21e00 (the records of both, the gap and the two mock-ups).
+The checks before the push, all on bf21e00: the whole offline runner in
+the main checkout, ALL GREEN (engine 1,636; app 17,676 across 95 suites,
+2 live-only skipped; repository suites 3,693 across 21; engine types 0
+errors across 5 packages; 130 steps passed, 2 skipped; 343.9 s); the
+secret scan of each of the four trees, clean (870, 875, 879 and 879
+files); the CTO's own search of the 29,794 added lines and the 125
+message lines, with nothing found but 297 values of 64 hexadecimal
+digits, each traced to a stand-in of the helper that records the stores
+(repeated digits, a secret of 32 zero digits and sixteen times `5a`,
+commitments computed from it, a test passkey's public coordinate); the
+search for the private matter of H-04, nothing; no commit from before
+the history of 2026-12-26 was rebuilt reachable from main. CI on
+bf21e00: completed, success, at 07:14 UTC.
+
+A MISTAKE OF THE CTO, and what it changed. The records commit bf21e00
+was made by a chain of commands that did not wait to read the whole run
+on its tree, and that run had one failed step: check-ui-containers timed
+out at its limit of 300 s (the run took 731.5 s; the load average was
+between 23 and 35 while three builders ran suites of their own). Nothing
+was pushed on it. The whole runner was run again, alone, in the main
+checkout on bf21e00, and was ALL GREEN with check-ui-containers at 101.5
+s, so the time-out was the load and not the tree; the push followed that
+run. The rule since: the runner's result is read before a commit is
+made, never chained to it, and a builder says so before it starts a
+whole run while another is going.
+
+Not pushed, because not committed at the time: slices 36-26 and 36-4
+(handed back, in review) and the repair 36-43 (handed back; its commit
+waits for Q-53).
+
+### p36-s26 (2026-12-28): Settings' checks made ready for an index (stage 4, slice 36-26; commit da83cd7)
+
+What was built, by a builder on Opus in a worktree of its own. Only
+files under app/scripts changed (twelve, one of them new); no code of
+the app, no engine package and no file of the runner changed, and no
+suite was added.
+
+1. app/scripts/screen-parts.mjs can find a screen's sub-screens
+   (`subScreens`: the routes App.tsx registers whose component is
+   imported, not as a type only, from a part of the screen other than
+   the route file), tell which of them can be opened
+   (`subScreensReached`: a walk from the route component through the
+   `navigate` and `push` calls that name a route as a string), and read
+   a screen together with them (`composedText` and `readScreen` write
+   out the element each sub-screen returns). No screen has a sub-screen
+   today.
+2. check-settings-split asks its rules over "places": the route's scroll
+   and the element each sub-screen returns. Its rule over the one scroll
+   stays, marked as wiring. New rules: every child the scroll drew
+   before is drawn exactly once by the places together ("drawn"); each
+   component is drawn by exactly one element, a plain child of one place
+   ("sections", rewritten); each is handed the props it was handed
+   before, each from the same sources, against a new record,
+   app/scripts/fixtures/settings-sections-before.json, 29 components and
+   71 props ("props"); every sub-screen can be opened ("places"); shared
+   state belongs to the place that draws its reader (the couplings rule,
+   rewritten). 21 mutants over the places, and a made-up index built in
+   memory at every run (Prices and Swaps in a sub-screen of their own),
+   which must pass the rules over places and must fail in six variants.
+   64 to 98.
+3. The safety checks follow the parts wherever they are drawn.
+   check-wipe-check: the flow of the wipe is reached only by the
+   destructive button of the second dialog, which only the destructive
+   button of the first opens, and each dialog's cancel does nothing
+   (nine new mutants; 51 to 61). check-settings-protection: each
+   component that holds a revealed phrase blocks screen capture with the
+   key `seed-reveal` only while a phrase is revealed, allows it again in
+   the effect's cleanup, and the phrase is handed on only inside such a
+   component (nine mutants; 56 to 66). check-screen-protection reads the
+   one function that draws the block, not a stretch of text between two
+   titles (87 to 92). check-notes resolves the import of the app's
+   ScrollView from any depth (265 to 267). check-screen-parts holds the
+   new helpers on a second made-up tree (114 to 136).
+4. C-93's unmarked checks are decided: none is wiring. Each holds
+   behaviour or words that must survive an index; the ones C-93 names as
+   unsure carry a comment of the form "Not a wiring pin (decided for an
+   index of Settings): …" with the reason (check-btc-signet,
+   check-devmode, check-notes, check-insights,
+   check-agent-purchase-app). Two decisions are recorded here only,
+   because other slices own the files: check-i18n (three places) and
+   check-storage-seam (the order inside one wipe dialog).
+
+What the CTO verified:
+
+- The diff was read: screen-parts.mjs, check-settings-split,
+  check-settings-protection, check-wipe-check, check-screen-protection,
+  check-notes, check-devmode and the comment-only suites in full; of
+  check-screen-parts, the description and the list of its cases.
+- A comparison of the CTO's own of what the helper reads before and
+  after, over 40 screens and four roots: 158 readings the same and 2
+  different (NftDetail and ProveOwnership read with the root `Screen`).
+  The difference is a fault of the OLD helper: when a section local to
+  the file is drawn twice, it took the section's text out twice and lost
+  the rest of the file. The new helper takes it out once. No suite reads
+  those two readings; Settings' reading is the same 170,221 characters.
+- Twelve mutants of the CTO's own in the app's code
+  (app/src/screens/SettingsScreen.tsx), not in the checks: the reveal's
+  cleanup dropped; capture blocked under the opposite condition; the
+  last dialog's cancel wiping; the first dialog's cancel wiping; the
+  flow handed the bare wipe; the device check faked; a section dropped;
+  a section drawn twice; a section under a condition; a prop from
+  another list; a setter from another switch; the revealed phrase never
+  cleared. All twelve are caught by named lines on the tree after, and
+  all twelve were caught on the tree before as well: the conversion lost
+  none of them.
+- The new record re-made by the CTO from the tree (`--record-sections`):
+  the same bytes.
+- The staged secret scan was clean (12 files); the search for the
+  private matter of H-04 found nothing in the patch and the message; the
+  CTO's pattern search of the added lines found nothing.
+- The whole offline runner, alone, on the tree committed: ALL GREEN;
+  engine 1,636; app 17,759 across 95 suites (2 live-only skipped;
+  check-settings-split 98, check-screen-parts 136, check-wipe-check 61,
+  check-settings-protection 66, check-screen-protection 92, check-notes
+  267); repository suites 3,693 across 21; engine types 0 errors across
+  5 packages; 130 steps passed, 2 skipped; 372.7 s. The tree committed
+  on main equals the one the runner ran on.
+
+What is stricter, however small: the sweep of check-notes now refuses a
+screen file that imports a `./ScrollView` of its own; the
+screen-protection block is read as the one function that draws it.
+
+Not verified: the builder's index of eight sub-screens written on disk
+(26 of 29 sections moved; evidence in
+.local/p36/slices/p36-s26-evidence/) was made to exercise the checks and
+was neither type-checked nor run, and the CTO did not repeat it. The
+rule over props follows names as text, file and name; it does not see a
+change inside an imported function.
+
+For slice 36-27 (the index itself), from the builder; kept in full in
+.local/p36/slices/p36-s26-handback.txt, section 8:
+
+- Four rules of check-settings-split read the route alone and fail on
+  any index (the wiring rule over the scroll, and the rules over
+  functions, statements and strings; the rule over styles on a new row
+  style). Their mutants are anchored on today's tree and must be
+  re-anchored.
+- The record of the props reads sources in the component of the place;
+  state lifted into a hook or a context changes every source, so the
+  rule needs an allowance per moved declaration. `--record-sections`
+  refuses a tree that already has sub-screens.
+- A sub-screen is seen only when App.tsx registers it as a
+  `Stack.Screen` with an imported component, and counts as reachable
+  only through `navigate('Route')` or `push('Route')` with the route as
+  a string; an index driven by data is not followed.
+- If the route's root stops being the ScrollView, 53 calls of
+  `readScreen(…, 'Settings', 'ScrollView')` in 24 or more suites need
+  the new root. Two order-dependent wiring checks fail on an index
+  (check-screen-protection "between Privacy & security and Prices";
+  check-notifications "before Prices").
+- The revealed phrase's state is shared by the reveal and the wipe step,
+  which clears it; check-wipe-check requires one declaration. Whether a
+  wipe on a screen of its own still hides a shown phrase is a question
+  of the design.
+- Every new route must be added to the watch-only allowed routes and the
+  multisig refusal names (check-watch-only, check-multisig), gets a
+  header title, and changes the records of check-i18n-coverage and
+  check-ui-containers; check-notes' rule on a tap while the keyboard is
+  open must be asked of each sub-screen's scroll; 73 lines of en.ts say
+  "Settings → …".
+
+### The plan of phase 37, read by the CTO, and its questions (2026-12-28)
+
+The plan of the build of the mandate feature
+(.local/p37/architect-plan.md, 1,101 lines, outside the repository until
+phase 37 opens) was read by the CTO: its first page, the design held
+against today's code (parts 2.1 to 2.3), the twelve slices (part 3), how
+it is tested (part 4), what the Chairperson is asked (part 5), what the
+reviewers see first (part 6), how each cut of phase 36 changes it (part
+7), the documents (part 8), the total (part 9) and what the architect
+could not settle (part 10). Nothing of phase 37 is built, and nothing is
+built before phase 36 closes (H-23).
+
+What the plan says, in short. Twelve slices: the documents and two
+amendments of the architecture; the engine's module for the contracts;
+the record, its backup, the readiness row and the check of the deployed
+code; the guards in the wallet's existing paths; the grant, the display,
+the ending and the search after a restore as logic held by checks; the
+screens, after the reviewers have seen them as mock-ups; a stand-in
+agent, which is a script with a key of its own and never an AI model;
+the live passes; the documents of the audit. 160 to 230 builder hours,
+which are estimates by judgement (the design said 126 to 176). Every
+step that moves a coin or installs a module runs in the development
+build, on a new throwaway wallet treated as exposed from the start, on
+Ethereum Sepolia only; the emulator's real wallet is never used for the
+feature and no module is installed on any of its accounts, which meets
+the condition of H-12 without the real wallet. The test coins asked for
+are under 0.01 test ETH and 0.40 test USDC, sent back at the end.
+
+What the CTO checked, and what not. The one gap the plan found by
+reading (its part 2.2, item 2) was probed offline and is real (p36-gap,
+C-107, Q-53). The search for the private matter of H-04 finds nothing in
+the plan, which names it only as "the finding of H-04". NOT checked by
+the CTO: the table of stale citations (2.1), line by line; the hour
+figures; and the points the architect lists as not settled (part 10),
+among them whether the factory accepts an account index at or above 2 to
+the power 255, whether the kept development build runs the new code,
+whether the input method of the emulator rules can type a twelve-word
+phrase without it reaching a log, and whether the weighing of the
+finding of H-04 that the design's first condition asks for is recorded;
+the last is the CTO's to confirm before the plan's slice 1.
+
+Put to the Chairperson (Q-56 to Q-58), none of which holds anything up
+before phase 36 closes:
+
+1. Q-56: a new throwaway recovery phrase for the restore test, made off
+   the device, kept in one owner-only file, typed into the development
+   build twice and deleted at the end.
+2. Q-57: a standing way, written into the secrets rules, to make and use
+   the key file of the stand-in agent.
+3. Q-58: the first build takes a budget's money from the regular account
+   only, which narrows the approved design.
+
+Not asked. The plan's fourth question is Q-53. Its fifth (the real
+wallet stays without any budget in phase 37, and the new step of
+docs/DEMO.md runs in the development build) is the CTO's reading of
+H-12, stricter than the hold and told to the Chairperson. Its sixth
+(pushing phase 37) is asked when the first slice of phase 37 is
+verified, since H-05 names no phase after 36.

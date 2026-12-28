@@ -511,6 +511,35 @@ that it still can. Re-anchor the mutant on the new code (or derive it from
 a node the check locates), and run the suite again to see that the check
 still fails on it. Do not delete the mutant to make the suite pass.
 
+A screen may become an index of sub-screens. A sub-screen is a route of
+its own that `App.tsx` registers as `<Stack.Screen name="…"
+component={…} />`, with the component imported from a file of the
+screen's folder other than the route file. `subScreens(q, name)` lists
+them, and `subScreensReached(q, name)` tells which of them can be opened
+from the screen; it follows only `navigate('Route')` and `push('Route')`
+calls that name the route as a string, so an index driven by data is not
+followed. `composedText` and `readScreen` write out the element each
+sub-screen returns after the route's own, so a check that reads a
+screen's text reads its sub-screens too. No screen has a sub-screen
+today.
+
+check-settings-split asks its rules over "places": the route's scroll
+and the element each sub-screen returns. Every child the scroll drew
+before the split must be drawn exactly once by the places together; each
+component by one element that is a plain child of one place; and each
+must be handed the props it was handed before, each from the same
+sources, against `app/scripts/fixtures/settings-sections-before.json`.
+That record is made with `node scripts/check-settings-split.mjs
+--record-sections <the app folder>`, which refuses a tree whose Settings
+already has a sub-screen. The suite also asks these rules of a made-up
+index that it builds in memory, which must pass, and of variants of it
+that must fail.
+
+A check that reads a screen and that someone has judged NOT to be
+wiring, where a reader might think otherwise, carries the comment `//
+Not a wiring pin (decided for an index of Settings): <the reason>`. It
+stays a safety check.
+
 A module whose code was split into other files that it exports again
 needs its mutants written with `writeModuleCopies` of
 `app/scripts/harness.mjs`. The smart-account module is one:

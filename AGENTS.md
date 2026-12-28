@@ -273,7 +273,7 @@ sources, are in docs/OPEN_ITEMS.md, part 3. These must not be missed:
 - PUSHING: the verified commits of phases 32 to 36 may be pushed after
   the pre-push checks recorded with every push (phase 36: "approved for
   phase 36 assuming all pre-push checks are complete", 2026-12-28;
-  pushed up to e407297). No answer names a later phase: a later
+  pushed up to bf21e00). No answer names a later phase: a later
   phase's commits stay local until the Chairperson says they may be
   pushed.
 - The mandate feature is APPROVED FOR ETHEREUM SEPOLIA, a test
@@ -339,14 +339,14 @@ change meant to leave behaviour as it is shows it by the runner before
 and after and by mutations; the key vault is not restructured (H-24: its
 prompt sentences may read the string table); no dependency upgrade;
 nothing cited as evidence is removed. DONE: slices 36-1 (1d3a53a), 36-2
-(e407297), 36-3 (6deda4a; the engine's tests are type-checked) and 36-16
-(45cb2da; one reader of the stored envelope; an emulator pass is owed,
-C-106). IN WORK, nothing committed: 36-4, 36-26, and 36-43, the repair
-of a gap in what a connected app may ask (C-107). THE PLAN IS AMENDED
-(p36-amend): seventeen slices are added. The plan of phase 37 is handed
-back and under review. WAITING FOR THE CHAIRPERSON: the cut (Q-48; until
-answered, only work every cut contains is begun), Q-49 to Q-52, the
-repair's commit (Q-53), the two mock-ups (Q-54, Q-55), the five status
-words (Q-02). No agent uses `git stash`. For new code:
-docs/CONTRIBUTING.md. Counts: engine 1,636; app 17,676 across 95 suites;
-repo suites 3,693 across 21. What is open: docs/OPEN_ITEMS.md.
+(e407297), 36-3 (6deda4a), 36-16 (45cb2da; an emulator pass is owed,
+C-106) and 36-26 (da83cd7; Settings' checks made ready for an index). IN
+WORK, nothing committed: 36-4, and 36-43, the repair of a gap in what a
+connected app may ask (C-107). THE PLAN IS AMENDED (p36-amend):
+seventeen slices are added. The plan of phase 37 is read. WAITING FOR
+THE CHAIRPERSON: the cut (Q-48; until answered, only work every cut
+contains is begun), Q-49 to Q-52, the repair's commit (Q-53), the two
+mock-ups (Q-54, Q-55), phase 37's Q-56 to Q-58, the five status words
+(Q-02). No agent uses `git stash`. For new code: docs/CONTRIBUTING.md.
+Counts: engine 1,636; app 17,759 across 95 suites; repo suites 3,693
+across 21. What is open: docs/OPEN_ITEMS.md.
