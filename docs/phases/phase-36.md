@@ -3635,3 +3635,84 @@ on a device. One rare order on the in-app browser's side (a read of the
 connections between the bridge's removal of its record and its own
 event) would word the notice "without an answer" just before the page is
 answered; the outcome is the same.
+
+### The fourth push of phase 36 (2026-12-28)
+
+Under the same answer (H-05), the CTO pushed `d6da7af..46926ef` at 11:27
+UTC on 2026-12-28: five commits, 4d83dec (the records of the third push,
+of the second gap and of the weighing for phase 37), 02dcdf2 (slice
+36-18, the engine's part), 422ac27 (slice 36-19), d9cccbd (the first
+half of the second batch of slice 36-4) and 46926ef (the records of
+those three slices). The checks before the push, all on 46926ef: the
+whole offline runner in the main checkout, read before the push, ALL
+GREEN (engine 1,833; app 17,797 across 95 suites, 2 live-only skipped;
+repository suites 3,693 across 21; engine types 0 errors across 5
+packages; 130 steps passed, 2 skipped; 509.4 s, while a builder and the
+emulator pass ran); the secret scan of each of the five trees, clean
+(880, 883, 885, 885 and 885 files, 7 binary files skipped in each); the
+CTO's own search of the 3,552 added lines and the 140 message lines,
+with nothing found but 26 values of 64 hexadecimal digits, of which 25
+are the SHA-256 of a screen's text in
+app/scripts/fixtures/ui-containers-before.json and one is the public
+topic of the ERC-20 `Transfer` event in
+packages/chains-evm/test/eth-read.test.ts; the search for the private
+matter of H-04, nothing; no commit from before the history of 2026-12-26
+was rebuilt reachable from main. CI on 46926ef: completed, success (read
+at 11:39 UTC).
+
+Not pushed, because not committed at the time: the repairs 36-43 and
+36-44 (their commits wait for Q-53 and Q-59) and the second half of the
+second batch of slice 36-4 (in work).
+
+### p36-s44 (2026-12-28): the second review of the repair of the second gap (slice 36-44; NOT committed, its commit waits for Q-59)
+
+What came back from the builder: the same source, and checks for the
+three gaps of the first review. Both patches are on the tip: the patch
+of 36-43 applies to d9cccbd and to 46926ef as it is; the patch of 36-44
+is made on top of it (nine files, 693 lines added, 18 removed).
+
+What the CTO did. The identity of both patches. That nothing but
+app/scripts/check-wc.mjs changed since the first review (116 lines
+added, one removed), by building the old and the new patch on the same
+tree and comparing them, so the source accepted in the first review is
+the source of this patch byte for byte. The 116 lines read in full. The
+CTO's own sixteen mutants of the first review, planted again in the
+app's code on 46926ef with both patches, a catch now counted only when a
+line of the suite other than "a built-in mutant could not be built"
+fails: SIXTEEN OF SIXTEEN CAUGHT. The one that failed open in the first
+review (the provider passing over a refusal for a connection that is
+gone) now fails seven lines; the four that were noticed only by a lost
+anchor are each caught by a row of behaviour: the account check lost and
+the chain check lost by the rows that ask the new function with the
+connection listed, a busy request of another connection detached and the
+arriving requests of every connection marked as left by two new rows of
+layer 1. The search for the private matter of H-04 in both patches,
+nothing. The whole offline runner on 46926ef with both patches, alone:
+ALL GREEN (engine 1,833; app 17,973 across 95 suites, 2 live-only
+skipped; repository suites 3,693 across 21; 130 steps passed, 2 skipped;
+559.1 s).
+
+How the first gap is closed, and its limit. The provider is a React
+component that no check runs; the checks read its source. The new rule
+takes the provider's code without comments and white space, from the
+claim of the request to the smart-account branch, and holds that it is
+exactly the re-check, its catch that releases and returns, and one plain
+`if (stale)` whose block releases, declines, shows the sentence and
+returns; and that `stale` is named five times in the provider and
+nowhere else. Eleven mutants of the provider are built into the suite
+for it (the refusal narrowed by its code or by its sentence, the answer
+set to nothing or dropped, the re-check run on another request, the
+smart-account branch moved before the refusal, the release, the alert or
+the return taken out, a later reading, a catch that goes on). It is a
+rule over text: any edit of that piece, also a harmless one, fails the
+row until the expected text is brought up to date, which is meant, given
+what the piece guards. What it does not show is what only a run would:
+the provider's approve path on a device, which stays owed to the
+emulator pass of C-106 when the repair is committed.
+
+Counts with both patches on the tip: check-wc 578 (522 with 36-43 alone,
+by the builder's count, not counted again by the CTO), check-browser
+340, check-i18n 497, check-wc-5792 161.
+
+Not committed: 36-43 waits for Q-53 and 36-44 for Q-59. Not established,
+as before: the installed client end to end; nothing was run on a device.

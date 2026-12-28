@@ -273,7 +273,7 @@ sources, are in docs/OPEN_ITEMS.md, part 3. These must not be missed:
 - PUSHING: the verified commits of phases 32 to 36 may be pushed after
   the pre-push checks recorded with every push (phase 36: "approved for
   phase 36 assuming all pre-push checks are complete", 2026-12-28;
-  pushed up to d6da7af). No answer names a later phase: a later
+  pushed up to 46926ef). No answer names a later phase: a later
   phase's commits stay local until the Chairperson says they may be
   pushed.
 - The mandate feature is APPROVED FOR ETHEREUM SEPOLIA, a test
@@ -342,8 +342,8 @@ dependency upgrade; nothing cited as evidence is removed. DONE: slices
 (da83cd7), 36-18 (02dcdf2), 36-19 (422ac27), and of 36-4 the first batch
 (bc84d71) and half of the second (d9cccbd). IN WORK: the rest of 36-4;
 the emulator pass owed to 36-16 and 36-4 (C-106). BUILT, NOT COMMITTED:
-36-43 (reviewed) and 36-44 (in review), the repairs of two gaps in what
-a connected app's request can do (C-107, C-108). THE PLAN IS AMENDED
+36-43 and 36-44 (both reviewed), the repairs of two gaps in what a
+connected app's request can do (C-107, C-108). THE PLAN IS AMENDED
 (p36-amend). WAITING FOR THE CHAIRPERSON: the cut (Q-48; until answered,
 only work every cut contains is begun), Q-49 to Q-52, the repairs'
 commits (Q-53, Q-59), a repair of the send of SOL (Q-60), the two
