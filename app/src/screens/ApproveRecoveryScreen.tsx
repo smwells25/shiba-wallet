@@ -187,7 +187,7 @@ export function ApproveRecoveryScreen({ navigation, route }: Props) {
           style: 'destructive',
           onPress: () => {
             void (async () => {
-              const auth = await requireLocalAuth('Approve this recovery as a guardian');
+              const auth = await requireLocalAuth(t('prompt.recovery.approveAsGuardian'));
               if (!auth.ok) {
                 Alert.alert(tx('Not approved'), auth.message);
                 return;
@@ -277,7 +277,7 @@ export function ApproveRecoveryScreen({ navigation, route }: Props) {
       return;
     }
     step('final');
-    const auth = await requireLocalAuth('Approve submitting this recovery as a guardian');
+    const auth = await requireLocalAuth(t('prompt.recovery.submitAsGuardian'));
     if (!auth.ok) {
       Alert.alert(tx('Not sent'), auth.message);
       return;

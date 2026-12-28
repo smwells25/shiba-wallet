@@ -1324,8 +1324,8 @@ console.log('check-bridge: the screen, the route gates, Home and the navigator (
       EN_TABLE['bridge.trust.verifies'] === 'Who verifies:' && EN_TABLE['bridge.trust.controls'] === 'Who controls:' &&
       EN_TABLE['bridge.trust.refund'] === 'If it does not arrive:' && EN_TABLE['bridge.row.feeQuoted'] === 'Fee (quoted just now):');
   check('both send paths ask the device with the prompt title, after the spending limits',
-    (screen.match(/const auth = await requireLocalAuth\(bridgePromptTitle\(plan\)\);/g) ?? []).length === 2 &&
-      screen.indexOf('spendingGateForQuote({ chain: caip2, owner: account.address, from: preparedFrom.current') < screen.indexOf('requireLocalAuth(bridgePromptTitle(plan))'));
+    (screen.match(/const auth = await requireLocalAuth\(bridgePromptTitle\(plan, t\)\);/g) ?? []).length === 2 &&
+      screen.indexOf('spendingGateForQuote({ chain: caip2, owner: account.address, from: preparedFrom.current') < screen.indexOf('requireLocalAuth(bridgePromptTitle(plan, t))'));
   check('the regular account sends through sendEvm with the quote from prepareBridgeSend; the smart account through sendAa with prepareBridgeAa',
     /sendEvm\(sendUrl, signer, eoaQuote, evmChain\.explorerTxBase\)/.test(screen) && /sendAa\(bundle, signer, aaQuote, \{ kind: 'bridge' \}\)/.test(screen) &&
       screen.includes('prepareBridgeSend(ep.url, account.address, p)') && screen.includes('prepareBridgeAa(bundle, account.address, p)'));
@@ -1341,7 +1341,7 @@ console.log('check-bridge: the screen, the route gates, Home and the navigator (
       screen.includes("const recipientKind: 'regular' | 'smart-account' = smartRecipientOffered && recipientPick === 'smart-account' ? 'smart-account' : 'regular';"));
   check('the USDC regular path: the allowance read, step 1 the exact approval with its own prompt, the burn quoted only once the allowance is in place',
     screen.includes('if (p.approval && (await bridgeNeedsApproval(evmHttpTransport(ep.url), p))) {') &&
-      screen.includes('const auth = await requireLocalAuth(bridgeApprovePromptTitle(plan));') &&
+      screen.includes('const auth = await requireLocalAuth(bridgeApprovePromptTitle(plan, t));') &&
       screen.indexOf('waitForAllowance(approveUrl, approval.token, account.address, approval.spender, approval.amount)') < screen.indexOf('const burn = await prepareBridgeSend(approveUrl, account.address, plan);') &&
       screen.indexOf('const burn = await prepareBridgeSend(approveUrl, account.address, plan);') > 0);
   check('the asset chips render every asset; changing the asset clears the destination, the provider and the recipient choice',
@@ -2959,7 +2959,7 @@ console.log('check-bridge: pass p23-cctp-recheck — usedNonces decides the mint
   const guardScreen0 = readGuardSrc(new URL("../src/screens/BridgeScreen.tsx", import.meta.url), 'utf8');
   check("phase 27 item 2: Bridge (smart account) \u2014 onAaSend runs under the guard: the bundler check, then \"final\", then the device prompt",
     guardScreen0.includes('const prePrompt = usePrePromptGuard();') && guardScreen0.includes("const onAaSendTap = () => void prePrompt.guard.run((step) => onAaSend(step));") &&
-      guardOrder(guardScreen0, "const onAaSend = async (step: PrePromptStep) => {", "await checkAaQuoteBeforeApproval(bundle.bundler, aaQuote);", "requireLocalAuth(bridgePromptTitle(plan))"));
+      guardOrder(guardScreen0, "const onAaSend = async (step: PrePromptStep) => {", "await checkAaQuoteBeforeApproval(bundle.bundler, aaQuote);", "requireLocalAuth(bridgePromptTitle(plan, t))"));
   check("phase 27 item 2: Bridge (smart account) \u2014 Approve and Back disabled while the guard runs, the busy line between them", guardScreen0.includes("<Button title={bridgePromptTitle(plan)} onPress={onAaSendTap} disabled={prePrompt.stage !== 'idle'} />\n            <PrePromptCheckNote stage={prePrompt.stage} />\n            <Button title=\"Back\" variant=\"secondary\" onPress={() => backToForm('')} disabled={prePrompt.stage !== 'idle'} />"));
   check("phase 27 item 2: Bridge (smart account) \u2014 no confirm button still calls the handler outside the guard",
     ["onPress={() => void onAaSend()}"].every((old) => !guardScreen0.includes(old)));

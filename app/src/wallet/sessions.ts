@@ -1890,12 +1890,12 @@ export function revokeDroppedNotice(quote: Pick<AaSendQuote, 'rootLane'>): strin
   return t('sessions.revoke.takesDroppedPlace', { hash: shortUserOpHash(lane.takesPlaceOf.userOpHash) });
 }
 
-/** The biometric prompt for a revocation (subscription, recurring payment or session wording). */
+/** The biometric prompt for a revocation (subscription, recurring payment or session wording), in the app's language. */
 export function revokeApprovalPrompt(record: Pick<SessionRecord, 'source'>): string {
-  if (record.source === 'subscription') return 'Approve revoking this subscription';
-  if (record.source === 'recurring') return 'Approve revoking this recurring payment';
-  if (record.source === DCA_SOURCE) return 'Approve revoking this recurring swap';
-  return 'Approve revoking this session';
+  if (record.source === 'subscription') return t('prompt.revoke.subscription');
+  if (record.source === 'recurring') return t('prompt.revoke.recurring');
+  if (record.source === DCA_SOURCE) return t('prompt.revoke.dca');
+  return t('prompt.revoke.session');
 }
 
 /**

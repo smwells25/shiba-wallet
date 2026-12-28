@@ -344,7 +344,7 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
 
   const onApproveSend = async () => {
     if (!node || !approveQuote || !progress) return;
-    const auth = await requireLocalAuth('Approve sending the guardians’ approvals');
+    const auth = await requireLocalAuth(t('prompt.recovery.sendApprovals'));
     if (!auth.ok) {
       Alert.alert(tx('Not sent'), auth.message);
       return;

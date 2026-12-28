@@ -371,12 +371,13 @@ console.log('check-lending: the regular account — the exact approve first, the
   check('a supply the Pool would refuse with Aave\'s 51: quoted with a FAILED pre-flight, worded by the engine',
     failing.quote.simulation.ok === false && L.lendingSimulationText(failing.quote.simulation.reason).startsWith("Aave refused: the supply would take the reserve over its supply cap (Aave's error 51)."),
     failing.quote.simulation.reason);
-  check('the device prompt names the action (English)', L.lendingActionTitle(plan) === 'Supply 0.1 USDC to Aave' && L.lendingActionTitle(withdraw) === 'Withdraw all your USDC from Aave');
+  check('the action in words, in English (lendingActionTitle and lendingActionLabel)', L.lendingActionTitle(plan) === 'Supply 0.1 USDC to Aave' && L.lendingActionTitle(withdraw) === 'Withdraw all your USDC from Aave' &&
+    L.lendingActionLabel(plan) === 'Supply 0.1 USDC to Aave' && L.lendingActionLabel(withdraw) === 'Withdraw all your USDC from Aave');
   setActiveLanguage('es');
   const es1 = L.lendingActionLabel(plan);
   const esTitle = L.lendingActionTitle(plan);
   setActiveLanguage('en');
-  check('…the button label follows the language, the prompt title stays English', es1 === 'Depositar 0.1 USDC en Aave' && esTitle === 'Supply 0.1 USDC to Aave');
+  check('…lendingActionLabel follows the language; lendingActionTitle reads the same entries of the English table', es1 === 'Depositar 0.1 USDC en Aave' && esTitle === 'Supply 0.1 USDC to Aave');
   fetchNode = null;
 }
 
@@ -638,9 +639,6 @@ console.log('check-lending: the screen, the route and the Home link (source pins
   const smart = await smartProblem();
   check('the smart account: the plan for the smart account, prepareLendingAa for the owner with the account kind and set-up, then sendAa of that session with kind "lending" (behaviour)',
     smart === '', smart);
-  check('the device prompts: the English action title (the smart account\'s with "from your smart account")',
-    lendText.includes('requireLocalAuth(lendingActionTitle(plan))') && lendText.includes('requireLocalAuth(`${lendingActionTitle(plan)} from your smart account`)') &&
-      lendText.includes("translateIn('en', 'lend.prompt.approve'"));
   {
     // Mutants of the two behaviour checks above, in whichever part of the screen holds the code they change. A mutant
     // names the code as each way of writing the screen has it (the handlers in the route file, or the steps in
@@ -663,6 +661,68 @@ console.log('check-lending: the screen, the route and the Home link (source pins
     const m2 = mutantOf(["sendAa(bundle, signer, aaQuote, { kind: 'lending' })", "sendAa(bundle, signer, aaQuote, { kind: 'other' } as never)"]);
     const f2 = m2 === null ? 'mutant not built' : await smartProblem(m2).catch((e) => `threw: ${e.message}`);
     check('MUTANT (the Lend smart-account operation submitted without the kind "lending") is caught (behaviour)', m2 !== null && f2 !== '' && !f2.startsWith('threw'), f2);
+  }
+  // The device prompts' titles, by behaviour (the screen run under Node), with the app in English: the approval's exact
+  // amount for Aave's Pool, the action as the buttons name it, and the smart account's with "from your smart account".
+  const LEND_PROMPT_SCENARIOS = ['approve: the prompt refused', 'regular: the prompt refused', 'smart: the prompt refused'];
+  const lendPromptsAsked = async (overlay = null) => {
+    const out = [];
+    for (const name of LEND_PROMPT_SCENARIOS) out.push(callsNamed(await lendCalls(name, overlay), ['requireLocalAuth']).map((c) => c[1]));
+    return out;
+  };
+  const ENGLISH_PROMPTS = [['Approve exactly 1.234567 USDC for Aave’s Pool'], ['Withdraw 0.500001 USDC from Aave'], ['Supply 1.234567 USDC to Aave from your smart account']];
+  const englishPrompts = await lendPromptsAsked();
+  check('the device prompts in English: the approval\'s exact amount for Aave\'s Pool, the action, the smart account\'s with "from your smart account" (behaviour)',
+    JSON.stringify(englishPrompts) === JSON.stringify(ENGLISH_PROMPTS),
+    JSON.stringify(englishPrompts));
+  // In Spanish: the app's language is switched to Spanish just before the last step (the tap that asks for the prompt),
+  // so the buttons are still found by their English titles and the prompt is asked in the app's language. The drafts of
+  // the table: the approval's entry, the action's label, and the smart account's entry around the label.
+  const lendPromptsAskedInSpanish = async (overlay = null) => {
+    const all = lendScenarios();
+    const out = [];
+    for (const name of LEND_PROMPT_SCENARIOS) {
+      const scenario = all[name];
+      let views = 0;
+      let trace;
+      try {
+        trace = await runLendScenario(scenario, { overlay, onView: () => { views += 1; if (views === scenario.steps.length) setActiveLanguage('es'); } });
+      } finally {
+        setActiveLanguage('en');
+      }
+      const bad = trace.find((e) => e[0] === 'error');
+      if (bad) throw new Error(`the scenario "${name}" did not run: ${JSON.stringify(bad)}`);
+      out.push(callsNamed(trace, ['requireLocalAuth']).map((c) => c[1]));
+    }
+    return out;
+  };
+  const SPANISH_PROMPTS = [['Aprobar exactamente 1.234567 USDC para el Pool de Aave'], ['Retirar 0.500001 USDC de Aave'], ['Depositar 1.234567 USDC en Aave desde tu cuenta inteligente']];
+  const spanishPrompts = await lendPromptsAskedInSpanish();
+  check('the device prompts follow the app\'s language: in Spanish, the drafts of the approval\'s entry, the action\'s label, and the smart account\'s entry (behaviour)',
+    JSON.stringify(spanishPrompts) === JSON.stringify(SPANISH_PROMPTS), JSON.stringify(spanishPrompts));
+  {
+    // Mutants of the two prompt checks above, each a copy of the flow's hook in memory: every anchor found exactly once.
+    const HOOK = 'src/screens/lend/useLendFlow.ts';
+    const hookMutant = (pairs) => {
+      let text = read(HOOK);
+      for (const [from, to] of pairs) {
+        if (text.split(from).length !== 2) return null;
+        text = text.replace(from, () => to);
+      }
+      return { [HOOK]: text };
+    };
+    const APPROVE_VALUES = "'lend.prompt.approve', { amount: formatLending(approval.amount, deployment), symbol: approval.symbol })";
+    const WITH_ENGLISH_IMPORTS = [["import { t, tx } from '../../i18n/index';", "import { t, tx, translateIn } from '../../i18n/index';"], ['  lendingActionLabel,\n', '  lendingActionLabel,\n  lendingActionTitle,\n']];
+    const promptMutant = async (what, pairs, inSpanish) => {
+      const overlay = hookMutant(pairs);
+      const got = overlay === null ? 'mutant not built' : await (inSpanish ? lendPromptsAskedInSpanish(overlay) : lendPromptsAsked(overlay)).then((p) => JSON.stringify(p), (e) => `threw: ${e.message}`);
+      const want = JSON.stringify(inSpanish ? SPANISH_PROMPTS : ENGLISH_PROMPTS);
+      check(`MUTANT (${what}) is caught by the ${inSpanish ? 'Spanish' : 'English'} prompts (behaviour)`, overlay !== null && got !== want && !got.startsWith('threw'), got);
+    };
+    await promptMutant("the approval's prompt asked of the English table again", [...WITH_ENGLISH_IMPORTS, [`t(${APPROVE_VALUES}`, `translateIn('en', ${APPROVE_VALUES}`]], true);
+    await promptMutant("the regular account's prompt named by lendingActionTitle, the English reading", [...WITH_ENGLISH_IMPORTS, ['requireLocalAuth(lendingActionLabel(plan))', 'requireLocalAuth(lendingActionTitle(plan))']], true);
+    await promptMutant("the smart account's prompt built around lendingActionTitle", [...WITH_ENGLISH_IMPORTS, ["t('prompt.lend.fromSmart', { action: lendingActionLabel(plan) })", "t('prompt.lend.fromSmart', { action: lendingActionTitle(plan) })"]], true);
+    await promptMutant("the approval's prompt asked with another entry (the Approve button's)", [[APPROVE_VALUES, APPROVE_VALUES.replace("'lend.prompt.approve'", "'lend.approve.button'")]], false);
   }
   // Since pass p26-emu2 finding 7 the approve step has its own preview too: three previews (approve, confirm, smart-account confirm).
   check('the confirm: the preview, the risk card, the spending limits and the pre-flight gate on every confirm',
@@ -807,7 +867,7 @@ console.log('check-lending: mutation checks (each mutant must be caught)');
   setActiveLanguage('es');
   const t11 = m11.lendingActionTitle(plan);
   setActiveLanguage('en');
-  caught('the prompt title translated (prompt titles stay English)', t11 !== 'Supply 0.1 USDC to Aave');
+  caught('lendingActionTitle made to follow the language (it reads the English table)', t11 !== 'Supply 0.1 USDC to Aave');
 
   const m12 = await lendingMutant('  const deployment = isBuiltInEvmChain(caip2) ? lendingDeploymentFor(caip2) : null;', '  const deployment = lendingDeploymentFor(\'eip155:421614\');');
   const o12 = m12.lendingOfferFor('eip155:11155111');
@@ -1025,7 +1085,7 @@ console.log('check-lending: mutation checks (each mutant must be caught)');
       ['src/screens/PasskeyScreen.tsx', 'const onInstall = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('sending');"],
       ['src/screens/PasskeyScreen.tsx', 'const onRemove = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('sending');"],
       ['src/screens/SessionsScreen.tsx', 'const onInstall = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('sending');"],
-      ['src/screens/SessionsScreen.tsx', 'const onSubInstall = async (step: PrePromptStep) => {', ": await requireLocalAuth('Approve this subscription');", "setSubSendStage('signing');"],
+      ['src/screens/SessionsScreen.tsx', 'const onSubInstall = async (step: PrePromptStep) => {', ": await requireLocalAuth(t('prompt.subscription.approve'));", "setSubSendStage('signing');"],
       ['src/screens/SessionsScreen.tsx', 'const onDcaInstall = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setSubSendStage('signing');"],
       ['src/screens/SessionsScreen.tsx', 'const onRevoke = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('sending');"],
       ['src/screens/ApproveRecoveryScreen.tsx', 'const onSubmit = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('sending');"],

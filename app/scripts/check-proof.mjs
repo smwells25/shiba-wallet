@@ -310,7 +310,7 @@ console.log('check-proof: screen wiring (source checks; the screen is React Nati
   const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
   const screenSrc = src('../src/screens/ProveOwnershipScreen.tsx');
   const iScreen = screenSrc.indexOf('screenProofChallenge(challenge');
-  const iAuth = screenSrc.indexOf("requireLocalAuth('Sign an ownership proof')");
+  const iAuth = screenSrc.indexOf("requireLocalAuth(t('prompt.proof.sign'))");
   const iSign = screenSrc.indexOf('signWith(EVM_CHAIN_ID, eoa');
   check('screen: challenge screened, then the biometric gate, then signWith', iScreen > 0 && iAuth > iScreen && iSign > iAuth);
   check('screen: signs only via signWith(expectAddress = the active EOA) — no other key path', !/mnemonic|revealMnemonic|deriveAccount/.test(screenSrc));

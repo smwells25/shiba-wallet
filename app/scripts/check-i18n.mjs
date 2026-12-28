@@ -916,6 +916,24 @@ const WIPE_CHECK_NEW = ['settings.wipe.checkReason', 'settings.wipe.notWiped.tit
 // (wallet/wc-controller.ts connectionGoneNotice, staleConnectionError); one delimited block after the last WalletConnect
 // block of en.ts / es.ts.
 const P36_44_NEW = ['wc.connectionGone.removed', 'wc.connectionGone.removedActedOn', 'wc.connectionGone.notSigned', 'wc.connectionGone.unreadable'];
+// The titles of the device prompts outside the key vault's file (the system's fingerprint, face or passcode prompt,
+// asked through wallet/biometric.ts requireLocalAuth or a read of the recovery phrase), which showed their English in
+// both languages before and now follow the app's language; one delimited block at the end of en.ts / es.ts.
+const DEVICE_PROMPTS_NEW = [
+  'prompt.proof.sign', 'prompt.customNetwork.remove', 'prompt.recovery.sendApprovals', 'prompt.recovery.approveAsGuardian', 'prompt.recovery.submitAsGuardian', 'prompt.passkey.add',
+  'prompt.passkey.remove', 'prompt.owner.change', 'prompt.phrase.reveal', 'prompt.upgrade.upgrade', 'prompt.upgrade.undo', 'prompt.sessions.grant',
+  'prompt.recurring.approve', 'prompt.subscription.approve', 'prompt.dca.approve', 'prompt.subscription.showKey', 'prompt.sessions.test', 'prompt.spending.over',
+  'prompt.spending.loosen', 'prompt.spending.remove', 'prompt.spending.reset', 'prompt.guardians.install', 'prompt.guardians.change', 'prompt.guardians.remove',
+  'prompt.guardians.veto', 'prompt.heirs.add', 'prompt.heirs.remove', 'prompt.heirs.veto', 'prompt.approvals.revokeAllowance', 'prompt.approvals.revokeOperator',
+  'prompt.pending.speedUp', 'prompt.pending.cancel', 'prompt.revoke.subscription', 'prompt.revoke.recurring', 'prompt.revoke.dca', 'prompt.revoke.session',
+  'prompt.send.amount', 'prompt.send.fromSmart', 'prompt.send.fromUpgraded', 'prompt.send.fromRecovered', 'prompt.send.nft', 'prompt.send.nftCount',
+  'prompt.send.nftToken', 'prompt.swap.approve', 'prompt.swap.swap', 'prompt.swap.swapSmart', 'prompt.staking.approve', 'prompt.staking.fromSmart',
+  'prompt.lend.fromSmart',
+  'prompt.bridge.approve', 'prompt.bridge.send', 'prompt.bridge.sendSmart', 'prompt.bridge.mint', 'prompt.bridge.retry', 'prompt.wc.connect',
+  'prompt.wc.transaction', 'prompt.wc.batch', 'prompt.wc.session', 'prompt.wc.sign', 'prompt.multisig.submit', 'prompt.multisig.cosign',
+  'prompt.lock.unlock', 'prompt.appLock.backup', 'prompt.appLock.passphraseCheck', 'prompt.wallet.loadAccounts', 'prompt.wallet.newAccount', 'prompt.wallet.checkImport',
+  'prompt.signet.derive',
+];
 const NETWORK_SCOPE_NEW = ['banner.scope.evm', 'banner.scope.othersMain', 'banner.scope.bitcoinTest', 'banner.scope.solanaTest',
   'banner.scope.bitcoinSolanaTest', 'banner.scope.othersMixed', 'network.mark.main', 'network.mark.main.spoken'];
 // Phase 29 item 5, slice p29-K (the Spanish sweep): the <T>{…}</T> expressions the slice added. Each is an exported
@@ -968,7 +986,7 @@ const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 
     BRIDGE_RECHECK_NEW, NAVBAR_FIX_NEW, IOS_FIX_NEW, SOLANA_FIX_NEW, AA_TRIM_NEW, RECHECK_FIX_NEW, UNBLOCK_FIX_NEW, SOLHIST_NEW, GAINS_NEW, NFT_ENS_NEW,
     PENDING_FORGET_NEW, DOGE_ENDPOINT_NEW, EMU1_FIX_NEW, EMU2_FIX_NEW, P27_SCREENS_NEW, P27_ACTIVITY_NEW, P28_PROMPT_NEW, BTC_SIGNET_NEW, P28_FIX_NEW,
     P28_EMU3_NEW, P28_EMU2_NEW, P29_APPROVED_NEW, P29_LANES_NEW, P29H_NEW, P29J_NEW, P31_2_NEW, P31_2B_NEW, P31_3_NEW, P31_3B_NEW, P31_7_NEW, P31_10_NEW,
-    P32_1I_NEW, P32_1K_NEW, P32_7E_NEW, P32_7I_NEW, P33_13_NEW, P33_21A_NEW, P33_25B_NEW, ACCOUNTS_UNREADABLE_NEW, ACCOUNTS_RESET_NEW, WIPE_CHECK_NEW, NETWORK_SCOPE_NEW, REMOVABLE_MODULE_NEW, P36_44_NEW];
+    P32_1I_NEW, P32_1K_NEW, P32_7E_NEW, P32_7I_NEW, P33_13_NEW, P33_21A_NEW, P33_25B_NEW, ACCOUNTS_UNREADABLE_NEW, ACCOUNTS_RESET_NEW, WIPE_CHECK_NEW, NETWORK_SCOPE_NEW, REMOVABLE_MODULE_NEW, P36_44_NEW, DEVICE_PROMPTS_NEW];
   const isLater = (id) => id.startsWith('settings.language.') || handleNew(id) || insightsNew(id) || spendingSolNew(id) || lendNew(id) || LATER_LISTS.some((l) => l.includes(id));
   // Every entry is accounted for: migrated (by id; its English is not compared), or in one of the named groups whose own
   // checks below look after it. A new entry is added to a group here; nothing is added to the fixture any more.
@@ -1599,6 +1617,98 @@ const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 
         controllerSrc.includes("t('wc.connectionGone.notSigned')") && controllerSrc.includes("t('wc.connectionGone.unreadable')"));
     check('slice 36-44 (mutant): an id taken out of the block is refused',
       !block(enSrc.replace("  'wc.connectionGone.notSigned':", "  'wc.connectionGone.notSignedX':")) && !block(esSrc.replace("  'wc.connectionGone.removed':", "  'wc.connectionGone.removedX':")));
+  }
+  // The titles of the device prompts outside the key vault's file: the English of each is the text the prompt showed
+  // before (in both languages), the Spanish an unreviewed draft of its own; one delimited block at the end of each table.
+  {
+    const enSrc = readFileSync(join(APP, 'src/i18n/en.ts'), 'utf8');
+    const esSrc = readFileSync(join(APP, 'src/i18n/es.ts'), 'utf8');
+    const block = (src) => {
+      const b = src.lastIndexOf("// ---- BEGIN the titles of the device prompts outside the key vault's file:");
+      const e = src.lastIndexOf('// ---- END the titles of the device prompts ----');
+      return b > 0 && e > b && DEVICE_PROMPTS_NEW.every((id) => { const at = src.indexOf(`'${id}'`); return at > b && at < e; }) &&
+        ONLY_BLOCKS_THEN_CLOSE.test(src.slice(src.indexOf('\n', e) + 1));
+    };
+    const ph = (x) => (x.match(/\{[a-z]+\}/gi) ?? []).sort().join(',');
+    const WANT = {
+      'prompt.proof.sign': ['Sign an ownership proof', 'Firmar una prueba de propiedad'],
+      'prompt.customNetwork.remove': ['Remove the network and its spending limits', 'Eliminar la red y sus límites de gasto'],
+      'prompt.recovery.sendApprovals': ['Approve sending the guardians’ approvals', 'Aprobar el envío de las aprobaciones de los guardianes'],
+      'prompt.recovery.approveAsGuardian': ['Approve this recovery as a guardian', 'Aprobar esta recuperación como guardián'],
+      'prompt.recovery.submitAsGuardian': ['Approve submitting this recovery as a guardian', 'Aprobar el envío de esta recuperación como guardián'],
+      'prompt.passkey.add': ['Approve adding this passkey to your smart account', 'Aprobar que se añada esta llave de acceso a tu cuenta inteligente'],
+      'prompt.passkey.remove': ['Approve removing the passkey from your smart account', 'Aprobar que se quite la llave de acceso de tu cuenta inteligente'],
+      'prompt.owner.change': ['Approve changing the owner key', 'Aprobar el cambio de la clave de propietario'],
+      'prompt.phrase.reveal': ['Reveal recovery phrase', 'Mostrar la frase de recuperación'],
+      'prompt.upgrade.upgrade': ['Approve upgrading this account', 'Aprobar la mejora de esta cuenta'],
+      'prompt.upgrade.undo': ['Approve undoing the upgrade', 'Aprobar que se deshaga la mejora'],
+      'prompt.sessions.grant': ['Approve granting this session', 'Aprobar la concesión de esta sesión'],
+      'prompt.recurring.approve': ['Approve this recurring payment', 'Aprobar este pago recurrente'],
+      'prompt.subscription.approve': ['Approve this subscription', 'Aprobar esta suscripción'],
+      'prompt.dca.approve': ['Approve this recurring swap', 'Aprobar este intercambio recurrente'],
+      'prompt.subscription.showKey': ['Show the subscription key for the merchant', 'Mostrar la clave de suscripción para el comercio'],
+      'prompt.sessions.test': ['Approve a session-key test operation', 'Aprobar una operación de prueba con la clave de sesión'],
+      'prompt.spending.over': ['Send over your spending limit', 'Enviar por encima de tu límite de gasto'],
+      'prompt.spending.loosen': ['Loosen your spending limit', 'Hacer menos estricto tu límite de gasto'],
+      'prompt.spending.remove': ['Remove your spending limit', 'Eliminar tu límite de gasto'],
+      'prompt.spending.reset': ['Reset your spending limits', 'Restablecer tus límites de gasto'],
+      'prompt.guardians.install': ['Approve installing guardians', 'Aprobar la instalación de guardianes'],
+      'prompt.guardians.change': ['Approve changing the guardians', 'Aprobar el cambio de los guardianes'],
+      'prompt.guardians.remove': ['Approve removing the guardians', 'Aprobar que se quiten los guardianes'],
+      'prompt.guardians.veto': ['Approve vetoing this recovery', 'Aprobar el veto a esta recuperación'],
+      'prompt.heirs.add': ['Approve adding heirs', 'Aprobar que se añadan herederos'],
+      'prompt.heirs.remove': ['Approve removing the heirs', 'Aprobar que se quiten los herederos'],
+      'prompt.heirs.veto': ['Approve vetoing this takeover', 'Aprobar el veto a esta toma de control'],
+      'prompt.approvals.revokeAllowance': ['Approve revoking the {symbol} allowance', 'Aprobar la revocación de la autorización de {symbol}'],
+      'prompt.approvals.revokeOperator': ['Approve revoking the operator approval on {collection}', 'Aprobar la revocación de la aprobación de operador en {collection}'],
+      'prompt.pending.speedUp': ['Approve speeding up the transaction', 'Aprobar acelerar la transacción'],
+      'prompt.pending.cancel': ['Approve cancelling the transaction', 'Aprobar cancelar la transacción'],
+      'prompt.revoke.subscription': ['Approve revoking this subscription', 'Aprobar la revocación de esta suscripción'],
+      'prompt.revoke.recurring': ['Approve revoking this recurring payment', 'Aprobar la revocación de este pago recurrente'],
+      'prompt.revoke.dca': ['Approve revoking this recurring swap', 'Aprobar la revocación de este intercambio recurrente'],
+      'prompt.revoke.session': ['Approve revoking this session', 'Aprobar la revocación de esta sesión'],
+      'prompt.send.amount': ['Approve sending {amount} {symbol}', 'Aprobar el envío de {amount} {symbol}'],
+      'prompt.send.fromSmart': ['Approve sending {amount} from your smart account', 'Aprobar el envío de {amount} desde tu cuenta inteligente'],
+      'prompt.send.fromUpgraded': ['Approve sending {amount} from your upgraded account', 'Aprobar el envío de {amount} desde tu cuenta mejorada'],
+      'prompt.send.fromRecovered': ['Approve sending {amount} from your recovered smart account', 'Aprobar el envío de {amount} desde tu cuenta inteligente recuperada'],
+      'prompt.send.nft': ['Approve sending {item}', 'Aprobar el envío de {item}'],
+      'prompt.send.nftCount': ['Approve sending {count} × {item}', 'Aprobar el envío de {count} × {item}'],
+      'prompt.send.nftToken': ['token {tokenId} of {contract}', 'token {tokenId} de {contract}'],
+      'prompt.swap.approve': ['Approve {amount} {symbol} for the swap contract', 'Aprobar {amount} {symbol} para el contrato de intercambio'],
+      'prompt.swap.swap': ['Swap {amount} {sell} for {buy}', 'Intercambiar {amount} {sell} por {buy}'],
+      'prompt.swap.swapSmart': ['Swap {amount} {sell} for {buy} from your smart account', 'Intercambiar {amount} {sell} por {buy} desde tu cuenta inteligente'],
+      'prompt.staking.approve': ['Approve exactly {amount} {symbol} for {contract}', 'Aprobar exactamente {amount} {symbol} para {contract}'],
+      'prompt.staking.fromSmart': ['{action} from your smart account', '{action} desde tu cuenta inteligente'],
+      'prompt.lend.fromSmart': ['{action} from your smart account', '{action} desde tu cuenta inteligente'],
+      'prompt.bridge.approve': ['Approve exactly {amount} {asset} for Circle’s TokenMessengerV2', 'Aprobar exactamente {amount} {asset} para el TokenMessengerV2 de Circle'],
+      'prompt.bridge.send': ['Bridge {amount} {asset} to {destination} through {provider}', 'Transferir por el puente {amount} {asset} a {destination} a través de {provider}'],
+      'prompt.bridge.sendSmart': ['Bridge {amount} {asset} to {destination} through {provider} from your smart account', 'Transferir por el puente {amount} {asset} a {destination} a través de {provider} desde tu cuenta inteligente'],
+      'prompt.bridge.mint': ['Mint the bridged USDC on {destination}', 'Acuñar los USDC transferidos en {destination}'],
+      'prompt.bridge.retry': ['Deliver bridged test ETH waiting in Stargate’s pool on {destination}', 'Entregar los test ETH transferidos que esperan en el pool de Stargate en {destination}'],
+      'prompt.wc.connect': ['Connect to {name}', 'Conectar con {name}'],
+      'prompt.wc.transaction': ['Approve transaction for {dapp}', 'Aprobar la transacción para {dapp}'],
+      'prompt.wc.batch': ['Approve batch for {dapp}', 'Aprobar el lote para {dapp}'],
+      'prompt.wc.session': ['Grant a session to {dapp}', 'Conceder una sesión a {dapp}'],
+      'prompt.wc.sign': ['Sign for {dapp}', 'Firmar para {dapp}'],
+      'prompt.multisig.submit': ['Approve submitting this multisig operation ({weight} of weight {threshold})', 'Aprobar el envío de esta operación multifirma ({weight} de peso {threshold})'],
+      'prompt.multisig.cosign': ['Approve this multisig operation as a co-signer', 'Aprobar esta operación multifirma como cofirmante'],
+      'prompt.lock.unlock': ['Unlock Shiba Wallet', 'Desbloquear Shiba Wallet'],
+      'prompt.appLock.backup': ['Confirm your recovery phrase backup', 'Confirmar la copia de seguridad de tu frase de recuperación'],
+      'prompt.appLock.passphraseCheck': ['Check the new passphrase against your recovery phrase', 'Comprobar la nueva contraseña frente a tu frase de recuperación'],
+      'prompt.wallet.loadAccounts': ['Unlock Shiba Wallet to show your accounts', 'Desbloquear Shiba Wallet para mostrar tus cuentas'],
+      'prompt.wallet.newAccount': ['Unlock your recovery phrase to create the account', 'Desbloquear tu frase de recuperación para crear la cuenta'],
+      'prompt.wallet.checkImport': ['Unlock your recovery phrase to check the key is not already in the wallet', 'Desbloquear tu frase de recuperación para comprobar que la clave no está ya en la billetera'],
+      'prompt.signet.derive': ['Work out your Bitcoin signet addresses', 'Calcular tus direcciones de Bitcoin signet'],
+    };
+    const textsOk = (enT, esT) => DEVICE_PROMPTS_NEW.length === 68 && Object.keys(WANT).join() === DEVICE_PROMPTS_NEW.join() &&
+      DEVICE_PROMPTS_NEW.every((id) => enT[id] === WANT[id][0] && esT[id] === WANT[id][1] && esT[id] !== enT[id] && ph(enT[id]) === ph(esT[id]));
+    check('device prompts: the 68 titles, each with the English its prompt showed before and a Spanish draft of its own with the same placeholders',
+      textsOk(en, es));
+    check('device prompts: one delimited block at the end of each table, holding every id', block(enSrc) && block(esSrc));
+    check('device prompts (mutant): an id taken out of the block is refused',
+      !block(enSrc.replace("  'prompt.lock.unlock':", "  'prompt.lock.unlockX':")) && !block(esSrc.replace("  'prompt.send.amount':", "  'prompt.send.amountX':")));
+    check('device prompts (mutant): an English title one character off, or a Spanish draft that is the English, is refused',
+      !textsOk({ ...en, 'prompt.swap.swap': 'Swap {amount} {sell} to {buy}' }, es) && !textsOk(en, { ...es, 'prompt.phrase.reveal': en['prompt.phrase.reveal'] }));
   }
   // The sentence of a change to the account list refused because the stored record cannot be read by this version of
   // the app, in its own delimited block at the end of each table, with its Spanish draft, used by wallet/accounts.ts.
@@ -2511,9 +2621,9 @@ console.log('check-i18n: the second localisation pass (phase 23 item 8)');
   const rowSinks = ['src/screens/SessionsScreen.tsx', 'src/screens/SwapScreen.tsx', 'src/screens/StakingViews.tsx'].filter((f) => !/\{localized?\(label\)\}/.test(read(f)));
   check('…the Sessions, Swap and Staking rows localize their label (an English entry is shown in the chosen language)', rowSinks.length === 0, rowSinks.join(', '));
   // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
-  check('wiring: …texts for someone else stay English: biometric prompt titles keep their literal (Staking approve, the Settings reveal), share texts are not migrated',
-    stakingSrc.includes('requireLocalAuth(`Approve exactly ${exact18(approval.amount)} ${approval.symbol} for ${plan.contractLabel}`)') &&
-      readScreen(appSource, 'Settings', 'ScrollView').includes("requireLocalAuth('Reveal recovery phrase', { kind: 'phrase' })") &&
+  check('wiring: …share texts are not migrated (they stay English); the device prompt titles are asked of the table (Staking approve, the Settings reveal)',
+    stakingSrc.includes("requireLocalAuth(t('prompt.staking.approve', { amount: exact18(approval.amount), symbol: approval.symbol, contract: plan.contractLabel }))") &&
+      readScreen(appSource, 'Settings', 'ScrollView').includes("requireLocalAuth(t('prompt.phrase.reveal'), { kind: 'phrase' })") &&
       readScreen(appSource, 'Settings', 'ScrollView').includes("Share.share({ message: text, title: 'Recovery records' })"));
   // Mutants (each must be caught by the checks above).
   const esMissing8 = { ...es };
@@ -2714,13 +2824,14 @@ const FOURTH_MODULES = Object.fromEntries(await Promise.all(FOURTH_MODULE_FILES.
   check('…in Spanish they answer in Spanish ("Comisión de red pagada en USDC…", "Tiempo de bloque…", "¿Eliminar «Linea Sepolia»…"), with no {placeholder} left',
     spanish[0].startsWith('Comisión de red pagada en USDC') && spanish[1].startsWith('Tiempo de bloque') && spanish[2].startsWith('¿Eliminar «Linea Sepolia»') &&
       spanish[6] === 'Envolver 0.001 stETH en wstETH' && spanish.every((x) => typeof x === 'string' && !/\{[A-Za-z]+\}/.test(x)), spanish.find((x) => /\{[A-Za-z]+\}/.test(x)) ?? '');
-  // Prompt titles stay English; what is stored or shared stays English.
+  // The device prompt titles follow the app's language (stakingActionLabel and the prompt entries); what is stored or
+  // shared stays English. stakingActionTitle still reads the English table.
   const stakingSrc4 = partsText(appSource, screenParts(appSource, 'Staking'));
-  const promptsEnglish = (src) =>
-    src.includes('requireLocalAuth(stakingActionTitle(plan.action, symbol))') && src.includes('requireLocalAuth(`${stakingActionTitle(plan.action, symbol)} from your smart account`)') &&
-    src.includes('requireLocalAuth(`Approve exactly ${exact18(approval.amount)} ${approval.symbol} for ${plan.contractLabel}`)') && !/requireLocalAuth\([^)]*stakingActionLabel/.test(src);
-  check('the staking prompt titles stay English (stakingActionTitle reads the English table; buttons and the success line use stakingActionLabel)',
-    promptsEnglish(stakingSrc4) && (() => {
+  const promptsFollow = (src) =>
+    src.includes('requireLocalAuth(stakingActionLabel(plan.action, symbol))') && src.includes("requireLocalAuth(t('prompt.staking.fromSmart', { action: stakingActionLabel(plan.action, symbol) }))") &&
+    src.includes("requireLocalAuth(t('prompt.staking.approve', { amount: exact18(approval.amount), symbol: approval.symbol, contract: plan.contractLabel }))") && !/requireLocalAuth\([^)]*stakingActionTitle/.test(src);
+  check('the staking prompt titles follow the app\'s language (stakingActionLabel and the prompt entries; stakingActionTitle still reads the English table)',
+    promptsFollow(stakingSrc4) && (() => {
       I.setActiveLanguage('es');
       try {
         return STK.stakingActionTitle({ kind: 'claim' }, 'test ETH') === 'Claim finished Lido withdrawals' && STK.stakingActionLabel({ kind: 'claim' }, 'test ETH') === es['staking.action.claim'];
@@ -2746,8 +2857,8 @@ const FOURTH_MODULES = Object.fromEntries(await Promise.all(FOURTH_MODULE_FILES.
   const driftedCase = GOLDEN.cases.find((c) => c.module === 'wallet/send.ts' && typeof c.out === 'string');
   caught4('fourth pass: a migrated function whose English differs from i18n-fourth-pass-golden.json (a golden case one character off)',
     (await goldenProblems([{ ...driftedCase, out: `${driftedCase.out}x` }], FOURTH_MODULES)).length === 1);
-  caught4('fourth pass: a staking prompt title built through the label (it would follow the language)',
-    !promptsEnglish(stakingSrc4.replace('requireLocalAuth(stakingActionTitle(plan.action, symbol))', 'requireLocalAuth(stakingActionLabel(plan.action, symbol))')));
+  caught4('fourth pass: a staking prompt title built through the English title (it would not follow the language)',
+    !promptsFollow(stakingSrc4.replace('requireLocalAuth(stakingActionLabel(plan.action, symbol))', 'requireLocalAuth(stakingActionTitle(plan.action, symbol))')));
   caught4('fourth pass: a stored summary built through the accessor',
     !summariesPlain({ ...summarySources, 'src/wallet/recurring.ts': summarySources['src/wallet/recurring.ts'].replace(/(export function recurringSummary\([^)]*\)[^{]*\{\n)/, "$1  void t('dca.market.router', { router: 'x' });\n") }));
 }

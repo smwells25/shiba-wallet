@@ -1799,7 +1799,10 @@ export function SendScreen({ route, navigation }: Props) {
       // route always carries the item's name; the token-id wording is a
       // type-level fallback only.
       quote.kind === 'nft'
-        ? `Approve sending ${quote.standard === 'erc1155' ? `${quote.amount.toString()} × ` : ''}${nftParams?.name ?? `token ${quote.tokenId.toString()} of ${quote.contract}`}`
+        ? t(quote.standard === 'erc1155' ? 'prompt.send.nftCount' : 'prompt.send.nft', {
+            count: quote.standard === 'erc1155' ? quote.amount.toString() : '',
+            item: nftParams?.name ?? t('prompt.send.nftToken', { tokenId: quote.tokenId.toString(), contract: quote.contract }),
+          })
         : quote.kind === 'aa'
           ? sendApprovalPromptTitle(quote, evmChain.displaySymbol, nativeDecimals)
           : sendApprovalPromptTitle(quote, symbol, decimals),

@@ -325,7 +325,7 @@ export function InheritanceScreen({ navigation }: Props) {
     const op = operation;
     if (!op || !bundle || !owner) return;
     const what =
-      op.kind === 'install' ? 'Approve adding heirs' : op.kind === 'remove' ? 'Approve removing the heirs' : 'Approve vetoing this takeover';
+      op.kind === 'install' ? t('prompt.heirs.add') : op.kind === 'remove' ? t('prompt.heirs.remove') : t('prompt.heirs.veto');
     try {
       await checkAaQuoteBeforeApproval(bundle.bundler, op.quote);
     } catch (e) {

@@ -19,9 +19,6 @@ import { formatUnits, parseUnits } from '../wallet/balances';
 import { evmProfileByCaip2 } from '../config/evm-chain';
 import {
   NATIVE_TOKEN,
-  SPENDING_LOOSEN_PROMPT,
-  SPENDING_REMOVE_PROMPT,
-  SPENDING_RESET_PROMPT,
   WINDOW_PRESETS,
   isSolanaScopeChain,
   listSpendingPolicies,
@@ -236,7 +233,7 @@ export function SpendingLimitsScreen({ navigation }: Props) {
         countFees: nextCountFees,
       });
       if (looser.length > 0) {
-        const auth = await requireLocalAuth(SPENDING_LOOSEN_PROMPT);
+        const auth = await requireLocalAuth(t('prompt.spending.loosen'));
         if (!auth.ok) {
           setFormError(t('limits.notSavedLoosen', { changes: looser.map(localize).join(', '), message: auth.message }));
           return;
@@ -281,7 +278,7 @@ export function SpendingLimitsScreen({ navigation }: Props) {
           style: 'destructive',
           onPress: async () => {
             // Removing a limit asks for the device check first, like "Send anyway".
-            const auth = await requireLocalAuth(SPENDING_REMOVE_PROMPT);
+            const auth = await requireLocalAuth(t('prompt.spending.remove'));
             if (!auth.ok) {
               Alert.alert(t('accounts.notRemoved'), auth.message);
               return;
@@ -310,7 +307,7 @@ export function SpendingLimitsScreen({ navigation }: Props) {
           style: 'destructive',
           onPress: async () => {
             // Resetting deletes every limit: the same device check as removing one.
-            const auth = await requireLocalAuth(SPENDING_RESET_PROMPT);
+            const auth = await requireLocalAuth(t('prompt.spending.reset'));
             if (!auth.ok) {
               Alert.alert(t('settings.custom.notReset'), auth.message);
               return;
@@ -665,7 +662,7 @@ function SolanaLimitsSection({
           style: 'destructive',
           onPress: async () => {
             // Removing a limit asks for the device check first, as on the EVM section.
-            const auth = await requireLocalAuth(SPENDING_REMOVE_PROMPT);
+            const auth = await requireLocalAuth(t('prompt.spending.remove'));
             if (!auth.ok) {
               Alert.alert(t('accounts.notRemoved'), auth.message);
               return;

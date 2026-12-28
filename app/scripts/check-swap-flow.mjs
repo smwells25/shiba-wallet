@@ -224,7 +224,7 @@ await screenMutant('the notice of a refreshed quote dropped from the swap',
   HOOK_FILE, [["        setNotice(tx('The quote was older than 60 seconds, so it was refreshed and re-checked. Review the updated numbers, then confirm again.'));\n", '']],
   ['swap: the quote is too old, refreshed and not sent']);
 await screenMutant("the approval's device prompt worded otherwise",
-  HOOK_FILE, [['${sellSymbol} for the swap contract`', '${sellSymbol} for the swap`']], ['approve: the prompt refused']);
+  HOOK_FILE, [["t('prompt.swap.approve', ", "t('prompt.send.amount', "]], ['approve: the prompt refused']);
 await screenMutant("the swap's result set after the phase that shows it",
   HOOK_FILE, [['        setResult(outcome.result);\n        go(AFTER.swap.sent);', '        go(AFTER.swap.sent);\n        setResult(outcome.result);']], ['swap: success']);
 await screenMutant('the review\'s "Refresh quote" bound to the form\'s quote request',

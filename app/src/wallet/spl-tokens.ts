@@ -713,10 +713,11 @@ export function splConfirmRows(q: SplSendQuote, nativeSymbol: string): ConfirmRo
 
 /**
  * The device prompt's title, worded like the SOL send's ("Approve sending
- * 0.5 SOL" — aa.ts sendApprovalPromptTitle): the quoted amount, exact.
+ * 0.5 SOL" — aa.ts sendApprovalPromptTitle, the same entry): the quoted
+ * amount, exact, in the app's language.
  */
 export function splApprovalPromptTitle(q: SplSendQuote): string {
-  return `Approve sending ${formatBaseUnits(q.quote.amount, q.quote.decimals)} ${q.symbol}`;
+  return t('prompt.send.amount', { amount: formatBaseUnits(q.quote.amount, q.quote.decimals), symbol: q.symbol });
 }
 
 /** The second endpoint to re-read the result on: the first default candidate that is not the one that sent, else null. */

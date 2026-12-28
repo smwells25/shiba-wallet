@@ -36,6 +36,8 @@
  *    locks: elapsed time is clamped at zero rather than trusted negative.
  */
 
+import { t } from '../i18n/index.ts';
+
 export interface LockState {
   /** True while the lock overlay must cover the app. */
   locked: boolean;
@@ -253,9 +255,6 @@ export function lockGateAvailable(deviceAnswer: boolean | null, appPinOn: boolea
   return appPinOn ? true : deviceAnswer;
 }
 
-/** The device prompt's title for the lock screen (unchanged since phase 4). */
-export const UNLOCK_PROMPT = 'Unlock Shiba Wallet';
-
 /** The shape of wallet/biometric.ts requireLocalAuth's answer (kept structural so this file stays React-Native-free). */
 export type UnlockAuthOutcome = { ok: true; gated: boolean } | { ok: false; message: string };
 
@@ -269,6 +268,7 @@ export type UnlockAuthOutcome = { ok: true; gated: boolean } | { ok: false; mess
 export async function attemptUnlock(
   auth: (promptMessage: string) => Promise<UnlockAuthOutcome>,
 ): Promise<{ unlocked: true } | { unlocked: false; message: string }> {
-  const outcome = await auth(UNLOCK_PROMPT);
+  // The title in the app's language at the time of the prompt ("Unlock Shiba Wallet" in English).
+  const outcome = await auth(t('prompt.lock.unlock'));
   return outcome.ok ? { unlocked: true } : { unlocked: false, message: outcome.message };
 }

@@ -8684,6 +8684,278 @@
     "en": "Nothing is followed yet. Choose a coin below."
   },
   {
+    "id": "prompt.appLock.backup",
+    "en": "Confirm your recovery phrase backup"
+  },
+  {
+    "id": "prompt.appLock.passphraseCheck",
+    "en": "Check the new passphrase against your recovery phrase"
+  },
+  {
+    "id": "prompt.approvals.revokeAllowance",
+    "en": "Approve revoking the {symbol} allowance"
+  },
+  {
+    "id": "prompt.approvals.revokeOperator",
+    "en": "Approve revoking the operator approval on {collection}"
+  },
+  {
+    "id": "prompt.bridge.approve",
+    "en": "Approve exactly {amount} {asset} for Circle’s TokenMessengerV2"
+  },
+  {
+    "id": "prompt.bridge.mint",
+    "en": "Mint the bridged USDC on {destination}"
+  },
+  {
+    "id": "prompt.bridge.retry",
+    "en": "Deliver bridged test ETH waiting in Stargate’s pool on {destination}"
+  },
+  {
+    "id": "prompt.bridge.send",
+    "en": "Bridge {amount} {asset} to {destination} through {provider}"
+  },
+  {
+    "id": "prompt.bridge.sendSmart",
+    "en": "Bridge {amount} {asset} to {destination} through {provider} from your smart account"
+  },
+  {
+    "id": "prompt.customNetwork.remove",
+    "en": "Remove the network and its spending limits"
+  },
+  {
+    "id": "prompt.dca.approve",
+    "en": "Approve this recurring swap"
+  },
+  {
+    "id": "prompt.guardians.change",
+    "en": "Approve changing the guardians"
+  },
+  {
+    "id": "prompt.guardians.install",
+    "en": "Approve installing guardians"
+  },
+  {
+    "id": "prompt.guardians.remove",
+    "en": "Approve removing the guardians"
+  },
+  {
+    "id": "prompt.guardians.veto",
+    "en": "Approve vetoing this recovery"
+  },
+  {
+    "id": "prompt.heirs.add",
+    "en": "Approve adding heirs"
+  },
+  {
+    "id": "prompt.heirs.remove",
+    "en": "Approve removing the heirs"
+  },
+  {
+    "id": "prompt.heirs.veto",
+    "en": "Approve vetoing this takeover"
+  },
+  {
+    "id": "prompt.lend.fromSmart",
+    "en": "{action} from your smart account"
+  },
+  {
+    "id": "prompt.lock.unlock",
+    "en": "Unlock Shiba Wallet"
+  },
+  {
+    "id": "prompt.multisig.cosign",
+    "en": "Approve this multisig operation as a co-signer"
+  },
+  {
+    "id": "prompt.multisig.submit",
+    "en": "Approve submitting this multisig operation ({weight} of weight {threshold})"
+  },
+  {
+    "id": "prompt.owner.change",
+    "en": "Approve changing the owner key"
+  },
+  {
+    "id": "prompt.passkey.add",
+    "en": "Approve adding this passkey to your smart account"
+  },
+  {
+    "id": "prompt.passkey.remove",
+    "en": "Approve removing the passkey from your smart account"
+  },
+  {
+    "id": "prompt.pending.cancel",
+    "en": "Approve cancelling the transaction"
+  },
+  {
+    "id": "prompt.pending.speedUp",
+    "en": "Approve speeding up the transaction"
+  },
+  {
+    "id": "prompt.phrase.reveal",
+    "en": "Reveal recovery phrase"
+  },
+  {
+    "id": "prompt.proof.sign",
+    "en": "Sign an ownership proof"
+  },
+  {
+    "id": "prompt.recovery.approveAsGuardian",
+    "en": "Approve this recovery as a guardian"
+  },
+  {
+    "id": "prompt.recovery.sendApprovals",
+    "en": "Approve sending the guardians’ approvals"
+  },
+  {
+    "id": "prompt.recovery.submitAsGuardian",
+    "en": "Approve submitting this recovery as a guardian"
+  },
+  {
+    "id": "prompt.recurring.approve",
+    "en": "Approve this recurring payment"
+  },
+  {
+    "id": "prompt.revoke.dca",
+    "en": "Approve revoking this recurring swap"
+  },
+  {
+    "id": "prompt.revoke.recurring",
+    "en": "Approve revoking this recurring payment"
+  },
+  {
+    "id": "prompt.revoke.session",
+    "en": "Approve revoking this session"
+  },
+  {
+    "id": "prompt.revoke.subscription",
+    "en": "Approve revoking this subscription"
+  },
+  {
+    "id": "prompt.send.amount",
+    "en": "Approve sending {amount} {symbol}"
+  },
+  {
+    "id": "prompt.send.fromRecovered",
+    "en": "Approve sending {amount} from your recovered smart account"
+  },
+  {
+    "id": "prompt.send.fromSmart",
+    "en": "Approve sending {amount} from your smart account"
+  },
+  {
+    "id": "prompt.send.fromUpgraded",
+    "en": "Approve sending {amount} from your upgraded account"
+  },
+  {
+    "id": "prompt.send.nft",
+    "en": "Approve sending {item}"
+  },
+  {
+    "id": "prompt.send.nftCount",
+    "en": "Approve sending {count} × {item}"
+  },
+  {
+    "id": "prompt.send.nftToken",
+    "en": "token {tokenId} of {contract}"
+  },
+  {
+    "id": "prompt.sessions.grant",
+    "en": "Approve granting this session"
+  },
+  {
+    "id": "prompt.sessions.test",
+    "en": "Approve a session-key test operation"
+  },
+  {
+    "id": "prompt.signet.derive",
+    "en": "Work out your Bitcoin signet addresses"
+  },
+  {
+    "id": "prompt.spending.loosen",
+    "en": "Loosen your spending limit"
+  },
+  {
+    "id": "prompt.spending.over",
+    "en": "Send over your spending limit"
+  },
+  {
+    "id": "prompt.spending.remove",
+    "en": "Remove your spending limit"
+  },
+  {
+    "id": "prompt.spending.reset",
+    "en": "Reset your spending limits"
+  },
+  {
+    "id": "prompt.staking.approve",
+    "en": "Approve exactly {amount} {symbol} for {contract}"
+  },
+  {
+    "id": "prompt.staking.fromSmart",
+    "en": "{action} from your smart account"
+  },
+  {
+    "id": "prompt.subscription.approve",
+    "en": "Approve this subscription"
+  },
+  {
+    "id": "prompt.subscription.showKey",
+    "en": "Show the subscription key for the merchant"
+  },
+  {
+    "id": "prompt.swap.approve",
+    "en": "Approve {amount} {symbol} for the swap contract"
+  },
+  {
+    "id": "prompt.swap.swap",
+    "en": "Swap {amount} {sell} for {buy}"
+  },
+  {
+    "id": "prompt.swap.swapSmart",
+    "en": "Swap {amount} {sell} for {buy} from your smart account"
+  },
+  {
+    "id": "prompt.upgrade.undo",
+    "en": "Approve undoing the upgrade"
+  },
+  {
+    "id": "prompt.upgrade.upgrade",
+    "en": "Approve upgrading this account"
+  },
+  {
+    "id": "prompt.wallet.checkImport",
+    "en": "Unlock your recovery phrase to check the key is not already in the wallet"
+  },
+  {
+    "id": "prompt.wallet.loadAccounts",
+    "en": "Unlock Shiba Wallet to show your accounts"
+  },
+  {
+    "id": "prompt.wallet.newAccount",
+    "en": "Unlock your recovery phrase to create the account"
+  },
+  {
+    "id": "prompt.wc.batch",
+    "en": "Approve batch for {dapp}"
+  },
+  {
+    "id": "prompt.wc.connect",
+    "en": "Connect to {name}"
+  },
+  {
+    "id": "prompt.wc.session",
+    "en": "Grant a session to {dapp}"
+  },
+  {
+    "id": "prompt.wc.sign",
+    "en": "Sign for {dapp}"
+  },
+  {
+    "id": "prompt.wc.transaction",
+    "en": "Approve transaction for {dapp}"
+  },
+  {
     "id": "proof.address",
     "en": "Address"
   },

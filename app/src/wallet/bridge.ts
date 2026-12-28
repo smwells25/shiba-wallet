@@ -74,7 +74,7 @@ import { isEndpointFailure, sanitizeEndpointMessage } from '../config/endpoint-p
 // keep their English and are shown through the accessor where they are
 // rendered; the engine's own sentences (trust statements, time sources,
 // adapter details, fee descriptions, notes) stay as the engine wrote them.
-import { localize, t, translateIn } from '../i18n/index.ts';
+import { localize, t, translateIn, type Params, type StringId } from '../i18n/index.ts';
 import { spokenShortAddress } from '../a11y.ts';
 
 /**
@@ -1593,10 +1593,18 @@ export async function prepareBridgeApprove(url: string, from: string, plan: Brid
   return quote;
 }
 
-/** The device prompt for the exact approval (the regular account's step 1 of 2). */
-export function bridgeApprovePromptTitle(plan: Pick<BridgePlan, 'approval' | 'asset' | 'nativeSymbol'>): string {
+/** How a title of the bridge is asked for: in English (the default), or in the app's language (t). */
+export type BridgeTitleText = (id: StringId, params?: Params) => string;
+const inEnglish: BridgeTitleText = (id, params) => translateIn('en', id, params);
+
+/**
+ * The exact approval's title (the regular account's step 1 of 2): in English
+ * for its button by default; the device prompt passes t, for the app's
+ * language.
+ */
+export function bridgeApprovePromptTitle(plan: Pick<BridgePlan, 'approval' | 'asset' | 'nativeSymbol'>, text: BridgeTitleText = inEnglish): string {
   const amount = plan.approval ? exactAsset(plan.approval.amount, plan.asset) : '0';
-  return `Approve exactly ${amount} ${bridgeAssetLabel(plan.asset, plan.nativeSymbol)} for Circle’s TokenMessengerV2`;
+  return text('prompt.bridge.approve', { amount, asset: bridgeAssetLabel(plan.asset, plan.nativeSymbol) });
 }
 
 /**
@@ -1650,13 +1658,18 @@ export function exactAsset(amount: bigint, asset: BridgeAssetChoice): string {
   return formatUnits(amount, d, d);
 }
 
-/** The device prompt (and the confirm button): "Bridge X test ETH to <network> through <provider>". */
+/**
+ * "Bridge X test ETH to <network> through <provider>": in English for the
+ * confirm's title, hint and button by default; the device prompt passes t,
+ * for the app's language.
+ */
 export function bridgePromptTitle(
   plan: Pick<BridgePlan, 'quote' | 'nativeSymbol' | 'destinationLabel' | 'providerLabel' | 'senderKind'> & { asset?: BridgeAssetChoice },
+  text: BridgeTitleText = inEnglish,
 ): string {
   const asset = plan.asset ?? 'native';
-  const base = `Bridge ${exactAsset(plan.quote.amountIn, asset)} ${bridgeAssetLabel(asset, plan.nativeSymbol)} to ${plan.destinationLabel} through ${plan.providerLabel}`;
-  return plan.senderKind === 'smart-account' ? `${base} from your smart account` : base;
+  const values = { amount: exactAsset(plan.quote.amountIn, asset), asset: bridgeAssetLabel(asset, plan.nativeSymbol), destination: plan.destinationLabel, provider: plan.providerLabel };
+  return text(plan.senderKind === 'smart-account' ? 'prompt.bridge.sendSmart' : 'prompt.bridge.send', values);
 }
 
 /**
@@ -2641,9 +2654,9 @@ export async function prepareBridgeMint(url: string, from: string, record: Bridg
   return prepareEvmSend(url, from, call.to, 0n, call.data, record.destinationCaip2);
 }
 
-/** The device prompt for the mint. */
+/** The device prompt for the mint, in the app's language. */
 export function bridgeMintPromptTitle(record: Pick<BridgeTransferRecord, 'destinationLabel'>): string {
-  return `Mint the bridged USDC on ${record.destinationLabel}`;
+  return t('prompt.bridge.mint', { destination: record.destinationLabel });
 }
 
 /**
@@ -2830,9 +2843,9 @@ export async function prepareBridgeRetry(url: string, from: string, record: Brid
   return prepareEvmSend(url, from, call.to, 0n, call.data, record.destinationCaip2);
 }
 
-/** The device prompt for the retry. */
+/** The device prompt for the retry, in the app's language. */
 export function bridgeRetryPromptTitle(record: Pick<BridgeTransferRecord, 'destinationLabel'>): string {
-  return `Deliver bridged test ETH waiting in Stargate’s pool on ${record.destinationLabel}`;
+  return t('prompt.bridge.retry', { destination: record.destinationLabel });
 }
 
 /** For the checks: LayerZero endpoint ids of the chains the screen offers. */

@@ -474,9 +474,9 @@ export function replacementSpendingInput(quote: Pick<EvmSendQuote, 'fee'> & { fr
   return { spender: quote.from, calls: [], fee: quote.fee };
 }
 
-/** The biometric prompt for each action. */
+/** The biometric prompt for each action, in the app's language. */
 export function replacementPromptTitle(action: ReplacementAction): string {
-  return action === 'speed-up' ? 'Approve speeding up the transaction' : 'Approve cancelling the transaction';
+  return action === 'speed-up' ? t('prompt.pending.speedUp') : t('prompt.pending.cancel');
 }
 
 // ---------------------------------------------------------------------------

@@ -116,7 +116,7 @@ export async function requireLocalAuth(promptMessage: string, target?: ApprovalT
     const result = await LocalAuthentication.authenticateAsync({
       promptMessage,
       disableDeviceFallback: false,
-      cancelLabel: 'Cancel',
+      cancelLabel: t('common.cancel'),
     });
     if (result.success) return { ok: true, gated: true };
     return {

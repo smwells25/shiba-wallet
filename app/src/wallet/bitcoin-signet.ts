@@ -192,9 +192,6 @@ export function cachedSlotAddresses(
   return out;
 }
 
-/** The English device-prompt title (prompt titles stay English, as every other prompt does). */
-export const BITCOIN_SIGNET_DERIVE_PROMPT = 'Work out your Bitcoin signet addresses';
-
 export const bitcoinSignetText = {
   switchLabel: () => t('settings.btcSignet.label'),
   offNote: () => t('settings.btcSignet.offNote'),

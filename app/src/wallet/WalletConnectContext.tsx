@@ -102,6 +102,7 @@ import {
 import { makePasskeyAssert, passkeyRecordForAccount, signHashWithPasskey } from './passkeys';
 import { loadPasskeyNative } from './passkey-native';
 import { connectionRefOf, notifyWcEvent } from './wc-extensions';
+import { t } from '../i18n/index';
 import { ownedSmartAccountsOfOwner, readSimpleAccountAddress } from './activity-sentences';
 
 /**
@@ -928,7 +929,7 @@ export function WalletConnectProvider({ children }: { children: React.ReactNode 
       if (!address) return;
 
       if (item.type === 'proposal') {
-        const auth = await requireLocalAuth(`Connect to ${item.summary.name}`);
+        const auth = await requireLocalAuth(t('prompt.wc.connect', { name: item.summary.name }));
         if (!auth.ok) {
           Alert.alert('Not connected', auth.message);
           return;
@@ -1025,12 +1026,12 @@ export function WalletConnectProvider({ children }: { children: React.ReactNode 
       const dapp = controller.dappName(item.event.topic);
       const promptTitle =
         item.parsed.kind === 'transaction'
-          ? `Approve transaction for ${dapp}`
+          ? t('prompt.wc.transaction', { dapp })
           : item.parsed.kind === 'calls'
-            ? `Approve batch for ${dapp}`
+            ? t('prompt.wc.batch', { dapp })
             : item.parsed.kind === 'permissions'
-              ? `Grant a session to ${dapp}`
-              : `Sign for ${dapp}`;
+              ? t('prompt.wc.session', { dapp })
+              : t('prompt.wc.sign', { dapp });
       const auth = await requireLocalAuth(promptTitle);
       if (!auth.ok) {
         Alert.alert('Not approved', auth.message);

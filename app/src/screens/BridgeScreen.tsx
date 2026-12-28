@@ -652,7 +652,7 @@ export function BridgeScreen({ navigation }: Props) {
       return;
     }
     // As on the Staking screen, the approval itself moves nothing; the spending limits are checked on the burn.
-    const auth = await requireLocalAuth(bridgeApprovePromptTitle(plan));
+    const auth = await requireLocalAuth(bridgeApprovePromptTitle(plan, t));
     if (!auth.ok) {
       Alert.alert(tx('Not approved'), auth.message);
       return;
@@ -693,7 +693,7 @@ export function BridgeScreen({ navigation }: Props) {
     }
     const withinLimits = await spendingGateForQuote({ chain: caip2, owner: account.address, from: preparedFrom.current ?? account.address, quote: eoaQuote, url: sendUrl });
     if (!withinLimits) return;
-    const auth = await requireLocalAuth(bridgePromptTitle(plan));
+    const auth = await requireLocalAuth(bridgePromptTitle(plan, t));
     if (!auth.ok) {
       Alert.alert(tx('Not sent'), auth.message);
       return;
@@ -745,7 +745,7 @@ export function BridgeScreen({ navigation }: Props) {
     step('final');
     const withinLimits = await spendingGateForQuote({ chain: caip2, owner: account.address, from: account.address, quote: aaQuote, url: bundleUrl ?? url });
     if (!withinLimits) return;
-    const auth = await requireLocalAuth(bridgePromptTitle(plan));
+    const auth = await requireLocalAuth(bridgePromptTitle(plan, t));
     if (!auth.ok) {
       Alert.alert(tx('Not sent'), auth.message);
       return;

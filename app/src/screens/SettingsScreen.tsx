@@ -290,7 +290,7 @@ export function SettingsScreen({ navigation, route }: Props) {
             // for the full behavior matrix).
             // The gate opens the PHRASE even while an imported account is
             // active, so the one prompt opens what is actually shown.
-            const auth = await requireLocalAuth('Reveal recovery phrase', { kind: 'phrase' });
+            const auth = await requireLocalAuth(t('prompt.phrase.reveal'), { kind: 'phrase' });
             if (!auth.ok) {
               Alert.alert(tx('Not revealed'), auth.message);
               return;

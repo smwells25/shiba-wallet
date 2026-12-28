@@ -43,9 +43,6 @@ import {
   overLimitSentence,
   parseCustomWindow,
   policyLooseningReasons,
-  SPENDING_LOOSEN_PROMPT,
-  SPENDING_REMOVE_PROMPT,
-  SPENDING_RESET_PROMPT,
   policySummary,
   pruneRecords,
   recordAcceptedSpend,
@@ -76,6 +73,10 @@ const SPENDING_QUOTE_BASIS_NOTE = EN_TABLE['limits.quoteBasis'];
 const SPENDING_SCREEN_EXPLAINER = EN_TABLE['limits.screenExplainer'];
 const SPENDING_SECTION_TITLE = EN_TABLE['settings.section.spending'];
 const SPENDING_UNREADABLE_MESSAGE = EN_TABLE['limits.unreadable.message'];
+// The device prompts' titles, asked through t() by the screen.
+const SPENDING_LOOSEN_PROMPT = EN_TABLE['prompt.spending.loosen'];
+const SPENDING_REMOVE_PROMPT = EN_TABLE['prompt.spending.remove'];
+const SPENDING_RESET_PROMPT = EN_TABLE['prompt.spending.reset'];
 
 let passed = 0;
 let failed = 0;
@@ -640,14 +641,14 @@ console.log('loosening asks for the device check (finding 10):');
   const { readFileSync } = await import('node:fs');
   const screen = readFileSync(new globalThis.URL('../src/screens/SpendingLimitsScreen.tsx', import.meta.url), 'utf8');
   const save = screen.slice(screen.indexOf('const onSave = async'), screen.indexOf('const onRemove ='));
-  check('onSave: a loosening edit runs requireLocalAuth(SPENDING_LOOSEN_PROMPT) BEFORE saveSpendingPolicy',
-    /policyLooseningReasons\(editingPolicy/.test(save) && save.indexOf('requireLocalAuth(SPENDING_LOOSEN_PROMPT)') > 0 &&
-      save.indexOf('requireLocalAuth(SPENDING_LOOSEN_PROMPT)') < save.indexOf('saveSpendingPolicy('));
+  check("onSave: a loosening edit runs requireLocalAuth(t('prompt.spending.loosen')) BEFORE saveSpendingPolicy",
+    /policyLooseningReasons\(editingPolicy/.test(save) && save.indexOf("requireLocalAuth(t('prompt.spending.loosen'))") > 0 &&
+      save.indexOf("requireLocalAuth(t('prompt.spending.loosen'))") < save.indexOf('saveSpendingPolicy('));
   const remove = screen.slice(screen.indexOf('const onRemove ='), screen.indexOf('const onReset ='));
   check('Remove alert masks the cap under Hide amounts (policySummary(p, hideAmounts))', /policySummary\(p, hideAmounts\)/.test(remove) && !/policySummary\(p, false\)/.test(remove));
-  check('Remove asks for the device check before removeSpendingPolicy', remove.indexOf('requireLocalAuth(SPENDING_REMOVE_PROMPT)') > 0 && remove.indexOf('requireLocalAuth(SPENDING_REMOVE_PROMPT)') < remove.indexOf('removeSpendingPolicy('));
+  check('Remove asks for the device check before removeSpendingPolicy', remove.indexOf("requireLocalAuth(t('prompt.spending.remove'))") > 0 && remove.indexOf("requireLocalAuth(t('prompt.spending.remove'))") < remove.indexOf('removeSpendingPolicy('));
   const reset = screen.slice(screen.indexOf('const onReset ='));
-  check('Reset (deletes every limit) asks for the same device check', reset.indexOf('requireLocalAuth(SPENDING_RESET_PROMPT)') > 0 && reset.indexOf('requireLocalAuth(SPENDING_RESET_PROMPT)') < reset.indexOf('resetSpendingLimits()'));
+  check('Reset (deletes every limit) asks for the same device check', reset.indexOf("requireLocalAuth(t('prompt.spending.reset'))") > 0 && reset.indexOf("requireLocalAuth(t('prompt.spending.reset'))") < reset.indexOf('resetSpendingLimits()'));
   check('prompts are plain sentences', SPENDING_LOOSEN_PROMPT === 'Loosen your spending limit' && SPENDING_REMOVE_PROMPT === 'Remove your spending limit' && SPENDING_RESET_PROMPT === 'Reset your spending limits');
 }
 

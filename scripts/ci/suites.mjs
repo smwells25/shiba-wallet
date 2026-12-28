@@ -257,6 +257,12 @@ export const APP_SCRIPTS = {
   // an in-memory store), the check's target on the real key vault, and the
   // screen's one path to the wipe by structure, each rule with its mutants.
   'check-wipe-check.mjs': { kind: 'offline', summary: 'counts' },
+  // The titles of the device prompts outside the key vault's file: the
+  // wallet modules' titles in English (as before) and in Spanish (the
+  // drafts), the fallback prompt's Cancel in the app's language, and a scan
+  // of every file under src for an English title handed to a device prompt,
+  // with its mutants.
+  'check-device-prompts.mjs': { kind: 'offline', summary: 'counts' },
   // The test-network banner names its scope and each Bitcoin, Dogecoin and
   // Solana card carries a main-network or test-network mark: the scope of
   // each card for every combination of network choices, the banner's text for

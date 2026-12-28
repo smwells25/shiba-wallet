@@ -364,12 +364,17 @@ function actionText(plan: Pick<LendingPlan, 'action' | 'quote' | 'deployment'>, 
   return text('lend.action.withdraw', { amount: formatLending(plan.quote.amount, d), symbol: d.asset.symbol });
 }
 
-/** The device prompt's title: always English (the localisation passes keep prompt titles English by rule). */
+/**
+ * The labels of the actions, always in English: the same entries as
+ * lendingActionLabel, read from the English table, so the two cannot drift.
+ * The device prompts ask for lendingActionLabel, in the app's language; this
+ * English reading is what the checks compare it with.
+ */
 export function lendingActionTitle(plan: Pick<LendingPlan, 'action' | 'quote' | 'deployment'>): string {
   return actionText(plan, (id, params) => translateIn('en', id, params));
 }
 
-/** The same label for buttons and the success line, in the chosen language. */
+/** The same label for buttons, the success line and the device prompts, in the chosen language. */
 export function lendingActionLabel(plan: Pick<LendingPlan, 'action' | 'quote' | 'deployment'>): string {
   return actionText(plan, t);
 }

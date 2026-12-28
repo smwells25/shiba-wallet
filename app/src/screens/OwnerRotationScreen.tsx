@@ -253,7 +253,7 @@ export function OwnerRotationScreen({ navigation }: Props) {
       return;
     }
     step('final');
-    const auth = await requireLocalAuth('Approve changing the owner key');
+    const auth = await requireLocalAuth(t('prompt.owner.change'));
     if (!auth.ok) {
       Alert.alert(tx('Not sent'), auth.message);
       return;

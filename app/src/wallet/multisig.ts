@@ -2141,7 +2141,7 @@ export async function submitMultisigWithGate(params: {
   assertFeatureAllowed('multisig', record.chain);
   await checkAaQuoteBeforeApproval(bundle.bundler, quote);
   const auth = await params.requireAuth(
-    `Approve submitting this multisig operation (${multisigWeightProgress(record, op).weight} of weight ${record.threshold})`,
+    t('prompt.multisig.submit', { weight: multisigWeightProgress(record, op).weight, threshold: record.threshold }),
   );
   if (!auth.ok) throw new MultisigAuthCancelledError(auth.message);
   const { userOpHash } = await params.signWith(EVM_CHAIN_ID, record.localSigner, (signer) => sendAa(bundle, signer, quote, { kind: 'multisig' }));
@@ -2329,7 +2329,7 @@ export async function cosignWithGate(params: {
   now?: () => number;
 }): Promise<{ approval: MultisigApproval; payload: string; recorded: boolean }> {
   assertFeatureAllowed('multisig', params.review.chain);
-  const auth = await params.requireAuth('Approve this multisig operation as a co-signer');
+  const auth = await params.requireAuth(t('prompt.multisig.cosign'));
   if (!auth.ok) throw new MultisigAuthCancelledError(auth.message);
   const out = await params.signWith(EVM_CHAIN_ID, params.review.signer.address, async (signer) =>
     approveMultisigAsCosigner(params.review, signer),

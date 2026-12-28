@@ -93,6 +93,15 @@
 //     constant's value in both languages; rule 9 then holds its English only.
 //     Each listed place is written back as it was before the other rules read
 //     the tree.
+//   - the title of a device prompt (the system's fingerprint, face or
+//     passcode prompt) that the screen wrote as an English literal or took
+//     from an English constant, asked of the string table instead: each such
+//     place is listed in DEVICE_PROMPT_MOVES with its text now, its text
+//     before and the English; rule 9 holds the entry it asks for to that
+//     English, with a Spanish draft beside it (the prompt now follows the
+//     app's language, which it did not before), and the place is written
+//     back as it was, with the constant's declaration where the screen
+//     declared it.
 //
 // Each rule is shown to catch a planted mutant. A mutant that cannot be built
 // (its anchor is gone) is a FAIL line, never a silent pass. The rules over
@@ -249,6 +258,60 @@ function movesWrittenBack(q, before, moves, record, { translateIn, localizeIn } 
     // A place whose text before read the constant in a value handed to a section (a handler) also writes back the
     // constant's import, so the props rule resolves the name as it was recorded.
     texts.set(rel, `${importBack ? `${importBack}\n` : ''}${text.replace(now, was)}`);
+  }
+  return { q: texts.size === 0 ? q : q.withOverlay(Object.fromEntries(texts)), problems };
+}
+
+/**
+ * The places where the title of a device prompt, an English literal or an
+ * English constant before, is asked of the string table: [file, the text
+ * now, the text before, the English, and the declaration of the constant
+ * where the file declared it before (written back with it)]. Before, the
+ * prompt showed the English in both languages; now it shows the entry in the
+ * app's language, so only its English is held to the text before.
+ */
+const DEVICE_PROMPT_MOVES = [
+  ['src/screens/SettingsScreen.tsx', "requireLocalAuth(t('prompt.phrase.reveal'), { kind: 'phrase' })", "requireLocalAuth('Reveal recovery phrase', { kind: 'phrase' })", 'Reveal recovery phrase'],
+  ['src/screens/settings/CustomNetworksSection.tsx', "requireLocalAuth(t('prompt.customNetwork.remove'))", "requireLocalAuth('Remove the network and its spending limits')", 'Remove the network and its spending limits'],
+  // The constant was an export of wallet/duress.ts, which the record does not hold; the prompt sweep of the slice
+  // recorded its value as the English the device showed.
+  ['src/screens/settings/AppPinSection.tsx', "openPhrase(t('prompt.appLock.backup'))", 'openPhrase(PIN_BACKUP_PROMPT)', 'Confirm your recovery phrase backup'],
+  ['src/screens/settings/AppPinSection.tsx', "openPhrase(t('prompt.appLock.passphraseCheck'))", 'openPhrase(PASSPHRASE_PHRASE_CHECK_PROMPT)', 'Check the new passphrase against your recovery phrase',
+    "const PASSPHRASE_PHRASE_CHECK_PROMPT = 'Check the new passphrase against your recovery phrase';"],
+];
+
+/**
+ * Tree `q` with each place of `moves` (DEVICE_PROMPT_MOVES) written back as it
+ * was: { q, problems }. A place is written back only when its text now is
+ * found exactly once in its file, its text before is in the record's
+ * elements, in the children of its scroll or in a function or statement of
+ * the screen it holds, it asks for one id, the English entry of that id is
+ * the English listed (which the text before or the declaration written back
+ * holds as a literal, where the file held it), and the Spanish entry is a
+ * draft of its own. A place that fails any of these is a problem and is left
+ * as it is, so the other rules see it as well.
+ */
+function promptMovesWrittenBack(q, before, moves, { translateIn } = LANGUAGE) {
+  const problems = [];
+  const texts = new Map();
+  for (const [rel, now, was, english, declarationBack] of moves) {
+    const where = `${rel}: ${now}`;
+    const text = texts.get(rel) ?? q.text(rel);
+    const found = text.split(now).length - 1;
+    if (found !== 1) { problems.push(`${where} is found ${found} times, not once`); continue; }
+    const recordedTexts = [...before.jsx, ...before.scroll, ...before.statements, ...Object.values(before.functions)];
+    if (!recordedTexts.some((e) => e.includes(norm(was)))) { problems.push(`${where}: the record holds no element with ${was}`); continue; }
+    const ids = [...now.matchAll(/\bt\('([^']+)'\)/g)].map((m) => m[1]);
+    if (ids.length !== 1) { problems.push(`${where} asks for ${ids.length} ids, not one`); continue; }
+    const [id] = ids;
+    const literal = `'${english}'`;
+    if (!was.includes(literal) && !(declarationBack ?? '').includes(literal) && !/^[^']*\([A-Z_]+\)$/.test(was)) {
+      problems.push(`${where}: neither the text before nor the declaration written back holds ${literal}`);
+      continue;
+    }
+    if (translateIn('en', id) !== english) { problems.push(`${where}: the English entry of ${id} is not the prompt's English before ("${english}")`); continue; }
+    if (translateIn('es', id) === english) { problems.push(`${where}: the Spanish entry of ${id} is the English (no draft)`); continue; }
+    texts.set(rel, `${declarationBack ? `${declarationBack}\n` : ''}${text.replace(now, was)}`);
   }
   return { q: texts.size === 0 ? q : q.withOverlay(Object.fromEntries(texts)), problems };
 }
@@ -689,18 +752,20 @@ function listDiff(name, a, b) {
 const RULE_KEYS = ['scroll', 'drawn', 'jsx', 'functions', 'statements', 'styles', 'strings', 'wipe', 'sections', 'props', 'places', 'couplings', 'moves'];
 
 /** Problems with each rule, by rule (RULE_KEYS). `sectionsBefore` is the record of the components the places draw and the sources of their props. */
-function problemsOf(q, before, list = TYPE_SCALE_LIST, scale = SCALE, moves = STRING_TABLE_MOVES, record = WALLET_WORDS_RECORD, language = LANGUAGE, sectionsBefore = SECTIONS_BEFORE) {
+function problemsOf(q, before, list = TYPE_SCALE_LIST, scale = SCALE, moves = STRING_TABLE_MOVES, record = WALLET_WORDS_RECORD, language = LANGUAGE, sectionsBefore = SECTIONS_BEFORE, promptMoves = DEVICE_PROMPT_MOVES) {
   let r;
   let moved;
+  let prompted;
   try {
     moved = movesWrittenBack(q, before, moves, record, language);
-    r = readTree(moved.q, before, list, scale);
+    prompted = promptMovesWrittenBack(moved.q, before, promptMoves, language);
+    r = readTree(prompted.q, before, list, scale);
   } catch (e) {
     const all = `the tree could not be read: ${e && e.message}`;
     return Object.fromEntries(RULE_KEYS.map((k) => [k, [all]]));
   }
   const p = Object.fromEntries(RULE_KEYS.map((k) => [k, []]));
-  p.moves.push(...moved.problems);
+  p.moves.push(...moved.problems, ...prompted.problems);
   // 1. The one scroll, as it is today (wiring: an index of sub-screens draws the sections elsewhere).
   if (r.scrollChildren.length !== before.scroll.length) p.scroll.push(`the scroll draws ${r.scrollChildren.length} children, not ${before.scroll.length}`);
   for (let i = 0; i < Math.max(r.scrollChildren.length, before.scroll.length); i++) {
@@ -886,7 +951,7 @@ const RULES = {
   props: 'each component is handed the props it was handed before, each from the sources it came from (fixtures/settings-sections-before.json), in the place that draws it',
   places: 'every sub-screen of Settings can be opened from it (a navigate or push call names its route in a place that can be opened)',
   couplings: 'the shared state stays the own state of the place that draws each section that reads it, and is handed to it (COUPLINGS)',
-  moves: 'each place listed in STRING_TABLE_MOVES is found once, its text before is in the record, and the entry it asks for shows what the removed constant showed in English and in Spanish',
+  moves: 'each place listed in STRING_TABLE_MOVES is found once, its text before is in the record, and the entry it asks for shows what the removed constant showed in English and in Spanish; each device prompt listed in DEVICE_PROMPT_MOVES is found once, its text before is in the record, and the entry it asks for has the prompt\'s English before and a Spanish draft',
 };
 
 console.log('check-settings-split: the screen after the split against the record from before');
@@ -1030,7 +1095,7 @@ const PLACE_MUTANTS = [
   ['the revealed phrase\'s state started from another value', 'props', /BackupSection\.revealed comes from other sources: source missing: revealed = useState<string \| null>\(null\)\[0\]/,
     [[ROUTE_FILE, '  const [revealed, setRevealed] = useState<string | null>(null);', "  const [revealed, setRevealed] = useState<string | null>('');"]]],
   ['a handler changed under the same name (the reveal without its device check)', 'props', /BackupSection\.onReveal comes from other sources/,
-    [[ROUTE_FILE, "            const auth = await requireLocalAuth('Reveal recovery phrase', { kind: 'phrase' });\n", "            const auth = { ok: true, message: '' };\n"]]],
+    [[ROUTE_FILE, "            const auth = await requireLocalAuth(t('prompt.phrase.reveal'), { kind: 'phrase' });\n", "            const auth = { ok: true, message: '' };\n"]]],
   ['the app lock section handed another scroll callback', 'props', /AppPinSection\.scrollTo comes from other sources/,
     [{ node: (t) => attribute(t, 'AppPinSection', 'scrollTo')?.initializer ?? null, to: '{(y: number) => scrollRef.current?.scrollTo({ y })}', what: "the app lock section's scrollTo" }]],
   ['the wipe button handed another step (the Danger zone given the records export only)', 'props', /DangerZoneSection\.onWipe comes from other sources/,
@@ -1212,6 +1277,55 @@ movesMutant('the Spanish entry no longer what localize made of the constant', /t
   translateIn: (lang, id, params) => (lang === 'es' && id === 'settings.custom.symbolNote' ? 'Otra frase.' : LANGUAGE.translateIn(lang, id, params)),
   localizeIn: LANGUAGE.localizeIn,
 }));
+// The device prompts' places (DEVICE_PROMPT_MOVES): each way one could pass the rule wrongly is refused.
+const promptMovesMutant = (name, pattern, change) => {
+  const promptMoves = JSON.parse(JSON.stringify(DEVICE_PROMPT_MOVES));
+  let language = LANGUAGE;
+  let found;
+  try {
+    const built = change(promptMoves);
+    if (built === false) {
+      check(`mutant caught (moves): ${name}`, false, 'the mutant could not be built: its place is not listed');
+      return;
+    }
+    if (built) language = built;
+    found = problemsOf(appSource, before, TYPE_SCALE_LIST, SCALE, STRING_TABLE_MOVES, WALLET_WORDS_RECORD, language, SECTIONS_BEFORE, promptMoves).moves;
+  } catch (e) {
+    check(`mutant caught (moves): ${name}`, false, `the mutant could not be built or the rule threw: ${e && e.message}`);
+    return;
+  }
+  check(`mutant caught (moves): ${name}`, found.some((m) => pattern.test(m)), `expected ${pattern}; found ${JSON.stringify(found.slice(0, 4))}`);
+};
+const promptLanguage = (lang0, id0, text) => ({
+  translateIn: (lang, id, params) => (lang === lang0 && id === id0 ? text : LANGUAGE.translateIn(lang, id, params)),
+  localizeIn: LANGUAGE.localizeIn,
+});
+promptMovesMutant('a device prompt whose English entry is not its English before', /the English entry of prompt\.phrase\.reveal is not the prompt's English before/,
+  () => promptLanguage('en', 'prompt.phrase.reveal', 'Reveal the recovery phrase'));
+promptMovesMutant('a device prompt without a Spanish draft (its Spanish entry the English)', /the Spanish entry of prompt\.customNetwork\.remove is the English/,
+  () => promptLanguage('es', 'prompt.customNetwork.remove', 'Remove the network and its spending limits'));
+promptMovesMutant('a device prompt listed with English the text before does not hold', /neither the text before nor the declaration written back holds 'Remove the network and its spending limit'/, (moves) => {
+  const row = moves.find((m) => m[2].includes('Remove the network'));
+  if (!row) return false;
+  row[3] = 'Remove the network and its spending limit';
+});
+promptMovesMutant('a device prompt place whose text before is not in the record', /the record holds no element with requireLocalAuth\('Reveal the recovery phrase'/, (moves) => {
+  const row = moves.find((m) => m[2].includes('Reveal recovery phrase'));
+  if (!row) return false;
+  row[2] = "requireLocalAuth('Reveal the recovery phrase', { kind: 'phrase' })";
+});
+{
+  // A place written back without the declaration of the constant the file declared: the strings rule misses its English.
+  const promptMoves = JSON.parse(JSON.stringify(DEVICE_PROMPT_MOVES));
+  const row = promptMoves.find((m) => typeof m[4] === 'string');
+  if (!row) {
+    check('mutant caught (strings): a device prompt written back without the declaration of its constant', false, 'the mutant could not be built: no place is listed with a declaration');
+  } else {
+    row.length = 4;
+    const found = problemsOf(appSource, before, TYPE_SCALE_LIST, SCALE, STRING_TABLE_MOVES, WALLET_WORDS_RECORD, LANGUAGE, SECTIONS_BEFORE, promptMoves).strings;
+    check('mutant caught (strings): a device prompt written back without the declaration of its constant', found.some((x) => /string missing: Check the new passphrase against your recovery phrase/.test(x)), JSON.stringify(found.slice(0, 3)));
+  }
+}
 
 // Each coupling cut: the prop dropped from the first section that reads it.
 for (const [state, readers] of COUPLINGS) {

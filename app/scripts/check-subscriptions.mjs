@@ -480,7 +480,7 @@ console.log('check-subscriptions: Sessions screen source checks');
   check('…mutant caught: the screen without the shared badge', !badgeOk(screen.replace("import { NetworkBadge } from '../ui/NetworkBadge';", ''), badge));
   check('subscriptions install through installSession with source "subscription" (the same explicit path)', /source: 'subscription'/.test(screen) && /installSession\(/.test(screen));
   check('the key screen blocks screenshots (expo-screen-capture) while it is open', /preventScreenCaptureAsync\('subscription-key'\)/.test(screen) && /allowScreenCaptureAsync\('subscription-key'\)/.test(screen));
-  check('showing the key and approving the subscription both pass the biometric gate', /requireLocalAuth\('Show the subscription key/.test(screen) && /requireLocalAuth\('Approve this subscription'\)/.test(screen));
+  check('showing the key and approving the subscription both pass the biometric gate', /requireLocalAuth\(t\('prompt\.subscription\.showKey'\)\)/.test(screen) && /requireLocalAuth\(t\('prompt\.subscription\.approve'\)\)/.test(screen));
   check('the Test button is gated on sessionCanBeTested', /usable && sessionCanBeTested\(r\)/.test(screen));
   check('the batch caveat is rendered in a WarningBox on the review and the list card', (screen.match(/<WarningBox>\{(batchCaveat|review\.caveats\[0\])\}<\/WarningBox>/g) ?? []).length >= 2);
 }
@@ -528,8 +528,8 @@ const screenSrc = readFileSync(new URL('../src/screens/SessionsScreen.tsx', impo
   const at = (needle) => inst.indexOf(needle);
   check('onSubInstall order: restart the clock → re-quote → fee re-check → biometric gate → installSession',
     at('restartSubscriptionAt(reviewed.subscription, now)') > 0 && at('restartSubscriptionAt(') < at('prepareSessionInstall(') &&
-      at('prepareSessionInstall(') < at('subscriptionRequoteNeedsReview(') && at('subscriptionRequoteNeedsReview(') < at("requireLocalAuth('Approve this subscription')") &&
-      at("requireLocalAuth('Approve this subscription')") < at('installSession(') && /quote: p\.quote,\s*\n\s*install: p\.install,\s*\n\s*grant: p\.grant/.test(inst));
+      at('prepareSessionInstall(') < at('subscriptionRequoteNeedsReview(') && at('subscriptionRequoteNeedsReview(') < at("requireLocalAuth(t('prompt.subscription.approve'))") &&
+      at("requireLocalAuth(t('prompt.subscription.approve'))") < at('installSession(') && /quote: p\.quote,\s*\n\s*install: p\.install,\s*\n\s*grant: p\.grant/.test(inst));
   check('the review explains that the start is fixed when Start is tapped', screenSrc.includes("{recurring ? t('sessions.recurring.startsWhen') : t('sessions.subscription.startsWhen')}") && /when you tap Start subscription/.test(SUBSCRIPTION_START_NOTE));
 
   // Finding 6 of the development-build pass (2026-10-10): the review showed
@@ -1104,7 +1104,7 @@ console.log('\ncheck-subscriptions: pass p20c findings 8 and 19');
   };
   const subTap = 'const onSubInstallTap = () => void prePrompt.guard.run((step) => onSubInstall(step));';
   check('phase 28 item 1: subscription / recurring Start — under the guard: the re-quote, the fee floor and estimate check, "final", then the device prompt (source)',
-    startOk(startScreen, 'onSubInstall', subTap, 'await requireLocalAuth(\'Approve this recurring payment\')'));
+    startOk(startScreen, 'onSubInstall', subTap, 'await requireLocalAuth(t(\'prompt.recurring.approve\'))'));
   // Pass p28-emu2 (the pin changed in place and tightened to the subscription / recurring review itself): during the
   // re-quote and the checks before the device prompt, Start stays where it was tapped (disabled) and the busy line is
   // drawn DIRECTLY under it, as on Send's smart-account confirm; the stage text and Back (disabled) follow; the
@@ -1143,13 +1143,13 @@ console.log('\ncheck-subscriptions: pass p20c findings 8 and 19');
   check('pass p28-emu2 (mutant): Back left enabled while the guard runs is caught',
     !placementOk(startScreen.replace("                setPhase('sub-form');\n              }}\n              disabled={prePrompt.stage !== 'idle'}\n            />", "                setPhase('sub-form');\n              }}\n            />")));
   check('phase 28 item 1 (mutant): the check removed from the subscription Start is caught',
-    !startOk(startScreen.replace('await checkAaQuoteBeforeApproval(p.bundle.bundler, p.quote);', 'void 0;'), 'onSubInstall', subTap, 'await requireLocalAuth(\'Approve this recurring payment\')'));
+    !startOk(startScreen.replace('await checkAaQuoteBeforeApproval(p.bundle.bundler, p.quote);', 'void 0;'), 'onSubInstall', subTap, 'await requireLocalAuth(t(\'prompt.recurring.approve\'))'));
   check('phase 28 item 1 (mutant): the "final" step removed (the line would keep naming the estimate during the device prompt) is caught',
-    !startOk(startScreen.replace("    step('final');\n    const auth =\n      p.mode === 'recurring'", "    const auth =\n      p.mode === 'recurring'"), 'onSubInstall', subTap, 'await requireLocalAuth(\'Approve this recurring payment\')'));
+    !startOk(startScreen.replace("    step('final');\n    const auth =\n      p.mode === 'recurring'", "    const auth =\n      p.mode === 'recurring'"), 'onSubInstall', subTap, 'await requireLocalAuth(t(\'prompt.recurring.approve\'))'));
   check('phase 29 item 1 (b) (mutant): the "approved" stage removed after the device prompt (the "final" line would stay while the key is prepared) is caught',
-    !startOk(startScreen.replace("      setPhase('sub-confirm');\n      return;\n    }\n    await afterDeviceApproval(step);\n    setSubSendStage('signing');", "      setPhase('sub-confirm');\n      return;\n    }\n    setSubSendStage('signing');"), 'onSubInstall', subTap, 'await requireLocalAuth(\'Approve this recurring payment\')'));
+    !startOk(startScreen.replace("      setPhase('sub-confirm');\n      return;\n    }\n    await afterDeviceApproval(step);\n    setSubSendStage('signing');", "      setPhase('sub-confirm');\n      return;\n    }\n    setSubSendStage('signing');"), 'onSubInstall', subTap, 'await requireLocalAuth(t(\'prompt.recurring.approve\'))'));
   check('phase 29 item 1 (b) (mutant): the "approved" stage moved after the signing stage starts is caught',
-    !startOk(startScreen.replace("    await afterDeviceApproval(step);\n    setSubSendStage('signing');", "    setSubSendStage('signing');\n    await afterDeviceApproval(step);"), 'onSubInstall', subTap, 'await requireLocalAuth(\'Approve this recurring payment\')'));
+    !startOk(startScreen.replace("    await afterDeviceApproval(step);\n    setSubSendStage('signing');", "    setSubSendStage('signing');\n    await afterDeviceApproval(step);"), 'onSubInstall', subTap, 'await requireLocalAuth(t(\'prompt.recurring.approve\'))'));
 }
 
 console.log(`\ncheck-subscriptions: ${passed} passed, ${failed} failed`);

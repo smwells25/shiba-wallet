@@ -452,7 +452,6 @@ export const PIN_PROMPTS = Object.freeze({
   chooseDuress: 'Choose a 6-digit duress PIN',
   chooseDuressAgain: 'Type the duress PIN again',
 });
-export const PIN_BACKUP_PROMPT = 'Confirm your recovery phrase backup';
 export const PIN_RESULTS = Object.freeze({
   on: 'The app PIN is on. The wallet asks for it the next time it is opened or locks.',
   changed: 'The PIN was changed.',

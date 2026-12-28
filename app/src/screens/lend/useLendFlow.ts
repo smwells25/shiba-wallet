@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { httpTransport as evmHttpTransport, readLendingPosition, type JsonRpcTransport, type LendingDeployment } from '@shiba-wallet/chains-evm';
-import { t, tx, translateIn } from '../../i18n/index';
+import { t, tx } from '../../i18n/index';
 import { callWithFailover, getEndpoint, reportEndpointFailure, type NetworkEndpoint, type UsableEndpoint } from '../../config/networks';
 import { sanitizeEndpointMessage } from '../../config/endpoint-probe';
 import { spendingGateForQuote } from '../../components/SpendingPolicyViews';
@@ -14,7 +14,7 @@ import {
   LendingRefusal,
   describeLendingError,
   formatLending,
-  lendingActionTitle,
+  lendingActionLabel,
   lendingOutcomeLines,
   lendingSimulationText,
   planLending,
@@ -341,7 +341,7 @@ export function bindLendActions(flow: LendFlowState, ctx: LendScreenContext) {
         endpointProblem: pinnedEndpointProblem,
         requireLocalAuth: () =>
           requireLocalAuth(
-            translateIn('en', 'lend.prompt.approve', { amount: formatLending(approval.amount, deployment), symbol: approval.symbol }),
+            t('lend.prompt.approve', { amount: formatLending(approval.amount, deployment), symbol: approval.symbol }),
           ),
         signWith,
         sendEvm,
@@ -407,7 +407,7 @@ export function bindLendActions(flow: LendFlowState, ctx: LendScreenContext) {
       {
         endpointProblem: pinnedEndpointProblem,
         spendingGateForQuote,
-        requireLocalAuth: () => requireLocalAuth(lendingActionTitle(plan)),
+        requireLocalAuth: () => requireLocalAuth(lendingActionLabel(plan)),
         signWith,
         sendEvm,
       },
@@ -474,7 +474,7 @@ export function bindLendActions(flow: LendFlowState, ctx: LendScreenContext) {
         endpointProblem: pinnedEndpointProblem,
         checkAaQuoteBeforeApproval,
         spendingGateForQuote,
-        requireLocalAuth: () => requireLocalAuth(`${lendingActionTitle(plan)} from your smart account`),
+        requireLocalAuth: () => requireLocalAuth(t('prompt.lend.fromSmart', { action: lendingActionLabel(plan) })),
         afterDeviceApproval,
         signWith,
         sendAa,

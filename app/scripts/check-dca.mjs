@@ -942,7 +942,7 @@ console.log('check-dca: the screen (source)');
     /title="New recurring swap"[\s\S]{0,300}disabled=\{listFlags\.unreadable \|\| readiness !== null \|\| dcaReadiness !== null \|\| dcaNetworkNote !== null\}/.test(screen) &&
       /const dcaReadiness = readinessGate\('dca', evmChain\.caip2\);/.test(screen));
   check('Start asks for the owner’s device check and installs as source dca with the terms (source)',
-    /requireLocalAuth\('Approve this recurring swap'\)/.test(screen) && /source: DCA_SOURCE,\s*\n\s*dca: dcaMeta\(p\.terms,/.test(screen));
+    /requireLocalAuth\(t\('prompt\.dca\.approve'\)\)/.test(screen) && /source: DCA_SOURCE,\s*\n\s*dca: dcaMeta\(p\.terms,/.test(screen));
   const views = code(src('../src/screens/DcaViews.tsx'));
   const review = body(views, 'export function DcaReviewView', 'export function DcaListHeading');
   const iBatch = review.indexOf('<WarningBox>{review.batching}</WarningBox>');
@@ -1207,7 +1207,7 @@ console.log('check-dca: phase 20 item 0 finding 8 (a review never started leaves
   };
   const dcaTap = 'const onDcaInstallTap = () => void prePrompt.guard.run((step) => onDcaInstall(step));';
   check('phase 28 item 1: recurring-swap Start — under the guard: the re-quote, the fee floor and estimate check, "final", then the device prompt (source)',
-    startOk(startScreen, 'onDcaInstall', dcaTap, "await requireLocalAuth('Approve this recurring swap');"));
+    startOk(startScreen, 'onDcaInstall', dcaTap, "await requireLocalAuth(t('prompt.dca.approve'));"));
   const dcaViewsSrc = readFileSync(new URL('../src/screens/DcaViews.tsx', import.meta.url), 'utf8');
   // Pass p28-emu2 (the pin changed in place): the busy line is no longer drawn under the stage text at the end of the
   // spinner block (it fell below the fold on the recurring-payment review, which had the same layout); Start stays where
@@ -1241,9 +1241,9 @@ console.log('check-dca: phase 20 item 0 finding 8 (a review never started leaves
   check('phase 29 item 1 (b) (mutant): the screen no longer telling the review view that the prompt approved is caught',
     !dcaPlacementOk(startScreen.replace("          approved={prePrompt.stage === 'approved'}\n", ''), dcaViewsSrc));
   check('phase 29 item 1 (b) (mutant): the recurring-swap Start without the "approved" stage after the device prompt is caught',
-    !startOk(startScreen.replace(/    await afterDeviceApproval\(step\);\n(    setSubSendStage\('signing'\);)(?![\s\S]*await afterDeviceApproval\(step\);\n    setSubSendStage)/, '$1'), 'onDcaInstall', dcaTap, "await requireLocalAuth('Approve this recurring swap');"));
+    !startOk(startScreen.replace(/    await afterDeviceApproval\(step\);\n(    setSubSendStage\('signing'\);)(?![\s\S]*await afterDeviceApproval\(step\);\n    setSubSendStage)/, '$1'), 'onDcaInstall', dcaTap, "await requireLocalAuth(t('prompt.dca.approve'));"));
   check('phase 28 item 1 (mutant): the check removed from the recurring-swap Start is caught',
-    !startOk(startScreen.replace(/await checkAaQuoteBeforeApproval\(p\.bundle\.bundler, p\.quote\);(?![\s\S]*await checkAaQuoteBeforeApproval\(p\.bundle\.bundler, p\.quote\);)/, 'void 0;'), 'onDcaInstall', dcaTap, "await requireLocalAuth('Approve this recurring swap');"));
+    !startOk(startScreen.replace(/await checkAaQuoteBeforeApproval\(p\.bundle\.bundler, p\.quote\);(?![\s\S]*await checkAaQuoteBeforeApproval\(p\.bundle\.bundler, p\.quote\);)/, 'void 0;'), 'onDcaInstall', dcaTap, "await requireLocalAuth(t('prompt.dca.approve'));"));
 }
 
 // ---------------------------------------------------------------------------

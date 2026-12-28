@@ -490,7 +490,7 @@ export function bindSwapActions(flow: SwapFlowState, ctx: SwapScreenContext) {
       {
         endpointProblem: pinnedEndpointProblem,
         requireLocalAuth: () => requireLocalAuth(
-          `Approve ${exact(quote.sellAmount, sellDecimals)} ${sellSymbol} for the swap contract`,
+          t('prompt.swap.approve', { amount: exact(quote.sellAmount, sellDecimals), symbol: sellSymbol }),
         ),
         signWith,
         sendEvm,
@@ -578,7 +578,7 @@ export function bindSwapActions(flow: SwapFlowState, ctx: SwapScreenContext) {
         endpointProblem: pinnedEndpointProblem,
         spendingGateForQuote,
         requireLocalAuth: () => requireLocalAuth(
-          `Swap ${exact(quote.sellAmount, sellDecimals)} ${sellSymbol} for ${buySymbol}`,
+          t('prompt.swap.swap', { amount: exact(quote.sellAmount, sellDecimals), sell: sellSymbol, buy: buySymbol }),
         ),
         signWith,
         sendEvm,
@@ -667,7 +667,7 @@ export function bindSwapActions(flow: SwapFlowState, ctx: SwapScreenContext) {
         checkAaQuoteBeforeApproval,
         spendingGateForQuote,
         requireLocalAuth: () => requireLocalAuth(
-          `Swap ${exact(quote.sellAmount, sellDecimals)} ${sellSymbol} for ${buySymbol} from your smart account`,
+          t('prompt.swap.swapSmart', { amount: exact(quote.sellAmount, sellDecimals), sell: sellSymbol, buy: buySymbol }),
         ),
         afterDeviceApproval,
         signWith,

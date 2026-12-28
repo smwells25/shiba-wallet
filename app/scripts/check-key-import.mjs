@@ -1308,7 +1308,7 @@ console.log('check-key-import: honesty and input hygiene in the screens (source 
     settings.includes("{t('settings.backup.importedNotBackedUp', { names: importedNames })}") && /^It does NOT back up your imported accounts \(\{names\}\)/.test(EN_TABLE['settings.backup.importedNotBackedUp']));
   check('the phrase reveal says it does not restore imported accounts, and its gate opens the PHRASE',
     settings.includes("t('settings.reveal.warningImported', { names: importedNames })") && /They do not restore your imported accounts \(\{names\}\)\.$/.test(EN_TABLE['settings.reveal.warningImported']) &&
-      /requireLocalAuth\('Reveal recovery phrase', \{ kind: 'phrase' \}\)/.test(settings));
+      /requireLocalAuth\(t\('prompt\.phrase\.reveal'\), \{ kind: 'phrase' \}\)/.test(settings));
   // The recovery phrase is opened in Settings only behind the device check on the phrase itself, asked over every
   // part of the screen (screen-parts.mjs) so the rule holds wherever a section is written: each call of revealMnemonic
   // comes after `const auth = await requireLocalAuth(…, { kind: 'phrase' })` and `if (!auth.ok) { …; return; }`

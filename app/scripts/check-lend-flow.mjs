@@ -274,12 +274,17 @@ await screenMutant("a phase of the flow's table changed: a failed send of the re
   FLOW_FILE, [["    sent: 'success',\n    failed: 'confirm',", "    sent: 'success',\n    failed: 'form',"]], ['regular: the send fails']);
 await screenMutant('the notice after the approval dropped',
   HOOK_FILE, [["        setNotice(t('lend.approve.notice'));\n", '']], [APPROVE_SUCCESS]);
-await screenMutant("the approval's device prompt made in the language of the app instead of English",
-  HOOK_FILE, [["translateIn('en', 'lend.prompt.approve',", "translateIn('es', 'lend.prompt.approve',"]], ['approve: the prompt refused']);
+// The approval's device prompt asked of the Spanish table while the app is in English: the hook asks for the entry
+// either of the English table or of the table of the app's language; the way found exactly once is changed.
+const APPROVE_PROMPT_ENTRY = "'lend.prompt.approve', { amount: formatLending(approval.amount, deployment), symbol: approval.symbol })";
+const approvePromptAsked = [`translateIn('en', ${APPROVE_PROMPT_ENTRY}`, `t(${APPROVE_PROMPT_ENTRY}`].filter((way) => readApp(HOOK_FILE).split(way).length === 2);
+await screenMutant("the approval's device prompt asked of the Spanish table while the app is in English",
+  HOOK_FILE, [[approvePromptAsked.length === 1 ? approvePromptAsked[0] : 'the approval prompt, asked in one known way', `translateIn('es', ${APPROVE_PROMPT_ENTRY}`]],
+  ['approve: the prompt refused']);
 await screenMutant("the smart-account device prompt worded otherwise",
-  HOOK_FILE, [['requireLocalAuth(`${lendingActionTitle(plan)} from your smart account`)', 'requireLocalAuth(lendingActionTitle(plan))']], ['smart: the prompt refused']);
+  HOOK_FILE, [["requireLocalAuth(t('prompt.lend.fromSmart', { action: lendingActionLabel(plan) }))", 'requireLocalAuth(lendingActionLabel(plan))']], ['smart: the prompt refused']);
 await screenMutant("the regular account's device prompt worded otherwise",
-  HOOK_FILE, [['requireLocalAuth: () => requireLocalAuth(lendingActionTitle(plan)),', 'requireLocalAuth: () => requireLocalAuth(`${lendingActionTitle(plan)}.`),']], ['regular: the prompt refused']);
+  HOOK_FILE, [['requireLocalAuth: () => requireLocalAuth(lendingActionLabel(plan)),', 'requireLocalAuth: () => requireLocalAuth(`${lendingActionLabel(plan)}.`),']], ['regular: the prompt refused']);
 await screenMutant('the network check dropped from the preparation of the regular account',
   HOOK_FILE, [["    if (fresh.network.chainId !== caip2) throw new Error(t('lend.refusal.networkChanged'));\n", '']], ['regular: the network changed while the screen was open']);
 await screenMutant('the allowance poll accepting the endpoint of another network',

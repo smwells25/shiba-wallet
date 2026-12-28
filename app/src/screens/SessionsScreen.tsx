@@ -934,7 +934,7 @@ export function SessionsScreen({ navigation }: Props) {
       return;
     }
     step('final');
-    const auth = await requireLocalAuth('Approve granting this session');
+    const auth = await requireLocalAuth(t('prompt.sessions.grant'));
     if (!auth.ok) {
       Alert.alert(tx('Not granted'), auth.message);
       return;
@@ -1259,8 +1259,8 @@ export function SessionsScreen({ navigation }: Props) {
     step('final');
     const auth =
       p.mode === 'recurring'
-        ? await requireLocalAuth('Approve this recurring payment')
-        : await requireLocalAuth('Approve this subscription');
+        ? await requireLocalAuth(t('prompt.recurring.approve'))
+        : await requireLocalAuth(t('prompt.subscription.approve'));
     if (!auth.ok) {
       Alert.alert(tx('Not granted'), auth.message);
       setPhase('sub-confirm');
@@ -1581,7 +1581,7 @@ export function SessionsScreen({ navigation }: Props) {
       return;
     }
     step('final');
-    const auth = await requireLocalAuth('Approve this recurring swap');
+    const auth = await requireLocalAuth(t('prompt.dca.approve'));
     if (!auth.ok) {
       Alert.alert(tx('Not granted'), auth.message);
       setPhase('sub-confirm');
@@ -1751,7 +1751,7 @@ export function SessionsScreen({ navigation }: Props) {
   };
 
   const onShowKey = async (record: SessionRecord) => {
-    const auth = await requireLocalAuth('Show the subscription key for the merchant');
+    const auth = await requireLocalAuth(t('prompt.subscription.showKey'));
     if (!auth.ok) {
       Alert.alert(tx('Not shown'), auth.message);
       return;
@@ -1811,7 +1811,7 @@ export function SessionsScreen({ navigation }: Props) {
           text: tx('Send test'),
           onPress: () => {
             void (async () => {
-              const auth = await requireLocalAuth('Approve a session-key test operation');
+              const auth = await requireLocalAuth(t('prompt.sessions.test'));
               if (!auth.ok) {
                 Alert.alert(tx('Not sent'), auth.message);
                 return;

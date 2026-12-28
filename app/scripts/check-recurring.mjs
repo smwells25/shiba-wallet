@@ -1145,7 +1145,7 @@ console.log('check-recurring: revoke (key deleted as for every session), complet
     /title="Revoke and forget"[\s\S]{0,120}onRevokeQuote\(r, \{ forgetAfter: true \}\)/.test(screen) &&
       /if \(target\.forgetAfter && receipt\.success !== false && status\.kind === 'revoked'\) \{\s*forgetSession\(/.test(screen));
   check('the review and install use the recurring wording and source (source)',
-    screen.includes("await requireLocalAuth('Approve this recurring payment')") && /source: 'recurring' as const, subscription: recurringMeta\(/.test(screen) && screen.includes("const startButton = recurring ? 'Start recurring payment' : 'Start subscription';"));
+    screen.includes("await requireLocalAuth(t('prompt.recurring.approve'))") && /source: 'recurring' as const, subscription: recurringMeta\(/.test(screen) && screen.includes("const startButton = recurring ? 'Start recurring payment' : 'Start subscription';"));
   // Wipe: every key the list knows, recurring included.
   const s8 = memoryStore();
   const v8 = fakeVault();

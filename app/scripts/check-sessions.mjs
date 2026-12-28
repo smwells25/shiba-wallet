@@ -1638,7 +1638,7 @@ console.log('\ncheck-sessions: endpoint failures and user copy (2026-10-04 emula
   const guardScreen0 = readGuardSrc(new URL("../src/screens/SessionsScreen.tsx", import.meta.url), 'utf8');
   check("phase 27 item 2: Sessions \u2014 onInstall runs under the guard: the bundler check, then \"final\", then the device prompt",
     guardScreen0.includes('const prePrompt = usePrePromptGuard();') && guardScreen0.includes("const onInstallTap = () => void prePrompt.guard.run((step) => onInstall(step));") &&
-      guardOrder(guardScreen0, "const onInstall = async (step: PrePromptStep) => {", "await checkAaQuoteBeforeApproval(sendBundle.bundler, p.quote);", "requireLocalAuth('Approve granting this session')"));
+      guardOrder(guardScreen0, "const onInstall = async (step: PrePromptStep) => {", "await checkAaQuoteBeforeApproval(sendBundle.bundler, p.quote);", "requireLocalAuth(t('prompt.sessions.grant'))"));
   check("phase 27 item 2: Sessions \u2014 onRevoke runs under the guard: the bundler check, then \"final\", then the device prompt",
     guardScreen0.includes('const prePrompt = usePrePromptGuard();') && guardScreen0.includes("const onRevokeTap = () => void prePrompt.guard.run((step) => onRevoke(step));") &&
       guardOrder(guardScreen0, "const onRevoke = async (step: PrePromptStep) => {", "await checkAaQuoteBeforeApproval(sendBundle.bundler, target.quote);", "requireLocalAuth(revokeApprovalPrompt("));

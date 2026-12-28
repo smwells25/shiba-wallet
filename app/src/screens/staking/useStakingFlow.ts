@@ -33,7 +33,7 @@ import {
   planStakingAction,
   prepareStakingAa,
   prepareStakingSend,
-  stakingActionTitle,
+  stakingActionLabel,
   type StakingAction,
   type StakingPlan,
 } from '../../wallet/staking';
@@ -370,7 +370,7 @@ export function bindStakingActions(flow: StakingFlowState, ctx: StakingScreenCon
       },
       {
         endpointProblem: pinnedEndpointProblem,
-        requireLocalAuth: () => requireLocalAuth(`Approve exactly ${exact18(approval.amount)} ${approval.symbol} for ${plan.contractLabel}`),
+        requireLocalAuth: () => requireLocalAuth(t('prompt.staking.approve', { amount: exact18(approval.amount), symbol: approval.symbol, contract: plan.contractLabel })),
         signWith,
         sendEvm,
         waitForAllowance,
@@ -436,7 +436,7 @@ export function bindStakingActions(flow: StakingFlowState, ctx: StakingScreenCon
       {
         endpointProblem: pinnedEndpointProblem,
         spendingGateForQuote,
-        requireLocalAuth: () => requireLocalAuth(stakingActionTitle(plan.action, symbol)),
+        requireLocalAuth: () => requireLocalAuth(stakingActionLabel(plan.action, symbol)),
         signWith,
         sendEvm,
       },
@@ -508,7 +508,7 @@ export function bindStakingActions(flow: StakingFlowState, ctx: StakingScreenCon
         endpointProblem: pinnedEndpointProblem,
         checkAaQuoteBeforeApproval,
         spendingGateForQuote,
-        requireLocalAuth: () => requireLocalAuth(`${stakingActionTitle(plan.action, symbol)} from your smart account`),
+        requireLocalAuth: () => requireLocalAuth(t('prompt.staking.fromSmart', { action: stakingActionLabel(plan.action, symbol) })),
         afterDeviceApproval,
         signWith,
         sendAa,

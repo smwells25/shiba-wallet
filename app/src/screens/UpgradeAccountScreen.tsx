@@ -217,7 +217,7 @@ export function UpgradeAccountScreen({ navigation }: Props) {
     // own endpoint.
     const url = quote.url;
     const auth = await requireLocalAuth(
-      quote.action === 'upgrade' ? 'Approve upgrading this account' : 'Approve undoing the upgrade',
+      quote.action === 'upgrade' ? t('prompt.upgrade.upgrade') : t('prompt.upgrade.undo'),
     );
     if (!auth.ok) {
       Alert.alert(tx('Not sent'), auth.message);

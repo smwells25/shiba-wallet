@@ -185,7 +185,11 @@ const at = (type, status, now) => ({ type, status, now });
   const { tmpdir } = await import('node:os');
   const { join: joinPath } = await import('node:path');
   const { pathToFileURL } = await import('node:url');
-  const lockSource = readLockFs(new globalThis.URL('../src/wallet/lock.ts', import.meta.url), 'utf8');
+  // lock.ts imports the string module by a relative path; its mutant copies (written elsewhere) import the same module by its URL.
+  const LOCK_I18N_IMPORT = "import { t } from '../i18n/index.ts';";
+  const lockFile = readLockFs(new globalThis.URL('../src/wallet/lock.ts', import.meta.url), 'utf8');
+  if (lockFile.split(LOCK_I18N_IMPORT).length !== 2) throw new Error('lock.ts: the import of the string module was not found once');
+  const lockSource = lockFile.replace(LOCK_I18N_IMPORT, `import { t } from '${new globalThis.URL('../src/i18n/index.ts', import.meta.url).href}';`);
   const mutantDir = mkdtempSync(joinPath(tmpdir(), 'shiba-lock-mutants-'));
   let mutantCount = 0;
   const lockMutant = async (from, to) => {
@@ -328,7 +332,7 @@ const at = (type, status, now) => ({ type, status, now });
     };
     const ok = await lockMod.attemptUnlock(fake({ ok: true, gated: true }));
     check('unlock: exactly ONE device check, titled "Unlock Shiba Wallet", with no target argument',
-      ok.unlocked === true && calls.length === 1 && calls[0].length === 1 && calls[0][0] === 'Unlock Shiba Wallet' && lockMod.UNLOCK_PROMPT === 'Unlock Shiba Wallet', JSON.stringify(calls));
+      ok.unlocked === true && calls.length === 1 && calls[0].length === 1 && calls[0][0] === 'Unlock Shiba Wallet' && EN_TABLE['prompt.lock.unlock'] === 'Unlock Shiba Wallet', JSON.stringify(calls));
     const cancelled = await lockMod.attemptUnlock(fake({ ok: false, message: 'Authentication cancelled.' }));
     check('unlock: a cancel keeps the lock and shows the device check\'s message', cancelled.unlocked === false && cancelled.message === 'Authentication cancelled.');
     const ungated = await lockMod.attemptUnlock(fake({ ok: true, gated: false }));
@@ -380,10 +384,10 @@ const at = (type, status, now) => ({ type, status, now });
     check('unlock while a multisig is active: ZERO secure-store reads', m.unlocked && m.reads === 0 && m.deviceChecks === 1, JSON.stringify(m));
     check('…while a phrase account\'s unlock reads the secure store (unchanged)', p.unlocked && p.reads >= 1 && p.deviceChecks === 1, JSON.stringify(p));
 
-    const phraseOverride = await lockMutant('  const outcome = await auth(UNLOCK_PROMPT);', "  const outcome = await (auth as any)(UNLOCK_PROMPT, { kind: 'phrase' });");
+    const phraseOverride = await lockMutant("  const outcome = await auth(t('prompt.lock.unlock'));", "  const outcome = await (auth as any)(t('prompt.lock.unlock'), { kind: 'phrase' });");
     const mw = await unlockReads(phraseOverride, WATCH);
     check('mutant caught: an unlock that forces the phrase target opens the phrase for a watch-only account', mw.reads >= 1, JSON.stringify(mw));
-    const twice = await lockMutant('  const outcome = await auth(UNLOCK_PROMPT);', '  await auth(UNLOCK_PROMPT);\n  const outcome = await auth(UNLOCK_PROMPT);');
+    const twice = await lockMutant("  const outcome = await auth(t('prompt.lock.unlock'));", "  await auth(t('prompt.lock.unlock'));\n  const outcome = await auth(t('prompt.lock.unlock'));");
     const tw = await unlockReads(twice, 0);
     check('mutant caught: an unlock that asks the device twice', tw.deviceChecks === 2);
   }

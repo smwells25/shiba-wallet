@@ -697,13 +697,6 @@ export function policyLooseningReasons(
   return reasons;
 }
 
-/** The device-check prompt for loosening an existing limit. */
-export const SPENDING_LOOSEN_PROMPT = 'Loosen your spending limit';
-/** The device-check prompt for removing a limit. */
-export const SPENDING_REMOVE_PROMPT = 'Remove your spending limit';
-/** The device-check prompt for resetting every limit. */
-export const SPENDING_RESET_PROMPT = 'Reset your spending limits';
-
 /** Removes one policy; its scope's history is pruned to what the remaining limits need. */
 export async function removeSpendingPolicy(
   scope: SpendingScope,

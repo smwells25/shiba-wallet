@@ -98,7 +98,7 @@ export function confirmSpendingCheck(
             resolve(true);
             return;
           }
-          void requireLocalAuth('Send over your spending limit').then((auth) => {
+          void requireLocalAuth(t('prompt.spending.over')).then((auth) => {
             if (!auth.ok) Alert.alert(tx('Not sent'), auth.message);
             resolve(auth.ok);
           });

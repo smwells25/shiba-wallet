@@ -595,11 +595,12 @@ console.log('Settings source checks');
       EN_TABLE['settings.dev.testModeOn'].startsWith('Test mode is ON ({network}).') && !/\{sepolia \? \(/.test(settings));
   // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('wiring: Developer shows the custom networks section with chips', settings.includes('<CustomNetworksSection customNetworks={customNetworks} choice={testNetwork} onChoose={setTestNetwork} />') && settings.includes('style={styles.choiceChip}'));
-  check('removal asks for the device check when spending limits would be deleted', settings.includes("requireLocalAuth('Remove the network and its spending limits')"));
+  check('removal asks for the device check when spending limits would be deleted', settings.includes("requireLocalAuth(t('prompt.customNetwork.remove'))") && EN_TABLE['prompt.customNetwork.remove'] === 'Remove the network and its spending limits');
   // The same rule asked over every part of the Settings screen (screen-parts.mjs), so it holds wherever the custom
   // networks section is written: each removeCustomNetwork call comes after the spending scopes were listed and, when
-  // the scopes are damaged or one is on this network, after `const auth = await requireLocalAuth('Remove the network
-  // and its spending limits')` and `if (!auth.ok) { …; return; }`; nothing else in Settings removes a network.
+  // the scopes are damaged or one is on this network, after `const auth = await requireLocalAuth(t('prompt.customNetwork.remove'))`
+  // (in English "Remove the network and its spending limits") and `if (!auth.ok) { …; return; }`; nothing else in Settings
+  // removes a network.
   {
     const SCOPE_CONDITION = 'scopes.damaged || scopes.scopes.some((x) => x.scope.chain === caip2)';
     const removalProblems = (t) => {
@@ -613,7 +614,7 @@ console.log('Settings source checks');
           problems.push(`${c.rel}:${c.line} ${g.problems.join(', ')}`);
           continue;
         }
-        if (g.args[0] !== "'Remove the network and its spending limits'") problems.push(`${c.rel}:${c.line} the device check is asked with ${g.args[0]}`);
+        if (g.args[0] !== "t('prompt.customNetwork.remove')") problems.push(`${c.rel}:${c.line} the device check is asked with ${g.args[0]}`);
         const holder = g.holder;
         if (!ts.isIfStatement(holder) || t.normalized(holder.expression) !== SCOPE_CONDITION) {
           problems.push(`${c.rel}:${c.line} the device check is not under if (${SCOPE_CONDITION})`);

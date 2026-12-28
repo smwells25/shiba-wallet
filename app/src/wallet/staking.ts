@@ -859,11 +859,10 @@ function stakingActionText(
 }
 
 /**
- * The labels of the actions for the device prompt: always English (a
- * biometric prompt's title is the system's, read by the device; the
- * localisation passes keep prompt titles English by rule). The same entries
- * as stakingActionLabel, read from the English table, so the two cannot
- * drift; in English exactly the titles this function built before.
+ * The labels of the actions, always in English: the same entries as
+ * stakingActionLabel, read from the English table, so the two cannot
+ * drift. The device prompt asks for stakingActionLabel, in the app's
+ * language; this English reading is what the checks compare it with.
  */
 export function stakingActionTitle(action: StakingAction, nativeSymbol: string): string {
   return stakingActionText(action, nativeSymbol, (id, params) => translateIn('en', id, params));

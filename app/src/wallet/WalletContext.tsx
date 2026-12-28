@@ -115,8 +115,8 @@ import { resetPriceAlerts } from './price-alerts';
 import { resetPendingHandles } from './handle';
 import { forgetInsightSnapshots } from './insights';
 import { usePrefs } from './PrefsContext';
+import { t } from '../i18n/index';
 import {
-  BITCOIN_SIGNET_DERIVE_PROMPT,
   deriveSignetAddress,
   signetAddressFromCache,
   signetCacheEntry,
@@ -647,10 +647,6 @@ async function loadAccountsWithImported(): Promise<{
 /** Every index the cache can hold (accounts are hidden, never deleted, so indices stay below MAX_ACCOUNTS). */
 const ALL_CACHE_INDICES = Array.from({ length: MAX_ACCOUNTS }, (_, i) => i);
 
-const PROMPT_LOAD_ACCOUNTS = 'Unlock Shiba Wallet to show your accounts';
-const PROMPT_NEW_ACCOUNT = 'Unlock your recovery phrase to create the account';
-const PROMPT_CHECK_IMPORT = 'Unlock your recovery phrase to check the key is not already in the wallet';
-
 export function WalletProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<WalletStatus>('loading');
   const [accountsState, setAccountsState] = useState<AccountsState | null>(null);
@@ -795,7 +791,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
           return;
         }
         if (location === 'standard') {
-          const mnemonic = await readPhrase(PROMPT_LOAD_ACCOUNTS);
+          const mnemonic = await readPhrase(t('prompt.wallet.loadAccounts'));
           if (cancelled) return;
           if (!mnemonic || !isValidMnemonic(mnemonic)) {
             setStatus('no-wallet');
@@ -835,7 +831,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
           // wallet still opens with the cached accounts; a missing one is
           // derived again when it is next switched to.
           try {
-            const mnemonic = await readPhrase(PROMPT_LOAD_ACCOUNTS);
+            const mnemonic = await readPhrase(t('prompt.wallet.loadAccounts'));
             if (mnemonic && isValidMnemonic(mnemonic)) {
               const freshSignet: Record<number, SignetAddress> = {};
               const fresh = derivePublic(mnemonic, missing, freshSignet);
@@ -1120,7 +1116,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   // then explains the latter).
   const revealMnemonic = useCallback(async () => {
     try {
-      return await readPhrase('Reveal recovery phrase');
+      return await readPhrase(t('prompt.phrase.reveal'));
     } catch {
       return null;
     }
@@ -1187,7 +1183,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     missing = missing.filter((i) => cached[i] === undefined);
     let fresh: Record<number, ChainAccount[]> = {};
     if (missing.length > 0) {
-      const mnemonic = await readPhrase(PROMPT_NEW_ACCOUNT);
+      const mnemonic = await readPhrase(t('prompt.wallet.newAccount'));
       if (!mnemonic) throw new Error('No wallet found in secure storage');
       fresh = derivePublic(mnemonic, missing, signetFound);
       await cachePublic(fresh, signetFound);
@@ -1365,7 +1361,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
             if (sig) signetFound[index] = sig;
           }
           if (missing.length > 0) {
-            const mnemonic = await readPhrase(PROMPT_CHECK_IMPORT);
+            const mnemonic = await readPhrase(t('prompt.wallet.checkImport'));
             if (!mnemonic) throw new Error('No wallet found in secure storage');
             const fresh = derivePublic(mnemonic, missing, signetFound);
             Object.assign(cached, fresh);
@@ -1851,7 +1847,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         if (!state) return 0;
         const indices = derivedIndices(state).filter((i) => signetRef.current[i] === undefined);
         if (indices.length === 0) return 0;
-        const mnemonic = await readPhrase(BITCOIN_SIGNET_DERIVE_PROMPT);
+        const mnemonic = await readPhrase(t('prompt.signet.derive'));
         if (!mnemonic) throw new Error('No wallet found in secure storage');
         const added: Record<number, SignetAddress> = {};
         const rows = derivePublic(mnemonic, indices, added);

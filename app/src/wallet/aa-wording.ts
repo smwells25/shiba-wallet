@@ -449,12 +449,8 @@ export function aaSendApprovalPrompt(
   quote: Pick<AaSendQuote, 'eip7702' | 'recovered'>,
   amountWithSymbol: string,
 ): string {
-  const from = quote.eip7702
-    ? 'your upgraded account'
-    : quote.recovered
-      ? 'your recovered smart account'
-      : 'your smart account';
-  return `Approve sending ${amountWithSymbol} from ${from}`;
+  const id = quote.eip7702 ? 'prompt.send.fromUpgraded' : quote.recovered ? 'prompt.send.fromRecovered' : 'prompt.send.fromSmart';
+  return t(id, { amount: amountWithSymbol });
 }
 
 /**
@@ -507,9 +503,9 @@ export function sendApprovalPromptTitle(
     return aaSendApprovalPrompt(quote, amountWithSymbol);
   }
   if (quote.kind === 'erc20') {
-    return `Approve sending ${exactAmountText(quote.amount, quote.decimals)} ${quote.symbol}`;
+    return t('prompt.send.amount', { amount: exactAmountText(quote.amount, quote.decimals), symbol: quote.symbol });
   }
-  return `Approve sending ${exactAmountText(quote.amount, decimals)} ${symbol}`;
+  return t('prompt.send.amount', { amount: exactAmountText(quote.amount, decimals), symbol });
 }
 
 /**

@@ -2336,12 +2336,12 @@ await (async () => {
     for (const [name, file, start, gate] of [
       // Phase 27 item 2: each handler takes the pre-prompt guard's step (form changed in place).
       ['Guardians', '../src/screens/GuardiansScreen.tsx', 'const onConfirm = async (step: PrePromptStep) => {', 'requireLocalAuth(what)'],
-      ['Change owner', '../src/screens/OwnerRotationScreen.tsx', 'const onConfirm = async (step: PrePromptStep) => {', "requireLocalAuth('Approve changing the owner key')"],
-      ['Passkey install', '../src/screens/PasskeyScreen.tsx', 'const onInstall = async (step: PrePromptStep) => {', "requireLocalAuth('Approve adding this passkey"],
-      ['Passkey remove', '../src/screens/PasskeyScreen.tsx', 'const onRemove = async (step: PrePromptStep) => {', "requireLocalAuth('Approve removing the passkey"],
-      ['Session grant', '../src/screens/SessionsScreen.tsx', 'const onInstall = async (step: PrePromptStep) => {', "requireLocalAuth('Approve granting this session')"],
+      ['Change owner', '../src/screens/OwnerRotationScreen.tsx', 'const onConfirm = async (step: PrePromptStep) => {', "requireLocalAuth(t('prompt.owner.change'))"],
+      ['Passkey install', '../src/screens/PasskeyScreen.tsx', 'const onInstall = async (step: PrePromptStep) => {', "requireLocalAuth(t('prompt.passkey.add'))"],
+      ['Passkey remove', '../src/screens/PasskeyScreen.tsx', 'const onRemove = async (step: PrePromptStep) => {', "requireLocalAuth(t('prompt.passkey.remove'))"],
+      ['Session grant', '../src/screens/SessionsScreen.tsx', 'const onInstall = async (step: PrePromptStep) => {', "requireLocalAuth(t('prompt.sessions.grant'))"],
       ['Session / subscription revoke', '../src/screens/SessionsScreen.tsx', 'const onRevoke = async (step: PrePromptStep) => {', 'requireLocalAuth(revokeApprovalPrompt('],
-      ['Guardian submit (Approve a recovery)', '../src/screens/ApproveRecoveryScreen.tsx', 'const onSubmit = async (step: PrePromptStep) => {', "requireLocalAuth('Approve submitting this recovery"],
+      ['Guardian submit (Approve a recovery)', '../src/screens/ApproveRecoveryScreen.tsx', 'const onSubmit = async (step: PrePromptStep) => {', "requireLocalAuth(t('prompt.recovery.submitAsGuardian'))"],
     ]) {
       const src = read(file);
       check(`${name}: before the biometric prompt`, src.includes(start) && before(src.slice(src.indexOf(start)), gate));
@@ -2771,8 +2771,8 @@ await (async () => {
 
   // Mutant: a title that names what the form held (the requested amount)
   // instead of the quote's amount must fail the checks above.
-  const promptAnchor = '  return `Approve sending ${exactAmountText(quote.amount, decimals)} ${symbol}`;\n}';
-  const m = await importAaMutant([[promptAnchor, '  return `Approve sending ${exactAmountText(quote.maxAdjustment?.requested ?? quote.amount, decimals)} ${symbol}`;\n}']]);
+  const promptAnchor = "  return t('prompt.send.amount', { amount: exactAmountText(quote.amount, decimals), symbol });\n}";
+  const m = await importAaMutant([[promptAnchor, "  return t('prompt.send.amount', { amount: exactAmountText(quote.maxAdjustment?.requested ?? quote.amount, decimals), symbol });\n}"]]);
   check('M-P1 caught: a title from the form figure names the pre-trim amount (the trimmed-Max check above would fail)',
     m.sendApprovalPromptTitle(evmTrim, 'test ETH', 18) === `Approve sending ${typedLive} test ETH`);
 
@@ -4360,7 +4360,7 @@ await (async () => {
   const guardScreen1 = readGuardSrc(new URL("../src/screens/OwnerRotationScreen.tsx", import.meta.url), 'utf8');
   check("phase 27 item 2: Change owner \u2014 onConfirm runs under the guard: the bundler check, then \"final\", then the device prompt",
     guardScreen1.includes('const prePrompt = usePrePromptGuard();') && guardScreen1.includes("const onConfirmTap = () => void prePrompt.guard.run((step) => onConfirm(step));") &&
-      guardOrder(guardScreen1, "const onConfirm = async (step: PrePromptStep) => {", "await checkAaQuoteBeforeApproval(bundle.bundler, r.quote);", "requireLocalAuth('Approve changing the owner key')"));
+      guardOrder(guardScreen1, "const onConfirm = async (step: PrePromptStep) => {", "await checkAaQuoteBeforeApproval(bundle.bundler, r.quote);", "requireLocalAuth(t('prompt.owner.change'))"));
   check("phase 27 item 2: Change owner \u2014 Change owner and Back disabled while the guard runs, the busy line under it", guardScreen1.includes("<Button title=\"Change owner\" variant=\"destructive\" onPress={onConfirmTap} disabled={prePrompt.stage !== 'idle'} />\n            <PrePromptCheckNote stage={prePrompt.stage} />\n            <Button\n              title=\"Back\"\n              variant=\"secondary\"\n              disabled={prePrompt.stage !== 'idle'}\n              onPress={() => {\n                setRotation(null);"));
   check("phase 27 item 2: Change owner \u2014 no confirm button still calls the handler outside the guard",
     ["onPress={() => void onConfirm()}"].every((old) => !guardScreen1.includes(old)));

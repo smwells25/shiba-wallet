@@ -339,12 +339,12 @@ export function GuardiansScreen({ navigation }: Props) {
     if (!op || !bundle || !owner) return;
     const what =
       op.kind === 'install'
-        ? 'Approve installing guardians'
+        ? t('prompt.guardians.install')
         : op.kind === 'renew'
-          ? 'Approve changing the guardians'
+          ? t('prompt.guardians.change')
           : op.kind === 'remove'
-            ? 'Approve removing the guardians'
-            : 'Approve vetoing this recovery';
+            ? t('prompt.guardians.remove')
+            : t('prompt.guardians.veto');
     // The bundler's fee floor, BEFORE the device check (aa.ts
     // checkAaQuoteBeforeApproval): a floor that rose above the reviewed fees
     // returns to where the operation was prepared, nothing approved.

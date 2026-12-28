@@ -291,6 +291,22 @@ const CHANGED_TEXT = {
       ["${translateIn('en', 'aa.kernelNote.alchemy')}", '${KERNEL_BUNDLER_NOTE}'],
     ],
   },
+  aaSendApprovalPrompt: {
+    why: 'the device prompt\'s title is read from the string table in the app\'s language (one entry for each kind of account); the same English',
+    edits: [
+      ["const id = quote.eip7702 ? 'prompt.send.fromUpgraded' : quote.recovered ? 'prompt.send.fromRecovered' : 'prompt.send.fromSmart'; return t(id, { amount: amountWithSymbol });",
+        "const from = quote.eip7702 ? 'your upgraded account' : quote.recovered ? 'your recovered smart account' : 'your smart account'; return `Approve sending ${amountWithSymbol} from ${from}`;"],
+    ],
+  },
+  sendApprovalPromptTitle: {
+    why: 'the device prompt\'s title of a regular send is read from the string table in the app\'s language; the same English',
+    edits: [
+      ["return t('prompt.send.amount', { amount: exactAmountText(quote.amount, quote.decimals), symbol: quote.symbol });",
+        'return `Approve sending ${exactAmountText(quote.amount, quote.decimals)} ${quote.symbol}`;'],
+      ["return t('prompt.send.amount', { amount: exactAmountText(quote.amount, decimals), symbol });",
+        'return `Approve sending ${exactAmountText(quote.amount, decimals)} ${symbol}`;'],
+    ],
+  },
 };
 /**
  * Declarations removed after the move: name → the file that declared it and

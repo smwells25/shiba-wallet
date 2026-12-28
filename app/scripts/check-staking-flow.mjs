@@ -259,7 +259,7 @@ await screenMutant("a phase of the flow's table changed: the smart-account signa
 await screenMutant('the notice after the approval dropped',
   HOOK_FILE, [["        setNotice(tx('Approval confirmed. The action was quoted again after the approval; these are the final numbers.'));\n", '']], ['approve then wrap: success, then Done']);
 await screenMutant("the approval's device prompt worded otherwise",
-  HOOK_FILE, [['requireLocalAuth(`Approve exactly ${exact18(approval.amount)} ${approval.symbol} for ${plan.contractLabel}`)', 'requireLocalAuth(`Approve ${exact18(approval.amount)} ${approval.symbol} for ${plan.contractLabel}`)']], ['approve: the prompt refused']);
+  HOOK_FILE, [["requireLocalAuth(t('prompt.staking.approve', ", "requireLocalAuth(t('prompt.swap.approve', "]], ['approve: the prompt refused']);
 await screenMutant('the network check dropped from the preparation of the regular account',
   HOOK_FILE, [["    if (fresh.network.chainId !== caip2) throw new Error('The network changed while this screen was open. Start again.');\n", '']], ['regular: the network changed while the screen was open']);
 await screenMutant('the allowance poll accepting the endpoint of another network',

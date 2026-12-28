@@ -2405,7 +2405,7 @@ console.log('check-recovery: mainnet readiness gate (phase 9 item 6)');
   const guardScreen1 = readGuardSrc(new URL("../src/screens/ApproveRecoveryScreen.tsx", import.meta.url), 'utf8');
   check("phase 27 item 2: Approve a recovery (guardian submit) \u2014 onSubmit runs under the guard: the bundler check, then \"final\", then the device prompt",
     guardScreen1.includes('const prePrompt = usePrePromptGuard();') && guardScreen1.includes("const onSubmitTap = () => void prePrompt.guard.run((step) => onSubmit(step));") &&
-      guardOrder(guardScreen1, "const onSubmit = async (step: PrePromptStep) => {", "await checkAaQuoteBeforeApproval(await bundlerFor(), submission);", "requireLocalAuth('Approve submitting this recovery"));
+      guardOrder(guardScreen1, "const onSubmit = async (step: PrePromptStep) => {", "await checkAaQuoteBeforeApproval(await bundlerFor(), submission);", "requireLocalAuth(t('prompt.recovery.submitAsGuardian'))"));
   check("phase 27 item 2: Approve a recovery (guardian submit) \u2014 the line names the gas estimate only when one is registered for the submission (phase 28: it is)", guardScreen1.includes("step(aaQuoteHasPrePromptEstimate(submission) ? 'bundler' : 'final');\n"));
   const recSrc = readGuardSrc(new URL('../src/wallet/recovery.ts', import.meta.url), 'utf8');
   check('phase 28 item 1: submitGuardianRecovery and its pre-prompt estimate use ONE client builder (guardianSubmitClient), and the send hands the kept estimate to the engine',

@@ -322,7 +322,7 @@ console.log('check-btc-signet: the risk overview and the strings');
       en['pnl.btcSignet'] === 'Profit and loss for BTC is not offered while Bitcoin signet is on: signet BTC has no price.' &&
       en['send.btc.mainnetNote'] === 'This send is on Bitcoin mainnet, with real funds. The TESTNET banner at the bottom of the screen is about the Ethereum network chosen in Settings → Developer, not about this send.' &&
       en['settings.btcSignet.onNote'].includes("m/84'/1'/N'/0/0") && en['home.btcSignet.pending'].includes('Nothing is signed.'));
-  check('the device prompt title stays English and names what it is for', SIG.BITCOIN_SIGNET_DERIVE_PROMPT === 'Work out your Bitcoin signet addresses');
+  check('the device prompt title, in English, names what it is for (its entry; a Spanish draft beside it)', en['prompt.signet.derive'] === 'Work out your Bitcoin signet addresses' && typeof es['prompt.signet.derive'] === 'string' && es['prompt.signet.derive'] !== en['prompt.signet.derive'] && !('BITCOIN_SIGNET_DERIVE_PROMPT' in SIG));
 }
 
 // ---------------------------------------------------------------------------
@@ -377,7 +377,7 @@ const wiredWallet = (src) =>
   src.includes('const accounts = signetView.rows;') &&
   (src.match(/derivePublic\(mnemonic, (derivedIndices\(state\)|missing|\[0\]|indices), (freshSignet|signetFound|added)\);/g) ?? []).length === 6 &&
   src.includes('await savePublicAccount(Number(index), sig ? [...entries, signetCacheEntry(sig)] : entries)') &&
-  src.includes('const mnemonic = await readPhrase(BITCOIN_SIGNET_DERIVE_PROMPT);') &&
+  src.includes("const mnemonic = await readPhrase(t('prompt.signet.derive'));") &&
   (src.match(/setSignet\(\{\}\);/g) ?? []).length === 3 &&
   // hydratePublic still reads the four launch chains only.
   src.includes('for (const { provider, symbol, accent } of CHAINS) {\n    const entry = entries.find((e) => e.chainId === provider.chainId);');
@@ -412,7 +412,7 @@ check('…mutant caught: importPrivateKey derives without the signet output agai
     !everyDeriveHasSignet(wallet.replace('const fresh = derivePublic(mnemonic, missing, signetFound);', 'const fresh = derivePublic(mnemonic, missing);')) &&
     !wiredWallet(wallet.replace('const fresh = derivePublic(mnemonic, missing, signetFound);', 'const fresh = derivePublic(mnemonic, missing);')));
 check('…mutant caught: importPrivateKey ignores the cached signet entry',
-  !importKeySignet(wallet.replace('const sig = rows ? signetAddressFromCache(entries) : null;\n            if (sig) signetFound[index] = sig;\n          }\n          if (missing.length > 0) {\n            const mnemonic = await readPhrase(PROMPT_CHECK_IMPORT);', '}\n          if (missing.length > 0) {\n            const mnemonic = await readPhrase(PROMPT_CHECK_IMPORT);')));
+  !importKeySignet(wallet.replace('const sig = rows ? signetAddressFromCache(entries) : null;\n            if (sig) signetFound[index] = sig;\n          }\n          if (missing.length > 0) {\n            const mnemonic = await readPhrase(t(\'prompt.wallet.checkImport\'));', '}\n          if (missing.length > 0) {\n            const mnemonic = await readPhrase(t(\'prompt.wallet.checkImport\'));')));
 check('…mutant caught: importPrivateKey derives the signet address but never publishes it',
   !importKeySignet(wallet.replace('          setSignet((prev) => ({ ...prev, ...signetFound }));\n          signetRef.current = { ...signetRef.current, ...signetFound };\n          setDerived((prev) => ({ ...prev, ...cached }));', '          setDerived((prev) => ({ ...prev, ...cached }));')));
 check('…mutant caught: launch\'s missing-account derivation without the signet output',

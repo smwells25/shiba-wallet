@@ -141,7 +141,7 @@ export function ProveOwnershipScreen({ navigation }: Props) {
       setError(screened.reason);
       return;
     }
-    const auth = await requireLocalAuth('Sign an ownership proof');
+    const auth = await requireLocalAuth(t('prompt.proof.sign'));
     if (!auth.ok) {
       setError(auth.message);
       return;

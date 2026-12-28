@@ -136,7 +136,7 @@ export function CustomNetworksSection({
               // the device check (as on the Spending limits screen).
               const scopes = await listSpendingScopes();
               if (scopes.damaged || scopes.scopes.some((x) => x.scope.chain === caip2)) {
-                const auth = await requireLocalAuth('Remove the network and its spending limits');
+                const auth = await requireLocalAuth(t('prompt.customNetwork.remove'));
                 if (!auth.ok) {
                   Alert.alert(tx('Nothing was removed'), auth.message);
                   return;

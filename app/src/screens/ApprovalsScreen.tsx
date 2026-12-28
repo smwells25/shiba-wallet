@@ -443,9 +443,9 @@ export function ApprovalsScreen({ navigation }: Props) {
     }
     const what =
       revoke.item.kind === 'erc20'
-        ? `${revoke.item.symbol} allowance`
-        : `operator approval on ${revoke.item.title}`;
-    const auth = await requireLocalAuth(`Approve revoking the ${what}`);
+        ? t('prompt.approvals.revokeAllowance', { symbol: revoke.item.symbol })
+        : t('prompt.approvals.revokeOperator', { collection: revoke.item.title });
+    const auth = await requireLocalAuth(what);
     if (!auth.ok) {
       Alert.alert(tx('Not sent'), auth.message);
       return;

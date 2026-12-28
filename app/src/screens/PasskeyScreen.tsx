@@ -267,7 +267,7 @@ export function PasskeyScreen({ navigation }: Props) {
       return;
     }
     step('final');
-    const auth = await requireLocalAuth('Approve adding this passkey to your smart account');
+    const auth = await requireLocalAuth(t('prompt.passkey.add'));
     if (!auth.ok) {
       Alert.alert(tx('Not added'), auth.message);
       return;
@@ -445,7 +445,7 @@ export function PasskeyScreen({ navigation }: Props) {
       return;
     }
     step('final');
-    const auth = await requireLocalAuth('Approve removing the passkey from your smart account');
+    const auth = await requireLocalAuth(t('prompt.passkey.remove'));
     if (!auth.ok) {
       Alert.alert(tx('Not removed'), auth.message);
       return;

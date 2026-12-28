@@ -20,7 +20,6 @@ import {
 import {
   APP_LOCK_KIND_CHOICES,
   DURESS_MUST_DIFFER,
-  PIN_BACKUP_PROMPT,
   appLockKind,
   backupCheckLabel,
   createBackupFieldsReveal,
@@ -73,9 +72,6 @@ type PinStep =
 
 /** The other kind of lock. */
 const otherLockKind = (kind: LockKind): LockKind => (kind === 'pin' ? 'phr' : 'pin');
-
-/** The prompt opening the recovery phrase to check a changed passphrase against its words (no word check). */
-const PASSPHRASE_PHRASE_CHECK_PROMPT = 'Check the new passphrase against your recovery phrase';
 
 /** The backup-word field's handle (an alias: the source scans read `<TextInput` as a field). */
 type BackupWordInput = TextInput;
@@ -165,7 +161,7 @@ export function AppPinSection({ scrollTo }: { scrollTo?: (y: number) => void }) 
   /** Reads the open wallet's phrase through the approval gate, then asks for two of its words. */
   const startBackupCheck = async (flow: PinFlow) => {
     setResult(null);
-    const phrase = await openPhrase(PIN_BACKUP_PROMPT);
+    const phrase = await openPhrase(t('prompt.appLock.backup'));
     if (!phrase) return;
     held.current.phrase = phrase;
     const count = phrase.trim().split(/\s+/).length;
@@ -280,7 +276,7 @@ export function AppPinSection({ scrollTo }: { scrollTo?: (y: number) => void }) 
     } else if (lockKind === 'phr') {
       // Changing a passphrase: the phrase is opened to refuse a new one built
       // from its words (one device prompt, no word check).
-      void openPhrase(PASSPHRASE_PHRASE_CHECK_PROMPT).then((phrase) => {
+      void openPhrase(t('prompt.appLock.passphraseCheck')).then((phrase) => {
         if (!phrase) return;
         held.current.phrase = phrase;
         setStep({ kind: 'pad', flow, stage: 'current' });
