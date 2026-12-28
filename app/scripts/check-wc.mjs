@@ -115,7 +115,8 @@ import {
 import { forgetDefaultEndpointChoices } from '../src/config/networks.ts';
 import { AGENT, DELEGATION_MANAGER_SEPOLIA as DM, DOMAIN4, ON_CHAIN, delegationFor, governance, sessionFor } from './fixtures-account-grants.mjs';
 import { DEFAULT_NETWORKS } from '../src/config/defaults.ts';
-import { WcController, sessionEndedNotice, withdrawnNotice } from '../src/wallet/wc-controller.ts';
+import { WcController, connectionGoneNotice, sessionEndedNotice, withdrawnNotice } from '../src/wallet/wc-controller.ts';
+import { setActiveLanguage } from '../src/i18n/index.ts';
 import { EVM_MAINNET, EVM_SEPOLIA } from '../src/config/evm-chain.ts';
 import { prepareEvmSend, sendEvm } from '../src/wallet/send.ts';
 import { spawnSync } from 'node:child_process';
@@ -1715,10 +1716,10 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
         providerText.split('controller.canApprove(item.key)').length === 2 && providerText.split('controller.beginApproval(item.key)').length === 3);
     check('p32-7i: the provider tells the sheet while an answer is outstanding', providerText.includes('earlierAnswerRunning: snapshot.answerOutstanding,'));
     check('p32-7i: the re-checks after the claim cannot leave it held: if one throws, the claim is released before anything else',
-      /let stale: \{ code: number; message: string \} \| null;\s*try \{\s*stale = controller\.staleChainError\(item\) \?\? controller\.staleAccountError\(item\);\s*\} catch \(e\) \{[^}]*?controller\.release\(item\.key\);/.test(providerText));
+      /let stale: \{ code: number; message: string \} \| null;\s*try \{\s*(?:\/\/[^\n]*\s*)*stale = controller\.approvalRecheck\(item\);\s*\} catch \(e\) \{[^}]*?controller\.release\(item\.key\);/.test(providerText));
     check('p32-7i: in the controller only decline claims with begin, and nothing clears the busy mark of an item that leaves the queue without detaching it',
       controllerText.split('this.begin(key)').length === 3 && controllerText.includes('const item = this.begin(key);') && controllerText.includes('return this.begin(key);') &&
-        controllerText.split('this.detachBusy()').length === 4 && !/this\.busyKey\)\) this\.busyKey = null/.test(controllerText) && !controllerText.includes('if (actedOn) this.busyKey = null;'));
+        controllerText.split('this.detachBusy()').length === 5 && !/this\.busyKey\)\) this\.busyKey = null/.test(controllerText) && !controllerText.includes('if (actedOn) this.busyKey = null;'));
   }
 
   // Unservable proposal declined from the sheet carries its specific code.
@@ -2128,6 +2129,468 @@ console.log('check-wc: a request that leaves while the controller is still routi
       check(`arriving: MUTANT (${what}): the row "${NAMES[rule]}" ran`, false, e instanceof Error ? e.message : String(e));
     }
     check(`arriving: MUTANT (${what}) is caught by "${NAMES[rule]}"`, caught);
+  }
+}
+
+console.log('check-wc: a connection that ends without a session_delete (the user\'s Disconnect), and the approval of a request whose connection is gone (slice 36-44, C-108)');
+{
+  // The WalletConnect client ends a connection the user disconnects without
+  // a session_delete (sign-client 2.25.0 engine disconnect: deleteSession
+  // with emitEvent false; @reown/walletkit 1.6.0 disconnectSession calls it),
+  // and answering a request of a topic it no longer holds throws (engine
+  // respond: isValidRespond → isValidSessionTopic). The kit below behaves so.
+  // The user's Disconnect is played as the provider plays it
+  // (WalletConnectContext disconnect): disconnectWcSession, then
+  // refreshSessions. Layer 1: the requests of a connection that left the
+  // list leave the queue. Layer 2: an approval re-checks that the connection
+  // still exists before anything is signed (approvalRecheck).
+  const TO = '0x7777000000000000000000000000000000007777';
+  const tx = (id, topic = 'T1') => req(id, 'eth_sendTransaction', [{ from: ADDRESS, to: TO, value: '0x1' }], M, topic);
+  const REMOVED = (name, n) => `Disconnected from ${name}; its ${n} waiting request(s) were removed without an answer.`;
+  const REMOVED_ACTED = (name, n) =>
+    `Disconnected from ${name}; its ${n} waiting request(s) were removed. The wallet was carrying out your answer to one of them. If you approved a transaction, it may still be sent: check Activity.`;
+  const NOT_SIGNED = 'This connection was ended, so the request was not signed.';
+  const UNREADABLE = 'The list of connections could not be read, so the wallet cannot show that this connection still exists. The request was not signed.';
+  const MODE_SENTENCE = 'The wallet mode changed while this request was waiting, so it was declined. Send it again from the dApp.';
+  const OTHER_ADDRESS = '0x000000000000000000000000000000000000dEaD';
+  const ACCOUNT_SENTENCE =
+    `This connection belongs to ${ADDRESS}, but ${OTHER_ADDRESS} is active, so the request was declined. ` +
+    `Switch back to ${ADDRESS} to use this connection, or disconnect and reconnect from the dApp with the active account.`;
+  function sdkLikeKit(sessions) {
+    const kit = fakeKit(sessions);
+    kit.calls.respondTried = [];
+    kit.failRead = false;
+    kit.readGives = undefined;
+    kit.getActiveSessions = function () {
+      if (this.failRead) throw new Error('(check) the sessions cannot be read');
+      return this.readGives === undefined ? this.sessions : this.readGives;
+    };
+    kit.respondSessionRequest = async (a) => {
+      kit.calls.respondTried.push(a);
+      if (!kit.sessions[a.topic]) throw new Error(`(check) no session for topic ${a.topic}`);
+      kit.calls.respond.push(a);
+    };
+    kit.disconnectSession = async (a) => {
+      kit.calls.disconnect.push(a);
+      delete kit.sessions[a.topic];
+    };
+    return kit;
+  }
+  const userDisconnects = async (kit, ctl, topic) => {
+    try {
+      await disconnectWcSession(kit, topic);
+    } catch {
+      // as the provider: a failed disconnect still refreshes
+    }
+    ctl.refreshSessions();
+  };
+  const keys = (ctl) => ctl.getSnapshot().queue.map((i) => i.key);
+  const texts = (ctl) => ctl.getSnapshot().notices.map((n) => n.text);
+  const triedFor = (kit, topic) => kit.calls.respondTried.filter((r) => r.topic === topic).length;
+  async function setUp(Ctl, ctxExtra = {}) {
+    const kit = sdkLikeKit({ ...session('T1', M), ...session('T2', M, 'Other') });
+    const ctx = { address: ADDRESS, activeChain: M, ...ctxExtra };
+    const ctl = new Ctl(kit, () => ctx);
+    ctl.attach();
+    return { kit, ctx, ctl };
+  }
+  /** The provider's order after the device check (WalletConnectContext; held by the source rule below). */
+  async function providerApproval(ctl, item, signer) {
+    if (!ctl.beginApproval(item.key)) return { outcome: 'not claimed' };
+    const stale = ctl.approvalRecheck(item);
+    if (stale) {
+      ctl.release(item.key);
+      await ctl.decline(item.key, stale);
+      return { outcome: 'declined', stale };
+    }
+    await signer();
+    ctl.complete(item.key);
+    return { outcome: 'signed' };
+  }
+
+  const ROWS = {
+    queued: async (Ctl) => {
+      const { kit, ctl } = await setUp(Ctl);
+      await kit.fire('session_proposal', { id: 4400, params: proposalWith({}, eip([M])) });
+      await kit.fire('session_request', tx(4401));
+      await kit.fire('session_request', signReq(4402, 'other dApp', M, 'T2'));
+      await kit.fire('session_request', signReq(4403, 'second of T1'));
+      const before = keys(ctl).join();
+      await userDisconnects(kit, ctl, 'T1');
+      const ok = before === 'p:4400,r:4401,r:4402,r:4403' && keys(ctl).join() === 'p:4400,r:4402' &&
+        JSON.stringify(texts(ctl)) === JSON.stringify([REMOVED('Uniswap', 2)]) && triedFor(kit, 'T1') === 0 &&
+        ctl.getSnapshot().sessions.map((s) => s.topic).join() === 'T2' && kit.calls.disconnect.length === 1;
+      return { ok, detail: { before, after: keys(ctl), notices: texts(ctl), tried: triedFor(kit, 'T1') } };
+    },
+    none: async (Ctl) => {
+      const { kit, ctl } = await setUp(Ctl);
+      await kit.fire('session_request', tx(4404));
+      await userDisconnects(kit, ctl, 'T2');
+      const ok = texts(ctl).length === 0 && keys(ctl).join() === 'r:4404' && ctl.getSnapshot().sessions.map((s) => s.topic).join() === 'T1';
+      return { ok, detail: { notices: texts(ctl), queue: keys(ctl) } };
+    },
+    failedRead: async (Ctl) => {
+      const { kit, ctl } = await setUp(Ctl);
+      await kit.fire('session_request', tx(4405));
+      kit.failRead = true;
+      ctl.refreshSessions();
+      const afterFailed = keys(ctl).join();
+      delete kit.sessions.T1;
+      ctl.refreshSessions();
+      const goneButUnread = keys(ctl).join();
+      const noticesUnread = texts(ctl).length;
+      kit.failRead = false;
+      ctl.refreshSessions();
+      const ok = afterFailed === 'r:4405' && goneButUnread === 'r:4405' && noticesUnread === 0 && keys(ctl).length === 0 &&
+        JSON.stringify(texts(ctl)) === JSON.stringify([REMOVED('Uniswap', 1)]);
+      return { ok, detail: { afterFailed, goneButUnread, noticesUnread, after: keys(ctl), notices: texts(ctl) } };
+    },
+    arriving: async (Ctl) => {
+      const run = async (disconnect) => {
+        let release;
+        const { kit, ctl } = await setUp(Ctl, { ownedSmartAccounts: () => new Promise((r) => (release = r)) });
+        const firing = kit.fire('session_request', tx(4406));
+        await tick();
+        const held = ctl.arriving.has('r:4406') && keys(ctl).length === 0;
+        if (disconnect) await userDisconnects(kit, ctl, 'T1');
+        release([]);
+        await firing;
+        await tick();
+        return { held, queue: keys(ctl).join(), tried: triedFor(kit, 'T1'), arriving: ctl.arriving.size, notices: texts(ctl).length };
+      };
+      const control = await run(false);
+      const left = await run(true);
+      const ok = control.held && control.queue === 'r:4406' && left.held && left.queue === '' && left.tried === 0 && left.arriving === 0 && left.notices === 0;
+      return { ok, detail: { control, left } };
+    },
+    acted: async (Ctl) => {
+      const { kit, ctl } = await setUp(Ctl);
+      await kit.fire('session_request', tx(4407));
+      const claimed = ctl.beginApproval('r:4407') !== null;
+      await userDisconnects(kit, ctl, 'T1');
+      const s = ctl.getSnapshot();
+      const during = { queue: keys(ctl).join(), outstanding: s.answerOutstanding, busy: s.busyKey, notices: texts(ctl) };
+      ctl.complete('r:4407');
+      const ok = claimed && during.queue === '' && during.outstanding === true && during.busy === null &&
+        JSON.stringify(during.notices) === JSON.stringify([REMOVED_ACTED('Uniswap', 1)]) && ctl.getSnapshot().answerOutstanding === false;
+      return { ok, detail: during };
+    },
+    deleteFirst: async (Ctl) => {
+      // The dApp ends the connection: the client deletes the session, then emits session_delete; the provider refreshes again later.
+      const { kit, ctl } = await setUp(Ctl);
+      await kit.fire('session_request', tx(4408));
+      delete kit.sessions.T1;
+      await kit.fire('session_delete', { id: 1, topic: 'T1' });
+      ctl.refreshSessions();
+      const ok = keys(ctl).length === 0 && JSON.stringify(texts(ctl)) === JSON.stringify(['Uniswap disconnected; its 1 pending request(s) were cancelled.']);
+      return { ok, detail: texts(ctl) };
+    },
+    refreshFirst: async (Ctl) => {
+      // The client deletes the session and awaits before it emits session_delete; a read of the sessions can come in between.
+      const run = async (withRequest) => {
+        const { kit, ctl } = await setUp(Ctl);
+        if (withRequest) await kit.fire('session_request', tx(4409));
+        delete kit.sessions.T1;
+        ctl.refreshSessions();
+        await kit.fire('session_delete', { id: 1, topic: 'T1' });
+        ctl.refreshSessions();
+        return { queue: keys(ctl).join(), notices: texts(ctl) };
+      };
+      const withRequest = await run(true);
+      const without = await run(false);
+      const ok = withRequest.queue === '' && JSON.stringify(withRequest.notices) === JSON.stringify([REMOVED('Uniswap', 1)]) &&
+        JSON.stringify(without.notices) === JSON.stringify(['Uniswap disconnected.']);
+      return { ok, detail: { withRequest, without } };
+    },
+    relisted: async (Ctl) => {
+      // A topic that is connected again (an in-app browser origin keeps its topic) is handled again when it ends again.
+      const { kit, ctl } = await setUp(Ctl);
+      await userDisconnects(kit, ctl, 'T1');
+      Object.assign(kit.sessions, session('T1', M));
+      ctl.refreshSessions();
+      await kit.fire('session_request', tx(4410));
+      await userDisconnects(kit, ctl, 'T1');
+      const ok = keys(ctl).length === 0 && JSON.stringify(texts(ctl)) === JSON.stringify([REMOVED('Uniswap', 1)]);
+      return { ok, detail: { queue: keys(ctl), notices: texts(ctl) } };
+    },
+    // Layer 2, with the state layer 1 prevents planted: the session leaves the client's list, and nothing reads the list before the approval.
+    gone: async (Ctl) => {
+      const { kit, ctl } = await setUp(Ctl);
+      await kit.fire('session_request', tx(4411));
+      await kit.fire('session_request', signReq(4412, 'second'));
+      delete kit.sessions.T1;
+      const planted = keys(ctl).join();
+      let signed = 0;
+      const r = await providerApproval(ctl, ctl.getSnapshot().head, async () => void (signed += 1));
+      const ok = planted === 'r:4411,r:4412' && r.outcome === 'declined' && r.stale.code === WC_ERRORS.userDisconnected.code && r.stale.message === NOT_SIGNED &&
+        signed === 0 && keys(ctl).join() === 'r:4412' && kit.calls.respond.length === 0 && triedFor(kit, 'T1') === 1 && ctl.getSnapshot().busyKey === null;
+      return { ok, detail: { planted, r, signed, queue: keys(ctl), respond: kit.calls.respond.length } };
+    },
+    first: async (Ctl) => {
+      // The connection is gone AND the network and the account changed: the connection's sentence is the one given.
+      const { kit, ctx, ctl } = await setUp(Ctl);
+      await kit.fire('session_request', tx(4413));
+      delete kit.sessions.T1;
+      ctx.activeChain = 'eip155:11155111';
+      ctx.address = '0x000000000000000000000000000000000000dEaD';
+      const stale = ctl.approvalRecheck(ctl.getSnapshot().head);
+      return { ok: stale?.message === NOT_SIGNED, detail: stale };
+    },
+    unreadable: async (Ctl) => {
+      const run = async (mode) => {
+        const { kit, ctl } = await setUp(Ctl);
+        await kit.fire('session_request', tx(4414));
+        if (mode === 'throws') kit.failRead = true;
+        else kit.readGives = null;
+        let signed = 0;
+        const r = await providerApproval(ctl, ctl.getSnapshot().head, async () => void (signed += 1));
+        return { outcome: r.outcome, code: r.stale?.code, message: r.stale?.message, signed, queue: keys(ctl).join() };
+      };
+      const throws = await run('throws');
+      const notAList = await run('null');
+      const ok = [throws, notAList].every((x) => x.outcome === 'declined' && x.code === WC_ERRORS.userRejected.code && x.message === UNREADABLE && x.signed === 0 && x.queue === '');
+      return { ok, detail: { throws, notAList } };
+    },
+    ordinary: async (Ctl) => {
+      // An ordinary request of a listed connection, a message and a transaction: re-checked, not refused, signed and answered.
+      const { kit, ctl } = await setUp(Ctl);
+      await kit.fire('session_request', signReq(4415, 'ordinary'));
+      await kit.fire('session_request', tx(4416));
+      let signed = 0;
+      const results = [];
+      for (const key of ['r:4415', 'r:4416']) {
+        const item = ctl.getSnapshot().head;
+        const r = await providerApproval(ctl, item, async () => {
+          signed += 1;
+          await respondApproved(kit, item.event.topic, item.event.id, '0x' + 'ab'.repeat(32));
+        });
+        results.push([key, item.key, r.outcome]);
+      }
+      const ok = results.every(([k, got, o]) => k === got && o === 'signed') && signed === 2 && kit.calls.respond.length === 2 && keys(ctl).length === 0;
+      return { ok, detail: { results, respond: kit.calls.respond.length } };
+    },
+    // approvalRecheck also carries the two older re-checks: each is held through it, with the connection listed.
+    chainThrough: async (Ctl) => {
+      const { kit, ctx, ctl } = await setUp(Ctl);
+      await kit.fire('session_request', tx(4418));
+      const item = ctl.getSnapshot().head;
+      const same = ctl.approvalRecheck(item);
+      ctx.activeChain = 'eip155:11155111';
+      const stale = ctl.approvalRecheck(item);
+      const ok = same === null && stale?.code === WC_ERRORS.unsupportedChains.code && stale.message === MODE_SENTENCE && Object.hasOwn(kit.sessions, 'T1');
+      return { ok, detail: { same, stale } };
+    },
+    accountThrough: async (Ctl) => {
+      const { kit, ctx, ctl } = await setUp(Ctl);
+      await kit.fire('session_request', tx(4419));
+      const item = ctl.getSnapshot().head;
+      ctx.address = OTHER_ADDRESS;
+      const stale = ctl.approvalRecheck(item);
+      const ok = stale?.code === WC_ERRORS.unsupportedAccounts.code && stale.message === ACCOUNT_SENTENCE && Object.hasOwn(kit.sessions, 'T1');
+      return { ok, detail: stale };
+    },
+    chainBeforeAccount: async (Ctl) => {
+      const { kit, ctx, ctl } = await setUp(Ctl);
+      await kit.fire('session_request', tx(4420));
+      const item = ctl.getSnapshot().head;
+      ctx.activeChain = 'eip155:11155111';
+      ctx.address = OTHER_ADDRESS;
+      const stale = ctl.approvalRecheck(item);
+      return { ok: stale?.code === WC_ERRORS.unsupportedChains.code && stale.message === MODE_SENTENCE, detail: stale };
+    },
+    // Layer 1 acts on the connection that went, and on nothing of another connection.
+    otherBusy: async (Ctl) => {
+      // Connection B's request is being answered (busy) while the user disconnects connection A, whose request waits behind it.
+      const { kit, ctl } = await setUp(Ctl);
+      await kit.fire('session_request', tx(4421, 'T2'));
+      await kit.fire('session_request', tx(4422, 'T1'));
+      const claimed = ctl.beginApproval('r:4421') !== null;
+      await userDisconnects(kit, ctl, 'T1');
+      const s = ctl.getSnapshot();
+      const ok = claimed && s.busyKey === 'r:4421' && s.answerOutstanding === false && keys(ctl).join() === 'r:4421' &&
+        JSON.stringify(texts(ctl)) === JSON.stringify([REMOVED('Uniswap', 1)]);
+      return { ok, detail: { claimed, busy: s.busyKey, outstanding: s.answerOutstanding, queue: keys(ctl), notices: texts(ctl) } };
+    },
+    otherArriving: async (Ctl) => {
+      // Connection B's request is still arriving (held in the owned-smart-account wait) when the user disconnects connection A.
+      let release;
+      const { kit, ctl } = await setUp(Ctl, { ownedSmartAccounts: () => new Promise((r) => (release = r)) });
+      const firing = kit.fire('session_request', tx(4423, 'T2'));
+      await tick();
+      const held = ctl.arriving.has('r:4423');
+      await userDisconnects(kit, ctl, 'T1');
+      release([]);
+      await firing;
+      await tick();
+      const ok = held && keys(ctl).join() === 'r:4423' && triedFor(kit, 'T2') === 0 && ctl.arriving.size === 0;
+      return { ok, detail: { held, queue: keys(ctl), tried: triedFor(kit, 'T2') } };
+    },
+  };
+  const NAMES = {
+    queued: '36-44 layer 1: the user disconnects a connection with two waiting requests → both leave, the other connection\'s request and the proposal stay, one notice names the dApp by the name read before, nothing is answered to the gone connection',
+    none: '36-44 layer 1: the user disconnects a connection with nothing waiting → no notice, the other connection\'s request stays',
+    failedRead: '36-44 layer 1: a failed read of the sessions ends nothing (the request stays, no notice), and the next successful read ends it with the name kept from before',
+    arriving: '36-44 layer 1: a request still arriving (held in the owned-smart-account wait) when the user disconnects → not queued, not answered, nothing left behind; control: queued without the disconnect',
+    acted: '36-44 layer 1: an item being answered when its connection goes → leaves the queue, its answer counted as outstanding until it ends, and the notice says a transaction may still be sent',
+    deleteFirst: '36-44 layer 1: the dApp ends the connection (session_delete) → the existing notice once, and the later read adds none',
+    refreshFirst: '36-44 layer 1: a read of the sessions between the session\'s deletion and its session_delete → one notice, not two; with nothing waiting, the dApp\'s ending told once by its name',
+    relisted: '36-44 layer 1: a connection made again under the same topic is handled again when it ends again',
+    gone: '36-44 layer 2: a request whose connection left the list, no read in between → declined at the re-check before the signer (USER_DISCONNECTED, the new sentence), the answer reaches nobody, the next request waits',
+    first: '36-44 layer 2: the connection is re-checked first (gone, with the network and the account also changed → the connection\'s sentence)',
+    unreadable: '36-44 layer 2: the sessions cannot be read at approval (the read throws, or gives no list) → refused before the signer (USER_REJECTED, the fourth sentence)',
+    ordinary: '36-44 layer 2: an ordinary message and transaction of a listed WalletConnect connection → re-checked, not refused, signed and answered',
+    chainThrough: '36-44 approvalRecheck: the connection listed and the network changed → the mode sentence and UNSUPPORTED_CHAINS (and nothing while the network is the same)',
+    accountThrough: '36-44 approvalRecheck: the connection listed and the account changed → the account sentence and UNSUPPORTED_ACCOUNTS',
+    chainBeforeAccount: '36-44 approvalRecheck: the connection listed, the network and the account both changed → the chain\'s sentence first (the order before the repair)',
+    otherBusy: '36-44 layer 1: the user disconnects connection A while an item of connection B is being answered → A\'s waiting request leaves, B\'s item stays busy and is not detached',
+    otherArriving: '36-44 layer 1: a request of connection B still arriving when the user disconnects connection A → queued when it finishes arriving',
+  };
+  for (const [rule, run] of Object.entries(ROWS)) {
+    const r = await run(WcController);
+    check(NAMES[rule], r.ok, JSON.stringify(r.detail));
+  }
+
+  // The words, in both languages (string table, slice 36-44).
+  check('36-44: the notice and the refusals read from the string table (en)',
+    connectionGoneNotice('Uniswap', 2, false) === REMOVED('Uniswap', 2) && connectionGoneNotice('Uniswap', 1, true) === REMOVED_ACTED('Uniswap', 1) &&
+      catalogEnglish('wc.connectionGone.notSigned') === NOT_SIGNED && catalogEnglish('wc.connectionGone.unreadable') === UNREADABLE &&
+      catalogEnglish('wc.connectionGone.removed', { name: 'Uniswap', count: 2 }) === REMOVED('Uniswap', 2));
+  setActiveLanguage('es');
+  const esWords = {
+    removed: connectionGoneNotice('Uniswap', 2, false),
+    acted: connectionGoneNotice('Uniswap', 1, true),
+  };
+  {
+    const { kit, ctl } = await setUp(WcController);
+    await kit.fire('session_request', tx(4417));
+    delete kit.sessions.T1;
+    esWords.notSigned = ctl.approvalRecheck(ctl.getSnapshot().head)?.message;
+    kit.failRead = true;
+    esWords.unreadable = ctl.approvalRecheck(ctl.getSnapshot().head)?.message;
+  }
+  setActiveLanguage('en');
+  check('36-44: the same words in Spanish when the app is in Spanish',
+    esWords.removed === 'Desconectado de Uniswap; sus 2 solicitud(es) en espera se quitaron sin respuesta.' &&
+      esWords.acted === 'Desconectado de Uniswap; sus 1 solicitud(es) en espera se quitaron. La billetera estaba llevando a cabo tu respuesta a una de ellas. Si aprobaste una transacción, puede que aún se envíe: revisa Actividad.' &&
+      esWords.notSigned === 'Esta conexión se terminó, así que la solicitud no se firmó.' &&
+      esWords.unreadable === 'No se pudo leer la lista de conexiones, así que la billetera no puede mostrar que esta conexión sigue existiendo. La solicitud no se firmó.',
+    JSON.stringify(esWords));
+
+  // Mutants of the controller, each caught by a named row above.
+  const goneMutants = mutantLoader({ root: join(dirname(fileURLToPath(import.meta.url)), '..', 'src'), tag: 'wc-gone' });
+  const LAYER1_CALL = '          this.endedWithoutEvent(topic, namesBefore.get(topic) ?? WC_UNKNOWN_DAPP_NAME);\n';
+  const MUTANTS = [
+    ['layer 1 removed', 'queued', [[LAYER1_CALL, '          void namesBefore;\n']]],
+    ['layer 1 acting on a failed read', 'failedRead', [['    } catch {\n      this.sessions = [];\n    }\n    this.emit();\n  }\n\n  /** The bound address', '    } catch {\n      this.sessions = [];\n      for (const topic of this.knownTopics ?? []) this.endedWithoutEvent(topic, this.knownNames.get(topic) ?? WC_UNKNOWN_DAPP_NAME);\n    }\n    this.emit();\n  }\n\n  /** The bound address']]],
+    ['layer 1 dropping the requests of another connection too', 'queued', [["    this.queue = this.queue.filter((i) => !(i.type === 'request' && i.event.topic === topic));\n    const actedOn", "    this.queue = this.queue.filter((i) => i.type !== 'request');\n    const actedOn"]]],
+    ['layer 1 not marking the arriving requests', 'arriving', [['    this.markLeft((_arrivingKey, arrivingTopic) => arrivingTopic === topic);\n    const noticed', '    const noticed']]],
+    ['layer 1 leaving the busy mark on an item it removed', 'acted', [['    if (actedOn) this.detachBusy();\n    this.markLeft((_arrivingKey, arrivingTopic) => arrivingTopic === topic);\n    const noticed', '    this.markLeft((_arrivingKey, arrivingTopic) => arrivingTopic === topic);\n    const noticed']]],
+    ['layer 1 giving a notice with nothing removed', 'none', [['const noticed = dropped.length > 0;', 'const noticed = true;']]],
+    ['the notice naming the dApp by the name read after the connection went (the fallback)', 'queued', [[LAYER1_CALL, '          this.endedWithoutEvent(topic, this.dappName(topic));\n']]],
+    ['a second notice after session_delete (onSessionDelete not looking at what layer 1 handled)', 'refreshFirst', [["const endedBefore = typeof topic === 'string' ? this.endedTopics.get(topic) : undefined;", 'const endedBefore = undefined;']]],
+    ['a connection made again never handled again (the mark not cleared when the topic is listed again)', 'relisted', [['      for (const topic of now) this.endedTopics.delete(topic);\n', '']]],
+    ['layer 2 removed', 'gone', [['return this.staleConnectionError(item) ?? this.staleChainError(item) ?? this.staleAccountError(item);', 'return this.staleChainError(item) ?? this.staleAccountError(item);']]],
+    ['layer 2 after the chain and account re-checks', 'first', [['return this.staleConnectionError(item) ?? this.staleChainError(item) ?? this.staleAccountError(item);', 'return this.staleChainError(item) ?? this.staleAccountError(item) ?? this.staleConnectionError(item);']]],
+    ['layer 2 reading an unreadable list as "the connection exists"', 'unreadable', [['    } catch {\n      active = null;\n    }', '    } catch {\n      return null;\n    }']]],
+    ['layer 2 reading a read that gives no list as "the connection exists"', 'unreadable', [["    if (typeof active !== 'object' || active === null) {", "    if (typeof active !== 'object' || active === null) return null;\n    if (false) {"]]],
+    ['the re-checks at approval lose the account check', 'accountThrough', [['return this.staleConnectionError(item) ?? this.staleChainError(item) ?? this.staleAccountError(item);', 'return this.staleConnectionError(item) ?? this.staleChainError(item);']]],
+    ['the re-checks at approval lose the chain check', 'chainThrough', [['return this.staleConnectionError(item) ?? this.staleChainError(item) ?? this.staleAccountError(item);', 'return this.staleConnectionError(item) ?? this.staleAccountError(item);']]],
+    ['the account re-checked before the chain', 'chainBeforeAccount', [['return this.staleConnectionError(item) ?? this.staleChainError(item) ?? this.staleAccountError(item);', 'return this.staleConnectionError(item) ?? this.staleAccountError(item) ?? this.staleChainError(item);']]],
+    ['a request that is not being acted on detaches the one that is (layer 1)', 'otherBusy', [['    if (actedOn) this.detachBusy();\n    this.markLeft((_arrivingKey', '    if (dropped.length > 0) this.detachBusy();\n    this.markLeft((_arrivingKey']]],
+    ['the arriving requests of every connection marked as left (layer 1)', 'otherArriving', [['this.markLeft((_arrivingKey, arrivingTopic) => arrivingTopic === topic);', 'this.markLeft(() => true);']]],
+    ['layer 2 refusing every request (the ordinary approval refused)', 'ordinary', [['    if (Object.prototype.hasOwnProperty.call(active, item.event.topic)) return null;', '    void active;']]],
+  ];
+  for (const [what, rule, pairs] of MUTANTS) {
+    let Ctl;
+    try {
+      Ctl = (await goneMutants.mutate('wallet/wc-controller.ts', pairs)).WcController;
+    } catch (e) {
+      check(`36-44: MUTANT (${what}) could be built`, false, e instanceof Error ? e.message : String(e));
+      continue;
+    }
+    let caught;
+    try {
+      caught = !(await ROWS[rule](Ctl)).ok;
+    } catch (e) {
+      caught = false;
+      check(`36-44: MUTANT (${what}): the row "${NAMES[rule]}" ran`, false, e instanceof Error ? e.message : String(e));
+    }
+    check(`36-44: MUTANT (${what}) is caught by "${NAMES[rule]}"`, caught);
+  }
+
+  // The provider cannot run here: its order is held by its text. After the device check (requireLocalAuth, then
+  // afterDeviceApproval) and the claim (beginApproval), the re-checks run through approvalRecheck alone, a refusal
+  // declines and returns, and nothing is signed before that point.
+  const providerText = readFileSync(new URL('../src/wallet/WalletConnectContext.tsx', import.meta.url), 'utf8');
+  const RECHECK = 'stale = controller.approvalRecheck(item);';
+  const IF_STALE = '      if (stale) {\n        // Release';
+  const recheckOrderOk = (text) => {
+    const start = text.indexOf('const auth = await requireLocalAuth(promptTitle);');
+    const after = text.indexOf('if (prePromptStep) await afterDeviceApproval(prePromptStep);', start);
+    const claim = text.indexOf('if (!controller.beginApproval(item.key)) return;', after);
+    const recheck = text.indexOf(RECHECK, claim);
+    const declined = text.indexOf('await controller.decline(item.key, stale);', recheck);
+    const returned = text.indexOf('return;', declined);
+    const smart = text.indexOf('await approveSmartRequest(item, item.smart, txQuote, messageSigner);', start);
+    const firstSign = text.indexOf('signWith(', start);
+    return start >= 0 && after > start && claim > after && recheck > claim && declined > recheck && returned > declined &&
+      smart > returned && firstSign > returned && text.split('controller.approvalRecheck(').length === 2 &&
+      !/controller\.stale(?:Chain|Account|Connection)Error\(/.test(text) && refusalOk(text);
+  };
+  // From the claim to the smart-account path the provider's code (comments aside) is exactly this: the re-check, its
+  // catch, and the one reading of `stale`, a plain `if (stale)` whose block releases, declines, alerts and returns.
+  // Nothing narrows the refusal, reassigns `stale` or leaves around it, and `stale` is named nowhere else in the
+  // provider's code (its five mentions are the five below).
+  const codeOf = (text) => text.replace(/(^|\s)\/\/[^\n]*/g, '$1').replace(/\s+/g, ' ').trim();
+  const REFUSAL_SEGMENT = codeOf(`if (prePromptStep) await afterDeviceApproval(prePromptStep);
+      if (!controller.beginApproval(item.key)) return;
+      let stale: { code: number; message: string } | null;
+      try {
+        stale = controller.approvalRecheck(item);
+      } catch (e) {
+        controller.release(item.key);
+        Alert.alert('Not approved', e instanceof Error ? e.message : String(e));
+        return;
+      }
+      if (stale) {
+        controller.release(item.key);
+        await controller.decline(item.key, stale);
+        Alert.alert('Request declined', stale.message);
+        return;
+      }
+      if (item.smart) {
+        await approveSmartRequest(item, item.smart, txQuote, messageSigner);
+        return;
+      }`);
+  function refusalOk(text) {
+    const code = codeOf(text);
+    return code.split(REFUSAL_SEGMENT).length === 2 && (code.match(/\bstale\b/g) ?? []).length === 5;
+  }
+  check('36-44: the provider re-checks through approvalRecheck after the device check and the claim, declines and returns on a refusal, and signs nothing before it',
+    recheckOrderOk(providerText));
+  check('36-44: in the provider, a refusal of approvalRecheck is read only by a plain if (stale) that releases, declines, alerts and returns (nothing narrows it, reassigns it or goes around it)',
+    refusalOk(providerText), JSON.stringify((codeOf(providerText).match(/\bstale\b/g) ?? []).length));
+  const PROVIDER_MUTANTS = [
+    ['layer 2 taken out of the provider (the old two re-checks restored)', providerText.replace(RECHECK, 'stale = controller.staleChainError(item) ?? controller.staleAccountError(item);')],
+    ['the re-check placed after the signature', providerText.replace(RECHECK, 'stale = null;').replace('          await respondApproved(composite, item.event.topic, item.event.id, signature);', `          ${RECHECK}\n          await respondApproved(composite, item.event.topic, item.event.id, signature);`)],
+    ['the re-check placed before the device check', providerText.replace(RECHECK, 'stale = null;').replace('const auth = await requireLocalAuth(promptTitle);', `${RECHECK}\n      const auth = await requireLocalAuth(promptTitle);`)],
+    ['the re-check placed before the claim', providerText.replace(RECHECK, 'stale = null;').replace('if (prePromptStep) await afterDeviceApproval(prePromptStep);', `if (prePromptStep) await afterDeviceApproval(prePromptStep);\n      ${RECHECK}`)],
+    ['a refusal that goes on to sign (no decline)', providerText.replace('        await controller.decline(item.key, stale);\n        Alert.alert(\'Request declined\', stale.message);\n        return;', '        Alert.alert(\'Request declined\', stale.message);')],
+    // The CTO's mutant of round 1: a refusal for a gone connection (6000) narrowed away, so the provider signs.
+    ['the refusal narrowed: a gone connection (6000) goes on to sign', providerText.replace(IF_STALE, '      if (stale && stale.code !== 6000) {\n        // Release')],
+    ['the refusal narrowed by its sentence', providerText.replace(IF_STALE, '      if (stale && !stale.message.includes(\'connection\')) {\n        // Release')],
+    ['stale reassigned to null before the if', providerText.replace(IF_STALE, '      stale = null;\n      if (stale) {\n        // Release')],
+    ['the answer dropped after the re-check (stale = (…, null))', providerText.replace(RECHECK, 'stale = (controller.approvalRecheck(item), null);')],
+    ['the re-check run on another item (the head of the queue)', providerText.replace(RECHECK, 'stale = controller.approvalRecheck(controller.queue[0] ?? item);')],
+    ['an early exit around the refusal (the smart-account path before it)', providerText.replace(IF_STALE, '      if (item.smart) {\n        await approveSmartRequest(item, item.smart, txQuote, messageSigner);\n        return;\n      }\n      if (stale) {\n        // Release')],
+    ['the refusal\'s release taken out', providerText.replace('        controller.release(item.key);\n        await controller.decline(item.key, stale);', '        await controller.decline(item.key, stale);')],
+    ['the refusal\'s alert taken out', providerText.replace('        Alert.alert(\'Request declined\', stale.message);\n', '')],
+    ['the refusal\'s return taken out (it goes on to sign after declining)', providerText.replace('        Alert.alert(\'Request declined\', stale.message);\n        return;', '        Alert.alert(\'Request declined\', stale.message);')],
+    ['a further reading of stale after the refusal', providerText.replace('      if (item.smart) {\n        await approveSmartRequest(item, item.smart, txQuote, messageSigner);\n        return;\n      }\n      try {', '      if (item.smart) {\n        await approveSmartRequest(item, item.smart, txQuote, messageSigner);\n        return;\n      }\n      if (stale === undefined) return;\n      try {')],
+    ['the catch of a throwing re-check that goes on', providerText.replace('        Alert.alert(\'Not approved\', e instanceof Error ? e.message : String(e));\n        return;\n      }\n      if (stale) {', '        Alert.alert(\'Not approved\', e instanceof Error ? e.message : String(e));\n        stale = null;\n      }\n      if (stale) {')],
+  ];
+  for (const [what, text] of PROVIDER_MUTANTS) {
+    check(`36-44: MUTANT of the provider (${what}) is caught by the order rule`, text !== providerText && !recheckOrderOk(text));
   }
 }
 

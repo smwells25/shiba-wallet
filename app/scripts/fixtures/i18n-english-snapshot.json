@@ -15384,6 +15384,22 @@
     "en": "The dApp expects a transaction hash, so after approving the wallet waits (up to two minutes) for the bundler to include the operation."
   },
   {
+    "id": "wc.connectionGone.notSigned",
+    "en": "This connection was ended, so the request was not signed."
+  },
+  {
+    "id": "wc.connectionGone.removed",
+    "en": "Disconnected from {name}; its {count} waiting request(s) were removed without an answer."
+  },
+  {
+    "id": "wc.connectionGone.removedActedOn",
+    "en": "Disconnected from {name}; its {count} waiting request(s) were removed. The wallet was carrying out your answer to one of them. If you approved a transaction, it may still be sent: check Activity."
+  },
+  {
+    "id": "wc.connectionGone.unreadable",
+    "en": "The list of connections could not be read, so the wallet cannot show that this connection still exists. The request was not signed."
+  },
+  {
     "id": "wc.error.accountUnavailable",
     "en": "Wallet account unavailable."
   },

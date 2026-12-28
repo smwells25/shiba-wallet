@@ -4115,6 +4115,12 @@ export const es: Readonly<Partial<Record<StringId, string>>> = {
   'wc.sheet.opening': 'Nueva solicitud: {title}. {line}',
   'wc.approve.available': '{button} ya está disponible.',
   // ---- END phase 33, slice p33-25b ----
+  // ---- BEGIN phase 36, slice 36-44: the requests of a connection that ended without the dApp ending it, and a request whose connection is gone when it is approved (wallet/wc-controller.ts connectionGoneNotice, staleConnectionError)
+  'wc.connectionGone.removed': 'Desconectado de {name}; sus {count} solicitud(es) en espera se quitaron sin respuesta.',
+  'wc.connectionGone.removedActedOn': 'Desconectado de {name}; sus {count} solicitud(es) en espera se quitaron. La billetera estaba llevando a cabo tu respuesta a una de ellas. Si aprobaste una transacción, puede que aún se envíe: revisa Actividad.',
+  'wc.connectionGone.notSigned': 'Esta conexión se terminó, así que la solicitud no se firmó.',
+  'wc.connectionGone.unreadable': 'No se pudo leer la lista de conexiones, así que la billetera no puede mostrar que esta conexión sigue existiendo. La solicitud no se firmó.',
+  // ---- END phase 36, slice 36-44 ----
   // ---- BEGIN the account list that this version of the app cannot read: a change refused so that the stored record is left as it is (wallet/accounts.ts accountsUnreadableMessage)
   'accounts.listUnreadable': 'Esta versión de la app no puede leer la lista de cuentas guardada en este teléfono, así que se dejó como estaba y no se cambió nada. Ajustes → Cuentas explica qué se puede hacer.',
   'accounts.storageReadFailed': 'No se pudo leer ahora mismo la lista de cuentas guardada en el almacenamiento de este teléfono, así que no se restableció y no se cambió nada. Inténtalo de nuevo, o cierra la app y vuelve a abrirla.',

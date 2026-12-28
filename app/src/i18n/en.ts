@@ -4122,6 +4122,12 @@ export const en = {
   'wc.sheet.opening': 'New request: {title}. {line}',
   'wc.approve.available': '{button} is available now.',
   // ---- END phase 33, slice p33-25b ----
+  // ---- BEGIN phase 36, slice 36-44: the requests of a connection that ended without the dApp ending it, and a request whose connection is gone when it is approved (wallet/wc-controller.ts connectionGoneNotice, staleConnectionError)
+  'wc.connectionGone.removed': 'Disconnected from {name}; its {count} waiting request(s) were removed without an answer.',
+  'wc.connectionGone.removedActedOn': 'Disconnected from {name}; its {count} waiting request(s) were removed. The wallet was carrying out your answer to one of them. If you approved a transaction, it may still be sent: check Activity.',
+  'wc.connectionGone.notSigned': 'This connection was ended, so the request was not signed.',
+  'wc.connectionGone.unreadable': 'The list of connections could not be read, so the wallet cannot show that this connection still exists. The request was not signed.',
+  // ---- END phase 36, slice 36-44 ----
   // ---- BEGIN the account list that this version of the app cannot read: a change refused so that the stored record is left as it is (wallet/accounts.ts accountsUnreadableMessage)
   'accounts.listUnreadable': 'The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done.',
   'accounts.storageReadFailed': 'The saved account list could not be read from the storage of this phone just now, so it was not reset and nothing was changed. Try again, or close the app and open it again.',

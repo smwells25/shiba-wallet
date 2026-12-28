@@ -139,8 +139,9 @@ function notifyTypedDataSigned(item: Extract<WcQueueItem, { type: 'request' }>):
  *    no wallet is ready; queued items wait, untouched, until unlock;
  *  - EVERY approval passes requireLocalAuth, then re-claims the item from
  *    the controller (which refuses while locked or if the item is gone),
- *    then re-checks the item's chain against the active chain and its
- *    bound account against the active account;
+ *    then re-checks that the item's connection still exists, the item's
+ *    chain against the active chain and its bound account against the
+ *    active account;
  *  - keys are only reached through WalletContext.signWith, which signs
  *    only with the active account and only if that account controls
  *    exactly the session's bound address (multi-account, phase 6 item 3);
@@ -1040,7 +1041,9 @@ export function WalletConnectProvider({ children }: { children: React.ReactNode 
       if (!controller.beginApproval(item.key)) return; // locked, gone, or an earlier answer still running
       let stale: { code: number; message: string } | null;
       try {
-        stale = controller.staleChainError(item) ?? controller.staleAccountError(item);
+        // The connection, the chain and the account, in that order
+        // (WcController.approvalRecheck; the connection since slice 36-44).
+        stale = controller.approvalRecheck(item);
       } catch (e) {
         // A claim is never left held (slice p32-7i): from here on an item
         // that leaves the queue keeps approvals back until its claim ends.
@@ -1051,7 +1054,9 @@ export function WalletConnectProvider({ children }: { children: React.ReactNode 
       if (stale) {
         // Release and immediately re-claim through decline() (same tick, so
         // nothing can interleave) to answer with the stale error
-        // (UNSUPPORTED_CHAINS for a mode switch, UNSUPPORTED_ACCOUNTS for an
+        // (USER_DISCONNECTED for a connection that is gone, whose answer
+        // reaches nobody; USER_REJECTED when the connections cannot be read;
+        // UNSUPPORTED_CHAINS for a mode switch, UNSUPPORTED_ACCOUNTS for an
         // account switch).
         controller.release(item.key);
         await controller.decline(item.key, stale);

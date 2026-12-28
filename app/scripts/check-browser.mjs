@@ -596,11 +596,11 @@ const TOPIC = browserTopicFor(UNISWAP);
   check('a repeated eth_requestAccounts is answered without a prompt', JSON.stringify(await page.request('eth_requestAccounts')) === JSON.stringify([ACCOUNT_0.address]) && controller.queue.length === 0);
 }
 
-/** Approves the head request like WalletConnectContext's regular-account path does. */
+/** Approves the head request like WalletConnectContext's regular-account path does (its re-checks: approvalRecheck since slice 36-44). */
 async function approveHeadSignature() {
   const item = controller.queue[0];
   const claimed = controller.begin(item.key);
-  const stale = controller.staleChainError(item) ?? controller.staleAccountError(item);
+  const stale = controller.approvalRecheck(item);
   if (!claimed || stale) return { claimed, stale };
   const digest = item.parsed.kind === 'personal_sign' ? item.parsed.digest : item.parsed.typedData.digest;
   await respondApproved(composite, item.event.topic, item.event.id, signDigest(ACCOUNT_0, digest));
@@ -621,9 +621,11 @@ async function approveHeadSignature() {
   check('a SIWE personal_sign is queued with the browser identity', item?.type === 'request' && item.identity.status === 'browser' && item.event.topic === TOPIC);
   check('SIWE origin comes from the browser (source "browser")', JSON.stringify(siweOriginFor(item.identity)) === JSON.stringify({ url: UNISWAP, source: 'browser' }));
   check('matching domain: no gate, approvable without the risk switch', item.identity.siweGate === undefined && identityApprovalAllowed(item.identity, false));
-  await approveHeadSignature();
+  const approved = await approveHeadSignature();
   const signature = await signing;
   check('the page receives a signature that recovers to the connected account', ethers.verifyMessage(message, signature) === ACCOUNT_0.address);
+  check('36-44: an ordinary request of a browser connection passes the re-checks, the connection\'s first (the composite client lists the browser\'s connections), and is signed',
+    approved.claimed !== null && approved.stale === null && controller.staleConnectionError(item) === null && Object.hasOwn(composite.getActiveSessions(), TOPIC));
 }
 // SIWE: a sign-in for ANOTHER site, asked by this page.
 {
@@ -1121,10 +1123,13 @@ const answerOf = async (ctrl, request) => {
   const waiting = rejection(current.request('personal_sign', ['0x04', ACCOUNT_0.address]));
   await settle();
   check('one request waiting before disconnect', controller.queue.length === 1);
+  const noticesBefore = controller.notices.length;
   await disconnectWcSession(composite, TOPIC);
   controller.refreshSessions();
   const e = await waiting;
   check('disconnect answers the waiting request (6000 → 4100) and the controller drops it', e?.code === 4100 && controller.queue.length === 0);
+  check('36-44: the bridge\'s disconnect is still handled by its session_delete alone: one notice, the dApp\'s ending as before, and the refresh after it adds none',
+    controller.notices.length === Math.min(noticesBefore + 1, 5) && controller.notices[0].text === 'app.uniswap.org disconnected; its 1 pending request(s) were cancelled.', JSON.stringify(controller.notices.slice(0, 2)));
   check('the connection is gone from the list and from storage', !controller.sessions.some((s) => s.topic === TOPIC) && (await loadBrowserConnections(store)).length === 0);
   check('the page hears accountsChanged [] and eth_accounts is []', current.events.some(([n, v]) => n === 'accountsChanged' && v.length === 0) && JSON.stringify(await current.request('eth_accounts')) === '[]');
 }
@@ -1369,6 +1374,15 @@ console.log('check-browser: the composite client keeps WalletConnect and the bro
   const ctl = new WcController(c, () => ({ address: ACCOUNT_0.address, activeChain: SEPOLIA }), {});
   ctl.attach();
   check('before WalletKit starts, pairing says so', await rejection(c.pair({ uri: 'wc:x' })) instanceof Error);
+  check('36-44: before WalletKit starts, the composite client\'s list of connections can be read (it holds the browser\'s only), so the connection re-check does not refuse for want of WalletKit',
+    (() => {
+      try {
+        const listed = c.getActiveSessions();
+        return typeof listed === 'object' && listed !== null && Object.keys(listed).every((t) => isBrowserTopic(t));
+      } catch {
+        return false;
+      }
+    })());
   c.setWalletClient(kit);
   check('the controller\'s listeners are attached to WalletKit when it starts (browser-only events are not)', ['session_proposal', 'session_request', 'session_delete', 'session_request_expire', 'proposal_expire'].every((e) => listeners.has(e)) && !listeners.has('browser_requests_withdrawn'));
   const sessions = c.getActiveSessions();
@@ -1379,6 +1393,8 @@ console.log('check-browser: the composite client keeps WalletConnect and the bro
   await settle();
   const item = ctl.queue.find((i) => i.key === 'r:12345');
   check('a WalletConnect request never borrows the browser identity', item && item.identity.status === 'unverified');
+  check('36-44: an ordinary WalletConnect request through the composite client passes the re-checks, the connection\'s first',
+    ctl.approvalRecheck(item) === null && ctl.staleConnectionError(item) === null);
   for (const l of listeners.get('session_request')) l({ id: 12346, topic: 'browser:https://app.uniswap.org', params: { chainId: SEPOLIA, request: { method: 'personal_sign', params: ['0x01', ACCOUNT_0.address] } } });
   await settle();
   check('a WalletKit event naming a browser topic is dropped', !ctl.queue.some((i) => i.key === 'r:12346'));

@@ -36,6 +36,7 @@ import {
 import type { KeyValueStore } from './tokens.ts';
 import { notifyWcEvent } from './wc-extensions.ts';
 import { WC_UNKNOWN_DAPP_NAME } from './wc-sent.ts';
+import { t } from '../i18n/index.ts';
 
 /**
  * The notice for a request or a connection request whose expiry the library
@@ -63,6 +64,22 @@ export function sessionEndedNotice(name: string, dropped: number, actedOn: boole
     `${name} disconnected; its ${dropped} pending request(s) were removed. The wallet was carrying out your answer ` +
     'to one of them. If you approved a transaction, it may still be sent: check Activity.'
   );
+}
+
+/**
+ * The notice for a connection that left the list of active connections
+ * without a session_delete event (refreshSessions, slice 36-44): the user
+ * ended it with Disconnect, which the WalletConnect client carries out
+ * without that event, or the client dropped it in some other silent way.
+ * `name` is the dApp's name read before the connection went; `dropped` is
+ * the number of its requests that left the queue (at least one: with none,
+ * no notice is given); `actedOn` is as in sessionEndedNotice. The dApp did
+ * not end the connection, so the sentence does not say that it disconnected.
+ */
+export function connectionGoneNotice(name: string, dropped: number, actedOn: boolean): string {
+  return actedOn
+    ? t('wc.connectionGone.removedActedOn', { name, count: dropped })
+    : t('wc.connectionGone.removed', { name, count: dropped });
 }
 
 /**
@@ -285,6 +302,19 @@ export class WcController {
   sessions: WcSessionSummary[] = [];
   /** The topics of the last successful read of the active connections; null before the first. */
   knownTopics: Set<string> | null = null;
+  /** The dApp name of each connection of the last successful read, by topic. */
+  knownNames = new Map<string, string>();
+  /**
+   * The connections whose end has been handled, by topic: by onSessionDelete
+   * (the dApp, or the in-app browser, ended it) or by refreshSessions (it
+   * left the list without that event). Each end is handled once, by
+   * whichever comes first; the WalletConnect client deletes a session
+   * before it emits session_delete, with awaits in between, so a read of
+   * the sessions can come first. `noticed` says whether a notice was given.
+   * A topic leaves the map when a successful read lists it again (an in-app
+   * browser origin that is connected again has the same topic).
+   */
+  endedTopics = new Map<string, { name: string; noticed: boolean }>();
   notices: WcNotice[] = [];
   noticeSeq = 0;
   listeners = new Set<() => void>();
@@ -382,16 +412,24 @@ export class WcController {
   refreshSessions(): void {
     try {
       const active = this.client.getActiveSessions();
-      this.sessions = summarizeSessions(active);
-      // Observers (wc-extensions.ts) learn which connections are gone. Only
-      // a successful read is compared, so a failed read ends nothing.
+      const summaries = summarizeSessions(active);
+      this.sessions = summaries;
+      // Observers (wc-extensions.ts) learn which connections are gone, and
+      // the requests of a connection that went without a session_delete
+      // leave (endedWithoutEvent). Only a successful read is compared, so a
+      // failed read ends nothing.
       const now = new Set(Object.keys(active));
+      const namesBefore = this.knownNames;
       if (this.knownTopics !== null) {
         for (const topic of this.knownTopics) {
-          if (!now.has(topic)) notifyWcEvent({ kind: 'connection-ended', topic });
+          if (now.has(topic)) continue;
+          notifyWcEvent({ kind: 'connection-ended', topic });
+          this.endedWithoutEvent(topic, namesBefore.get(topic) ?? WC_UNKNOWN_DAPP_NAME);
         }
       }
+      for (const topic of now) this.endedTopics.delete(topic);
       this.knownTopics = now;
+      this.knownNames = new Map(summaries.map((s) => [s.topic, s.name]));
     } catch {
       this.sessions = [];
     }
@@ -797,9 +835,45 @@ export class WcController {
     );
   }
 
+  /**
+   * A connection left the list of active connections without a
+   * session_delete (slice 36-44, register row C-108). The WalletConnect
+   * client ends a connection the user disconnects without that event
+   * (sign-client 2.25.0 engine disconnect: deleteSession with emitEvent
+   * false), so its requests would stay in the queue, approvable, under a
+   * name the wallet no longer has. They are handled as onSessionDelete
+   * handles the requests of a connection the dApp ended: the queued ones
+   * leave without an answer (none could reach the dApp), one being acted on
+   * moves to the detached set, the arriving ones are marked as left, and a
+   * notice names the dApp by the name read before the connection went. With
+   * no request queued there is no notice: the user who pressed Disconnect
+   * sees the list change. Proposals are not touched.
+   */
+  endedWithoutEvent(topic: string, name: string): void {
+    if (this.endedTopics.has(topic)) return; // onSessionDelete handled it already
+    const dropped = this.queue.filter((i) => i.type === 'request' && i.event.topic === topic);
+    this.queue = this.queue.filter((i) => !(i.type === 'request' && i.event.topic === topic));
+    const actedOn = this.busyKey !== null && dropped.some((i) => i.key === this.busyKey);
+    if (actedOn) this.detachBusy();
+    this.markLeft((_arrivingKey, arrivingTopic) => arrivingTopic === topic);
+    const noticed = dropped.length > 0;
+    if (noticed) this.addNotice(connectionGoneNotice(name, dropped.length, actedOn));
+    this.endedTopics.set(topic, { name, noticed });
+  }
+
   onSessionDelete(event: { topic?: string }): void {
     const topic = event?.topic;
-    if (typeof topic === 'string') {
+    const endedBefore = typeof topic === 'string' ? this.endedTopics.get(topic) : undefined;
+    if (typeof topic === 'string' && endedBefore) {
+      // refreshSessions handled this connection's end already, so its
+      // requests have left. Its notice is not given twice; if none was
+      // given (no request was waiting), the dApp's ending is told by the
+      // name read before the connection went.
+      if (!endedBefore.noticed) {
+        endedBefore.noticed = true;
+        this.addNotice(sessionEndedNotice(endedBefore.name, 0, false));
+      }
+    } else if (typeof topic === 'string') {
       const name = this.dappName(topic);
       const dropped = this.queue.filter((i) => i.type === 'request' && i.event.topic === topic);
       this.queue = this.queue.filter((i) => !(i.type === 'request' && i.event.topic === topic));
@@ -807,6 +881,7 @@ export class WcController {
       if (actedOn) this.detachBusy();
       this.markLeft((_key, arrivingTopic) => arrivingTopic === topic);
       this.addNotice(sessionEndedNotice(name, dropped.length, actedOn));
+      this.endedTopics.set(topic, { name, noticed: true });
     }
     this.refreshSessions();
   }
@@ -941,6 +1016,44 @@ export class WcController {
     if (this.busyKey === key) this.busyKey = null;
     this.detachedKeys.delete(key);
     this.emit();
+  }
+
+  /**
+   * The re-checks of a claimed request at approval, run by the provider
+   * after the device check and the claim and before anything is signed:
+   * the connection first (slice 36-44: nothing is signed for a connection
+   * that no longer exists, whatever else holds), then the chain, then the
+   * account. Returns the first decline to send, or null.
+   */
+  approvalRecheck(item: WcQueueItem): { code: number; message: string } | null {
+    return this.staleConnectionError(item) ?? this.staleChainError(item) ?? this.staleAccountError(item);
+  }
+
+  /**
+   * Re-checks a claimed request against the CURRENT list of active
+   * connections (slice 36-44, register row C-108): nothing is signed for a
+   * connection that no longer exists. It is the first of the re-checks
+   * (approvalRecheck). A connection the list does not hold is gone; the
+   * decline then reaches nobody, and the user is told why. When the list cannot be
+   * read, the connection's existence cannot be shown, and the request is
+   * refused too (in ordinary use the read does not fail: the in-app
+   * browser's list is read from memory, and WalletConnect's is joined to
+   * the composite client only once it has started). Returns the decline to
+   * send, or null.
+   */
+  staleConnectionError(item: WcQueueItem): { code: number; message: string } | null {
+    if (item.type !== 'request') return null;
+    let active: unknown;
+    try {
+      active = this.client.getActiveSessions();
+    } catch {
+      active = null;
+    }
+    if (typeof active !== 'object' || active === null) {
+      return { code: WC_ERRORS.userRejected.code, message: t('wc.connectionGone.unreadable') };
+    }
+    if (Object.prototype.hasOwnProperty.call(active, item.event.topic)) return null;
+    return { code: WC_ERRORS.userDisconnected.code, message: t('wc.connectionGone.notSigned') };
   }
 
   /**

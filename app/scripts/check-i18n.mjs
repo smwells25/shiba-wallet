@@ -911,6 +911,11 @@ const ACCOUNTS_RESET_NEW = ['accounts.unreadable.notice', 'accounts.unreadable.r
 const WIPE_CHECK_NEW = ['settings.wipe.checkReason', 'settings.wipe.notWiped.title', 'settings.wipe.notWiped.body'];
 // The test-network banner that names its scope and the mark on each Bitcoin, Dogecoin and Solana card (App.tsx,
 // i18n/banner.ts scopedTestnetBannerText and fundsMarkText, ui/FundsMark.tsx; checked by scripts/check-network-scope.mjs).
+// Phase 36, slice 36-44 (register row C-108): the notice for the requests of a connection that ended without the dApp
+// ending it, and the two refusals of an approval whose connection is gone or cannot be shown to exist
+// (wallet/wc-controller.ts connectionGoneNotice, staleConnectionError); one delimited block after the last WalletConnect
+// block of en.ts / es.ts.
+const P36_44_NEW = ['wc.connectionGone.removed', 'wc.connectionGone.removedActedOn', 'wc.connectionGone.notSigned', 'wc.connectionGone.unreadable'];
 const NETWORK_SCOPE_NEW = ['banner.scope.evm', 'banner.scope.othersMain', 'banner.scope.bitcoinTest', 'banner.scope.solanaTest',
   'banner.scope.bitcoinSolanaTest', 'banner.scope.othersMixed', 'network.mark.main', 'network.mark.main.spoken'];
 // Phase 29 item 5, slice p29-K (the Spanish sweep): the <T>{…}</T> expressions the slice added. Each is an exported
@@ -963,7 +968,7 @@ const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 
     BRIDGE_RECHECK_NEW, NAVBAR_FIX_NEW, IOS_FIX_NEW, SOLANA_FIX_NEW, AA_TRIM_NEW, RECHECK_FIX_NEW, UNBLOCK_FIX_NEW, SOLHIST_NEW, GAINS_NEW, NFT_ENS_NEW,
     PENDING_FORGET_NEW, DOGE_ENDPOINT_NEW, EMU1_FIX_NEW, EMU2_FIX_NEW, P27_SCREENS_NEW, P27_ACTIVITY_NEW, P28_PROMPT_NEW, BTC_SIGNET_NEW, P28_FIX_NEW,
     P28_EMU3_NEW, P28_EMU2_NEW, P29_APPROVED_NEW, P29_LANES_NEW, P29H_NEW, P29J_NEW, P31_2_NEW, P31_2B_NEW, P31_3_NEW, P31_3B_NEW, P31_7_NEW, P31_10_NEW,
-    P32_1I_NEW, P32_1K_NEW, P32_7E_NEW, P32_7I_NEW, P33_13_NEW, P33_21A_NEW, P33_25B_NEW, ACCOUNTS_UNREADABLE_NEW, ACCOUNTS_RESET_NEW, WIPE_CHECK_NEW, NETWORK_SCOPE_NEW, REMOVABLE_MODULE_NEW];
+    P32_1I_NEW, P32_1K_NEW, P32_7E_NEW, P32_7I_NEW, P33_13_NEW, P33_21A_NEW, P33_25B_NEW, ACCOUNTS_UNREADABLE_NEW, ACCOUNTS_RESET_NEW, WIPE_CHECK_NEW, NETWORK_SCOPE_NEW, REMOVABLE_MODULE_NEW, P36_44_NEW];
   const isLater = (id) => id.startsWith('settings.language.') || handleNew(id) || insightsNew(id) || spendingSolNew(id) || lendNew(id) || LATER_LISTS.some((l) => l.includes(id));
   // Every entry is accounted for: migrated (by id; its English is not compared), or in one of the named groups whose own
   // checks below look after it. A new entry is added to a group here; nothing is added to the fixture any more.
@@ -1551,6 +1556,49 @@ const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 
         sheetSrc.includes("t('wc.approve.available', { button: shownTitle })"));
     check('slice p33-25b (mutant): an id taken out of the block is refused',
       !block(enSrc.replace("  'wc.sheet.opening':", "  'wc.sheet.openingX':")) && !block(esSrc.replace("  'wc.approve.available':", "  'wc.approve.availableX':")));
+  }
+  // Slice 36-44: the notice for the requests of a connection that ended without the dApp ending it, and the two
+  // refusals of an approval whose connection is gone or cannot be shown to exist, in English with their Spanish drafts,
+  // in one delimited block after the last WalletConnect block of each table, used by wallet/wc-controller.ts.
+  {
+    const enSrc = readFileSync(join(APP, 'src/i18n/en.ts'), 'utf8');
+    const esSrc = readFileSync(join(APP, 'src/i18n/es.ts'), 'utf8');
+    const controllerSrc = readFileSync(join(APP, 'src/wallet/wc-controller.ts'), 'utf8');
+    const block = (src) => {
+      const b = src.lastIndexOf('// ---- BEGIN phase 36, slice 36-44:');
+      const e = src.lastIndexOf('// ---- END phase 36, slice 36-44 ----');
+      const previous = src.lastIndexOf('// ---- END phase 33, slice p33-25b ----');
+      return b > 0 && e > b && previous > 0 && src.slice(src.indexOf('\n', previous) + 1).startsWith('  // ---- BEGIN phase 36, slice 36-44:') &&
+        P36_44_NEW.every((id) => { const at = src.indexOf(`'${id}'`); return at > b && at < e; }) &&
+        ONLY_BLOCKS_THEN_CLOSE.test(src.slice(src.indexOf('\n', e) + 1));
+    };
+    const ph = (x) => (x.match(/\{[a-z]+\}/gi) ?? []).sort().join(',');
+    const WANT = {
+      'wc.connectionGone.removed': [
+        'Disconnected from {name}; its {count} waiting request(s) were removed without an answer.',
+        'Desconectado de {name}; sus {count} solicitud(es) en espera se quitaron sin respuesta.',
+      ],
+      'wc.connectionGone.removedActedOn': [
+        'Disconnected from {name}; its {count} waiting request(s) were removed. The wallet was carrying out your answer to one of them. If you approved a transaction, it may still be sent: check Activity.',
+        'Desconectado de {name}; sus {count} solicitud(es) en espera se quitaron. La billetera estaba llevando a cabo tu respuesta a una de ellas. Si aprobaste una transacción, puede que aún se envíe: revisa Actividad.',
+      ],
+      'wc.connectionGone.notSigned': [
+        'This connection was ended, so the request was not signed.',
+        'Esta conexión se terminó, así que la solicitud no se firmó.',
+      ],
+      'wc.connectionGone.unreadable': [
+        'The list of connections could not be read, so the wallet cannot show that this connection still exists. The request was not signed.',
+        'No se pudo leer la lista de conexiones, así que la billetera no puede mostrar que esta conexión sigue existiendo. La solicitud no se firmó.',
+      ],
+    };
+    check('slice 36-44: the English sentences and their Spanish drafts, with the same placeholders',
+      P36_44_NEW.every((id) => en[id] === WANT[id][0] && es[id] === WANT[id][1] && ph(en[id]) === ph(es[id])));
+    check('slice 36-44: one delimited block right after the last WalletConnect block of each table; each id is used by wallet/wc-controller.ts',
+      block(enSrc) && block(esSrc) &&
+        controllerSrc.includes("t('wc.connectionGone.removed', { name, count: dropped })") && controllerSrc.includes("t('wc.connectionGone.removedActedOn', { name, count: dropped })") &&
+        controllerSrc.includes("t('wc.connectionGone.notSigned')") && controllerSrc.includes("t('wc.connectionGone.unreadable')"));
+    check('slice 36-44 (mutant): an id taken out of the block is refused',
+      !block(enSrc.replace("  'wc.connectionGone.notSigned':", "  'wc.connectionGone.notSignedX':")) && !block(esSrc.replace("  'wc.connectionGone.removed':", "  'wc.connectionGone.removedX':")));
   }
   // The sentence of a change to the account list refused because the stored record cannot be read by this version of
   // the app, in its own delimited block at the end of each table, with its Spanish draft, used by wallet/accounts.ts.
