@@ -4856,3 +4856,285 @@ throwaway wallet in the development build, in English and in Spanish,
 with a PIN lock and with a passphrase lock, and compares the second
 wallet's Settings with the real one's; no PIN is set on the emulator's
 real wallet.
+
+### The eighth push of phase 36 (2026-12-28)
+
+Under the same answer (H-05), the CTO pushed `d5a22d5..5bf9f23` at 21:18
+UTC on 2026-12-28: four commits, 9003cdb (slice 36-47), f3fc39d (slice
+36-8), 43e62d4 (slice 36-5) and 5bf9f23 (the records of the seventh push
+and of the three slices). The checks before the push, all on 5bf9f23:
+the whole offline runner in the main checkout, read before the push, ALL
+GREEN (engine 1,833; app 18,433 across 96 suites, 2 live-only skipped;
+repository suites 3,693 across 21; engine types 0 errors across 5
+packages; 131 steps passed, 2 skipped; 726.9 s, an emulator pass and
+three builders working on the same machine); the secret scan of each of
+the four trees, clean (885 files in the first, 890 in each of the
+others, 7 binary files skipped); the CTO's own search of the 10,351
+added lines and the 191 message lines, with nothing found but 50 lines
+of app/scripts/fixtures/staking-trace-before.json that hold one of four
+stand-in values of 64 hexadecimal digits (one byte repeated 32 times),
+one of them inside a block explorer's address; the search for the
+private matter of H-04, nothing; no commit from before the history of
+2026-12-26 was rebuilt reachable from main. CI on 5bf9f23: completed,
+success (read at 21:33 UTC).
+
+### p36-s46 (2026-12-28): a SOL broadcast with no usable answer is an outcome that is not known; Q-60 corrected (slice 36-46; commit 938c683)
+
+The repair of C-110 (1) and (2), approved by the Chairperson as Q-60
+(H-29), built by the builder of the WalletConnect repairs in two steps.
+
+STEP 1, A PROBE, AND A CORRECTION OF Q-60. Before any change the builder
+ran every kind of answer to a broadcast through the send of SOL, the
+Solana token send and an EVM send, offline, with stand-ins behind the
+engine's real transports. It confirmed C-110 (1): after an HTTP 503, a
+dropped connection or a body that is not JSON, the send of SOL said
+"Could not reach the network endpoint. Check your connection.", kept the
+confirmation, and at a second approval asked for a new blockhash, signed
+again and sent DIFFERENT bytes with a different signature. And it found
+that Q-60 had described the pattern wrongly. The question put to the
+Chairperson said that with the treatment of the other sends "a second
+approval sends the same signed transaction and not a new one". No send
+in the app does that. The Solana token send and the EVM sends mark the
+quote as handed over, drop it, return to the form and REFUSE a later
+hand-over of it; the Pending list's own sentence is "Nothing is resent
+from here". The clause was the CTO's wrong description, written without
+reading the pattern through. The builder stopped there, as its brief
+said, and put the choice to the CTO.
+
+THE CTO'S DECISION, told to the Chairperson in the chat on 2026-12-28,
+with the offer to stop the slice if a resend was wanted: the pattern as
+it is, which is what the first clause of Q-60 asks for and which sends
+less, never more. A resend of the same bytes is not built: once the
+blockhash has expired, a resend is answered with a refusal that says
+nothing about whether the first transaction landed, and telling that
+apart needs reads and a window that nobody has designed. Listing a SOL
+send under "Pending on this phone" is left to a later slice (below). For
+Bitcoin and Dogecoin only the words change, which is what C-110 (2) and
+the approval name.
+
+WHAT IS BUILT. `sendSol` (app/src/wallet/send.ts): a failure of the
+broadcast that is not a definite refusal, by the token send's own test
+(`isDefiniteSendRefusal`: a JSON-RPC error answer with an integer code,
+or an HTTP 4xx), is thrown as `BroadcastOutcomeUnknownError` with the
+transaction's signature, the network, "no list holds it" and the reason;
+the quote is marked. The Send screen's existing catch drops the quote
+and returns to the form, and the describer says "No usable answer from
+the network." with the existing sentence of a transaction no list holds
+and the signature to look up. A later hand-over of the marked quote is
+refused at the top of `sendSol`, before a blockhash is asked for or
+anything is signed. A definite refusal is thrown unchanged and a success
+is unchanged. `sendUtxo`: a failure of the broadcast call itself that is
+an HTTP 5xx by the transport's typed status (slice 36-19), whatever its
+body, or that is not the transport's own error at all (a dropped
+connection, a body that could not be read), is thrown as a new
+`UtxoBroadcastOpenError`, which the describer words as an open outcome
+("No usable answer from the network.", with the sentence broadcast.open)
+and which the Send screen's test does NOT count as one, so the
+confirmation and the quote stay and a second approval sends the same
+bytes, as before. `isDefiniteSendRefusal` moves from spl-tokens.ts to
+broadcast-outcome.ts with its text unchanged (send.ts cannot import
+spl-tokens.ts without a cycle) and is re-exported. No sentence is added;
+SendScreen.tsx, en.ts, es.ts and check-i18n.mjs are not touched, and
+nothing in packages/. Five files, 499 lines added and 18 removed; the
+patch id is f80743fca2fc5d2836045308f6eb11e117d375f1 and the patch was
+applied unchanged.
+
+What the CTO verified:
+
+- The whole diff of the source, read, with the engine's code it relies
+  on: the signature a signed Solana transaction carries is the first
+  signature in base58; the UTXO transport has the two calls the wrapper
+  passes on and no other; Esplora's and Blockbook's broadcast throw the
+  transport's own error for every answer they read, and a platform error
+  only when the request or the reading of the body fails. No failover
+  wraps either send, and the Send screen is their only caller
+  (searched).
+- THE RECORD OF SENDS WITH A USABLE ANSWER, taken again by the CTO with
+  the builder's script on a fresh tree at the commit before and on the
+  tree after: 28 cases (the send of SOL, the token send, Bitcoin signet
+  over Esplora, Dogecoin over Blockbook: successes, JSON-RPC refusals,
+  an expired blockhash, HTTP 400, 403, 429 and 499, Blockbook's error in
+  a 200, an answer with no status, a txid that does not match), byte for
+  byte the same before and after, and the same as the builder's.
+- The new suite check-sol-send (140 checks), read whole: distinct
+  recipients, amounts and blockhashes; the refused hand-over counted as
+  no signature and no request; for Bitcoin and Dogecoin the second
+  approval's bytes compared with the first.
+- The CTO's own TWENTY-THREE mutants in the two app files, every one
+  planted, five suites run for each: TWENTY-THREE fail a named line.
+  Among them: the refusal of a second hand-over removed, or pointing at
+  Pending; a node's refusal marking the quote; every failure taken as a
+  refusal, and none; the outcome said to be listed; the recipient shown
+  as the transaction to look up; the network fixed to mainnet; for
+  Bitcoin and Dogecoin a 4xx, an answer with no status and a txid that
+  does not match told as not known, only a 503 told so, a dropped
+  connection told as before, the screen sent to the form; for both
+  Solana sends an HTTP 5xx taken as a refusal (which check-spl-tokens
+  catches too).
+- The staged secret scan clean (5 files); the search for the private
+  matter of H-04 nothing; the whole offline runner, alone, on the tree
+  committed: ALL GREEN (engine 1,833; app 18,573 across 97 suites, 2
+  live-only skipped; repository suites 3,693 across 21; engine types 0
+  errors across 5 packages; 132 steps passed, 2 skipped; 552.5 s). The
+  tree on main equals the one the runner ran on.
+
+WHAT A USER CAN NOW READ that they could not before, each an existing
+entry used word for word, in English and in Spanish: on the Send screen
+after a SOL broadcast with no usable answer, "No usable answer from the
+network." with the sentence that the wallet does not know whether the
+transaction was sent, that it could not add it to Pending on this phone,
+and to look the transaction up in a block explorer before sending
+anything again; after a Bitcoin or Dogecoin broadcast with no usable
+answer, the same title with the sentence to check the account in a block
+explorer before sending anything again, where both said that the
+endpoint could not be reached (a Dogecoin 5xx with a JSON error body
+said "The transaction could not be sent.").
+
+LEFT OPEN (C-117): (1) THE GUARD IS THE QUOTE'S OWN. After the form, a
+new review makes a new quote, which is signed with a new blockhash and
+sent at once; if the first transaction landed, that pays twice, and only
+the sentence stands in the way. The token send also has the guard of the
+same send made again, which needs a listed record. Listing a SOL send
+under Pending changes the shape of a stored record; by the builder's
+reading a record without a `mint` fails today's validator and would make
+the whole pending registry read-only in an older build, and a record
+with the System Program's id in `mint` passes it but needs a title of
+its own. It is a slice of its own. (2) The refusal of a reused quote
+comes after the Send screen's device prompt; the screen cannot reach it
+today, the quote being dropped. (3) The sentence shown for Bitcoin and
+Dogecoin says "before sending anything again" on a screen that still
+offers the approval, where a second approval is harmless; it over-warns
+and does not say so. (4) The technical line calls a Solana signature a
+"Transaction hash", and the SOL sentence says the wallet "could not add
+it to Pending", though it does not try; both are existing wordings. (5)
+A Blockbook answer of a 4xx whose body is not JSON is read as no usable
+answer, the status being lost with the body; the safer side. (6) Found
+and not changed: a failed request for the blockhash, before anything is
+signed, is told "The network quote expired. Please review and try
+again.", the describer matching the method's name; an HTTP 429 is told
+"Could not reach the network endpoint", as before.
+
+Not established: how a real endpoint answers after it accepted a
+transaction and failed; a real Blockbook's 5xx body; nothing was run
+against a real endpoint or on a device. An emulator pass can show only
+that an ordinary send and a refusal look as before; the new sentences
+would need an endpoint pointed at a local stand-in, which is not
+approved.
+
+### p36-s9 (2026-12-28): Lend's flow apart from its layout (stage 3, slice 36-9; commit 6497db1)
+
+The second of the six flow slices, built by the builder of slice 36-8 in
+the same way.
+
+What it does. app/src/screens/LendScreen.tsx goes from 877 lines to 594:
+it loads the screen's data, binds the steps and lays the views out.
+app/src/screens/lend/lend-flow.ts (446 lines, imports types only) has
+each step that has an effect as a function that receives its effects and
+returns an outcome: `quoteRegular`, `reviewLending`, `approveExactly`,
+`sendFromAccount`, `sendFromSmartAccount`, and the table of the phase
+each outcome leads to. app/src/screens/lend/useLendFlow.ts (540 lines)
+holds the state and `bindLendActions`. As the amended plan asks: the
+paying account is one input, `source`; every alert goes through the one
+presenter the screen supplies; what a review shows is one object,
+`review`. LendViews.tsx is not changed, no sentence is added or changed,
+nothing of en.ts, es.ts or check-i18n.mjs, and the approval's device
+prompt is still made with the English entry, as before (slice 36-6 takes
+the prompts up). Thirteen files, 7,040 lines added (4,083 of them the
+record) and 501 removed; the patch id is
+0f44fc8f64c5e4e68a601bfb1d7e3b7e1e35441b and the patch was applied
+unchanged on the commit of slice 36-46 (938c683).
+
+How sameness is shown. app/scripts/lend-trace.mjs is Lend's table on
+flow-trace.mjs: 87 scenarios (19 of the form, 24 of the regular path, 15
+of the approval, 2 of the approval followed by the supply, 27 of the
+smart-account path). Their record,
+app/scripts/fixtures/lend-trace-before.json, was taken on the tree
+before the move. The new suite check-lend-flow (298 checks) holds the
+screen to the record event for event, runs each step with fakes whose
+confusable arguments have distinct values, and plants mutants of its own
+(56, of which one survives, by the builder's count: the total of the
+regular quote doubled inside the review object, which the Lend screen
+does not draw and the trace shows only as a tag). The stand-ins that
+Staking's table and Lend's share moved to a new
+app/scripts/evm-screen-stand-ins.mjs; Staking's record is not in the
+patch and check-staking-flow passes with it.
+
+The pins converted first. check-aa: the source pin on the bundler check
+before the prompt became a row of behaviour for Lend (Handle's stays a
+source check). check-lending: the regular and the smart path, the order
+of the guard before the prompt and the row of the guarded prompts became
+rows of behaviour through the trace; the wording pins read the text of
+the screen's parts; the completeness count keeps its 13 guarded files.
+
+What the CTO verified:
+
+- The two new files read whole, line by line against the four handlers
+  of the tree before (`onReview`, `onApprove`, `onSend`,
+  `aaSendGuarded`): the same gates in the same order, the same
+  arguments, the device prompt before the signature on the three paths,
+  the same sets in the same order after each outcome, the same messages.
+  Two things differ in form only: a missing session at Review, and an
+  allowance still short after the approval, were refusals thrown and
+  caught inside the handler and are now outcomes that the hook words
+  with the same refusal; and the sets after a successful send ran inside
+  the handler's try and now run after it. For the second the CTO read
+  that the engine's `httpTransport` only builds its closures and cannot
+  throw, so nothing that the old catch could have caught is left outside
+  one.
+- THE RECORD TAKEN AGAIN by the CTO, on a fresh tree at 5bf9f23 with
+  only the patch's scripts applied: 87 scenarios, byte for byte the
+  patch's fixture (SHA-256 6c78f42c…). On that same tree before, the
+  converted pins pass: check-aa 577, check-lending 162, check-i18n 497,
+  check-staking 152, and check-staking-flow 273 with the shared
+  stand-ins.
+- The CTO's own THIRTY-NINE mutants in the three app files, every one
+  planted: THIRTY-NINE fail a named line, 34 of them first a line of the
+  record and five a row of a step. Among them: each gate left out or
+  made deaf (the endpoint check, the simulation, the spending limits,
+  the device prompt, on each path); the approved stage drawn before the
+  prompt; the USDC that leaves not counted; the limits asked for the
+  wrong account or through the wrong node; the approval signed by
+  another key than the one prepared for; owner and spender swapped and
+  one unit more in the wait for the allowance; an allowance that never
+  came, and a second approval, taken as the supply; the smart plan made
+  for the owner; the quote prepared through, or kept with, the first
+  endpoint after a failover; a used smart-account quote kept on the
+  confirm; a reverted operation shown as a success; the approval prompt
+  naming one unit more; the presenter's arguments swapped; the screen
+  always paying from the regular account.
+- The two patches of this stretch combine: slice 36-46 and this one on
+  5bf9f23 give the tree the runner ran on. The staged secret scan clean
+  (13 files); the search for the private matter of H-04 nothing; the
+  whole offline runner, alone, on the tree committed: ALL GREEN (engine
+  1,833; app 18,881 across 98 suites, 2 live-only skipped; repository
+  suites 3,693 across 21; engine types 0 errors across 5 packages; 133
+  steps passed, 2 skipped; 554.6 s). The tree on main equals the one the
+  runner ran on.
+
+What the builder found and did not change (C-118): a device prompt that
+THROWS escapes all three handlers as an unhandled rejection, before and
+after (three scenarios hold it; C-115 (1) says why no way to reach it is
+known); the messages for a failed simulation at the tap of the approval
+and of the send cannot be reached, the button being disabled then, and
+they use Staking's entry `staking.preflightFailed`; no check holds their
+wording; the surviving mutant above; on the smart path the spending
+limits are asked for the owner's address as owner and sender, as before
+(C-115 (6)); `React` is imported and unused in LendScreen.tsx and
+LendViews.tsx; fixtures/i18n-english-before.json still names a line of
+LendScreen.tsx, as a record of its time; check-flow-trace checks only
+Swap's world rule. The plan's figures for the screen were off by two
+lines, and its counts of the scripts are old (by the builder's count,
+114 .mjs files under app/scripts and 97 check suites on the tree it
+began from).
+
+The builder's questions, answered by the CTO: the surviving mutant is
+accepted and recorded, a quote being handed on whole and nothing on
+Lend's paths reading its total as far as the builder searched; slice
+36-6 lands after this one and must leave this record as it is, its
+English being unchanged by its own rule; the builder's worktrees are
+removed after the commit.
+
+Not established: nothing was run on a device. For an emulator pass: the
+Lend form and its reviews are on Arbitrum Sepolia, and the pass p36-emu2
+does not change the real wallet's network, so Lend waits for a pass that
+may.
