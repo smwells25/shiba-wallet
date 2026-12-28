@@ -3980,3 +3980,178 @@ Next: batch (c), the other modules, with `PREVIEW_AA_NOTE`. The repairs
 36-43 and 36-44 touch four of its modules (aa.ts, aa-config.ts,
 activity-sentences.ts, walletconnect.ts) and will be brought onto its
 result.
+
+### The fifth push of phase 36 (2026-12-28)
+
+Under the same answer (H-05), the CTO pushed `46926ef..0aab5cc` at 13:20
+UTC on 2026-12-28: four commits, 1422665 (the records of the fourth push
+and of the second review of slice 36-44), cac868e (the first batch of
+slice 36-20), 256ce01 (the second half of the second batch of slice
+36-4) and 0aab5cc (the records of the emulator pass and of those two
+slices). The checks before the push, all on 0aab5cc: the whole offline
+runner in the main checkout, read before the push, ALL GREEN (engine
+1,833; app 17,829 across 95 suites, 2 live-only skipped; repository
+suites 3,693 across 21; engine types 0 errors across 5 packages; 130
+steps passed, 2 skipped; 366.3 s); the secret scan of each of the four
+trees, clean (885 files each, 7 binary files skipped); the CTO's own
+search of the 1,488 added lines and the 107 message lines, with nothing
+found but nine values of 64 hexadecimal digits, each the SHA-256 of a
+screen's text in app/scripts/fixtures/ui-containers-before.json; the
+search for the private matter of H-04, nothing; no commit from before
+the history of 2026-12-26 was rebuilt reachable from main. CI on
+0aab5cc: completed, success (read at 13:35 UTC).
+
+Not pushed, because not committed at the time: the repairs 36-43 and
+36-44 (their commits wait for Q-53 and Q-59) and the third batch of
+slice 36-4 (in work).
+
+### p36-s4c1 (2026-12-28): 41 more sentences read by key (stage 2, slice 36-4, the first half of the third batch; commit 04e8e77)
+
+What was built, by the same builder, on 256ce01 and applied by the CTO
+on the tip (0aab5cc) without a conflict. 70 files: 40 under app/src (172
+lines added, 390 removed), 27 suites and 3 fixtures. The third batch is
+the modules the first two left; this half is the ones the two repairs of
+slices 36-43 and 36-44 do not touch.
+
+1. 41 constants that repeated an entry of the string table word for word
+   are removed in fifteen modules: under config endpoint-probe.ts (2),
+   endpoint-url.ts (1), evm-chain.ts (1) and readiness.ts (3); under
+   wallet account-ids.ts (4), ens-names.ts (1), history-controller.ts
+   (1), passkeys.ts (5), portfolio.ts (6), risk.ts (2),
+   screen-protection.ts (3), send.ts (3), sessions.ts (2), spl-tokens.ts
+   (2) and token-gas.ts (5). Each place reads the entry by its key. The
+   string table does not change: en.ts, es.ts and the English snapshot
+   are not in the patch.
+2. As before: a screen asks for the entry in the app's language
+   (`t(key)`); what leaves a module as English asks for the English
+   entry (`translateIn('en', key)`): the detail of a network read that
+   failed, the refusal of an address that is not an https address (and
+   the refusal of a custom network's address made from it), the
+   readiness reasons of the 28 features and their plain form, the reason
+   of the passkey gate, and the sentence of a session, a recurring
+   payment and a recurring swap whose endpoint did not answer. The
+   modules that now read the table when they load (readiness.ts, and the
+   kept constants below) can do so without a cycle:
+   app/src/i18n/index.ts imports only en.ts and es.ts, which import
+   nothing.
+3. SIX CONSTANTS STAY exported under their names, made from the English
+   entry, because documents cite them by name:
+   `IMPORTED_KEY_NOT_BACKED_UP`, `PASSKEY_GATE_NOTE_NO_RP_ID`,
+   `PASSKEY_SELF_CALL_RISK`, `ERC7715_LIMITATION_NOTE`,
+   `SESSIONS_WIPE_WARNING` and `REBASING_TOKEN_NOTE`. The screens read
+   the same entries by key. Not moved: `MULTISIG_ERC1271_REFUSAL`, whose
+   sentence is the engine's, and `PHRASE_UNREADABLE_MESSAGE` of
+   storage.ts, which belongs to the key vault (H-24).
+4. Three components now read the table themselves and so call
+   `useI18n()` themselves, where before they handed a constant to a box
+   that translated it: the notice of an imported key, the notice of a
+   watched account, and the body of a permission request in the approval
+   sheet. Five sections of Settings take `t` from the `useI18n()` they
+   already called, where they took `localize`.
+5. The Portfolio's note about its reads was a constant built from the
+   module's two numbers (at most 60 reads per refresh, 4 at a time); the
+   entry holds the figures as text. What ties them now is indirect:
+   check-portfolio holds the module's numbers at 60 and 4 and the
+   entry's words "at most 60 per refresh", and check-wallet-words holds
+   the whole sentence against the record. A direct comparison of the
+   entry with the module's numbers is asked of the builder with the
+   second half.
+6. check-wallet-words holds the half against the record of the tree
+   before, retaken by the same method: 133 to 178, with rows, in English
+   and in Spanish, for the sentences that reach a screen through a
+   function. check-i18n loses the pairs of the removed names (its count
+   stays 494); for the two sentences of a failed network read it now
+   compares the entry with what `describeNetworkFailure` hands on. App
+   checks: 17,829 to 17,874.
+7. ONE FLOOR IS LOWERED, AND THE CTO ACCEPTS IT. check-i18n-coverage
+   asked that more than 20 texts of the form `<T>{CONSTANT}</T>` resolve
+   to an English entry, as a sign that its scan reads the screens.
+   Fifteen such places now read the table by key, so 19 of 34 are left
+   (the CTO's count on both trees), and the floor is 15. The check's
+   other half, that none of the resolved texts is missing from the
+   table, is unchanged. The floor is not lowered again: if the second
+   half takes the count under 15, the sign is given another way (a probe
+   with a known constant), which the builder is told.
+
+What the CTO verified:
+
+- The patch's identity; the whole diff under app/src, read in full; of
+  the suites, the changes to check-i18n and check-i18n-coverage, read in
+  full, and for the rest the builder's account.
+- An own comparison, by the script of the first batch pointed at the
+  fifteen modules and at a fresh worktree of the tip as the tree before:
+  each of the 41 removed constants has an entry with the same English,
+  byte for byte, and the Spanish a screen showed before equals the
+  Spanish of the key now used. Nine are read by a key the script's
+  pattern does not see as newly used; the CTO read those places: seven
+  read the entry by key before the patch already (two of risk.ts, five
+  of token-gas.ts), and two are the one condition in readiness.ts that
+  picks the protected or the unprotected phrase. The six kept constants,
+  the custom network's refusal and the list of the 28 features'
+  readiness have the same values before and after, compared as loaded
+  modules.
+- That the removed names appear in no tracked file outside app/ but the
+  two history records of phases 1 to 27, and inside app/ only in the
+  suites and their fixtures.
+- That every component that now reads a sentence by key calls
+  `useI18n()`.
+- Forty-six mutants of the CTO's own in the app's code, a catch counted
+  only for a named line: a sentence shown from another entry on each
+  changed screen and section (Home, Receive, Send, Activity, Portfolio,
+  Passkey, Multisig, Cold sign, Sessions, the approval sheet, the two
+  notices, and Settings' sections for the endpoints, the two indexers,
+  the bundler, the passkey, the developer switch and screen protection);
+  the sentences that leave a module made in Spanish or from another
+  entry (a failed read, the https refusal, the custom network's refusal,
+  the plain reasons, one readiness reason, the passkey gate, a session,
+  a payment and a swap with no answer, the SPL reason); and the kept
+  constants made in Spanish or from another entry. FORTY-FIVE OF
+  FORTY-SIX CAUGHT. Not caught: a mint address that is base58 text of
+  another length than 32 bytes refused with another sentence. No suite
+  reaches that line, before the patch or after it (the suites try only a
+  text that is not base58); the CTO read the line, which reads the same
+  entry as the line above it. The builder adds a row for it with the
+  second half.
+- The staged secret scan was clean (70 files); the search for the
+  private matter of H-04 found nothing in the patch and the message.
+- The whole offline runner, alone, on the tree committed: ALL GREEN
+  (engine 1,833; app 17,874 across 95 suites, 2 live-only skipped;
+  repository suites 3,693 across 21; engine types 0 errors across 5
+  packages; 130 steps passed, 2 skipped; 389.6 s). The tree committed on
+  main equals the one the runner ran on.
+
+A mistake of the CTO's in this review, found and repaired before
+anything was committed: the first run of the comparison took as the tree
+before a builder's worktree whose app/src was one batch older than the
+tip (the CTO misread a check of its own that had said so). On it the
+coverage check resolved 47 texts, which seemed to contradict the
+builder's 34. The comparison, the reading of the nine places and the
+count were redone on a fresh worktree at 0aab5cc; the figures above are
+from that.
+
+Not verified by the CTO: the builder's planted mutants of the pins (by
+its account four of them, in check-aa-urls, check-sessions,
+check-recurring and check-dca, are not caught by the suite named but
+their forms are caught by check-wallet-words) and its run on the tree
+before with the new rows were not repeated. On the emulator the half is
+owed a look (C-106): Settings' Privacy, Network endpoints, Passkey and
+Developer sections, the Passkey screen, Portfolio, the notices of an
+imported and of a watched account, in English and in Spanish.
+
+Found by the builder, outside the slice, and left as they are (C-113):
+
+- `installPasskey` throws the sentence about Expo Go when the
+  relying-party id is not configured, where `passkeyGate` gives the
+  sentence about the relying-party id for the same state. It was so
+  before the move.
+- Two exported English constants are not entries of the table:
+  `APP_PIN_FORCES_MESSAGE` (PrefsContext.tsx) and `OFFLINE_NOTE`
+  (connectivity.ts).
+- `WarningBox` re-focuses an announced warning when its text changes. A
+  box that now receives the translated sentence would do so on a change
+  of language; none of the boxes changed here is an announced one.
+
+Next: the second half, the modules the two repairs also touch
+(aa-wording.ts, aa-config.ts, aa-display.ts, aa.ts,
+activity-sentences.ts, walletconnect.ts, wc-sent.ts) and
+`PREVIEW_AA_NOTE`; then the repairs are brought onto its result.

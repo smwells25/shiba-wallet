@@ -273,7 +273,7 @@ sources, are in docs/OPEN_ITEMS.md, part 3. These must not be missed:
 - PUSHING: the verified commits of phases 32 to 36 may be pushed after
   the pre-push checks recorded with every push (phase 36: "approved for
   phase 36 assuming all pre-push checks are complete", 2026-12-28;
-  pushed up to 46926ef). No answer names a later phase: a later
+  pushed up to 0aab5cc). No answer names a later phase: a later
   phase's commits stay local until the Chairperson says they may be
   pushed.
 - The mandate feature is APPROVED FOR ETHEREUM SEPOLIA, a test
@@ -339,16 +339,16 @@ change meant to leave behaviour as it is shows it by the runner before
 and after and by mutations; the key vault is not restructured (H-24); no
 dependency upgrade; nothing cited as evidence is removed. DONE: slices
 36-1 (1d3a53a), 36-2 (e407297), 36-3 (6deda4a), 36-16 (45cb2da), 36-26
-(da83cd7), 36-18 (02dcdf2), 36-19 (422ac27), of 36-4 two batches of
-three (bc84d71, d9cccbd, 256ce01), of 36-20 the first batch (cac868e);
-the emulator pass p36-emu1. IN WORK: the last batch of 36-4, which the
-flow slices wait for. OWED: an emulator pass (C-106, C-112). BUILT, NOT
-COMMITTED: 36-43 and 36-44 (both reviewed), the repairs of two gaps in
-what a connected app's request can do (C-107, C-108). THE PLAN IS
-AMENDED (p36-amend). WAITING FOR THE CHAIRPERSON: the cut (Q-48; until
-answered, only work every cut contains is begun), Q-49 to Q-52, the
-repairs' commits (Q-53, Q-59), a repair of the send of SOL (Q-60), the
-two mock-ups (Q-54, Q-55), phase 37's Q-56 to Q-58, the five status
-words (Q-02). No agent uses `git stash`. For new code:
-docs/CONTRIBUTING.md. Counts: engine 1,833; app 17,829 across 95 suites;
+(da83cd7), 36-18 (02dcdf2), 36-19 (422ac27), of 36-4 two batches and
+half the third (bc84d71, d9cccbd, 256ce01, 04e8e77), of 36-20 the first
+batch (cac868e); the emulator pass p36-emu1. IN WORK: the last half of
+36-4, which the flow slices wait for. OWED: an emulator pass (C-106,
+C-112). BUILT, NOT COMMITTED: 36-43 and 36-44 (both reviewed), the
+repairs of two gaps in what a connected app's request can do (C-107,
+C-108). THE PLAN IS AMENDED (p36-amend). WAITING FOR THE CHAIRPERSON:
+the cut (Q-48; until answered, only work every cut contains is begun),
+Q-49 to Q-52, the repairs' commits (Q-53, Q-59), a repair of the send of
+SOL (Q-60), the two mock-ups (Q-54, Q-55), phase 37's Q-56 to Q-58, the
+five status words (Q-02). No agent uses `git stash`. For new code:
+docs/CONTRIBUTING.md. Counts: engine 1,833; app 17,874 across 95 suites;
 repo suites 3,693 across 21. What is open: docs/OPEN_ITEMS.md.
