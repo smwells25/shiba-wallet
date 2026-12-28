@@ -234,9 +234,10 @@ export interface WcControllerContext {
   callsIdKnown?: (args: { id: string; from: string; dappUrl: string }) => Promise<boolean>;
   /**
    * The smart accounts whose control the key of the regular account `owner`
-   * holds on `chain`, known without a network request (provider-supplied:
-   * it reads the wallet's accounts and the AA configuration;
-   * activity-sentences.ts ownedSmartAccountsFor). Asked for every
+   * holds on `chain` (provider-supplied: it reads the wallet's accounts and
+   * the AA configuration, and on a network configured with a SimpleAccount
+   * factory reads that account's address from the factory, bounded in time;
+   * activity-sentences.ts ownedSmartAccountsOfOwner). Asked for every
    * eth_sendTransaction on a connection made with the regular account, so
    * that the parser refuses a call with call data to one of them
    * (walletconnect.ts OWNED_SMART_ACCOUNT_WC_REFUSAL). Absent, rejecting, or
@@ -499,9 +500,10 @@ export class WcController {
    * `chain`, for the parser's refusal of calls to them: the provider's list
    * (WcControllerContext.ownedSmartAccounts) together with the address of
    * every smart-account binding this controller holds for that owner and
-   * chain (the one source that knows a SimpleAccount's address without a
-   * network request). Null when the provider's list is not known: no
-   * provider, a rejected lookup, or an answer that is not an array. The
+   * chain (a SimpleAccount a connection was made with, also after the
+   * network's factory has changed). Null when the provider's list is not
+   * known: no provider, a rejected lookup, or an answer that is not an
+   * array. The
    * bindings alone never stand in for it, because they hold only the
    * accounts a connection was once made with.
    */

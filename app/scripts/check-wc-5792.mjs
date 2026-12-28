@@ -573,19 +573,208 @@ async function mutantCaughtBy(what, ruleName, rule, rel, pairs) {
   check('ownedSmartAccountsOfOwner is the module\'s export the provider imports', real.ownedSmartAccountsOfOwner === ownedSmartAccountsOfOwner);
   for (const [name, rule] of Object.entries(rules)) check(name, await rule(real));
   const ruleOf = (name) => (m) => rules[name](m);
-  const BODY = '  return ownedSmartAccountsFor(owner, account.index, await readConfig(chain));';
+  // The body reads the configuration into `aa`, then lists for the account's index (slice 36-47 split the
+  // one return line of 36-43 in two; each mutant below makes the same change as before on the new lines).
+  const READ = '  const aa = await readConfig(chain);';
+  const LIST = '  const listed = ownedSmartAccountsFor(owner, account.index, aa);';
   await mutantCaughtBy('the index fixed at 0', O.index2, ruleOf(O.index2), ACT,
-    [[BODY, '  return ownedSmartAccountsFor(owner, 0, await readConfig(chain));']]);
+    [[LIST, '  const listed = ownedSmartAccountsFor(owner, 0, aa);']]);
   await mutantCaughtBy('the chain replaced by another (Sepolia whatever is asked)', O.chains, ruleOf(O.chains), ACT,
-    [[BODY, "  return ownedSmartAccountsFor(owner, account.index, await readConfig('eip155:11155111'));"]]);
+    [[READ, "  const aa = await readConfig('eip155:11155111');"]]);
   await mutantCaughtBy('the configuration left out', O.recovered, ruleOf(O.recovered), ACT,
-    [[BODY, '  return ownedSmartAccountsFor(owner, account.index, null);']]);
+    [[LIST, '  const listed = ownedSmartAccountsFor(owner, account.index, null);']]);
   await mutantCaughtBy('a foreign owner answered with the list at index 0', O.foreign, ruleOf(O.foreign), ACT,
-    [["  if (!account) throw new Error('Not one of this wallet’s accounts.');\n  return ownedSmartAccountsFor(", "  if (!account) return ownedSmartAccountsFor(owner, 0, await readConfig(chain));\n  return ownedSmartAccountsFor("]]);
+    [["  if (!account) throw new Error('Not one of this wallet’s accounts.');\n  const aa", "  if (!account) return ownedSmartAccountsFor(owner, 0, await readConfig(chain));\n  const aa"]]);
   await mutantCaughtBy('the reader\'s rejection swallowed (an unreadable configuration read as none)', O.unreadable, ruleOf(O.unreadable), ACT,
-    [[BODY, '  return ownedSmartAccountsFor(owner, account.index, await readConfig(chain).catch(() => null));']]);
+    [[READ, '  const aa = await readConfig(chain).catch(() => null);']]);
   await mutantCaughtBy('the lookup asked about the first account instead of the owner', O.index2, ruleOf(O.index2), ACT,
     [['  const account = accountFor(owner);\n  if (!account)', "  const account = accountFor(owner) && { index: 0 };\n  if (!account)"]]);
+}
+
+// The owner's SimpleAccount in the provider's list (slice 36-47): ownedSmartAccountsOfOwner reads it with
+// the reader it is handed when the network is configured with the account type 'simple' and a factory,
+// bounded in time, and rejects (the list not known) whenever that read does not give an address.
+{
+  const ACT = 'src/wallet/activity-sentences.ts';
+  const KEY = 'shiba-wallet.aa-config.v1';
+  const SIMPLE_FACTORY = '0x9406Cc6185a346906296840746125a0E44976454'; // a stand-in SimpleAccountFactory
+  const SIMPLE_IMPL = '0x5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a'; // its accountImplementation(), as stored
+  const CUSTOM_FACTORY = '0x7777777777777777777777777777777777777777';
+  const ACCOUNT_2 = other.address;
+  const IMPORTED = '0x5151515151515151515151515151515151515151';
+  const IMPORTED_ID = importedAccountId(3);
+  const NO_CONFIG = 'eip155:84532'; // a network with nothing stored
+  const stores = new Map([[KEY, JSON.stringify({
+    [M]: { accountType: 'kernel-v3.3', factory: CUSTOM_FACTORY, kernelValidator: KERNEL_V3_3.ecdsaValidator },
+    [S]: { accountType: 'simple', factory: SIMPLE_FACTORY, factoryImplementation: SIMPLE_IMPL },
+  })]]);
+  const store = { getItem: async (k) => (stores.has(k) ? stores.get(k) : null), setItem: async () => {}, removeItem: async () => {} };
+  const readConfig = (chain) => getAaConfigOrThrow(chain, store);
+  const indexOf = new Map([[OWNER_0.toLowerCase(), 0], [ACCOUNT_2.toLowerCase(), 2], [IMPORTED.toLowerCase(), IMPORTED_ID]]);
+  const accountFor = (address) => (indexOf.has(address.toLowerCase()) ? { index: indexOf.get(address.toLowerCase()) } : null);
+  /** The stand-in factory's answer for (owner, salt): a fixed function of both. */
+  const simpleOf = (eoa, salt) => ethers.getAddress('0x' + ethers.keccak256(ethers.solidityPacked(['address', 'uint256'], [eoa, salt])).slice(26));
+  const reader = (asked = []) => async (q) => (asked.push(q), simpleOf(q.owner, q.salt));
+  const has = (list, a) => list.some((x) => x.toLowerCase() === a.toLowerCase());
+  const rejects = async (p) => p.then(() => false, () => true);
+  const plain = (x) => JSON.stringify(x, (_k, v) => (typeof v === 'bigint' ? `${v}n` : v));
+  const A = {
+    listed: 'ownedSmartAccountsOfOwner (36-47): on a network configured with a SimpleAccount factory the owner\'s SimpleAccount is listed beside the pinned Kernel account; the reader is asked once, with that network, its factory, the owner and salt 0',
+    salt: '…the SimpleAccount is read at the account\'s salt: 2 for the account at index 2 (not 0), 0 for an imported key (not its id)',
+    notAsked: '…on a network with a Kernel factory or with nothing stored, the reader is not asked and the list is the one of 36-43, with or without a reader',
+    noReader: '…with no reader, a network with a SimpleAccount factory rejects (the list not known), and a Kernel network still answers',
+    failed: '…a reader that rejects, or answers something that is not an address, makes the list reject',
+    late: '…a reader that does not answer within the bound makes the list reject; one that answers in time is listed',
+    self: '…an answer equal to the owner\'s own address is not listed',
+  };
+  const rules = {
+    [A.listed]: async (a) => {
+      const asked = [];
+      const list = await a.ownedSmartAccountsOfOwner(OWNER_0, S, accountFor, readConfig, reader(asked));
+      return has(list, simpleOf(OWNER_0, 0n)) && has(list, SMART) && list.length === 2 &&
+        plain(asked) === plain([{ chain: S, factory: SIMPLE_FACTORY, owner: OWNER_0, salt: 0n }]);
+    },
+    [A.salt]: async (a) => {
+      const two = await a.ownedSmartAccountsOfOwner(ACCOUNT_2, S, accountFor, readConfig, reader());
+      const imported = await a.ownedSmartAccountsOfOwner(IMPORTED, S, accountFor, readConfig, reader());
+      return has(two, simpleOf(ACCOUNT_2, 2n)) && !has(two, simpleOf(ACCOUNT_2, 0n)) &&
+        has(imported, simpleOf(IMPORTED, 0n)) && !has(imported, simpleOf(IMPORTED, BigInt(IMPORTED_ID)));
+    },
+    [A.notAsked]: async (a) => {
+      const asked = [];
+      const refusing = async (q) => { asked.push(q); throw new Error('must not be asked'); };
+      for (const chain of [M, NO_CONFIG]) {
+        const before = ownedSmartAccountsFor(OWNER_0, 0, await readConfig(chain));
+        for (const r of [undefined, refusing]) {
+          const list = await a.ownedSmartAccountsOfOwner(OWNER_0, chain, accountFor, readConfig, r).catch(() => null);
+          if (plain(list) !== plain(before)) return false;
+        }
+      }
+      return asked.length === 0;
+    },
+    [A.noReader]: async (a) =>
+      (await rejects(a.ownedSmartAccountsOfOwner(OWNER_0, S, accountFor, readConfig))) &&
+      !(await rejects(a.ownedSmartAccountsOfOwner(OWNER_0, M, accountFor, readConfig))),
+    [A.failed]: async (a) => {
+      const answers = [
+        async () => { throw new Error('the node did not answer'); },
+        async () => '0x1234',
+        async () => SIMPLE_FACTORY + '00',
+        async () => '',
+        async () => 7,
+        async () => null,
+      ];
+      for (const r of answers) if (!(await rejects(a.ownedSmartAccountsOfOwner(OWNER_0, S, accountFor, readConfig, r)))) return false;
+      return true;
+    },
+    [A.late]: async (a) => {
+      // The row's own guard: a list that neither answers nor rejects within 1.5 s counts as a failure of the row.
+      const guard = (p) => Promise.race([p.then(() => 'listed', () => 'rejected'), new Promise((r) => setTimeout(() => r('hung'), 1500))]);
+      const never = () => new Promise(() => {});
+      const slow = (q) => new Promise((r) => setTimeout(() => r(simpleOf(q.owner, q.salt)), 5));
+      const late = await guard(a.ownedSmartAccountsOfOwner(OWNER_0, S, accountFor, readConfig, never, 25));
+      const inTime = await guard(a.ownedSmartAccountsOfOwner(OWNER_0, S, accountFor, readConfig, slow, 1000));
+      return late === 'rejected' && inTime === 'listed';
+    },
+    [A.self]: async (a) => !has(await a.ownedSmartAccountsOfOwner(OWNER_0, S, accountFor, readConfig, async () => OWNER_0.toLowerCase()), OWNER_0),
+  };
+  const real = await import('../src/wallet/activity-sentences.ts');
+  check('the bound on the SimpleAccount read is 8 seconds', real.SIMPLE_ACCOUNT_READ_TIMEOUT_MS === 8000);
+  for (const [name, rule] of Object.entries(rules)) check(name, await rule(real));
+  const ruleOf = (name) => (m) => rules[name](m);
+  const BRANCH = "  if (aa?.accountType !== 'simple' || !aa.factory) return listed;";
+  const QUESTION = 'readSimpleAccount({ chain, factory: aa.factory, owner, salt: BigInt(smartAccountSaltFor(account.index)) })';
+  await mutantCaughtBy('the SimpleAccount never read (the list of 36-43 on every network)', A.listed, ruleOf(A.listed), ACT,
+    [[BRANCH, '  return listed;']]);
+  await mutantCaughtBy('the SimpleAccount read on a Kernel network too', A.notAsked, ruleOf(A.notAsked), ACT,
+    [[BRANCH, '  if (!aa?.factory) return listed;']]);
+  await mutantCaughtBy('the SimpleAccount read on a network with nothing stored too', A.notAsked, ruleOf(A.notAsked), ACT,
+    [[BRANCH, "  if (aa?.accountType !== 'simple') return listed;"]]);
+  await mutantCaughtBy('no reader read as an empty list', A.noReader, ruleOf(A.noReader), ACT,
+    [["  if (!readSimpleAccount) throw new Error('The SimpleAccount of this account cannot be read here.');", '  if (!readSimpleAccount) return listed;']]);
+  await mutantCaughtBy('a failed read read as an empty list', A.failed, ruleOf(A.failed), ACT,
+    [[QUESTION + ',', QUESTION + '.catch(() => owner),']]);
+  await mutantCaughtBy('the address check left out', A.failed, ruleOf(A.failed), ACT,
+    [["  if (typeof simple !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(simple)) {", "  if (typeof simple !== 'string') {"]]);
+  await mutantCaughtBy('the time bound left out', A.late, ruleOf(A.late), ACT,
+    [['  const simple = await withinTime(', '  const simple = await ((work, _ms) => work)(']]);
+  await mutantCaughtBy('the salt fixed at 0', A.salt, ruleOf(A.salt), ACT,
+    [[QUESTION, 'readSimpleAccount({ chain, factory: aa.factory, owner, salt: 0n })']]);
+  await mutantCaughtBy('the account id taken for the salt', A.salt, ruleOf(A.salt), ACT,
+    [[QUESTION, 'readSimpleAccount({ chain, factory: aa.factory, owner, salt: BigInt(account.index) })']]);
+  await mutantCaughtBy('another stored address asked as the factory (the implementation)', A.listed, ruleOf(A.listed), ACT,
+    [[QUESTION, 'readSimpleAccount({ chain, factory: aa.factoryImplementation ?? aa.factory, owner, salt: BigInt(smartAccountSaltFor(account.index)) })']]);
+  await mutantCaughtBy('another network asked about', A.listed, ruleOf(A.listed), ACT,
+    [[QUESTION, "readSimpleAccount({ chain: 'eip155:1', factory: aa.factory, owner, salt: BigInt(smartAccountSaltFor(account.index)) })"]]);
+  await mutantCaughtBy('the owner\'s own address left in the list', A.self, ruleOf(A.self), ACT,
+    [['  return dedupe([...listed, simple]).filter((a) => a.toLowerCase() !== own);', '  return dedupe([...listed, simple]);']]);
+}
+
+// The reader the provider hands over: activity-sentences.ts readSimpleAccountAddress, run with a stand-in
+// endpoint runner and node (check-wc.mjs runs it with its defaults over a faked fetch).
+{
+  const ACT = 'src/wallet/activity-sentences.ts';
+  const FACTORY = '0x9406Cc6185a346906296840746125a0E44976454';
+  const ANSWER = '0x51A1E00000000000000000000000000000004747';
+  const URL_S = 'https://sepolia.node.example';
+  /** A stand-in node: answers eth_chainId with `chainHex` and eth_call with ANSWER as a word; records every call. */
+  const setUp = (chainHex) => {
+    const calls = { runner: [], transport: [], node: [] };
+    const runnerFor = (chain) => (calls.runner.push(chain), async (operation) => operation(URL_S));
+    const transportFor = (url) => (calls.transport.push(url), async (method, params) => {
+      calls.node.push({ method, params });
+      if (method === 'eth_chainId') return chainHex;
+      if (method === 'eth_call') return '0x' + ANSWER.slice(2).toLowerCase().padStart(64, '0');
+      throw new Error(`stand-in node: ${method} not served`);
+    });
+    return { calls, runnerFor, transportFor };
+  };
+  const q = { chain: S, factory: FACTORY, owner: OWNER_0, salt: 2n };
+  const rejects = async (p) => p.then(() => false, () => true);
+  const B = {
+    reads: 'readSimpleAccountAddress: asks the endpoint of the question\'s network, checks eth_chainId, then calls the factory\'s getAddress(owner, salt) and answers the address it returns',
+    otherChain: '…a node that answers another chain id, or no chain id, makes it reject before the factory is asked',
+    notEvm: '…a network that is not eip155:<decimal> rejects without asking for an endpoint',
+    noEndpoint: '…a runner that rejects (no endpoint) makes it reject',
+  };
+  const rules = {
+    [B.reads]: async (a) => {
+      const { calls, runnerFor, transportFor } = setUp('0xaa36a7');
+      const got = await a.readSimpleAccountAddress(q, runnerFor, transportFor);
+      const data = toHex(encodeFunctionCall('getAddress(address,uint256)', [{ kind: 'address', value: OWNER_0 }, { kind: 'uint256', value: 2n }]));
+      return got === ANSWER && JSON.stringify(calls.runner) === JSON.stringify([S]) && JSON.stringify(calls.transport) === JSON.stringify([URL_S]) &&
+        calls.node.length === 2 && calls.node[0].method === 'eth_chainId' &&
+        calls.node[1].method === 'eth_call' && calls.node[1].params[0].to === FACTORY && calls.node[1].params[0].data === data;
+    },
+    [B.otherChain]: async (a) => {
+      for (const answer of ['0x1', null, 'sepolia']) {
+        const { calls, runnerFor, transportFor } = setUp(answer);
+        if (!(await rejects(a.readSimpleAccountAddress(q, runnerFor, transportFor)))) return false;
+        if (calls.node.some((c) => c.method === 'eth_call')) return false;
+      }
+      return true;
+    },
+    [B.notEvm]: async (a) => {
+      for (const chain of ['solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1', 'eip155:0xaa36a7', 'eip155:']) {
+        const { calls, runnerFor, transportFor } = setUp('0xaa36a7');
+        if (!(await rejects(a.readSimpleAccountAddress({ ...q, chain }, runnerFor, transportFor))) || calls.runner.length !== 0) return false;
+      }
+      return true;
+    },
+    [B.noEndpoint]: async (a) => rejects(a.readSimpleAccountAddress(q, () => async () => { throw new Error('no endpoint'); }, setUp('0xaa36a7').transportFor)),
+  };
+  const real = await import('../src/wallet/activity-sentences.ts');
+  for (const [name, rule] of Object.entries(rules)) check(name, await rule(real));
+  const ruleOf = (name) => (m) => rules[name](m);
+  const CHAIN_CHECK = "    if (typeof answered !== 'string' || !/^0x[0-9a-fA-F]+$/.test(answered) || BigInt(answered) !== expected) {";
+  await mutantCaughtBy('the chain id not compared', B.otherChain, ruleOf(B.otherChain), ACT,
+    [[CHAIN_CHECK, "    if (typeof answered !== 'string') {"]]);
+  await mutantCaughtBy('the salt not passed (the spec\'s default, 0)', B.reads, ruleOf(B.reads), ACT,
+    [['createSimpleAccountSpec({ factory: question.factory, node, salt: question.salt })', 'createSimpleAccountSpec({ factory: question.factory, node })']]);
+  await mutantCaughtBy('the endpoint of another network asked for', B.reads, ruleOf(B.reads), ACT,
+    [['  return runnerFor(question.chain)(async (url) => {', "  return runnerFor('eip155:1')(async (url) => {"]]);
+  await mutantCaughtBy('a network that is not eip155 taken as one', B.notEvm, ruleOf(B.notEvm), ACT,
+    [['  if (!id) throw new Error(`Not an EVM network: ${question.chain}.`);\n  const expected = BigInt(id[1]!);', '  const expected = id ? BigInt(id[1]!) : 11155111n;']]);
 }
 
 // ---------------------------------------------------------------------------

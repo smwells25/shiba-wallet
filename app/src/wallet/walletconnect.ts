@@ -1312,11 +1312,13 @@ export function touchesOwnAccount(to: string, data: Uint8Array, account: string)
  *
  * The regular account's key is the owner of its smart accounts (ADR D1; the
  * Kernel account at the same index, a recovered account linked to it, and
- * for an imported key the Kernel account at salt 0, ADR D9). By the
- * repository's reading of Kernel v3.3 the root ECDSA validator is also a
- * hook, so Kernel's onlyEntryPointOrSelfOrRoot lets the owner call execute,
- * installModule, uninstallModule, changeRootValidator and the other
- * management functions directly in a plain transaction
+ * for an imported key the Kernel account at salt 0, ADR D9; on a network
+ * configured with a SimpleAccount factory also its SimpleAccount, whose
+ * execute, executeBatch and upgrade accept the owner as caller, slice
+ * 36-47). By the repository's reading of Kernel v3.3 the root ECDSA
+ * validator is also a hook, so Kernel's onlyEntryPointOrSelfOrRoot lets the
+ * owner call execute, installModule, uninstallModule, changeRootValidator
+ * and the other management functions directly in a plain transaction
  * (@shiba-wallet/chains-evm kernel-spending.ts, header, reason 2). A dApp's
  * eth_sendTransaction from the regular account to such an account, with call
  * data, could therefore move everything the smart account holds or hand it
@@ -1324,7 +1326,7 @@ export function touchesOwnAccount(to: string, data: Uint8Array, account: string)
  * its target is the smart account, not the account the connection is bound
  * to. Refused before the approval sheet whenever the target is one of the
  * smart accounts the caller lists (WcController hands over the list the
- * provider derives, activity-sentences.ts ownedSmartAccountsFor, together
+ * provider derives, activity-sentences.ts ownedSmartAccountsOfOwner, together
  * with the smart-account bindings it holds for that owner) and the call
  * carries any call data; a plain transfer of value with empty data stays
  * allowed, as the transfer to oneself does. A token transfer whose recipient

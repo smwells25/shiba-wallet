@@ -116,6 +116,7 @@ import { forgetDefaultEndpointChoices } from '../src/config/networks.ts';
 import { AGENT, DELEGATION_MANAGER_SEPOLIA as DM, DOMAIN4, ON_CHAIN, delegationFor, governance, sessionFor } from './fixtures-account-grants.mjs';
 import { DEFAULT_NETWORKS } from '../src/config/defaults.ts';
 import { WcController, connectionGoneNotice, sessionEndedNotice, withdrawnNotice } from '../src/wallet/wc-controller.ts';
+import { ownedSmartAccountsOfOwner, readSimpleAccountAddress } from '../src/wallet/activity-sentences.ts';
 import { setActiveLanguage } from '../src/i18n/index.ts';
 import { EVM_MAINNET, EVM_SEPOLIA } from '../src/config/evm-chain.ts';
 import { prepareEvmSend, sendEvm } from '../src/wallet/send.ts';
@@ -1762,6 +1763,14 @@ console.log('check-wc: calls to the smart accounts the regular account\'s key co
   const SMART_SESSION_ACCOUNT = '0x5e55000000000000000000000000000000005e55';
   const CALL_DATA = '0xc0ffee01' + '00'.repeat(32);
   const simpleBinding = (chain, address, owner) => ({ chain, address, owner, accountIndex: 0, accountType: 'simple', factory: '0x91E60e0613810449d098b0b5Ec8b51A0FE8c8985' });
+  // 36-47: a network stored with a SimpleAccount factory, and the provider's list function run over it with a
+  // stand-in reader of the factory's answer (no node, no request).
+  const SIMPLE_FACTORY = '0x9406Cc6185a346906296840746125a0E44976454';
+  const SIMPLE_READ = '0x51A1E00000000000000000000000000000004747'; // the stand-in factory's answer
+  const OTHER_ACCOUNT = '0x0A0A0a0a0a0a0a0A0a0a0A0a0A0A0A0a0a0a0a0a'; // another of the wallet's accounts
+  const simpleConfig = { accountType: 'simple', factory: SIMPLE_FACTORY, factoryImplementation: null, kernelValidator: null };
+  const simpleList = (read, timeoutMs) => (args) =>
+    ownedSmartAccountsOfOwner(args.owner, args.chain, (a) => (a.toLowerCase() === ADDRESS.toLowerCase() ? { index: 0 } : null), async () => simpleConfig, read, timeoutMs);
 
   /** Runs the given eth_sendTransaction requests through a fresh controller; returns how each was answered. */
   async function ownedRound(Controller, ctxExtra, txs, { bindings = [], sessions = session('T1', M), from = ADDRESS, topic = 'T1' } = {}) {
@@ -1825,6 +1834,80 @@ console.log('check-wc: calls to the smart accounts the regular account\'s key co
       }
       return { ok: Object.values(seen).every((a) => same(a, ['unknown', 'queued', 'unknown'])), seen };
     },
+    simple: async (Ctl) => {
+      // 36-47: the provider's list function itself, on a network stored with a SimpleAccount factory; the
+      // stand-in reader answers SIMPLE_READ as the factory's getAddress.
+      const questions = [];
+      const { answers, ctl } = await ownedRound(Ctl, { ownedSmartAccounts: simpleList(async (q) => (questions.push(q), SIMPLE_READ)) }, [
+        { to: SIMPLE_READ, data: CALL_DATA },
+        { to: SIMPLE_READ.toLowerCase(), data: CALL_DATA },
+        { to: SIMPLE_READ, value: '0x1' },
+        { to: UNRELATED, data: CALL_DATA },
+      ]);
+      const plain = (x) => JSON.stringify(x, (_k, v) => (typeof v === 'bigint' ? `${v}n` : v));
+      const ok = same(answers, ['owned', 'owned', 'queued', 'queued']) && ctl.getSnapshot().queue.length === 2 &&
+        questions.length === 4 && questions.every((q) => plain(q) === plain({ chain: M, factory: SIMPLE_FACTORY, owner: ADDRESS, salt: 0n }));
+      return { ok, answers, questions: plain(questions) };
+    },
+    simpleUnknown: async (Ctl) => {
+      const seen = {};
+      const shapes = {
+        'a read that fails': async () => { throw new Error('the node did not answer'); },
+        'an answer that is not an address': async () => '0x51a1',
+        'a read that does not end within the bound': () => new Promise(() => {}),
+      };
+      for (const [name, read] of Object.entries(shapes)) {
+        const { answers } = await ownedRound(Ctl, { ownedSmartAccounts: simpleList(read, 20) }, [
+          { to: SIMPLE_READ, data: CALL_DATA },
+          { to: SIMPLE_READ, value: '0x1' },
+          { to: UNRELATED, data: CALL_DATA },
+        ]);
+        seen[name] = answers;
+      }
+      return { ok: Object.values(seen).every((a) => same(a, ['unknown', 'queued', 'unknown'])), seen };
+    },
+    simpleLeft: async (Ctl) => {
+      // The connection ends while the SimpleAccount is being read: the request is neither answered nor queued
+      // and nothing is left behind; control: the same request, nothing ending, is refused.
+      const run = async (end) => {
+        let release;
+        const kit = fakeKit(session('T1', M));
+        const ctl = new Ctl(kit, () => ({ address: ADDRESS, activeChain: M, ownedSmartAccounts: simpleList(() => new Promise((r) => (release = r))) }));
+        ctl.attach();
+        const firing = kit.fire('session_request', req(7381, 'eth_sendTransaction', [{ from: ADDRESS, to: SIMPLE_READ, data: CALL_DATA }]));
+        for (let i = 0; i < 5 && !release; i += 1) await tick();
+        const reading = typeof release === 'function' && ctl.arriving.has('r:7381');
+        if (end) {
+          delete kit.sessions.T1;
+          await kit.fire('session_delete', { id: 1, topic: 'T1' });
+        }
+        if (release) release(SIMPLE_READ);
+        await firing;
+        await tick();
+        return { reading, answered: kit.calls.respond.filter((r) => r.response?.id === 7381).map((r) => r.response.error?.message === OWNED_SMART_ACCOUNT_WC_REFUSAL ? 'owned' : 'other'), queued: ctl.getSnapshot().queue.length, arriving: ctl.arriving.size };
+      };
+      const control = await run(false);
+      const left = await run(true);
+      const ok = control.reading && same(control.answered, ['owned']) && left.reading && left.answered.length === 0 && left.queued === 0 && left.arriving === 0;
+      return { ok, control, left };
+    },
+    otherAccount: async (Ctl) => {
+      // A connection bound to another of the wallet's accounts while ADDRESS is the active one: declined for the
+      // account (4100), and the list is never asked for, neither the active account's nor the bound one's. A
+      // connection that lists both accounts: the list is asked for the active account, the one the request is from.
+      const asked = [];
+      const sessions = {
+        T1: { topic: 'T1', peer: { metadata: { name: 'Uniswap', url: 'https://app.example' } }, namespaces: { eip155: { accounts: [`${M}:${OTHER_ACCOUNT}`], methods: [...SIGN3] } } },
+        T2: { topic: 'T2', peer: { metadata: { name: 'Both', url: 'https://app.example' } }, namespaces: { eip155: { accounts: [`${M}:${OTHER_ACCOUNT}`, `${M}:${ADDRESS}`], methods: [...SIGN3] } } },
+      };
+      const mismatch = await ownedRound(Ctl, { ownedSmartAccounts: listing([KERNEL_0], asked) }, [{ to: KERNEL_0, data: CALL_DATA }], { sessions, from: OTHER_ACCOUNT, topic: 'T1' });
+      const askedOnMismatch = asked.length;
+      const answer = mismatch.kit.calls.respond[0]?.response?.error;
+      const both = await ownedRound(Ctl, { ownedSmartAccounts: listing([KERNEL_0], asked) }, [{ to: KERNEL_0, data: CALL_DATA }], { sessions, from: ADDRESS, topic: 'T2' });
+      const ok = askedOnMismatch === 0 && answer?.code === WC_ERRORS.unsupportedAccounts.code && same(mismatch.answers, [`refused ${answer?.code}: ${answer?.message}`]) &&
+        same(both.answers, ['owned']) && same(asked, [{ owner: ADDRESS, chain: M }]);
+      return { ok, askedOnMismatch, answer, both: both.answers, asked };
+    },
     notAsked: async (Ctl) => {
       const asked = [];
       const sessions = {
@@ -1843,6 +1926,10 @@ console.log('check-wc: calls to the smart accounts the regular account\'s key co
     bindings: 'controller: a smart-account binding of the same owner and chain counts as owned (a SimpleAccount); a binding of another owner or another chain does not',
     unknown: 'controller: with the list not known (no provider, a rejecting one, an answer that is not a list of strings) every call with data is declined 5000 with the not-known sentence, the bindings do not stand in, and a plain transfer still reaches the sheet',
     notAsked: 'controller: the list is not asked for on a smart-account connection, nor for a request that is not eth_sendTransaction',
+    simple: 'controller (36-47): on a network stored with a SimpleAccount factory, a call with data to the account\'s SimpleAccount (the factory\'s answer, in either case) is declined 5000 with the owned-smart-account sentence; a plain transfer to it and a call to an unrelated contract reach the sheet; the factory is asked about the owner at salt 0 on the request\'s network',
+    simpleUnknown: 'controller (36-47): when the SimpleAccount\'s address is not read (the read fails, answers no address, or does not end within the bound) every call with data is declined with the not-known sentence and a plain transfer still reaches the sheet',
+    simpleLeft: 'controller (36-47): a connection that ends while the SimpleAccount is being read → the request is not answered, not queued, nothing left behind; control: refused when nothing ends',
+    otherAccount: 'controller: a connection bound to another account than the active one is declined 4100 without asking for any list; on a connection listing both, the list is asked for the account the request is from',
   };
   for (const [rule, run] of Object.entries(C)) {
     const result = await run(WcController);
@@ -1879,6 +1966,8 @@ console.log('check-wc: calls to the smart accounts the regular account\'s key co
     ['an answer that is not a list of strings read as an empty list', 'unknown', [[".every((a) => typeof a === 'string')) return null;", ".every((a) => typeof a === 'string')) return [];"]]],
     ['the bindings standing in for an unknown list', 'unknown', [['if (!context.ownedSmartAccounts) return null;', 'if (!context.ownedSmartAccounts) return [...this.smartBindings.values()].map((b) => b.address);']]],
     ['the list asked for on smart-account connections too', 'notAsked', [["if (!smart && method === 'eth_sendTransaction') {", "if (method === 'eth_sendTransaction') {"]]],
+    ['the list asked for before the account check, for the active account', 'otherAccount', [['    const bound = this.sessionAddresses(event.topic);\n', "    if (method === 'eth_sendTransaction') await this.ownedSmartAccountsOf(context, address, activeChain);\n    const bound = this.sessionAddresses(event.topic);\n"]]],
+    ['the check after the list\'s wait left out (36-47: a connection that ends during the SimpleAccount read)', 'simpleLeft', [['      ownedSmartAccounts = await this.ownedSmartAccountsOf(context, boundAddress, activeChain);\n      if (!this.stillArriving(key)) return;', '      ownedSmartAccounts = await this.ownedSmartAccountsOf(context, boundAddress, activeChain);\n      if (false) return;']]],
   ];
   for (const [what, rule, ctlPairs, wcPairs] of MUTANTS) {
     let Ctl;
@@ -1900,29 +1989,31 @@ console.log('check-wc: calls to the smart accounts the regular account\'s key co
 
   // The provider's list: its callback only calls activity-sentences.ts ownedSmartAccountsOfOwner (run by
   // check-wc-5792.mjs), with exactly the owner and the chain the controller asks about, the wallet's lookup
-  // of an account by address and the configuration reader that rejects an unreadable store; and it hands
-  // the callback to the controller.
+  // of an account by address, the configuration reader that rejects an unreadable store and the reader of
+  // a SimpleAccount's address through the network's node (36-47); and it hands the callback to the controller.
   const PROVIDER = 'src/wallet/WalletConnectContext.tsx';
-  const PROVIDER_ROW = 'the provider\'s callback calls ownedSmartAccountsOfOwner(args.owner, args.chain, accountForEvmAddress, getAaConfigOrThrow) and nothing else, imports it from activity-sentences, and hands the callback to the controller';
+  const PROVIDER_ROW = 'the provider\'s callback calls ownedSmartAccountsOfOwner(args.owner, args.chain, accountForEvmAddress, getAaConfigOrThrow, readSimpleAccountAddress) and nothing else, imports it from activity-sentences, and hands the callback to the controller';
   const providerOk = (q) => {
     const fn = q.findFunction(PROVIDER, 'ownedSmartAccounts');
     const names = q.calls(fn).map((c) => c.name);
     const text = fn.node.getText().replace(/\s+/g, ' ');
     const live = q.findFunction(PROVIDER, 'WalletConnectProvider').node.getText();
     return JSON.stringify(names) === JSON.stringify(['ownedSmartAccountsOfOwner']) &&
-      /=> ownedSmartAccountsOfOwner\(args\.owner, args\.chain, accountForEvmAddress, getAaConfigOrThrow\)$/.test(text) &&
+      /=> ownedSmartAccountsOfOwner\(args\.owner, args\.chain, accountForEvmAddress, getAaConfigOrThrow, readSimpleAccountAddress\)$/.test(text) &&
       /const liveContext = \{[^}]*\bownedSmartAccounts,/.test(live);
   };
   check(`D6 owned: ${PROVIDER_ROW}`, providerOk(appSource));
   const providerText = readFileSync(join(SRC, '..', PROVIDER), 'utf8');
-  check('D6 owned: …the provider imports ownedSmartAccountsOfOwner from activity-sentences and getAaConfigOrThrow from aa',
-    providerText.includes("import { ownedSmartAccountsOfOwner } from './activity-sentences';") && /import \{[^}]*\bgetAaConfigOrThrow,[^}]*\} from '\.\/aa';/.test(providerText));
-  const CALL = 'ownedSmartAccountsOfOwner(args.owner, args.chain, accountForEvmAddress, getAaConfigOrThrow)';
+  check('D6 owned: …the provider imports ownedSmartAccountsOfOwner and readSimpleAccountAddress from activity-sentences and getAaConfigOrThrow from aa',
+    providerText.includes("import { ownedSmartAccountsOfOwner, readSimpleAccountAddress } from './activity-sentences';") && /import \{[^}]*\bgetAaConfigOrThrow,[^}]*\} from '\.\/aa';/.test(providerText));
+  const CALL = 'ownedSmartAccountsOfOwner(args.owner, args.chain, accountForEvmAddress, getAaConfigOrThrow, readSimpleAccountAddress)';
   const providerMutants = [
-    ['the owner replaced by the active address', [[CALL, 'ownedSmartAccountsOfOwner(ethAddress ?? args.owner, args.chain, accountForEvmAddress, getAaConfigOrThrow)']]],
-    ['the chain replaced by the active chain', [[CALL, 'ownedSmartAccountsOfOwner(args.owner, evmChain.caip2, accountForEvmAddress, getAaConfigOrThrow)']]],
-    ['the active account looked up instead of the owner\'s', [[CALL, 'ownedSmartAccountsOfOwner(args.owner, args.chain, () => activeAccount, getAaConfigOrThrow)']]],
-    ['the configuration read with getAaConfig (an unreadable store read as unconfigured)', [[CALL, 'ownedSmartAccountsOfOwner(args.owner, args.chain, accountForEvmAddress, getAaConfig)']]],
+    ['the owner replaced by the active address', [[CALL, 'ownedSmartAccountsOfOwner(ethAddress ?? args.owner, args.chain, accountForEvmAddress, getAaConfigOrThrow, readSimpleAccountAddress)']]],
+    ['the chain replaced by the active chain', [[CALL, 'ownedSmartAccountsOfOwner(args.owner, evmChain.caip2, accountForEvmAddress, getAaConfigOrThrow, readSimpleAccountAddress)']]],
+    ['the active account looked up instead of the owner\'s', [[CALL, 'ownedSmartAccountsOfOwner(args.owner, args.chain, () => activeAccount, getAaConfigOrThrow, readSimpleAccountAddress)']]],
+    ['the configuration read with getAaConfig (an unreadable store read as unconfigured)', [[CALL, 'ownedSmartAccountsOfOwner(args.owner, args.chain, accountForEvmAddress, getAaConfig, readSimpleAccountAddress)']]],
+    ['the SimpleAccount reader not handed over (36-47)', [[CALL, 'ownedSmartAccountsOfOwner(args.owner, args.chain, accountForEvmAddress, getAaConfigOrThrow)']]],
+    ['a reader that answers the owner instead of reading (36-47)', [[CALL, 'ownedSmartAccountsOfOwner(args.owner, args.chain, accountForEvmAddress, getAaConfigOrThrow, async () => args.owner)']]],
     ['the callback not calling the function (an empty list)', [[CALL, 'Promise.resolve([] as string[])']]],
     ['the list not handed to the controller', [['    ownedSmartAccounts,\n', '']]],
   ];
@@ -1946,6 +2037,47 @@ console.log('check-wc: calls to the smart accounts the regular account\'s key co
     }
     check(`D6 owned: MUTANT (${what}) is caught by "${PROVIDER_ROW}"`, caught);
   }
+}
+
+console.log('check-wc: the SimpleAccount reader with its defaults: the active endpoint of the network, offline (36-47)');
+{
+  // readSimpleAccountAddress as the provider hands it over (no runner, no transport given): through
+  // config/networks.ts withEndpoint for the network asked about, over a faked fetch. Mainnet's first default
+  // endpoint is the stand-in node here; nothing leaves the process.
+  const [primaryUrl] = DEFAULT_NETWORKS.find((n) => n.chainId === 'eip155:1').defaultUrls;
+  const FACTORY = '0x9406Cc6185a346906296840746125a0E44976454';
+  const ANSWER = '0x51A1E00000000000000000000000000000004747';
+  const run = async (chainHex) => {
+    const seen = [];
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (url, init) => {
+      const { id, method, params } = JSON.parse(init.body);
+      seen.push({ url, method, to: params?.[0]?.to ?? null, data: params?.[0]?.data ?? null });
+      if (url !== primaryUrl) throw new TypeError(`fetch failed (no fake for ${url})`);
+      const result = { eth_chainId: chainHex, eth_call: '0x' + ANSWER.slice(2).toLowerCase().padStart(64, '0') }[method];
+      if (result === undefined) throw new Error(`fake node: unexpected method ${method}`);
+      const text = JSON.stringify({ jsonrpc: '2.0', id, result });
+      return { ok: true, status: 200, json: async () => JSON.parse(text), text: async () => text };
+    };
+    try {
+      forgetDefaultEndpointChoices();
+      const got = await readSimpleAccountAddress({ chain: 'eip155:1', factory: FACTORY, owner: ADDRESS, salt: 0n }).then((a) => a, (e) => `rejected: ${e.message}`);
+      return { got, seen };
+    } finally {
+      globalThis.fetch = realFetch;
+      forgetDefaultEndpointChoices();
+    }
+  };
+  const right = await run('0x1');
+  const data = toHex(encodeFunctionCall('getAddress(address,uint256)', [{ kind: 'address', value: ADDRESS }, { kind: 'uint256', value: 0n }]));
+  check('36-47: readSimpleAccountAddress with its defaults reads the factory\'s getAddress(owner, 0) through the network\'s endpoint after its chain id, and answers the address',
+    right.got === ANSWER && right.seen.every((c) => c.url === primaryUrl) &&
+      right.seen.some((c) => c.method === 'eth_call' && c.to === FACTORY && c.data === data) &&
+      right.seen.findIndex((c) => c.method === 'eth_chainId') < right.seen.findIndex((c) => c.method === 'eth_call'),
+    JSON.stringify(right));
+  const wrong = await run('0xaa36a7');
+  check('36-47: …an endpoint that serves another chain is refused before the factory is asked',
+    typeof wrong.got === 'string' && wrong.got.startsWith('rejected') && !wrong.seen.some((c) => c.method === 'eth_call'), JSON.stringify(wrong));
 }
 
 console.log('check-wc: a request that leaves while the controller is still routing it (a wait before the queue)');

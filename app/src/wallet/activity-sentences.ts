@@ -1,4 +1,4 @@
-import type { FungibleAsset, HistoryEntry } from '@shiba-wallet/core';
+import type { DerivedAccount, FungibleAsset, HistoryEntry } from '@shiba-wallet/core';
 import {
   ENS_V2_SEPOLIA,
   ENTRYPOINT_V07,
@@ -8,6 +8,7 @@ import {
   STARGATE_V2_TESTNET_NATIVE_POOLS,
   chainIdForLayerZeroEid,
   activitySentence,
+  createSimpleAccountSpec,
   activityTokenContracts,
   decodeActivity,
   formatExactUnits,
@@ -1357,10 +1358,11 @@ export function walletAddressesFor(
  *    configuration: the Kernel account of the configured factory, which can
  *    differ from the pinned one, and a recovered account linked to `eoa`.
  * The regular account itself is never listed: a call to it is the subject of
- * walletconnect.ts touchesOwnAccount. Not listed, because their address needs
- * a network request or because the key does not control them alone: a
- * SimpleAccount (its address is read from the factory), a multi-signature
- * account, and a recovered account linked on another network only.
+ * walletconnect.ts touchesOwnAccount. Not listed here, because their address
+ * needs a network request or because the key does not control them alone: a
+ * SimpleAccount (its address is read from the factory; ownedSmartAccountsOfOwner
+ * adds it), a multi-signature account, and a recovered account linked on
+ * another network only.
  *
  * Throws for an account id that can own no smart account (a watch-only or a
  * multi-signature id, smartAccountSaltFor), so a caller never takes such an
@@ -1371,6 +1373,28 @@ export function ownedSmartAccountsFor(eoa: string, accountIndex: number, aa: AaA
   const own = eoa.toLowerCase();
   return dedupe([pinned, ...walletAddressesFor(eoa, accountIndex, aa)]).filter((a) => a.toLowerCase() !== own);
 }
+
+/** What ownedSmartAccountsOfOwner asks a SimpleAccountReader. */
+export interface SimpleAccountQuestion {
+  /** The CAIP-2 id of the network ('eip155:<decimal id>'). */
+  chain: string;
+  /** The SimpleAccountFactory stored for that network. */
+  factory: string;
+  /** The regular account whose key owns the SimpleAccount. */
+  owner: string;
+  /** The CREATE2 salt (account-ids.ts smartAccountSaltFor). */
+  salt: bigint;
+}
+
+/** Reads the address of the SimpleAccount a SimpleAccountQuestion names (readSimpleAccountAddress in the app). */
+export type SimpleAccountReader = (question: SimpleAccountQuestion) => Promise<string>;
+
+/**
+ * How long ownedSmartAccountsOfOwner waits for a SimpleAccount's address
+ * before the list counts as not known (a connected app's call with call data
+ * is then refused, a plain transfer still served).
+ */
+export const SIMPLE_ACCOUNT_READ_TIMEOUT_MS = 8_000;
 
 /**
  * The list the WalletConnect provider hands the controller for the regular
@@ -1383,16 +1407,81 @@ export function ownedSmartAccountsFor(eoa: string, accountIndex: number, aa: AaA
  * (aa-config.ts getAaConfigOrThrow does for a store it cannot read), so that
  * the controller treats the list as not known and refuses every call with
  * call data. Kept apart from the provider so that checks can run it.
+ *
+ * When `chain` is configured with the account type 'simple' and a factory,
+ * the owner's SimpleAccount is listed as well (slice 36-47). Its key controls
+ * that account alone: in eth-infinitism account-abstraction v0.7.0
+ * (contracts/samples/SimpleAccount.sol, as read for slice 36-47) execute and
+ * executeBatch accept a call whose sender is the owner, and the upgrade is
+ * guarded by onlyOwner. Its address is the
+ * factory's answer, so it is read with `readSimpleAccount` (the same factory,
+ * owner and salt as aa-client.ts createAaClient uses), waiting at most
+ * `timeoutMs`. No reader, a rejected or late read, or an answer that is not
+ * an address rejects, so the list is not known, never short of the
+ * SimpleAccount. A network with no factory, or with a Kernel factory, is
+ * answered without a read, exactly as before.
  */
 export async function ownedSmartAccountsOfOwner(
   owner: string,
   chain: string,
   accountFor: (address: string) => { index: number } | null | undefined,
   readConfig: (chain: string) => Promise<AaAddressFacts | null>,
+  readSimpleAccount?: SimpleAccountReader,
+  timeoutMs: number = SIMPLE_ACCOUNT_READ_TIMEOUT_MS,
 ): Promise<string[]> {
   const account = accountFor(owner);
   if (!account) throw new Error('Not one of this wallet’s accounts.');
-  return ownedSmartAccountsFor(owner, account.index, await readConfig(chain));
+  const aa = await readConfig(chain);
+  const listed = ownedSmartAccountsFor(owner, account.index, aa);
+  if (aa?.accountType !== 'simple' || !aa.factory) return listed;
+  if (!readSimpleAccount) throw new Error('The SimpleAccount of this account cannot be read here.');
+  const simple = await withinTime(
+    readSimpleAccount({ chain, factory: aa.factory, owner, salt: BigInt(smartAccountSaltFor(account.index)) }),
+    timeoutMs,
+  );
+  if (typeof simple !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(simple)) {
+    throw new Error('The SimpleAccount factory did not answer an address.');
+  }
+  const own = owner.toLowerCase();
+  return dedupe([...listed, simple]).filter((a) => a.toLowerCase() !== own);
+}
+
+/**
+ * The address of the SimpleAccount `question` names, read from the factory
+ * through the node the wallet uses for `question.chain` (activeEndpointRunner:
+ * the endpoint override, or the default choice with its failover), after
+ * checking that the node serves that chain: eth_chainId, then the engine's
+ * createSimpleAccountSpec getAddress (the factory's getAddress(owner, salt)
+ * view), the call aa-client.ts makes for a send. Read-only; no key. Rejects on
+ * any failure, a node of another chain included. `runnerFor` and
+ * `transportFor` exist for the offline checks.
+ */
+export async function readSimpleAccountAddress(
+  question: SimpleAccountQuestion,
+  runnerFor: (chain: string) => EndpointRunner = activeEndpointRunner,
+  transportFor: (url: string) => JsonRpcTransport = httpTransport,
+): Promise<string> {
+  const id = /^eip155:([1-9][0-9]*)$/.exec(question.chain);
+  if (!id) throw new Error(`Not an EVM network: ${question.chain}.`);
+  const expected = BigInt(id[1]!);
+  return runnerFor(question.chain)(async (url) => {
+    const node = transportFor(url);
+    const answered = await node('eth_chainId', []);
+    if (typeof answered !== 'string' || !/^0x[0-9a-fA-F]+$/.test(answered) || BigInt(answered) !== expected) {
+      throw new Error(`The node for ${question.chain} answered chain id ${String(answered)}.`);
+    }
+    const spec = createSimpleAccountSpec({ factory: question.factory, node, salt: question.salt });
+    return spec.getAddress({ address: question.owner } as DerivedAccount);
+  });
+}
+
+/** `work`, or a rejection once `ms` milliseconds have passed without its answer. */
+function withinTime<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`No answer within ${ms} ms.`)), ms);
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }
 
 /** Addresses without repeats, compared over the 20 bytes (first spelling kept). */

@@ -102,7 +102,7 @@ import {
 import { makePasskeyAssert, passkeyRecordForAccount, signHashWithPasskey } from './passkeys';
 import { loadPasskeyNative } from './passkey-native';
 import { connectionRefOf, notifyWcEvent } from './wc-extensions';
-import { ownedSmartAccountsOfOwner } from './activity-sentences';
+import { ownedSmartAccountsOfOwner, readSimpleAccountAddress } from './activity-sentences';
 
 /**
  * Tells the observers of wc-extensions.ts that a typed-data request was
@@ -369,13 +369,16 @@ export function WalletConnectProvider({ children }: { children: React.ReactNode 
    * (walletconnect.ts OWNED_SMART_ACCOUNT_WC_REFUSAL). The work is
    * activity-sentences.ts ownedSmartAccountsOfOwner, which the checks run:
    * it takes the account's index from accountForEvmAddress(owner) and the
-   * configuration from getAaConfigOrThrow(chain), and rejects, so that the
-   * controller treats the list as not known, when `owner` is not one of the
-   * wallet's accounts or the configuration cannot be read.
+   * configuration from getAaConfigOrThrow(chain), reads the owner's
+   * SimpleAccount with readSimpleAccountAddress (through the network's node,
+   * bounded in time) when the network is configured with a SimpleAccount
+   * factory, and rejects, so that the controller treats the list as not
+   * known, when `owner` is not one of the wallet's accounts, the
+   * configuration cannot be read or the SimpleAccount's address is not read.
    */
   const ownedSmartAccounts = useCallback(
     (args: { owner: string; chain: string }) =>
-      ownedSmartAccountsOfOwner(args.owner, args.chain, accountForEvmAddress, getAaConfigOrThrow),
+      ownedSmartAccountsOfOwner(args.owner, args.chain, accountForEvmAddress, getAaConfigOrThrow, readSimpleAccountAddress),
     [accountForEvmAddress],
   );
 
