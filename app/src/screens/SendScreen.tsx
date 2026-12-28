@@ -30,7 +30,6 @@ import { T } from '../i18n/T';
 import { localize, t, tx } from '../i18n/index';
 import { sendScanRationale } from '../i18n/article';
 import { useI18n } from '../i18n/useI18n';
-import { IMPORTED_KEY_NO_CHAIN } from '../wallet/account-ids';
 import {
   callWithFailover,
   getEndpoint,
@@ -58,7 +57,6 @@ import {
   EVM_CHAIN_ID,
   bitcoinAssetsWarningShown,
   bitcoinAssetsWarningText,
-  MINIMUM_FEE_REHEARSAL_WARNING,
   QUOTE_ENDPOINT_CHANGED_TITLE,
   consumeMinimumFeeRehearsal,
   describeSendError,
@@ -189,7 +187,6 @@ import {
   lookUpRecipientName,
   recheckRecipientName,
   resolvedNameLine,
-  SEND_RECIPIENT_NAMES_HINT,
   sendRecipientPlaceholder,
 } from '../wallet/ens-names';
 import { simulationTransport } from '../wallet/simulation';
@@ -838,7 +835,7 @@ export function SendScreen({ route, navigation }: Props) {
     return (
       <View style={[screenStyle(theme), styles.center]}>
         <Text style={{ color: theme.textMuted }}>
-          {activeAccount?.imported ? localize(IMPORTED_KEY_NO_CHAIN) : tx('Unknown chain.')}
+          {activeAccount?.imported ? t('home.noChain.imported') : tx('Unknown chain.')}
         </Text>
       </View>
     );
@@ -923,7 +920,7 @@ export function SendScreen({ route, navigation }: Props) {
   const recipientField = field(
     'recipient',
     'Recipient',
-    namesOffered ? SEND_RECIPIENT_NAMES_HINT : undefined,
+    namesOffered ? t('send.recipient.namesHint') : undefined,
   );
   const amountField = field(
     'amount',
@@ -2338,7 +2335,7 @@ export function SendScreen({ route, navigation }: Props) {
         <OpStackFeeRows fees={quote.opStack} symbol={evmChain.displaySymbol} theme={theme} />
         {minimumFeeRehearsalOf(quote) ? (
           <>
-            <WarningBox>{MINIMUM_FEE_REHEARSAL_WARNING}</WarningBox>
+            <WarningBox>{t('send.minimumFeeRehearsal.warning')}</WarningBox>
             <Text style={[styles.hint, { color: theme.textMuted }]}>{minimumFeeRehearsalFeeLine(quote)}</Text>
           </>
         ) : null}
@@ -2574,7 +2571,7 @@ export function SendScreen({ route, navigation }: Props) {
         ) : null}
         {quote.kind === 'evm' && minimumFeeRehearsalOf(quote) ? (
           <>
-            <WarningBox>{MINIMUM_FEE_REHEARSAL_WARNING}</WarningBox>
+            <WarningBox>{t('send.minimumFeeRehearsal.warning')}</WarningBox>
             <Text style={[styles.hint, { color: theme.textMuted }]}>{minimumFeeRehearsalFeeLine(quote)}</Text>
           </>
         ) : null}
@@ -2891,7 +2888,7 @@ export function SendScreen({ route, navigation }: Props) {
         />
       </View>
       {namesOffered ? (
-        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{SEND_RECIPIENT_NAMES_HINT}</T></Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}>{t('send.recipient.namesHint')}</Text>
       ) : null}
       {/*
         Scanned payloads go through extractScannedAddress (strips only the

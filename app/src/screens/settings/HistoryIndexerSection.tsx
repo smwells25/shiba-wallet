@@ -7,7 +7,6 @@ import { t, tx } from '../../i18n/index';
 import { localDateLabel } from '../../config/dates';
 import { NetworkEndpoint } from '../../config/networks';
 import type { NetworkDefault } from '../../config/defaults';
-import { INSECURE_ENDPOINT_MESSAGE } from '../../config/endpoint-url';
 import { useTheme } from '../../theme';
 import type { ChainAccount } from '../../wallet/WalletContext';
 import {
@@ -92,7 +91,7 @@ export function HistoryIndexerSection({
   accounts: readonly ChainAccount[];
 }) {
   const theme = useTheme();
-  const { localize } = useI18n();
+  const { t } = useI18n();
   return (
       <View style={styles.section} onLayout={(e) => onSectionLayout('history-indexer', e.nativeEvent.layout.y)}>
         <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>
@@ -107,7 +106,7 @@ export function HistoryIndexerSection({
           API key — it is stored only on this device and sent only to the
           endpoint itself. Saving verifies the endpoint first and refuses
           URLs for the wrong chain.
-          </T>{' '}{localize(INSECURE_ENDPOINT_MESSAGE)}
+          </T>{' '}{t('settings.insecureEndpoint')}
         </Text>
         {evmEndpoints.map((e) => (
           <IndexerChainRow

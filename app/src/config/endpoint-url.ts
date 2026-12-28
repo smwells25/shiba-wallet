@@ -26,9 +26,7 @@
  * directly.
  */
 
-/** The refusal sentence shown in Settings when a URL is not https. */
-export const INSECURE_ENDPOINT_MESSAGE =
-  'Endpoints must use https:// (plain http:// is accepted only for localhost or 10.0.2.2 during development).';
+import { translateIn } from '../i18n/index.ts';
 
 /**
  * Hosts that may use plain http:// (compared lowercase, IPv6 without its
@@ -43,10 +41,10 @@ export const LOOPBACK_HOSTS: readonly string[] = ['localhost', '127.0.0.1', '::1
  */
 export function assertSecureEndpointUrl(raw: string): string {
   const match = /^([a-z][a-z0-9+.-]*):\/\/(.*)$/i.exec(raw.trim());
-  if (!match) throw new Error(INSECURE_ENDPOINT_MESSAGE);
+  if (!match) throw new Error(translateIn('en', 'settings.insecureEndpoint'));
   const scheme = match[1]!.toLowerCase();
   const rest = match[2]!.replace(/\/+$/, '');
-  if (scheme !== 'https' && scheme !== 'http') throw new Error(INSECURE_ENDPOINT_MESSAGE);
+  if (scheme !== 'https' && scheme !== 'http') throw new Error(translateIn('en', 'settings.insecureEndpoint'));
   if (/\s/.test(rest) || [...rest].some((ch) => ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f)) {
     throw new Error('Endpoint URLs cannot contain spaces or control characters.');
   }
@@ -55,7 +53,7 @@ export function assertSecureEndpointUrl(raw: string): string {
     throw new Error(`That endpoint URL is incomplete: it needs a host name after ${scheme}://.`);
   }
   if (scheme === 'http' && !LOOPBACK_HOSTS.includes(host)) {
-    throw new Error(INSECURE_ENDPOINT_MESSAGE);
+    throw new Error(translateIn('en', 'settings.insecureEndpoint'));
   }
   return `${scheme}://${rest}`;
 }

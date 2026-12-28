@@ -17,7 +17,7 @@ import { useI18n } from '../i18n/useI18n';
 import { SolanaDevnetBanner } from '../components/SolanaDevnetBanner';
 import { BitcoinSignetBanner } from '../components/BitcoinSignetBanner';
 import { badgeSymbol, bitcoinSignetText } from '../wallet/bitcoin-signet';
-import { IMPORTED_KEY_NO_CHAIN, IMPORTED_KEY_PATH, MULTISIG_NO_CHAIN, WATCH_ONLY_NO_CHAIN } from '../wallet/account-ids';
+import { IMPORTED_KEY_PATH } from '../wallet/account-ids';
 import {
   multisigOtherNetworkNote,
 } from '../wallet/watch-only';
@@ -174,11 +174,11 @@ export function ReceiveScreen({ route, navigation }: Props) {
       <View style={[screenStyle(theme), styles.center]}>
         <Text style={{ color: theme.textMuted }}>
           {watchOnly
-            ? localize(WATCH_ONLY_NO_CHAIN)
+            ? t('home.noChain.watchOnly')
             : multisig
-              ? localize(MULTISIG_NO_CHAIN)
+              ? t('home.noChain.multisig')
               : activeAccount?.imported
-                ? localize(IMPORTED_KEY_NO_CHAIN)
+                ? t('home.noChain.imported')
                 : bitcoinSignetPending && route.params.chainId === BITCOIN_CHAIN_ID
                   ? bitcoinSignetText.receivePending()
                   : tx('Unknown chain.')}

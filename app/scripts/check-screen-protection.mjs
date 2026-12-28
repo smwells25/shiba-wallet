@@ -18,9 +18,6 @@ import { DEFAULT_PREFS, loadPrefs, savePrefs } from '../src/config/prefs.ts';
 import {
   APP_WIDE_CAPTURE_KEY,
   IOS_APP_SWITCHER_BLUR,
-  SCREEN_PROTECTION_ALWAYS_NOTE,
-  SCREEN_PROTECTION_PLATFORM_NOTE,
-  SCREEN_PROTECTION_SWITCH_LABEL,
   SCREEN_PROTECTION_TITLE,
   createScreenProtection,
   describeNativeError,
@@ -29,6 +26,13 @@ import {
 import ts from 'typescript';
 import { appSource } from './source-query.mjs';
 import { mutantCaught, partHolding, readScreen, screenParts } from './screen-parts.mjs';
+import { en as EN_TABLE } from '../src/i18n/en.ts';
+
+// The sentences these names held live only in the string table; they are read from it by key, under the names
+// their module exported them by before.
+const SCREEN_PROTECTION_ALWAYS_NOTE = EN_TABLE['settings.screenProtection.always'];
+const SCREEN_PROTECTION_PLATFORM_NOTE = EN_TABLE['settings.screenProtection.platform'];
+const SCREEN_PROTECTION_SWITCH_LABEL = EN_TABLE['settings.screenProtection.switch'];
 
 let passed = 0;
 let failed = 0;
@@ -499,9 +503,9 @@ console.log('wiring:');
   };
   const switchBound = (block) =>
     /value=\{screenProtection\}/.test(block) && /onValueChange=\{\(v\) => void setScreenProtection\(v\)\}/.test(block) &&
-      /accessibilityLabel=\{(?:localize\()?SCREEN_PROTECTION_SWITCH_LABEL\)?\}/.test(block);
+      /accessibilityLabel=\{t\('settings\.screenProtection\.switch'\)\}/.test(block);
   const notesShown = (block) =>
-    /\{SCREEN_PROTECTION_PLATFORM_NOTE\}/.test(block) && /\{SCREEN_PROTECTION_ALWAYS_NOTE\}/.test(block) &&
+    /\{t\('settings\.screenProtection\.platform'\)\}/.test(block) && /\{t\('settings\.screenProtection\.always'\)\}/.test(block) &&
       /describeScreenProtectionStatus\(screenProtectionStatus\)/.test(block);
   const block = blockOf(appSource);
   check('the switch is bound to the preference and its setter (in the one function of Settings that draws the block, wherever it is)', switchBound(block), block.slice(0, 200));
@@ -511,7 +515,7 @@ console.log('wiring:');
   for (const [name, edits, caught] of [
     ['the switch bound to another setter', SP('onValueChange={(v) => void setScreenProtection(v)}', 'onValueChange={(v) => void setHideAmounts(v)}'), (q) => !switchBound(blockOf(q))],
     ['the switch showing another value', SP('value={screenProtection}', 'value={hideAmounts}'), (q) => !switchBound(blockOf(q))],
-    ['the always-on note dropped', SP('<Text style={[styles.hint, { color: theme.textMuted }]}><T>{SCREEN_PROTECTION_ALWAYS_NOTE}</T></Text>', ''), (q) => !notesShown(blockOf(q))],
+    ['the always-on note dropped', SP("<Text style={[styles.hint, { color: theme.textMuted }]}>{t('settings.screenProtection.always')}</Text>", ''), (q) => !notesShown(blockOf(q))],
     ['the status line dropped', SP('{localize(describeScreenProtectionStatus(screenProtectionStatus))}', ''), (q) => !notesShown(blockOf(q))],
     ['the title drawn by a second function as well (the block is no longer one)', SP('export function ScreenProtectionSection({', 'export function Twin() {\n  return <Text>{SCREEN_PROTECTION_TITLE}</Text>;\n}\n\nexport function ScreenProtectionSection({'), (q) => !switchBound(blockOf(q)) && !notesShown(blockOf(q))],
   ]) {

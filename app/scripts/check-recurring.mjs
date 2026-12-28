@@ -76,7 +76,7 @@ import {
   termsMatchGrant,
   unknownStatusFrom,
 } from '../src/wallet/sessions.ts';
-import { NO_ANSWER_SENTENCE, isEndpointFailure, runWithEndpointFailover } from '../src/config/endpoint-probe.ts';
+import { isEndpointFailure, runWithEndpointFailover } from '../src/config/endpoint-probe.ts';
 import {
   RECURRING_KEY_NEVER_EXPORTED,
   SUBSCRIPTION_LARGEST_RECORDED_CHARGE_GAS,
@@ -159,6 +159,10 @@ import {
 import { check, failed, passed } from './harness.mjs';
 import { appSource, blindSpotList, reachCheckRows } from './source-query.mjs';
 import { en as EN_TABLE } from '../src/i18n/en.ts';
+
+// The sentences these names held live only in the string table; they are read from it by key, under the names
+// their module exported them by before.
+const NO_ANSWER_SENTENCE = EN_TABLE['network.failure.noAnswerSentence'];
 
 // The sentences these names held live only in the string table; they are read from it by key, under the names
 // their module exported them by before.

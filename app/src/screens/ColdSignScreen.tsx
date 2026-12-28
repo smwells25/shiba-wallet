@@ -26,7 +26,6 @@ import { usePrefs } from '../wallet/PrefsContext';
 import { formatUnits, parseUnits } from '../wallet/balances';
 import {
   EVM_CHAIN_ID,
-  MINIMUM_FEE_REHEARSAL_WARNING,
   amountIsLastMax,
   maxAdjustmentSentence,
   maxEvmSendDetails,
@@ -1172,7 +1171,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
         </Text>
         {quote.kind === 'evm' && minimumFeeRehearsalOf(quote) ? (
           <>
-            <WarningBox>{MINIMUM_FEE_REHEARSAL_WARNING}</WarningBox>
+            <WarningBox>{t('send.minimumFeeRehearsal.warning')}</WarningBox>
             <Text style={[styles.hint, { color: theme.textMuted }]}>{minimumFeeRehearsalFeeLine(quote)}</Text>
           </>
         ) : null}

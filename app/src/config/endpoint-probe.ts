@@ -7,7 +7,7 @@ import type { NetworkDefault, NetworkKind } from './defaults.ts';
 // (phase 23 item 8, the fifth localisation pass). ../i18n/index.ts is pure
 // (no React, no react-native), so this module still loads under Node's type
 // stripping; Node's checks never set a language, so they read the English.
-import { t } from '../i18n/index.ts';
+import { t, translateIn } from '../i18n/index.ts';
 
 /**
  * Default-endpoint fallback: health probing and in-memory selection among a
@@ -996,19 +996,16 @@ export function describeEndpointAccessRefusal(
   };
 }
 
-/** The plain sentence shown when a request got no answer at all. */
-export const NO_ANSWER_SENTENCE =
-  'The request got no answer from the network endpoint. This usually means the phone has no ' +
-  'internet connection right now, or the endpoint is down.';
-
 /**
  * A calm sentence for a failed network read (pure; ../wallet/connectivity.ts
  * describeNetworkError wraps it for the screens):
  *  - title: one sentence naming `what` could not be loaded;
  *  - detail: a plain sentence — never raw exception text. For a
- *    transport-level failure (isEndpointFailure) it is NO_ANSWER_SENTENCE;
- *    for an answer from the endpoint it is the endpoint's first sentence,
- *    cleaned by sanitizeEndpointMessage;
+ *    transport-level failure (isEndpointFailure) it is the string table's
+ *    'network.failure.noAnswerSentence' in English; for an answer from the
+ *    endpoint it is the endpoint's first sentence, cleaned by
+ *    sanitizeEndpointMessage, or 'network.failure.endpointErrorAnswer' in
+ *    English when nothing readable is left;
  *  - technical: the cleaned raw text for a muted, accessible detail line,
  *    or null when it would only repeat `detail` or nothing readable is left.
  */
@@ -1025,19 +1022,16 @@ export function describeNetworkFailure(
   if (isEndpointFailure(error)) {
     return {
       title: `Could not reach the network endpoint, so ${what} could not be loaded. Check your connection and try again.`,
-      detail: NO_ANSWER_SENTENCE,
+      detail: translateIn('en', 'network.failure.noAnswerSentence'),
       technical: technical === '' ? null : technical,
     };
   }
   return {
     title: `${what.charAt(0).toUpperCase()}${what.slice(1)} could not be loaded.`,
-    detail: technical === '' ? ENDPOINT_ERROR_ANSWER_SENTENCE : technical,
+    detail: technical === '' ? translateIn('en', 'network.failure.endpointErrorAnswer') : technical,
     technical: null,
   };
 }
-
-/** The plain sentence shown when the endpoint answered with an error that has no readable text. */
-export const ENDPOINT_ERROR_ANSWER_SENTENCE = 'The endpoint answered with an error.';
 
 /**
  * describeNetworkFailure as the screens show it (../wallet/connectivity.ts describeNetworkError): the detail goes
@@ -1051,7 +1045,7 @@ export function describeNetworkFailureShown(
 ): { title: string; detail: string; technical: string | null } {
   const failure = describeNetworkFailure(error, what);
   if (isEndpointFailure(error)) return { ...failure, detail: t('network.failure.noAnswerSentence') };
-  if (failure.technical === null && failure.detail === ENDPOINT_ERROR_ANSWER_SENTENCE) {
+  if (failure.technical === null && failure.detail === translateIn('en', 'network.failure.endpointErrorAnswer')) {
     return { ...failure, detail: t('network.failure.endpointErrorAnswer') };
   }
   return failure;

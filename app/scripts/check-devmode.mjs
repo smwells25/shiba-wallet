@@ -71,7 +71,6 @@ import { getIndexerConfig, setIndexerUrl } from '../src/wallet/indexer.ts';
 import { getNftIndexerConfig } from '../src/wallet/nfts.ts';
 import { CONTACT_NETWORK_IDS, addContact, listContacts, validateContactAddress } from '../src/wallet/contacts.ts';
 import {
-  INSECURE_ENDPOINT_MESSAGE,
   LOOPBACK_HOSTS,
   assertSecureEndpointUrl,
 } from '../src/config/endpoint-url.ts';
@@ -84,6 +83,10 @@ import {
 import { check, failed, passed } from './harness.mjs';
 import { appSource } from './source-query.mjs';
 import { isScreenPart, readScreen } from './screen-parts.mjs';
+
+// The sentences these names held live only in the string table; they are read from it by key, under the names
+// their module exported them by before.
+const INSECURE_ENDPOINT_MESSAGE = EN_TABLE['settings.insecureEndpoint'];
 
 async function checkRejects(name, promiseFn, messagePattern) {
   try {
@@ -1671,7 +1674,7 @@ console.log('\n== Hoodi and OP Sepolia profiles (phase 18) ==');
     sendSrc.includes('const namesOffered = route.params.chainId === EVM_CHAIN_ID && nameRegistry.ok;') &&
       sendSrc.includes('placeholder={localize(sendRecipientPlaceholder({ namesOffered, ethereum: Boolean(token || nftMode), symbol: account.symbol }))}') &&
       !/'Ethereum address or ENS name'|address or ENS name`/.test(sendSrc));
-  const { ensRegistryFor, sendRecipientPlaceholder, SEND_RECIPIENT_NAMES_HINT } = await import('../src/wallet/ens-names.ts');
+  const { ensRegistryFor, sendRecipientPlaceholder } = await import('../src/wallet/ens-names.ts');
   // Pass p20c finding 19: "ETH address or ENS name" was cut to "ETH address
   // or ENS ı" at phone width; the placeholder is now short enough for one
   // line beside the Scan and Contacts buttons and the long text is a hint
@@ -1683,9 +1686,9 @@ console.log('\n== Hoodi and OP Sepolia profiles (phase 18) ==');
       ['0x… or ENS name', 'Ethereum address', 'ETH address'].every((t) => t.length <= 19));
   // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('Send: the long text is the hint line under the recipient row, shown only where names are offered (exact)',
-    SEND_RECIPIENT_NAMES_HINT === 'Enter an Ethereum address (0x…) or an ENS name such as nick.eth.' &&
-      /\{namesOffered \? \(\s*<Text style=\{\[styles\.hint, \{ color: theme\.textMuted \}\]\}><T>\{SEND_RECIPIENT_NAMES_HINT\}<\/T><\/Text>\s*\) : null\}/.test(sendSrc) &&
-      sendSrc.includes("namesOffered ? SEND_RECIPIENT_NAMES_HINT : undefined,"));
+    EN_TABLE['send.recipient.namesHint'] === 'Enter an Ethereum address (0x…) or an ENS name such as nick.eth.' &&
+      /\{namesOffered \? \(\s*<Text style=\{\[styles\.hint, \{ color: theme\.textMuted \}\]\}>\{t\('send\.recipient\.namesHint'\)\}<\/Text>\s*\) : null\}/.test(sendSrc) &&
+      sendSrc.includes("namesOffered ? t('send.recipient.namesHint') : undefined,"));
   check('…which is false on Base Sepolia, Arbitrum Sepolia, Hoodi and OP Sepolia (no ENS contracts there), true on mainnet and Sepolia',
     EVM_PROFILES.map((p) => `${p.caip2}=${ensRegistryFor(p).ok}`).join(',') ===
       'eip155:1=true,eip155:11155111=true,eip155:84532=false,eip155:421614=false,eip155:560048=false,eip155:11155420=false');
@@ -2328,7 +2331,7 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
   check('wiring: …the Privacy switch row (the one the pass heard twice) is one of them (source)', files.find((x) => x.f === 'screens/SettingsScreen.tsx').src.includes(settingsHidden));
   // The mutant edits the Privacy row by its label, not the first row of that look, so it holds whatever the order
   // in which the screen's parts are read (an index of sub-screens reads them in another order).
-  const privacyRow = new RegExp(`${settingsHidden.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s*<T>\\{SCREEN_PROTECTION_SWITCH_LABEL\\}</T>)`);
+  const privacyRow = new RegExp(`${settingsHidden.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s*\\{t\\('settings\\.screenProtection\\.switch'\\)\\})`);
   check('…mutant caught: the Privacy switch label spoken again',
     switchRowProblems(files.map((x) => (x.f === 'screens/SettingsScreen.tsx' ? { ...x, src: x.src.replace(privacyRow, '<Text style={[styles.toggleLabel, { color: theme.text, flexShrink: 1, marginRight: 12 }]}>$1') } : x))).length === 1 &&
       privacyRow.test(files.find((x) => x.f === 'screens/SettingsScreen.tsx').src));

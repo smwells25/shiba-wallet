@@ -42,7 +42,7 @@ import { formatBalanceDisplay, formatUnits, parseUnits } from './balances.ts';
 import { maskAmount } from '../config/prefs.ts';
 import type { BroadcastRecordState, PendingSolanaRecord, SolanaTransferLike } from './pending-transactions.ts';
 import type { BroadcastSpendState } from './broadcast-spend.ts';
-import { localize, t } from '../i18n/index.ts';
+import { t } from '../i18n/index.ts';
 
 /**
  * The Solana slot's id: the mainnet CAIP-2 id the accounts, routes and
@@ -136,12 +136,9 @@ export function solanaNetworkLabel(caip2: string): string {
 // The readiness gate (row 'spl-tokens', test networks only, enforced)
 // ---------------------------------------------------------------------------
 
-/** What a refused send tells the user to do (the shared READINESS_TESTNET_HINT names only EVM networks). */
-export const SPL_DEVNET_HINT = 'Turn on Solana devnet in Settings → Developer to send Solana tokens.';
-
 /** The refusal shown wherever a Solana token send is refused by the switchboard. */
 export function splSendRefusalText(): string {
-  return `${readinessReason('spl-tokens')} ${localize(SPL_DEVNET_HINT)}`;
+  return `${readinessReason('spl-tokens')} ${t('spl.devnetHint')}`;
 }
 
 /** Thrown before any network request when the switchboard refuses a Solana token send. */
@@ -165,9 +162,6 @@ export function assertSplSendAllowed(caip2: string): void {
 // ---------------------------------------------------------------------------
 // Tracking a mint
 // ---------------------------------------------------------------------------
-
-/** The sentence for text that is not a 32-byte base58 address. */
-export const SPL_MINT_ADDRESS_INVALID = 'A mint address is a Solana address: base58 text that decodes to 32 bytes. This text is not one.';
 
 /** Title, body and button of the Track confirmation for one mint. */
 export interface TrackPrompt {
@@ -257,9 +251,9 @@ export async function previewMint(
   try {
     decoded = base58.decode(mint);
   } catch {
-    throw new SplTokenRefusal('bad-mint', localize(SPL_MINT_ADDRESS_INVALID));
+    throw new SplTokenRefusal('bad-mint', t('spl.mintInvalid'));
   }
-  if (decoded.length !== 32) throw new SplTokenRefusal('bad-mint', localize(SPL_MINT_ADDRESS_INVALID));
+  if (decoded.length !== 32) throw new SplTokenRefusal('bad-mint', t('spl.mintInvalid'));
   const profile = await readMintProfile(client, mint);
   if (profile.classification.transferClass === 'not-a-mint') {
     throw new SplTokenRefusal('not-a-mint', SPL_SENTENCES.notAMint);

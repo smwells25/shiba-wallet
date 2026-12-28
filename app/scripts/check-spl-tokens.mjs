@@ -348,7 +348,7 @@ console.log('check-spl-tokens: reading a mint and the Track prompt');
   check('an uninitialized mint is not trackable: the engine’s notAMint sentence',
     (await rejection(() => SPL.previewMint(chain.client, DEVNET, UNINIT, [])))?.message === SPL_SENTENCES.notAMint);
   check('text that is not a 32-byte base58 address is refused before any request',
-    (await rejection(() => SPL.previewMint(fakeChain().client, DEVNET, '0xabc', [])))?.message === SPL.SPL_MINT_ADDRESS_INVALID);
+    (await rejection(() => SPL.previewMint(fakeChain().client, DEVNET, '0xabc', [])))?.message === EN_TABLE['spl.mintInvalid']);
   check('an address with no account: the engine’s mintMissing sentence',
     (await rejection(() => SPL.previewMint(chain.client, DEVNET, BOB.address, [])))?.message === SPL_QUOTE_SENTENCES.mintMissing);
   const tokensScreen = readFileSync(resolve(HERE, '../src/screens/SolanaTokensScreen.tsx'), 'utf8');
@@ -496,8 +496,8 @@ console.log('check-spl-tokens: the readiness gate (test networks only, enforced)
   const e = await rejection(() =>
     SPL.quoteSplSend(chain.client, { caip2: SOLANA_MAINNET_CAIP2, url: 'https://x', owner: ALICE.address, recipient: BOB.address, token: usdcMainnet, amountText: '1' }));
   check('on Solana mainnet the quote is refused with the readiness reason and the devnet hint, before any request',
-    e?.name === 'SplSendNotAllowedError' && e.message === `${READINESS.readinessReason('spl-tokens')} ${SPL.SPL_DEVNET_HINT}` && chain.log.length === 0);
-  check('the refusal sentence: Settings → Developer → Solana devnet', SPL.SPL_DEVNET_HINT === 'Turn on Solana devnet in Settings → Developer to send Solana tokens.');
+    e?.name === 'SplSendNotAllowedError' && e.message === `${READINESS.readinessReason('spl-tokens')} ${EN_TABLE['spl.devnetHint']}` && chain.log.length === 0);
+  check('the refusal sentence: Settings → Developer → Solana devnet', EN_TABLE['spl.devnetHint'] === 'Turn on Solana devnet in Settings → Developer to send Solana tokens.');
   let auths = 0;
   let signs = 0;
   const e2 = await rejection(() =>

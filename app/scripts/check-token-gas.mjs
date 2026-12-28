@@ -75,9 +75,7 @@ import {
 import {
   TOKEN_GAS_7702_NOTE,
   TOKEN_GAS_CHECK_TTL_MS,
-  TOKEN_GAS_ESTIMATE_AFTER_APPROVAL,
   TOKEN_GAS_FEE_ROSE_TITLE,
-  TOKEN_GAS_FIXED_ORACLE_NOTE,
   TOKEN_GAS_NOT_CONFIGURED_NOTE,
   TOKEN_GAS_PASSKEY_NOTE,
   TOKEN_GAS_REFUSED_TITLE,
@@ -125,6 +123,12 @@ import { check, failed, passed, valueReexportSpecifiers, writeModuleCopies } fro
 import ts from 'typescript';
 import { appSource } from './source-query.mjs';
 import { callSites, declarationsIn, elementsIn, mutantCaught, mutantTree, partsText, readScreen, removed, screenParts } from './screen-parts.mjs';
+import { en as EN_TABLE } from '../src/i18n/en.ts';
+
+// The sentences these names held live only in the string table; they are read from it by key, under the names
+// their module exported them by before.
+const TOKEN_GAS_ESTIMATE_AFTER_APPROVAL = EN_TABLE['tokenGas.circle.estimateAfterApproval'];
+const TOKEN_GAS_FIXED_ORACLE_NOTE = EN_TABLE['tokenGas.oracle.baseSepolia'];
 
 /** True when the node sits inside JSX (an element, a fragment or an attribute). */
 function inJsx(node) {
@@ -2805,7 +2809,7 @@ console.log('check-token-gas: the ERC-7677 source (Pimlico’s ERC-20 paymaster 
       tokenGasOracleNote(chain),
       'Paymaster fee spread',
       tokenGasSpreadText(t.feeSpreadBips),
-      tg.TOKEN_GAS_SPREAD_NOTE,
+      EN_TABLE['tokenGas.circle.spreadNote'],
       'Paymaster (Circle)',
       t.paymaster,
       `Smart account ${t.symbol} balance`,

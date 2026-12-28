@@ -149,7 +149,20 @@ const STRING_TABLE_MOVES = [
   ['src/screens/settings/MultisigSection.tsx', "{t('settings.multisig.blurb')}", '{localize(MULTISIG_SETTINGS_BLURB)}', 'MULTISIG_SETTINGS_BLURB'],
   ['src/screens/settings/SpendingLimitsSection.tsx', "{t('settings.section.spending')}", '<T>{SPENDING_SECTION_TITLE}</T>', 'SPENDING_SECTION_TITLE'],
   ['src/screens/settings/SpendingLimitsSection.tsx', "{t('settings.spending.hint')}", '{localize(SPENDING_SETTINGS_HINT)}', 'SPENDING_SETTINGS_HINT'],
-  ['src/screens/settings/SpendingLimitsSection.tsx', "{t('settings.spending.honesty')}", '{localize(SPENDING_HONESTY_SENTENCE)}', 'SPENDING_HONESTY_SENTENCE'],
+  ['src/screens/settings/SpendingLimitsSection.tsx', "{t('settings.spending.honesty')}", '{localize(SPENDING_HONESTY_SENTENCE)}', 'SPENDING_HONESTY_SENTENCE'],  ['src/screens/settings/NetworkEndpointsSection.tsx', "{t('settings.insecureEndpoint')}", '{localize(INSECURE_ENDPOINT_MESSAGE)}', 'INSECURE_ENDPOINT_MESSAGE'],
+  ['src/screens/settings/HistoryIndexerSection.tsx', "{t('settings.insecureEndpoint')}", '{localize(INSECURE_ENDPOINT_MESSAGE)}', 'INSECURE_ENDPOINT_MESSAGE'],
+  ['src/screens/settings/NftIndexerSection.tsx', "{t('settings.insecureEndpoint')}", '{localize(INSECURE_ENDPOINT_MESSAGE)}', 'INSECURE_ENDPOINT_MESSAGE'],
+  ['src/screens/settings/AccountAbstractionSection.tsx', "{t('settings.insecureEndpoint')}", '{localize(INSECURE_ENDPOINT_MESSAGE)}', 'INSECURE_ENDPOINT_MESSAGE'],
+  ['src/screens/settings/PasskeySection.tsx', "{t('settings.passkey.explanation')}", '{localize(PASSKEY_EXPLANATION)}', 'PASSKEY_EXPLANATION'],
+  ['src/screens/settings/PasskeySection.tsx', "{t('settings.passkey.risk')}", '{localize(PASSKEY_SELF_CALL_RISK)}', 'PASSKEY_SELF_CALL_RISK'],
+  ['src/screens/settings/PasskeySection.tsx', "{t('settings.passkey.audit')}", '{localize(PASSKEY_AUDIT_NOTE)}', 'PASSKEY_AUDIT_NOTE'],
+  ['src/screens/settings/ScreenProtectionSection.tsx', "accessibilityLabel={t('settings.screenProtection.switch')}", 'accessibilityLabel={localize(SCREEN_PROTECTION_SWITCH_LABEL)}', 'SCREEN_PROTECTION_SWITCH_LABEL'],
+  ['src/screens/settings/ScreenProtectionSection.tsx', "{t('settings.screenProtection.switch')}", '<T>{SCREEN_PROTECTION_SWITCH_LABEL}</T>', 'SCREEN_PROTECTION_SWITCH_LABEL'],
+  ['src/screens/settings/ScreenProtectionSection.tsx', "{t('settings.screenProtection.platform')}", '<T>{SCREEN_PROTECTION_PLATFORM_NOTE}</T>', 'SCREEN_PROTECTION_PLATFORM_NOTE'],
+  ['src/screens/settings/ScreenProtectionSection.tsx', "{t('settings.screenProtection.always')}", '<T>{SCREEN_PROTECTION_ALWAYS_NOTE}</T>', 'SCREEN_PROTECTION_ALWAYS_NOTE'],
+  ['src/screens/settings/DeveloperSection.tsx', "accessibilityLabel={t('settings.dev.minFee.switch')}", 'accessibilityLabel={localize(MINIMUM_FEE_REHEARSAL_SWITCH_LABEL)}', 'MINIMUM_FEE_REHEARSAL_SWITCH_LABEL'],
+  ['src/screens/settings/DeveloperSection.tsx', "{t('settings.dev.minFee.switch')}", '{localize(MINIMUM_FEE_REHEARSAL_SWITCH_LABEL)}', 'MINIMUM_FEE_REHEARSAL_SWITCH_LABEL'],
+  ['src/screens/settings/DeveloperSection.tsx', "{t('settings.dev.minFee.hint')}", '{localize(MINIMUM_FEE_REHEARSAL_HINT)}', 'MINIMUM_FEE_REHEARSAL_HINT'],
 ];
 
 /**

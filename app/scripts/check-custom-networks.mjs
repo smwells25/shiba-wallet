@@ -33,7 +33,6 @@ import * as evm from '../src/config/evm-chain.ts';
 import { FEATURE_READINESS, FeatureNotAllowedError, assertFeatureAllowed, isFeatureAllowed, isTestNetwork } from '../src/config/readiness.ts';
 import { loadPrefs, savePrefs } from '../src/config/prefs.ts';
 import { networkDefaultFor, resolveActiveNetworks, SEPOLIA_NETWORK } from '../src/config/defaults.ts';
-import { INSECURE_ENDPOINT_MESSAGE } from '../src/config/endpoint-url.ts';
 import { defaultTokensForChain, isTokenChain, listTokens, addToken, tokenStoreKey } from '../src/wallet/tokens.ts';
 import { KERNEL_PREFILL, aaKernelPrefillFor, getAaConfig } from '../src/wallet/aa.ts';
 import { addContact, listContacts, validateContactAddress } from '../src/wallet/contacts.ts';
@@ -47,6 +46,10 @@ import { ensRegistryFor } from '../src/wallet/ens-names.ts';
 import { appSource } from './source-query.mjs';
 import { callSites, functionIn, gateBefore, mutantCaught, readScreen, removed, screenParts } from './screen-parts.mjs';
 import ts from 'typescript';
+
+// The sentences these names held live only in the string table; they are read from it by key, under the names
+// their module exported them by before.
+const INSECURE_ENDPOINT_MESSAGE = EN_TABLE['settings.insecureEndpoint'];
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 

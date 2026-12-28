@@ -75,7 +75,6 @@ import {
   type DecodedActivity,
 } from '../wallet/activity-sentences';
 import { involvesSmartAccount, isSmartAccountEntry, smartAccountHistoryNote } from '../wallet/smart-account-history';
-import { LOAD_MORE_RETRY_FOOTER } from '../wallet/history-controller';
 import { listContacts, type Contact } from '../wallet/contacts';
 import { listSolanaTokens, listTokens } from '../wallet/tokens';
 import { getAaConfig } from '../wallet/aa';
@@ -738,7 +737,7 @@ function historyTechnicalText(message: string | null | undefined): string | null
 export function ActivityScreen({ navigation, route }: Props) {
   const theme = useTheme();
   // Localisation (phase 22 item 6): the screen and its title follow the language.
-  const { language, t, tx, localize } = useI18n();
+  const { language, t, tx } = useI18n();
   const { chainId } = route.params;
   const { accounts, activeAccount, accountList, watchOnlyAccounts } = useWallet();
   const { hideAmounts, evmChain, solanaDevnet, bitcoinSignet } = usePrefs();
@@ -1193,13 +1192,13 @@ export function ActivityScreen({ navigation, route }: Props) {
         <>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={localize(LOAD_MORE_RETRY_FOOTER)}
+            accessibilityLabel={t('activity.loadMoreRetry')}
             accessibilityHint={tx('Tries again to load older transactions; the entries above are unchanged')}
             accessibilityLiveRegion="polite"
             onPress={() => void loadMore()}
             hitSlop={8}
           >
-            <Text style={[styles.loadMore, { color: theme.accent }]}><T>{LOAD_MORE_RETRY_FOOTER}</T></Text>
+            <Text style={[styles.loadMore, { color: theme.accent }]}>{t('activity.loadMoreRetry')}</Text>
           </Pressable>
           <TechnicalDetail text={historyTechnicalText(state.loadMoreError)} />
         </>

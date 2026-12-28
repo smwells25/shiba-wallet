@@ -455,8 +455,10 @@ console.log('check-home: the Multisig link only where the multisig contracts are
   check('wiring: Home: the Multisig link needs a test network AND multisigNetworkVerified(evmChain)',
     home.includes("evmChain.testnet && multisigNetworkVerified(evmChain)\n            ? cardLink('multisig', 'Multisig', () => navigation.navigate('Multisig'), 'Opens the multi-signature accounts')") &&
       /import \{[^}]*\bmultisigNetworkVerified\b[^}]*\} from '\.\.\/config\/evm-chain';/.test(home));
-  const { multisigNetworkVerified, recordMultisigNetworkCheck, setCustomEvmProfiles, MULTISIG_UNVERIFIED_NETWORK_NOTE } = evmChainModule;
-  check('the note (exact)', MULTISIG_UNVERIFIED_NETWORK_NOTE ===
+  const { multisigNetworkVerified, recordMultisigNetworkCheck, setCustomEvmProfiles } = evmChainModule;
+  // The note lives only in the string table.
+  const { en: noteTable } = await import('../src/i18n/en.ts');
+  check('the note (exact)', noteTable['multisig.unverifiedNetwork'] ===
     "Multi-signature accounts need the Kernel v3.3 contracts and ZeroDev's weighted signer module on this network; the wallet has not verified them here.");
   check('built-in profiles (Kernel v3.3 verified) are offered', [EVM_SEPOLIA, EVM_BASE_SEPOLIA].every((p) => multisigNetworkVerified(p)));
   // A network the user added (Holesky; Hoodi became a built-in profile in phase 18 item 1).
@@ -508,7 +510,7 @@ function homeMultisigSafetyProblems(q) {
   need('the other-network note', boxes.some((e) => e.childText === '{multisigNetworkNote}' && under(e, 'multisigNetworkNote')) &&
     decl('multisigNetworkNote').some((init) => /^multisigInfo && multisigInfo\.chain !== evmChain\.caip2 \? multisigOtherNetworkNote\(/.test(init ?? '')));
   need('Bitcoin, Dogecoin and Solana not available', elementsIn(q, parts, 'UnavailableChains')
-    .some((e) => e.text('sentence') === 'MULTISIG_NO_CHAIN' && under(e, 'multisig')));
+    .some((e) => e.text('sentence') === "t('home.noChain.multisig')" && under(e, 'multisig')));
   return problems;
 }
 // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
@@ -560,7 +562,7 @@ function homeMultisigProblems(home) {
     ['M-h5 the other-network note shown as plain text',
       { node: (q) => homeBox('{multisigNetworkNote}')(q).map((e) => e.element), to: (text) => text.replaceAll('WarningBox', 'Text'), what: "Home's other-network note" }],
     ['M-h6 the other chains given the watch-only sentence',
-      { node: (q) => elementsIn(q, screenParts(q, 'Home'), 'UnavailableChains').filter((e) => e.text('sentence') === 'MULTISIG_NO_CHAIN').map(sentenceOf), to: 'WATCH_ONLY_NO_CHAIN', what: "Home's UnavailableChains for a multisig" }],
+      { node: (q) => elementsIn(q, screenParts(q, 'Home'), 'UnavailableChains').filter((e) => e.text('sentence') === "t('home.noChain.multisig')").map(sentenceOf), to: "t('home.noChain.watchOnly')", what: "Home's UnavailableChains for a multisig" }],
   ]) {
     const built = mutantTree(appSource, [edit]);
     check(`mutation anchor present (${name})`, Boolean(built.tree), built.reason ?? '');
@@ -570,9 +572,9 @@ function homeMultisigProblems(home) {
     multisigFooterText,
     multisigOtherNetworkNote,
   } = await import('../src/wallet/watch-only.ts');
-  const { MULTISIG_NO_CHAIN } = await import('../src/wallet/account-ids.ts');
-  // The notice, the Receive sentence and the switcher line live only in the string table.
+  // The notice, the Receive sentence, the switcher line and the not-available sentence live only in the string table.
   const { en } = await import('../src/i18n/en.ts');
+  const MULTISIG_NO_CHAIN = en['home.noChain.multisig'];
   check('the notice (exact)', en['home.multisig.notice'] ===
     'Multi-signature account: no single key in this wallet can send from it. Its operations are signing requests that its co-signers approve on the Multisig screen. It cannot sign messages or connect to apps.');
   check('the Receive sentence (exact)', en['receive.multisig.note'] ===

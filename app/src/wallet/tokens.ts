@@ -25,7 +25,7 @@ import {
 } from '@shiba-wallet/chains-solana';
 import { EVM_MAINNET, allEvmProfiles, evmProfileByCaip2, evmProfileFor, isBuiltInEvmChain } from '../config/evm-chain.ts';
 import { loadPrefs } from '../config/prefs.ts';
-import { t } from '../i18n/index.ts';
+import { t, translateIn } from '../i18n/index.ts';
 
 /**
  * The user's tracked ERC-20 token lists, ONE PER EVM CHAIN (phase 13 item
@@ -486,9 +486,12 @@ export function stakingTokenName(symbol: string): string | null {
   return null;
 }
 
-/** The one-line note shown beside a rebasing token (Home row, preview). */
-export const REBASING_TOKEN_NOTE =
-  'Rebasing token: the balance changes by itself; the preview can be off by a wei or two.';
+/**
+ * The one-line note shown beside a rebasing token (Home row, preview). It is
+ * the string table's 'home.rebasing' in English; it stays exported under
+ * this name because the threat model cites it by name.
+ */
+export const REBASING_TOKEN_NOTE = translateIn('en', 'home.rebasing');
 
 /**
  * True when the token at `contract` on `chainCaip2` is a known rebasing

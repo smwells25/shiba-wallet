@@ -27,7 +27,6 @@ import {
   type SubscriptionFeeSource,
 } from '../wallet/subscriptions';
 import {
-  SESSIONS_INSTALL_MODE_NOTE,
   pendingSessionOperation,
   sessionLocalStatusText,
   sessionStatusText,
@@ -398,7 +397,7 @@ export function DcaReviewView(props: {
         permissionId={null}
       />
       <Text style={[styles.hint, { color: theme.textMuted }]}>{permissionIdAtStartNote(startButton)}</Text>
-      <Text style={[styles.hint, { color: theme.textMuted }]}><T>{SESSIONS_INSTALL_MODE_NOTE}</T></Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}>{t('sessions.installMode')}</Text>
       {props.row(
         'Set-up operation',
         `2 calls to your own account (installValidations, grantAccess), 0 ${symbol}`,

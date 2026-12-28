@@ -58,10 +58,14 @@ import {
   sendNft,
 } from '../src/wallet/send-nft.ts';
 import { describeAssetChanges, runBalancePreview } from '../src/wallet/simulation.ts';
-import { INSECURE_ENDPOINT_MESSAGE } from '../src/config/endpoint-url.ts';
 import { appSource } from './source-query.mjs';
 import ts from 'typescript';
 import { elementsIn, mutantCaught, partsText, removed, screenParts } from './screen-parts.mjs';
+import { en as EN_TABLE } from '../src/i18n/en.ts';
+
+// The sentences these names held live only in the string table; they are read from it by key, under the names
+// their module exported them by before.
+const INSECURE_ENDPOINT_MESSAGE = EN_TABLE['settings.insecureEndpoint'];
 
 let passed = 0;
 let failed = 0;

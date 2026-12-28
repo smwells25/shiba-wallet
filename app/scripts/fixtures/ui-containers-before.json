@@ -1312,7 +1312,7 @@
       }
      }
     ],
-    "children": "3943 chars, sha256 d376fe0cd0f2858ec7f84ed2fb08f10f9facebef00dffa393838ea427af54f89"
+    "children": "3951 chars, sha256 ee133acf881b4ebce9ec0ce8ebb1da855258c1911d6bedcc8b2065d836a78584"
    },
    {
     "kind": "container",
@@ -2026,7 +2026,7 @@
      "renderItem": "{renderItem}",
      "ListHeaderComponent": "{<View style={styles.headerStack}> <AccountSwitcher onManage={() => navigation.navigate('Settings')} onImportKey={() => navigation.navigate('ImportKey')}/> <ImportedKeyNotice show={activeAccount?.imported === true}/> <WatchOnlyNotice show={watchOnly}/> {multisig ? <WarningBox>{t('home.multisig.notice')}</WarningBox> : null} {multisigNetworkNote ? <WarningBox>{multisigNetworkNote}</WarningBox> : null} <OfflineNotice /> {activeAccount && delegation.status?.kind === 'kernel-v3.3' ? (<Pressable accessibilityRole=\"button\" accessibilityHint={tx('Opens the account upgrade screen')} onPress={() => navigation.navigate('UpgradeAccount')} hitSlop={8}> <Text style={[styles.delegationLine, { color: theme.success }]}> {t('home.delegation.line', { name: activeAccount.name, suffix: delegationLabelSuffix(delegation.status), network: evmChain.label })} </Text> </Pressable>) : null} {activeAccount && (delegation.status?.kind === 'other' || delegation.status?.kind === 'contract') ? (<Pressable accessibilityRole=\"button\" accessibilityLabel={`${tx('Warning:')} ${t('home.delegation.line', { name: activeAccount.name, suffix: delegationLabelSuffix(delegation.status), network: evmChain.label })}. ` + (delegation.status.kind === 'other' ? `${t('home.delegation.foreign')} ` : '') + tx('Tap to review.')} accessibilityHint={tx('Opens the account upgrade screen to review this')} onPress={() => navigation.navigate('UpgradeAccount')} hitSlop={8} style={[ styles.delegationWarning, { backgroundColor: theme.warningSurface, borderColor: theme.warningBorder }, ]}> <Text style={[styles.delegationLine, { color: theme.warningText }]}> ⚠ {t('home.delegation.line', { name: activeAccount.name, suffix: delegationLabelSuffix(delegation.status), network: evmChain.label })}.{' '} {delegation.status.kind === 'other' ? t('home.delegation.foreign') : ''} {tx('Tap to review.')} </Text> </Pressable>) : null} {activeAccount && recovery.recoveredAccount ? (<Pressable accessibilityRole=\"button\" accessibilityHint={tx('Opens the guardians screen')} onPress={() => navigation.navigate('Guardians')} hitSlop={8}> <Text style={[styles.delegationLine, { color: theme.text }]}> {t('home.recovered.line', { name: activeAccount.name, address: shortAccountAddress(recovery.recoveredAccount), network: evmChain.label })} </Text> </Pressable>) : null} {activeAccount && recovery.recoveryInProgress ? (<Pressable accessibilityRole=\"button\" accessibilityHint={tx('Continues the recovery in progress')} onPress={() => navigation.navigate('RecoverAccount')} hitSlop={8}> <Text style={[styles.delegationLine, { color: theme.accent }]}> <T>Recovering an account with guardians — tap to continue</T> </Text> </Pressable>) : null} <View style={styles.privacyRow}> <Pressable accessibilityRole=\"switch\" accessibilityLabel={tx('Hide amounts')} accessibilityState={{ checked: hideAmounts }} accessibilityHint={tx('Masks or reveals every amount on this screen and on Activity')} onPress={() => void setHideAmounts(!hideAmounts)} hitSlop={8}> <Text style={[styles.privacyToggle, { color: theme.accent }]}> {hideAmounts ? tx('👁 Show amounts') : tx('👁 Hide amounts')} </Text> </Pressable> </View> </View>}",
      "refreshControl": "{<RefreshControl refreshing={refreshing} onRefresh={() => { void refreshAll(); void reloadTokens(); void refreshPrices(); setToolsRefresh((value) => value + 1); }} tintColor={theme.textMuted} colors={[theme.accent]}/>}",
-     "ListFooterComponent": "{<View> <View style={styles.linkRow}> {cardLink('portfolio', 'Portfolio', () => navigation.navigate('Portfolio'), 'Net worth and profit and loss')} {cardLink('price-alerts', 'Price alerts', () => navigation.navigate('PriceAlerts'), 'Price alerts and watchlist')} {cardLink('inbox', inboxLinkText(inboxUnread), () => navigation.navigate('Inbox'), 'Reminders, alerts, requests from connected apps that the wallet sent, speed-ups and cancellations')} {cardLink('insights', 'Risk overview', () => navigation.navigate('Insights'), 'Lists what the wallet already knows about where your value sits and what could put it at risk; makes no network request')} </View> {bitcoinSignetPending ? (<BitcoinSignetPendingCard onDerive={deriveBitcoinSignetAddresses}/>) : null} {activeAccount?.imported ? (<UnavailableChains accounts={accounts} sentence={IMPORTED_KEY_NO_CHAIN}/>) : watchOnly ? (<UnavailableChains accounts={accounts} sentence={WATCH_ONLY_NO_CHAIN}/>) : multisig ? (<UnavailableChains accounts={accounts} sentence={MULTISIG_NO_CHAIN}/>) : null} {!evmChain.kernelV33Verified ? null : (<> {noKey ? null : (<> {activeAccount?.imported ? null : (<Pressable accessibilityRole=\"button\" accessibilityLabel={tx('Recover an account with guardians')} onPress={() => navigation.navigate('RecoverAccount')} hitSlop={8}> <Text style={[styles.manageTokens, styles.recoverLink, { color: theme.accent }]}> <T>Lost a recovery phrase? Recover an account with guardians</T> </Text> </Pressable>)} </>)} </>)} {watchOnly && activeAccount ? (<Text style={[styles.footer, { color: theme.textMuted }]}> {watchOnlyFooterText(activeAccount.name)} {showFiat ? ` ${t('home.footer.usd')}` : ''} </Text>) : multisig && activeAccount ? (<Text style={[styles.footer, { color: theme.textMuted }]}> {multisigFooterText(activeAccount.name)} {showFiat ? ` ${t('home.footer.usd')}` : ''} </Text>) : (<Text style={[styles.footer, { color: theme.textMuted }]}> {activeAccount?.imported ? t('home.footer.imported', { name: activeAccount.name }) : activeAccount ? t('home.footer.derived', { name: activeAccount.name }) : t('home.footer.derivedYours')}{' '} {t('home.footer.balances')} {tokenSendFeeSentence(evmChain.caip2)} {showFiat ? ` ${t('home.footer.usd')}` : ''} </Text>)} </View>}"
+     "ListFooterComponent": "{<View> <View style={styles.linkRow}> {cardLink('portfolio', 'Portfolio', () => navigation.navigate('Portfolio'), 'Net worth and profit and loss')} {cardLink('price-alerts', 'Price alerts', () => navigation.navigate('PriceAlerts'), 'Price alerts and watchlist')} {cardLink('inbox', inboxLinkText(inboxUnread), () => navigation.navigate('Inbox'), 'Reminders, alerts, requests from connected apps that the wallet sent, speed-ups and cancellations')} {cardLink('insights', 'Risk overview', () => navigation.navigate('Insights'), 'Lists what the wallet already knows about where your value sits and what could put it at risk; makes no network request')} </View> {bitcoinSignetPending ? (<BitcoinSignetPendingCard onDerive={deriveBitcoinSignetAddresses}/>) : null} {activeAccount?.imported ? (<UnavailableChains accounts={accounts} sentence={t('home.noChain.imported')}/>) : watchOnly ? (<UnavailableChains accounts={accounts} sentence={t('home.noChain.watchOnly')}/>) : multisig ? (<UnavailableChains accounts={accounts} sentence={t('home.noChain.multisig')}/>) : null} {!evmChain.kernelV33Verified ? null : (<> {noKey ? null : (<> {activeAccount?.imported ? null : (<Pressable accessibilityRole=\"button\" accessibilityLabel={tx('Recover an account with guardians')} onPress={() => navigation.navigate('RecoverAccount')} hitSlop={8}> <Text style={[styles.manageTokens, styles.recoverLink, { color: theme.accent }]}> <T>Lost a recovery phrase? Recover an account with guardians</T> </Text> </Pressable>)} </>)} </>)} {watchOnly && activeAccount ? (<Text style={[styles.footer, { color: theme.textMuted }]}> {watchOnlyFooterText(activeAccount.name)} {showFiat ? ` ${t('home.footer.usd')}` : ''} </Text>) : multisig && activeAccount ? (<Text style={[styles.footer, { color: theme.textMuted }]}> {multisigFooterText(activeAccount.name)} {showFiat ? ` ${t('home.footer.usd')}` : ''} </Text>) : (<Text style={[styles.footer, { color: theme.textMuted }]}> {activeAccount?.imported ? t('home.footer.imported', { name: activeAccount.name }) : activeAccount ? t('home.footer.derived', { name: activeAccount.name }) : t('home.footer.derivedYours')}{' '} {t('home.footer.balances')} {tokenSendFeeSentence(evmChain.caip2)} {showFiat ? ` ${t('home.footer.usd')}` : ''} </Text>)} </View>}"
     },
     "spreads": [],
     "style": [
@@ -2965,7 +2965,7 @@
       }
      }
     ],
-    "children": "2036 chars, sha256 7f6fa434a9fba7f502998923167e506991709f9e8363cce28f3749b858b198f6"
+    "children": "2056 chars, sha256 5e5f8d826d3cb76f36f0739464757444e8a3f1b407fc3c61e81bafe4a53e2d23"
    },
    {
     "kind": "container",
@@ -3022,7 +3022,7 @@
       }
      }
     ],
-    "children": "2834 chars, sha256 3accb4d32d37509311dd37f939528e786bc4462c8dbe42b061999068ca872d3b"
+    "children": "2844 chars, sha256 e71d79a45385062d825e744197196c7b001e60bbb01e3381b7b09db920d940f8"
    },
    {
     "kind": "card",
@@ -3069,7 +3069,7 @@
       }
      }
     ],
-    "children": "3947 chars, sha256 9c9946327bae9e24346f77c18e544dd1971bcc1faddda544097d4522b31ca0d6"
+    "children": "3927 chars, sha256 ce7177f6722f95a7a65e1e114310f80be5337d054932e762a51750a61dda60bc"
    }
   ],
   "src/screens/PortfolioViews.tsx": [
@@ -3455,7 +3455,7 @@
       }
      }
     ],
-    "children": "3370 chars, sha256 a98e55b0d841224ec9aecf7d41d0039b4aba31f05cafce021578930a043911f4"
+    "children": "3378 chars, sha256 8de39901f7f59a838989fe5d89db71bb0c7d51ab90b3593db4a34895fd3485d9"
    },
    {
     "kind": "container",
@@ -3495,7 +3495,7 @@
       }
      }
     ],
-    "children": "3892 chars, sha256 03c8861fdd539aa3b9d5d9b871b0591207d45b83b0119a84c1c35039f8448441"
+    "children": "3900 chars, sha256 fbeae3c73a0ec6000cf0e75be723fb2fa4ffafab313bb5db320f6ff5fa9b0bf6"
    },
    {
     "kind": "container",
@@ -3516,7 +3516,7 @@
       }
      }
     ],
-    "children": "12800 chars, sha256 51ca7889e44976029fba9df0524cecd3d308a8f4ae582245818f7496677b0bdd"
+    "children": "12797 chars, sha256 69d76e5bd552fef0972b633baf087eea58fda0e26960212d35b8d1209dc0250a"
    }
   ],
   "src/screens/SessionsScreen.tsx": [
@@ -3560,7 +3560,7 @@
       }
      }
     ],
-    "children": "1821 chars, sha256 3de8cb57a760eb926cfc175abfadfbdbe1037e2a9f85436d4900a7e4742cbbdd"
+    "children": "1810 chars, sha256 f2bc1d16083f1c6f13ca5c3dd9b64a7ede1803ad73370fed631d2043dbc1ee3d"
    },
    {
     "kind": "container",
@@ -3620,7 +3620,7 @@
       }
      }
     ],
-    "children": "5559 chars, sha256 a9de0775db7bcc4b94348082946862feb5a5478055a400d3ade99f8ce8c88e11"
+    "children": "5548 chars, sha256 c8e45d306660a06c0ce8638a6a66764ad6d8e99f7e265daa95fccd2d86e7d512"
    },
    {
     "kind": "container",
@@ -3770,7 +3770,7 @@
       }
      }
     ],
-    "children": "13904 chars, sha256 1d6e2e98860faa1cbda468943fc4e50c6fb3faa81b6e85916aead7532b5f82f9"
+    "children": "13898 chars, sha256 3f343932afcc4eccb5aba0324b676b533e6a3fab0eea9050ec613ab8352db4cc"
    },
    {
     "kind": "card",

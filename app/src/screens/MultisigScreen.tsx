@@ -22,7 +22,7 @@ import { T } from '../i18n/T';
 import { t, translateIn, tx } from '../i18n/index';
 import { useI18n } from '../i18n/useI18n';
 import { readinessGate } from '../config/readiness';
-import { MULTISIG_UNVERIFIED_NETWORK_NOTE, multisigNetworkVerified, recordMultisigNetworkCheck } from '../config/evm-chain';
+import { multisigNetworkVerified, recordMultisigNetworkCheck } from '../config/evm-chain';
 import { getEndpoint } from '../config/networks';
 import { useWallet } from '../wallet/WalletContext';
 import { usePrefs } from '../wallet/PrefsContext';
@@ -1384,7 +1384,7 @@ export function MultisigScreen() {
       {errorBox}
       {!networkVerified && readiness === null ? (
         <>
-          <WarningBox>{MULTISIG_UNVERIFIED_NETWORK_NOTE}</WarningBox>
+          <WarningBox>{t('multisig.unverifiedNetwork')}</WarningBox>
           <Button
             title="Check this network"
             variant="secondary"

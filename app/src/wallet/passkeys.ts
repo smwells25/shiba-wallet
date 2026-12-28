@@ -72,7 +72,7 @@ import type { KeyValueStore } from './tokens.ts';
 import { PASSKEY_RP_ID_PLACEHOLDER, PASSKEY_RP_NAME } from '../config/passkey.ts';
 import { assertFeatureAllowed, eip155Caip2 } from '../config/readiness.ts';
 // The string accessor (phase 29 item 5, slice p29-M): the status line is shown on the Passkey screen only.
-import { t } from '../i18n/index.ts';
+import { t, translateIn } from '../i18n/index.ts';
 
 /**
  * Passkey signer for the app (phase 8 item 3, app half), on the engine's
@@ -137,8 +137,9 @@ import { t } from '../i18n/index.ts';
  *
  * FEATURE GATE. Passkeys need the native module, which Expo Go does not
  * contain, and a relying-party id the Chairperson controls
- * (../config/passkey.ts). passkeyGate refuses — with PASSKEY_GATE_NOTE —
- * until both exist; every entry point shows that note instead of acting.
+ * (../config/passkey.ts). passkeyGate refuses — with the string table's
+ * 'passkey.gate.expoGoNoModule' or PASSKEY_GATE_NOTE_NO_RP_ID — until both
+ * exist; every entry point shows that note instead of acting.
  */
 
 export const PASSKEYS_KEY = STORE_KEYS.passkeys.name;
@@ -154,46 +155,27 @@ const PASSKEYS_FORMAT: EnvelopeFormat<Record<string, unknown>> = {
 };
 
 // ---------------------------------------------------------------------------
-// User-facing text (one constant per statement, so every surface agrees)
+// User-facing text that documents cite by name (the rest is read from the
+// string table by key)
 // ---------------------------------------------------------------------------
+/**
+ * Why passkeys are unavailable when the build has the native module but the
+ * passkey domain is still the placeholder. There are two refusals, one per
+ * missing piece, so the sentence is true both in Expo Go (no native module:
+ * 'passkey.gate.expoGoNoModule') and in a development build whose domain is
+ * still the placeholder (this one). It is the string table's
+ * 'passkey.gate.rpIdUnset' in English; it stays exported under this name
+ * because the Personal Agent Protocol's threat analysis cites it by name.
+ */
+export const PASSKEY_GATE_NOTE_NO_RP_ID = translateIn('en', 'passkey.gate.rpIdUnset');
 
-// Two refusals, one per missing piece, so the sentence is true in Expo Go
-// (no native module) and in a development build (module present, domain
-// still the placeholder); a local development build on the emulator showed
-// the old combined sentence claiming "Expo Go does not contain the native
-// passkey module" while the module was compiled in (2026-10-10).
-export const PASSKEY_GATE_NOTE_NO_MODULE =
-  'Passkeys need a development build with a configured rpId. This app was opened in Expo Go, which ' +
-  'does not contain the native passkey module. The project’s device-build instructions (the ' +
-  'Passkeys section) explain how to set both up.';
-export const PASSKEY_GATE_NOTE_NO_RP_ID =
-  'Passkeys need a development build with a configured rpId. This build contains the native passkey ' +
-  'module, but the passkey domain (rpId) is still the unconfigured placeholder. The project’s ' +
-  'device-build instructions (the Passkeys section) explain how to set it up.';
-/** Kept for callers that only need "some gate note": the Expo Go wording. */
-export const PASSKEY_GATE_NOTE = PASSKEY_GATE_NOTE_NO_MODULE;
-
-export const PASSKEY_EXPLANATION =
-  'A passkey becomes an ADDITIONAL signer on your smart account, protected by this phone’s ' +
-  'biometrics. Your recovery phrase stays in control: it can remove the passkey at any time, and ' +
-  'your smart-account address does not change. One passkey per account.';
-
-export const PASSKEY_SELF_CALL_RISK =
-  'Risk: anyone who can use this passkey can spend from the smart account. The account contract ' +
-  'would also let the passkey change the account’s own settings — even replace your recovery ' +
-  'phrase as the owner. This wallet refuses to let the passkey do that, but the refusal is in this ' +
-  'app, not enforced on-chain. Protect the passkey like your recovery phrase.';
-
-export const PASSKEY_AUDIT_NOTE =
-  'The WebAuthn validator version this wallet uses (ZeroDev WebAuthnValidator v0.0.3) has no ' +
-  'published audit; the audited version had a flaw that this version fixes. Treat passkeys as ' +
-  'experimental with real funds.';
-
-export const PASSKEY_WIPE_NOTE =
-  'Wiping this wallet forgets the passkey details on this device, but the passkey stays installed ' +
-  'in your smart account and stays in your phone’s passkey list. Remove it here first if you no ' +
-  'longer want it. A restored wallet can still remove an installed passkey (the recovery phrase ' +
-  'controls the account).';
+/**
+ * The risk shown before a passkey is added. The screens read the string
+ * table's 'settings.passkey.risk' by key; the constant stays exported under
+ * this name, made from the English entry, because the threat model cites it
+ * by name.
+ */
+export const PASSKEY_SELF_CALL_RISK = translateIn('en', 'settings.passkey.risk');
 
 export const PASSKEY_OS_CLEANUP_NOTE =
   'The passkey itself stays in your phone’s password manager (iOS Passwords / Android Password ' +
@@ -248,14 +230,14 @@ export function isConfiguredRpId(rpId: string): boolean {
  * The passkey feature gate: the native module must be in this binary (it is
  * not in Expo Go, nor in a development build made before it was installed),
  * the rpId must be configured, and the platform must report passkey
- * support. Every refusal carries PASSKEY_GATE_NOTE or a plain reason.
+ * support. Every refusal carries one of the two gate notes or a plain reason.
  */
 export function passkeyGate(input: {
   rpId: string;
   nativePresent: boolean;
   platformSupported: boolean | null;
 }): PasskeyGate {
-  if (!input.nativePresent) return { ok: false, kind: 'native-missing', reason: PASSKEY_GATE_NOTE };
+  if (!input.nativePresent) return { ok: false, kind: 'native-missing', reason: translateIn('en', 'passkey.gate.expoGoNoModule') };
   if (!isConfiguredRpId(input.rpId)) return { ok: false, kind: 'rp-id-unset', reason: PASSKEY_GATE_NOTE_NO_RP_ID };
   if (input.platformSupported === false) {
     return {
@@ -1211,7 +1193,7 @@ export async function installPasskey(args: {
   if (!sameCalls(args.plan.quote.calls, [expected]) || !sameCalls([args.plan.call], [expected])) {
     throw new Error('The quoted operation is not the passkey install it claims to be. Nothing was signed.');
   }
-  if (!isConfiguredRpId(args.rpId)) throw new Error(PASSKEY_GATE_NOTE);
+  if (!isConfiguredRpId(args.rpId)) throw new Error(translateIn('en', 'passkey.gate.expoGoNoModule'));
   let record: PasskeyRecord = {
     chain: args.chain,
     account: checksum(args.account),

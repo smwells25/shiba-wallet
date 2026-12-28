@@ -56,6 +56,7 @@ import {
   watchedOwnerSmartAccount,
   WATCHED_OWNER_KERNEL_INDEX,
 } from '../src/wallet/activity-sentences.ts';
+import { en as EN_TABLE } from '../src/i18n/en.ts';
 import * as sentencesModule from '../src/wallet/activity-sentences.ts';
 import { EVM_MAINNET } from '../src/config/evm-chain.ts';
 import ts from 'typescript';
@@ -1520,7 +1521,7 @@ console.log('The Activity list state machine (2026-10-11 pass, finding F3):');
   await Promise.all([more1, more2]);
   check('…a failure ends the spinner with the retry footer ("Could not load more — tap to retry"), entries kept',
     c.state().loadingMore === false && c.state().loadMoreError === 'fetch failed: simulated' && c.state().entries.length === 3 &&
-      hc.LOAD_MORE_RETRY_FOOTER === 'Could not load more — tap to retry');
+      EN_TABLE['activity.loadMoreRetry'] === 'Could not load more — tap to retry');
   const retry = c.controller.loadMore();
   c.sessions[0].loads[3].answer(okPage(['c'], true));
   await retry;
@@ -1695,8 +1696,8 @@ console.log('ActivityScreen source:');
   check('the account\'s own row of a transaction its smart account also lists shows "with smart account" (finding F1, source)', marker(screen));
   const footerOk = (src) =>
     /state\.loadingMore \? \(\s*<ActivityIndicator[^>]*\/>\s*\) : state\.loadMoreError \? \(/.test(src) &&
-    src.includes('accessibilityLabel={localize(LOAD_MORE_RETRY_FOOTER)}') &&
-    src.includes('{LOAD_MORE_RETRY_FOOTER}</T></Text>') &&
+    src.includes("accessibilityLabel={t('activity.loadMoreRetry')}") &&
+    src.includes("{t('activity.loadMoreRetry')}</Text>") &&
     src.includes(') : state.hasMore ? (') && !src.includes('state.nextCursor');
   check('the footer: spinner while loading, else "Could not load more — tap to retry", else Load more, else the end (finding F3, source)', footerOk(screen));
   check('…the old footer (spinner over the error, keyed on nextCursor) is caught',

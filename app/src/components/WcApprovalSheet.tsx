@@ -80,9 +80,6 @@ import {
 import { PREVIEW_AA_NOTE, simulationTransport } from '../wallet/simulation';
 import { dappCallRiskTarget } from '../wallet/risk';
 import {
-  ERC7715_LIMITATION_NOTE,
-  SESSIONS_AUDIT_NOTE,
-  SESSIONS_INSTALL_MODE_NOTE,
   SESSION_EXPIRY_PRESETS,
   erc7715ReviewWarnings,
   narrowGrant,
@@ -2025,6 +2022,7 @@ function PermissionRequestBody({
   onApprove: () => void;
   onReject: () => void;
 }) {
+  useI18n();
   const requested = parsed.grant;
   const [keep, setKeep] = useState<boolean[]>(() => requested.calls.map(() => true));
   const [adjustError, setAdjustError] = useState<string | null>(null);
@@ -2052,7 +2050,7 @@ function PermissionRequestBody({
       </Text>
       {smart ? <Field label="Smart account" value={smart.address} monoValue theme={theme} /> : null}
       {accountLabel ? <Field label="Owner (signs the install)" value={accountLabel} theme={theme} /> : null}
-      <WarningBox>{ERC7715_LIMITATION_NOTE}</WarningBox>
+      <WarningBox>{t('wc.perm.erc7715Note')}</WarningBox>
       <GrantReview
         grant={grant}
         account={smart?.address ?? ''}
@@ -2104,8 +2102,8 @@ function PermissionRequestBody({
           or decline.</T>
         </Text>
       )}
-      <Text style={[styles.hint, { color: theme.textMuted }]}><T>{SESSIONS_INSTALL_MODE_NOTE}</T></Text>
-      {!evmChain.testnet ? <WarningBox>{SESSIONS_AUDIT_NOTE}</WarningBox> : null}
+      <Text style={[styles.hint, { color: theme.textMuted }]}>{t('sessions.installMode')}</Text>
+      {!evmChain.testnet ? <WarningBox>{t('sessions.audit')}</WarningBox> : null}
       <Text style={[styles.hint, { color: theme.textMuted }]}>
         <T>You can revoke this session at any time in Settings → Session keys. The wallet answers the dApp
         only after the install is included on-chain (up to two minutes).</T>

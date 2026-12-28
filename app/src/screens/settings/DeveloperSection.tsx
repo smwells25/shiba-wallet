@@ -14,8 +14,6 @@ import { readinessRefusal } from '../../config/readiness';
 import { useTheme } from '../../theme';
 import { bitcoinSignetText } from '../../wallet/bitcoin-signet';
 import {
-  MINIMUM_FEE_REHEARSAL_HINT,
-  MINIMUM_FEE_REHEARSAL_SWITCH_LABEL,
   minimumFeeRehearsalOffered,
   setMinimumFeeRehearsal,
 } from '../../wallet/send';
@@ -107,17 +105,17 @@ export function DeveloperSection({
           <>
             <View style={styles.toggleRow}>
               <Text importantForAccessibility="no" accessibilityElementsHidden style={[styles.toggleLabel, { color: theme.text, flexShrink: 1, marginRight: 12 }]}>
-                {localize(MINIMUM_FEE_REHEARSAL_SWITCH_LABEL)}
+                {t('settings.dev.minFee.switch')}
               </Text>
               <Switch {...switchColors(theme)}
-                accessibilityLabel={localize(MINIMUM_FEE_REHEARSAL_SWITCH_LABEL)}
+                accessibilityLabel={t('settings.dev.minFee.switch')}
                 accessibilityRole="switch"
                 accessibilityState={{ checked: minimumFeeArmed }}
                 value={minimumFeeArmed}
                 onValueChange={(v) => void setMinimumFeeRehearsal(evmChain.caip2, v)}
               />
             </View>
-            <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(MINIMUM_FEE_REHEARSAL_HINT)}</Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}>{t('settings.dev.minFee.hint')}</Text>
           </>
         ) : null}
         {/* The PIN hashing cost (pass p21f): test networks only, like the

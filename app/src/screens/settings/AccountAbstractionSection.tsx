@@ -7,7 +7,6 @@ import { localize, t, tx } from '../../i18n/index';
 import { localDateLabel } from '../../config/dates';
 import { NetworkEndpoint, getEndpoint } from '../../config/networks';
 import type { NetworkDefault } from '../../config/defaults';
-import { INSECURE_ENDPOINT_MESSAGE } from '../../config/endpoint-url';
 import { EVM_PROFILES, evmProfileByCaip2, isCustomNetworkId } from '../../config/evm-chain';
 import { readinessGate } from '../../config/readiness';
 import { useTheme } from '../../theme';
@@ -325,7 +324,7 @@ export function AccountAbstractionSection({
   evmEndpoints: readonly NetworkEndpoint[];
 }) {
   const theme = useTheme();
-  const { localize } = useI18n();
+  const { t } = useI18n();
   return (
       <View style={styles.section}>
         <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>
@@ -349,7 +348,7 @@ export function AccountAbstractionSection({
           run as one atomic batch), and WalletConnect can connect dApps to
           the smart account. Off by default; nothing changes for regular
           sends.
-          </T>{' '}{localize(INSECURE_ENDPOINT_MESSAGE)}
+          </T>{' '}{t('settings.insecureEndpoint')}
         </Text>
         {evmEndpoints.map((e) => (
           <AaChainRow key={e.network.chainId} network={e.network} />

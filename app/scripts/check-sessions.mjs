@@ -91,7 +91,6 @@ import {
   sessionTestCall,
   sessionVaultId,
   validateGrantForAccount,
-  SESSIONS_AUDIT_NOTE,
   SESSION_UNREACHABLE_TITLE,
   describeSessionError,
   erc7715ReviewWarnings,
@@ -126,6 +125,11 @@ import {
   memoryStore,
 } from './fakes-kernel.mjs';
 import { check, failed, passed, mutantLoader, writeModuleCopies } from './harness.mjs';
+import { en as EN_TABLE } from '../src/i18n/en.ts';
+
+// The sentences these names held live only in the string table; they are read from it by key, under the names
+// their module exported them by before.
+const SESSIONS_AUDIT_NOTE = EN_TABLE['sessions.audit'];
 
 async function caught(fn) {
   try {

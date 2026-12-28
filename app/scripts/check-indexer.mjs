@@ -19,8 +19,12 @@ import { readFileSync } from 'node:fs';
 import { historySourceFor, directionLabel, formatTimestamp } from '../src/wallet/history.ts';
 import { clearIndexerUrl, getIndexerConfig, setIndexerUrl } from '../src/wallet/indexer.ts';
 import { formatUnits } from '../src/wallet/balances.ts';
-import { INSECURE_ENDPOINT_MESSAGE } from '../src/config/endpoint-url.ts';
 import { check, failed, passed } from './harness.mjs';
+import { en as EN_TABLE } from '../src/i18n/en.ts';
+
+// The sentences these names held live only in the string table; they are read from it by key, under the names
+// their module exported them by before.
+const INSECURE_ENDPOINT_MESSAGE = EN_TABLE['settings.insecureEndpoint'];
 
 const EVM_CHAIN_ID = 'eip155:1';
 // Account 0 of "abandon ... about" — public knowledge, real history.

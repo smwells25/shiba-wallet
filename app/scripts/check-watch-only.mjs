@@ -41,8 +41,6 @@ import {
   MULTISIG_SIGN_REFUSAL,
   WATCH_ONLY_ACCOUNT_ID_BASE,
   WATCH_ONLY_NAME_SUFFIX,
-  WATCH_ONLY_NOTICE,
-  WATCH_ONLY_NO_CHAIN,
   WATCH_ONLY_NO_DERIVATION,
   WATCH_ONLY_NO_SMART_ACCOUNT,
   WATCH_ONLY_PATH,
@@ -103,6 +101,12 @@ import { check, failed, passed } from './harness.mjs';
 import { appSource, blindSpotList, reachCheckRows } from './source-query.mjs';
 import ts from 'typescript';
 import { callSites, declarationsIn, elementsIn, guardsOf, mutantCaught, screenParts } from './screen-parts.mjs';
+import { en as EN_TABLE } from '../src/i18n/en.ts';
+
+// The sentences these names held live only in the string table; they are read from it by key, under the names
+// their module exported them by before.
+const WATCH_ONLY_NOTICE = EN_TABLE['notice.watchOnly'];
+const WATCH_ONLY_NO_CHAIN = EN_TABLE['home.noChain.watchOnly'];
 
 // The fixed sentences of watch-only accounts live only in the string table
 // (src/i18n/en.ts); the checks below read them from it by key.
@@ -694,7 +698,7 @@ console.log('check-watch-only: honesty and the screens (source checks)');
   check('the not-available sentence', WATCH_ONLY_NO_CHAIN === 'Not available for a watch-only address. A watched Ethereum address has no address on this network.');
   check('the privacy note (said once on the add form)',
     WATCH_ADDRESS_PRIVACY_NOTE === 'Watching an address reveals your interest in it to the network endpoints and indexers this wallet uses (Settings → Network endpoints and the history and NFT indexers), because the wallet asks them about this address.');
-  check('WatchOnlyNotice renders WATCH_ONLY_NOTICE', /<WarningBox>\{WATCH_ONLY_NOTICE\}<\/WarningBox>/.test(src('components.tsx')));
+  check('WatchOnlyNotice renders the shared notice by its key', /<WarningBox>\{t\('notice\.watchOnly'\)\}<\/WarningBox>/.test(src('components.tsx')));
   const home = src('screens/HomeScreen.tsx');
   // What Home tells a watch-only account (the notice, the chains it has no
   // address on, the footer) is asked of Home's parts as structure
@@ -710,7 +714,7 @@ console.log('check-watch-only: honesty and the screens (source checks)');
   };
   const homeUnavailableOk = (q) => elementsIn(q, screenParts(q, 'Home'), 'UnavailableChains').some((e) => {
     const g = guardsOf(q, e.node)[0];
-    return e.text('sentence') === 'WATCH_ONLY_NO_CHAIN' && Boolean(g) && g.condition === 'watchOnly' && g.branch === 'then';
+    return e.text('sentence') === "t('home.noChain.watchOnly')" && Boolean(g) && g.condition === 'watchOnly' && g.branch === 'then';
   });
   const homeFooterOk = (q) => callSites(q, screenParts(q, 'Home'), 'watchOnlyFooterText').some((c) => c.args.join() === 'activeAccount.name');
   check('Home: the notice under the switcher', homeNoticeOk(appSource));
@@ -768,8 +772,8 @@ console.log('check-watch-only: honesty and the screens (source checks)');
   check('Home: Bitcoin, Dogecoin and Solana shown as not available', homeUnavailableOk(appSource));
   check('…mutant caught: the other chains given the imported-key sentence',
     ...mutantCaught(appSource, [{
-      node: (q) => elementsIn(q, screenParts(q, 'Home'), 'UnavailableChains').filter((e) => e.text('sentence') === 'WATCH_ONLY_NO_CHAIN').map((e) => attrOf(e, 'sentence')),
-      to: '{IMPORTED_KEY_NO_CHAIN}', what: "Home's UnavailableChains with the watch-only sentence",
+      node: (q) => elementsIn(q, screenParts(q, 'Home'), 'UnavailableChains').filter((e) => e.text('sentence') === "t('home.noChain.watchOnly')").map((e) => attrOf(e, 'sentence')),
+      to: "{t('home.noChain.imported')}", what: "Home's UnavailableChains with the watch-only sentence",
     }], (t) => !homeUnavailableOk(t)));
   // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('wiring: Home: no guardian-recovery link for a watch-only account', /\{noKey \? null : \(\s*<>\s*\{activeAccount\?\.imported \? null : \(/.test(home));

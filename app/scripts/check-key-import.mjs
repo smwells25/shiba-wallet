@@ -81,7 +81,6 @@ import {
   IMPORTED_ACCOUNT_ID_BASE,
   IMPORTED_KEY_EVM_ONLY,
   IMPORTED_KEY_NOT_BACKED_UP,
-  IMPORTED_KEY_NO_CHAIN,
   IMPORTED_KEY_PATH,
   IMPORTED_NAME_SUFFIX,
   approvalTargetFor,
@@ -135,6 +134,10 @@ import { check, failed, passed } from './harness.mjs';
 import { appSource, blindSpotList, boundaryRow, packageLoadRows, reachCheckRows } from './source-query.mjs';
 import ts from 'typescript';
 import { callSites, elementsIn, functionIn, gateBefore, guardsOf, mutantCaught, partsText, readScreen, removed, screenParts } from './screen-parts.mjs';
+
+// The sentences these names held live only in the string table; they are read from it by key, under the names
+// their module exported them by before.
+const IMPORTED_KEY_NO_CHAIN = EN_TABLE['home.noChain.imported'];
 
 async function rejects(fn) {
   try {
@@ -1245,7 +1248,7 @@ console.log('check-key-import: honesty and input hygiene in the screens (source 
   check('the not-available sentence', IMPORTED_KEY_NO_CHAIN === 'Not available for an imported key. An imported Ethereum private key has an Ethereum address only; use an account from your recovery phrase for this network.');
   const ctx = src('wallet/WalletContext.tsx');
   check('every imported account\'s shown name ends in "(imported key)"', IMPORTED_NAME_SUFFIX === ' (imported key)' && /name: a\.imported \? `\$\{a\.name\}\$\{IMPORTED_NAME_SUFFIX\}` : a\.name/.test(ctx));
-  check('ImportedKeyNotice renders IMPORTED_KEY_NOT_BACKED_UP', /<WarningBox>\{IMPORTED_KEY_NOT_BACKED_UP\}<\/WarningBox>/.test(src('components.tsx')));
+  check('ImportedKeyNotice renders the shared sentence by its key (the entry IMPORTED_KEY_NOT_BACKED_UP is made from)', /<WarningBox>\{t\('notice\.importedKey'\)\}<\/WarningBox>/.test(src('components.tsx')));
   const notice = (f, min = 1) => (src(f).match(/<ImportedKeyNotice\b/g) ?? []).length >= min;
   // Home and Send are asked as structure over all of each screen's parts, so
   // these hold when a screen is split up: the notice shown for the active
@@ -1255,9 +1258,9 @@ console.log('check-key-import: honesty and input hygiene in the screens (source 
     .filter((e) => e.text('show') === 'activeAccount?.imported === true').length;
   // A named attribute's initializer ({…}) on a located element, for the mutants below.
   const attrOf = (e, name) => e.node.attributes.properties.find((a) => ts.isJsxAttribute(a) && a.name.getText(e.node.getSourceFile()) === name)?.initializer;
-  const importedChainLists = (q) => elementsIn(q, screenParts(q, 'Home'), 'UnavailableChains').filter((e) => e.text('sentence') === 'IMPORTED_KEY_NO_CHAIN');
+  const importedChainLists = (q) => elementsIn(q, screenParts(q, 'Home'), 'UnavailableChains').filter((e) => e.text('sentence') === "t('home.noChain.imported')");
   const homeUnavailableOk = (q) => elementsIn(q, screenParts(q, 'Home'), 'UnavailableChains')
-    .some((e) => e.text('sentence') === 'IMPORTED_KEY_NO_CHAIN' &&
+    .some((e) => e.text('sentence') === "t('home.noChain.imported')" &&
       guardsOf(q, e.node).some((g) => g.condition === 'activeAccount?.imported' && g.branch === 'then'));
   check('notice on Home (under the switcher)', importedNoticeCount(appSource, 'Home') >= 1);
   check('…mutant caught: Home\'s notice never shown',
@@ -1267,12 +1270,11 @@ console.log('check-key-import: honesty and input hygiene in the screens (source 
     }], (t) => importedNoticeCount(t, 'Home') === 0));
   check('Home shows Bitcoin, Dogecoin and Solana as not available for an imported key', homeUnavailableOk(appSource));
   check('…mutant caught: Home\'s chain list without the imported branch',
-    ...mutantCaught(appSource, [{ node: (q) => importedChainLists(q).map((e) => attrOf(e, 'sentence')), to: '{WATCH_ONLY_NO_CHAIN}', what: "Home's UnavailableChains with the imported-key sentence" }],
+    ...mutantCaught(appSource, [{ node: (q) => importedChainLists(q).map((e) => attrOf(e, 'sentence')), to: "{t('home.noChain.watchOnly')}", what: "Home's UnavailableChains with the imported-key sentence" }],
       (t) => !homeUnavailableOk(t)));
-  check('…mutant caught: Home with no imported-key sentence at all (the line and its import gone)',
+  check('…mutant caught: Home with no imported-key sentence at all (the line given the multisig sentence; Home reads both by key, so no import goes with it)',
     ...mutantCaught(appSource, [
-      { node: (q) => importedChainLists(q).map((e) => attrOf(e, 'sentence')), to: '{MULTISIG_NO_CHAIN}', what: "Home's UnavailableChains with the imported-key sentence" },
-      ['src/screens/HomeScreen.tsx', 'import { IMPORTED_KEY_NO_CHAIN, MULTISIG_NO_CHAIN,', 'import { MULTISIG_NO_CHAIN,'],
+      { node: (q) => importedChainLists(q).map((e) => attrOf(e, 'sentence')), to: "{t('home.noChain.multisig')}", what: "Home's UnavailableChains with the imported-key sentence" },
     ], (t) => !homeUnavailableOk(t)));
   check('notice on Receive, with the no-derivation-path label', notice('screens/ReceiveScreen.tsx') && /Imported private key — no derivation path, not part of your recovery phrase/.test(src('screens/ReceiveScreen.tsx')));
   check('notice under every Send "From account" / owner row (4)', importedNoticeCount(appSource, 'Send') >= 4);
@@ -1563,7 +1565,10 @@ console.log('check-key-import: mutation checks (broken copies of storage.ts must
   const original = readFileSync(storagePath, 'utf8');
   const dir = join(HERE, `.mutants-${process.pid}`);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'account-ids.ts'), readFileSync(idsPath, 'utf8'));
+  // account-ids.ts reads the string table: its relative imports point at the real modules (as importAppMutant does),
+  // so only storage.ts differs in the copies.
+  writeFileSync(join(dir, 'account-ids.ts'), readFileSync(idsPath, 'utf8')
+    .replace(/(from\s+)'(\.{1,2}\/[^']+)'/g, (_m, kw, spec) => `${kw}'${pathToFileURL(resolvePath(dirname(idsPath), spec)).href}'`));
   // storage.ts reaches the secure store through the storage seam (store-keys.ts).
   writeFileSync(join(dir, 'store-keys.ts'), readFileSync(join(HERE, '..', 'src', 'wallet', 'store-keys.ts'), 'utf8'));
   let n = 0;

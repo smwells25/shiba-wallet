@@ -32,11 +32,7 @@ import { afterDeviceApproval, type PrePromptStep } from '../wallet/pre-prompt-gu
 import { loadPasskeyNative } from '../wallet/passkey-native';
 import { readinessGate } from '../config/readiness';
 import {
-  PASSKEY_AUDIT_NOTE,
-  PASSKEY_EXPLANATION,
   PASSKEY_OS_CLEANUP_NOTE,
-  PASSKEY_SELF_CALL_RISK,
-  PASSKEY_WIPE_NOTE,
   createPasskeyBundle,
   finalizePasskeyInstall,
   finalizePasskeyRemove,
@@ -592,9 +588,9 @@ export function PasskeyScreen({ navigation }: Props) {
         <NetworkBadge look={networkBadgeLooks.compact} label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Add this passkey to your smart account?</T></Text>
         {header}
-        <Text style={[styles.hint, { color: theme.text }]}><T>{PASSKEY_EXPLANATION}</T></Text>
-        <WarningBox>{PASSKEY_SELF_CALL_RISK}</WarningBox>
-        {!evmChain.testnet ? <WarningBox>{PASSKEY_AUDIT_NOTE}</WarningBox> : null}
+        <Text style={[styles.hint, { color: theme.text }]}>{t('settings.passkey.explanation')}</Text>
+        <WarningBox>{t('settings.passkey.risk')}</WarningBox>
+        {!evmChain.testnet ? <WarningBox>{t('settings.passkey.audit')}</WarningBox> : null}
         <Row label={tx('Passkey public key (P-256)')} value={`x ${short('0x' + registration.publicKey.x.toString(16).padStart(64, '0'))}`} mono theme={theme} />
         <Row label={tx('Credential id')} value={registration.credentialIdB64} mono theme={theme} />
         <Row
@@ -721,11 +717,11 @@ export function PasskeyScreen({ navigation }: Props) {
     <Screen style={screenStyle(theme)} layout={CONTENT}>
       {readiness ? <TestNetworksOnlyCard feature={readiness.feature} hint={readiness.hint} /> : null}
       <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Passkey (device biometrics signer)</T></Text>
-      <Text style={[styles.hint, { color: theme.text }]}><T>{PASSKEY_EXPLANATION}</T></Text>
+      <Text style={[styles.hint, { color: theme.text }]}>{t('settings.passkey.explanation')}</Text>
       {gate && !gate.ok ? <WarningBox>{gate.reason}</WarningBox> : null}
       {header}
-      <WarningBox>{PASSKEY_SELF_CALL_RISK}</WarningBox>
-      <Text style={[styles.hint, { color: theme.textMuted }]}><T>{PASSKEY_AUDIT_NOTE}</T></Text>
+      <WarningBox>{t('settings.passkey.risk')}</WarningBox>
+      <Text style={[styles.hint, { color: theme.textMuted }]}>{t('settings.passkey.audit')}</Text>
       {!owner ? <Text style={[styles.error, { color: theme.danger }]}><T>No Ethereum address for this account.</T></Text> : null}
       {setupError ? <Text style={[styles.error, { color: theme.danger }]}>{setupError}</Text> : null}
       {resolution === null && !setupError && owner ? <ActivityIndicator color={theme.accent} /> : null}
@@ -764,7 +760,7 @@ export function PasskeyScreen({ navigation }: Props) {
             <Button title="Test passkey" variant="secondary" onPress={() => void onTestQuote()} disabled={!gate?.ok || !native || readiness !== null} />
           ) : null}
           {somethingOnChain ? <Button title="Remove passkey" variant="destructive" onPress={() => void onRemoveQuote()} /> : null}
-          <Text style={[styles.hint, { color: theme.textMuted }]}><T>{PASSKEY_WIPE_NOTE}</T></Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}>{t('passkey.wipeNote')}</Text>
           <Button title="Refresh status" variant="secondary" onPress={reloadStatus} />
           <Button title="Reset saved passkey details" variant="secondary" onPress={onResetList} />
         </>

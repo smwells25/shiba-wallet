@@ -173,8 +173,10 @@ async function tExpressionProblems(override = {}) {
 }
 {
   const { bad, resolved, unresolved } = await tExpressionProblems();
+  // The floor shows that the scan reads the screens. It is lower than it was, because the screens now ask the string
+  // table by key (t('…'), which needs no resolving) for sentences that they used to show as <T>{CONSTANT}</T>.
   check(`every text a <T>{…}</T> expression renders is an English entry (${resolved} literals and imported constants resolved; ${unresolved} other leaves, such as calls, not resolved)`,
-    resolved > 20 && bad.length === 0, bad.slice(0, 5).join('; '));
+    resolved >= 15 && bad.length === 0, bad.slice(0, 5).join('; '));
 }
 
 // Slice p29-N: the header titles. The device pass p29-emu2 saw most App.tsx titles in English: App.tsx is outside the

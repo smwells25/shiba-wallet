@@ -13,7 +13,7 @@ import {
   setCustomEvmProfiles,
   type EvmChainProfile,
 } from '../config/evm-chain.ts';
-import { INSECURE_ENDPOINT_MESSAGE, assertSecureEndpointUrl } from '../config/endpoint-url.ts';
+import { assertSecureEndpointUrl } from '../config/endpoint-url.ts';
 import { FRESHNESS_BOUND_SECONDS, assessHeadFreshness, type FetchLike } from '../config/endpoint-probe.ts';
 import { sanitizeDisplayName } from './names.ts';
 import { localize, t, translateIn } from '../i18n/index.ts';
@@ -348,8 +348,9 @@ export function builtInChainMessage(chainId: string, p: EvmChainProfile): string
 /**
  * The RPC URL check of the shared https rule (config/endpoint-url.ts
  * assertSecureEndpointUrl), with "Nothing was saved." added to its refusal
- * for this form. INSECURE_ENDPOINT_MESSAGE itself stays unchanged, because
- * the other Settings sections show it as a standing rule, not as a refusal.
+ * for this form. The shared sentence (the string table's
+ * 'settings.insecureEndpoint') stays unchanged, because the other Settings
+ * sections show it as a standing rule, not as a refusal.
  */
 export function customRpcUrlRefusal(message: string): string {
   return message.endsWith('Nothing was saved.') ? message : `${message} Nothing was saved.`;
@@ -364,7 +365,7 @@ function assertCustomRpcUrl(raw: string): string {
 }
 
 /** The http refusal exactly as the custom-network form shows it. */
-export const CUSTOM_RPC_INSECURE_MESSAGE = customRpcUrlRefusal(INSECURE_ENDPOINT_MESSAGE);
+export const CUSTOM_RPC_INSECURE_MESSAGE = customRpcUrlRefusal(translateIn('en', 'settings.insecureEndpoint'));
 
 export function duplicateChainMessage(chainId: string, existingName: string): string {
   return `Chain id ${chainId} is already added as “${existingName}”. Nothing was saved.`;

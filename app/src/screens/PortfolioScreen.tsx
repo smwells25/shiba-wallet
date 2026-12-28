@@ -18,12 +18,6 @@ import { cachedSlotAddresses } from '../wallet/bitcoin-signet';
 import { resolveActiveNetworks } from '../config/defaults';
 import { EVM_CHAIN_ID } from '../wallet/send';
 import {
-  PORTFOLIO_FIAT_OFF_NOTE,
-  PORTFOLIO_NOT_COUNTED_NOTE,
-  PORTFOLIO_READS_NOTE,
-  PORTFOLIO_ROUNDING_NOTE,
-  PORTFOLIO_WATCHED_HEADING,
-  PORTFOLIO_WATCHED_NOTE,
   amountText,
   computePortfolio,
   formatMoney,
@@ -48,7 +42,7 @@ import { PnlSection } from './PortfolioViews';
 import { useI18n } from '../i18n/useI18n';
 import { activeStoreProfile } from '../wallet/store-keys';
 import { portfolioSnapshotKey, recordPortfolioSnapshot } from '../wallet/insights';
-import { localize, t, tx } from '../i18n/index';
+import { t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { Screen } from '../ui/Screen';
 import type { ScreenLayout } from '../ui/screen-style';
@@ -263,7 +257,7 @@ export function PortfolioScreen({ navigation }: Props) {
       }
     >
       {activeAccount?.watchOnly ? <WatchOnlyNotice /> : null}
-      {!showFiat ? <WarningBox>{PORTFOLIO_FIAT_OFF_NOTE}</WarningBox> : null}
+      {!showFiat ? <WarningBox>{t('portfolio.fiatOff')}</WarningBox> : null}
 
       <View
         style={[styles.totalCard, { backgroundColor: theme.card, borderColor: theme.border }]}
@@ -340,8 +334,8 @@ export function PortfolioScreen({ navigation }: Props) {
           </Section>
 
           {summary.watchedByAccount.length > 0 || watchOnlyAccounts.length > 0 ? (
-            <Section title={localize(PORTFOLIO_WATCHED_HEADING)}>
-              <Text style={[styles.hint, { color: theme.textMuted }]}><T>{PORTFOLIO_WATCHED_NOTE}</T></Text>
+            <Section title={t('portfolio.watched.title')}>
+              <Text style={[styles.hint, { color: theme.textMuted }]}>{t('portfolio.watched.note')}</Text>
               <View
                 accessible
                 accessibilityLabel={t('portfolio.spoken.watchedTotalAmount', { amount: spokenMoney(summary.watchedTotal, { hidden: hideAmounts }) })}
@@ -360,9 +354,9 @@ export function PortfolioScreen({ navigation }: Props) {
 
       <Section title={tx('What is counted')}>
         <Text style={[styles.hint, { color: theme.textMuted }]}>{portfolioCountedNote(evmChain.label)}</Text>
-        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{PORTFOLIO_NOT_COUNTED_NOTE}</T></Text>
-        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{PORTFOLIO_ROUNDING_NOTE}</T></Text>
-        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{PORTFOLIO_READS_NOTE}</T></Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}>{t('portfolio.notCounted')}</Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}>{t('portfolio.rounding')}</Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}>{t('portfolio.note.readsBounded')}</Text>
       </Section>
 
       <PnlSection

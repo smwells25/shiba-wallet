@@ -51,11 +51,15 @@ import { fetchNativeBalance, formatUnits } from '../src/wallet/balances.ts';
 import { historySourceFor } from '../src/wallet/history.ts';
 import { DEFAULT_NETWORKS } from '../src/config/defaults.ts';
 import { getEndpoint } from '../src/config/networks.ts';
-import { INSECURE_ENDPOINT_MESSAGE } from '../src/config/endpoint-url.ts';
 import { check, failed, passed } from './harness.mjs';
 import { appSource } from './source-query.mjs';
 import { callSites, elementsIn, guardsOf, mutantCaught, removed, screenParts } from './screen-parts.mjs';
 import ts from 'typescript';
+import { en as EN_TABLE } from '../src/i18n/en.ts';
+
+// The sentences these names held live only in the string table; they are read from it by key, under the names
+// their module exported them by before.
+const INSECURE_ENDPOINT_MESSAGE = EN_TABLE['settings.insecureEndpoint'];
 
 async function checkRejects(name, promiseFn, messagePattern) {
   try {

@@ -30,6 +30,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { evmKeyProvider, mnemonicToSeed } from '@shiba-wallet/core';
 import * as pending from '../src/wallet/pending-transactions.ts';
+import { en as EN_TABLE } from '../src/i18n/en.ts';
 import * as send from '../src/wallet/send.ts';
 import {
   NATIVE_TOKEN,
@@ -1553,14 +1554,14 @@ console.log('check-pending: the minimum-fee rehearsal (Settings → Developer, p
       send.minimumFeeRehearsalFeeLine(lowBase));
     useNode(node);
   }
-  check('the confirm warning (exact)', send.MINIMUM_FEE_REHEARSAL_WARNING ===
+  check('the confirm warning (exact)', EN_TABLE['send.minimumFeeRehearsal.warning'] ===
     'Minimum-fee rehearsal: this transaction offers a max fee of only 1 wei per gas, so while the network’s base fee is above that it stays pending until you speed it up or cancel it from Activity. The node may also refuse it outright.');
-  check('the switch label (exact)', send.MINIMUM_FEE_REHEARSAL_SWITCH_LABEL ===
+  check('the switch label (exact)', EN_TABLE['settings.dev.minFee.switch'] ===
     'Send the next regular-account transaction at the minimum fee (to rehearse Speed up / Cancel)');
   check('the Developer note says a node may refuse it outright ("transaction underpriced") and that this is expected',
-    send.MINIMUM_FEE_REHEARSAL_HINT.includes('The node may refuse such an under-priced transaction outright ("transaction underpriced"); that is expected') &&
-      send.MINIMUM_FEE_REHEARSAL_HINT.startsWith('Test networks only.'));
-  check('the Developer note (exact)', send.MINIMUM_FEE_REHEARSAL_HINT ===
+    EN_TABLE['settings.dev.minFee.hint'].includes('The node may refuse such an under-priced transaction outright ("transaction underpriced"); that is expected') &&
+      EN_TABLE['settings.dev.minFee.hint'].startsWith('Test networks only.'));
+  check('the Developer note (exact)', EN_TABLE['settings.dev.minFee.hint'] ===
     'Test networks only. The next native-coin or token send from the Send screen, with the smart account off, is priced at a max fee of 1 wei and a priority fee of 1 wei per gas. ' +
     'A block can include a transaction only if its max fee is at least the block’s base fee, so while the base fee is above 1 wei this one stays in the network’s pool until you speed it up or cancel it from Activity; ' +
     'the speed-up or cancellation is priced at the node’s normal fee suggestion, so a block can include it. The option turns itself off once that transaction is sent; going back from the confirm screen leaves it on, ' +
@@ -1568,7 +1569,7 @@ console.log('check-pending: the minimum-fee rehearsal (Settings → Developer, p
     'The node may refuse such an under-priced transaction outright ("transaction underpriced"); that is expected, because the nodes behind one endpoint address can apply different minimums, ' +
     'and the option then stays on until a send goes through or you turn it off. On the layer-2 test networks the transaction goes to the network’s sequencer, which may refuse it rather than hold it; that has not been tried.');
   check('…and no longer says the max fee is the base fee plus 1 wei, nor that Arbitrum includes it anyway',
-    !/plus 1 wei|base fee \+ 1|likely to be included/.test(send.MINIMUM_FEE_REHEARSAL_HINT + send.MINIMUM_FEE_REHEARSAL_WARNING));
+    !/plus 1 wei|base fee \+ 1|likely to be included/.test(EN_TABLE['settings.dev.minFee.hint'] + EN_TABLE['send.minimumFeeRehearsal.warning']));
 
   // Refused on a main network: the option is ignored and the quote is the ordinary one.
   for (const [label, caip2, chainId] of [['Ethereum mainnet', MAINNET, 1n], ['a network the user added as a main network', customMain.caip2, 59144n]]) {
@@ -1718,7 +1719,7 @@ console.log('check-pending: the minimum-fee rehearsal (Settings → Developer, p
   const { callSites, elementsIn, guardsOf, mutantCaught, removed, screenParts } = await import('./screen-parts.mjs');
   const rehearsalWarningOk = (q) => {
     const parts = screenParts(q, 'Send');
-    const boxes = elementsIn(q, parts, 'WarningBox').filter((e) => e.childText === '{MINIMUM_FEE_REHEARSAL_WARNING}');
+    const boxes = elementsIn(q, parts, 'WarningBox').filter((e) => e.childText === "{t('send.minimumFeeRehearsal.warning')}");
     return boxes.length === 2 &&
       boxes.every((e) => guardsOf(q, e.node).some((g) => g.branch === 'then' && /(^|&& )minimumFeeRehearsalOf\(quote\)$/.test(g.condition))) &&
       callSites(q, parts, 'minimumFeeRehearsalFeeLine').filter((c) => c.args.join() === 'quote').length === 2;
@@ -1726,14 +1727,14 @@ console.log('check-pending: the minimum-fee rehearsal (Settings → Developer, p
   check('Send: both regular-account confirms show the warning and the exact-fee line on a rehearsal quote', rehearsalWarningOk(appSource));
   check('…mutant caught: the native confirm without the warning',
     ...mutantCaught(appSource, [{
-      node: (q) => elementsIn(q, screenParts(q, 'Send'), 'WarningBox').filter((e) => e.childText === '{MINIMUM_FEE_REHEARSAL_WARNING}' &&
+      node: (q) => elementsIn(q, screenParts(q, 'Send'), 'WarningBox').filter((e) => e.childText === "{t('send.minimumFeeRehearsal.warning')}" &&
         guardsOf(q, e.node).some((g) => g.branch === 'then' && g.condition === "quote.kind === 'evm' && minimumFeeRehearsalOf(quote)")).map((e) => e.element),
       to: removed, what: "the native confirm's rehearsal WarningBox in Send",
     }], (t) => !rehearsalWarningOk(t)));
   const settingsSrc = readScreen(appSource, 'Settings', 'ScrollView');
-  // Phase 23 item 8: the label and the hint are shown through the string table (localize).
-  const gateOk = (src) => /\{minimumFeeRehearsalOffered\(evmChain\.caip2\) \? \(\s*<>\s*<View style=\{styles\.toggleRow\}>[\s\S]*?\{localize\(MINIMUM_FEE_REHEARSAL_SWITCH_LABEL\)\}[\s\S]*?onValueChange=\{\(v\) => void setMinimumFeeRehearsal\(evmChain\.caip2, v\)\}[\s\S]*?\{localize\(MINIMUM_FEE_REHEARSAL_HINT\)\}<\/Text>\s*<\/>\s*\) : null\}/.test(src) &&
-    (src.match(/MINIMUM_FEE_REHEARSAL_SWITCH_LABEL/g) ?? []).length === 3;
+  // Phase 23 item 8: the label and the hint are shown through the string table (asked for by key).
+  const gateOk = (src) => /\{minimumFeeRehearsalOffered\(evmChain\.caip2\) \? \(\s*<>\s*<View style=\{styles\.toggleRow\}>[\s\S]*?\{t\('settings\.dev\.minFee\.switch'\)\}[\s\S]*?onValueChange=\{\(v\) => void setMinimumFeeRehearsal\(evmChain\.caip2, v\)\}[\s\S]*?\{t\('settings\.dev\.minFee\.hint'\)\}<\/Text>\s*<\/>\s*\) : null\}/.test(src) &&
+    (src.match(/t\('settings\.dev\.minFee\.switch'\)/g) ?? []).length === 2;
   // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('wiring: Settings → Developer renders the switch and its note only where minimumFeeRehearsalOffered (test networks)', gateOk(settingsSrc));
   const ungated = settingsSrc.replace('{minimumFeeRehearsalOffered(evmChain.caip2) ? (', '{true ? (');

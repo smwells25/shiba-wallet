@@ -73,7 +73,7 @@ import { AA_FEE_FLOOR_HEADROOM_PERCENT, AaLaneBusyError, aaCanPaySelf, type AaAc
 import { formatUnits, parseUnits } from './balances.ts';
 import type { KeyValueStore } from './tokens.ts';
 import { assertFeatureAllowed } from '../config/readiness.ts';
-import { NO_ANSWER_SENTENCE, sanitizeEndpointMessage } from '../config/endpoint-probe.ts';
+import { sanitizeEndpointMessage } from '../config/endpoint-probe.ts';
 import { isBroadcastOutcomeUnknown } from './broadcast-outcome.ts';
 import { localize, t, translateIn } from '../i18n/index.ts';
 import { periodText } from './period-text.ts';
@@ -1240,7 +1240,7 @@ export function describeDcaSwapError(
     const m = /\((.+)\)$/.exec(error.reason);
     return {
       title: SESSION_UNREACHABLE_TITLE,
-      detail: withTechnical(`${NO_ANSWER_SENTENCE} ${DCA_NOT_SENT_SENTENCE}`, m ? `${m[1]}.` : ''),
+      detail: withTechnical(`${translateIn('en', 'network.failure.noAnswerSentence')} ${DCA_NOT_SENT_SENTENCE}`, m ? `${m[1]}.` : ''),
       outcome: 'not-sent',
     };
   }
@@ -1267,7 +1267,7 @@ export function describeDcaSwapError(
   if (isTransportFailure(error)) {
     const technical = sanitizeEndpointMessage(message);
     if (isNodeEndpointFailure(error) || isBundlerTransportFailureBeforeSubmit(error)) {
-      return { title: SESSION_UNREACHABLE_TITLE, detail: withTechnical(`${NO_ANSWER_SENTENCE} ${DCA_NOT_SENT_SENTENCE}`, technical), outcome: 'not-sent' };
+      return { title: SESSION_UNREACHABLE_TITLE, detail: withTechnical(`${translateIn('en', 'network.failure.noAnswerSentence')} ${DCA_NOT_SENT_SENTENCE}`, technical), outcome: 'not-sent' };
     }
     return { title: DCA_OUTCOME_UNKNOWN_TITLE, detail: withTechnical(DCA_OUTCOME_UNKNOWN_SENTENCE, technical), outcome: 'outcome-unknown', cause: 'connection' };
   }

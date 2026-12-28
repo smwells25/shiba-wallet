@@ -253,21 +253,6 @@ export function createScreenProtection(
 // ---- Settings copy (pinned by scripts/check-screen-protection.mjs) ----
 
 export const SCREEN_PROTECTION_TITLE = 'Privacy';
-export const SCREEN_PROTECTION_SWITCH_LABEL = 'Hide in the app switcher and block screenshots';
-export const SCREEN_PROTECTION_PLATFORM_NOTE =
-  'On Android this also blocks screenshots and screen recording of every screen in this wallet, ' +
-  'including your Receive QR; copy the address instead. On iOS, screenshots come out blank and the ' +
-  'app switcher shows a cover.';
-/**
- * Which screens keep their own protection whatever this setting: BackupScreen
- * (usePreventScreenCapture), Settings → Show recovery phrase ('seed-reveal'),
- * the private-key import and reveal screens and the subscription key
- * hand-over, and since 6e1106f the phrase import screen ('import-phrase')
- * and the backup quiz ('backup-quiz') as well, which is why the sentence
- * says "show or take in".
- */
-export const SCREEN_PROTECTION_ALWAYS_NOTE =
-  'The screens that show or take in your recovery phrase or a private key are always protected, whatever this setting.';
 
 /** The status line under the switch. */
 export function describeScreenProtectionStatus(status: ScreenProtectionStatus): string {

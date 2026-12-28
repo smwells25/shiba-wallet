@@ -403,10 +403,6 @@ export function tokenGasRateSentence(
   return t('tokenGas.circle.rate', { native: nativeSymbol, price: formatUnits(price, decimals, decimals), symbol });
 }
 
-/** Base Sepolia only: the test oracle is a fixed price (token-paymaster.ts lines 73-76). */
-export const TOKEN_GAS_FIXED_ORACLE_NOTE =
-  'On Base Sepolia the paymaster’s test oracle returns a fixed price; it is not a market rate.';
-
 export function tokenGasOracleNote(chainCaip2: string): string | null {
   if (chainCaip2 === 'eip155:84532') return t('tokenGas.oracle.baseSepolia');
   // Arbitrum Sepolia's oracle (0x66B5…bf52) is fixed too: latestRoundData()
@@ -422,10 +418,6 @@ export function tokenGasSpreadText(bips: bigint): string {
   return t('tokenGas.circle.spread', { percent: formatUnits(bips, 2, 2), bips: bips.toString() });
 }
 
-export const TOKEN_GAS_SPREAD_NOTE =
-  'Circle’s documentation mentions a 10% surcharge on Arbitrum and Base; this is the figure the ' +
-  'paymaster contract itself reports, and it is the one it charges.';
-
 /** Confirm: how the worst case was computed. */
 export function tokenGasWorstCaseHint(tokenGas: AaTokenGas, maxFeePerGas: bigint): string {
   const gas = tokenGas.estimationGasCeiling + tokenGas.paymasterVerificationGasLimit + tokenGas.paymasterPostOpGasLimit;
@@ -435,11 +427,6 @@ export function tokenGasWorstCaseHint(tokenGas: AaTokenGas, maxFeePerGas: bigint
     fixed: tokenGas.additionalGasCharge.toString(),
   });
 }
-
-/** Confirm: replaces "Bundler gas estimate passed" on the USDC-fee path. */
-export const TOKEN_GAS_ESTIMATE_AFTER_APPROVAL =
-  'The bundler’s gas estimate runs after you approve, because Circle’s paymaster needs a permit signed ' +
-  'by your smart account first. If the estimate fails, nothing is sent.';
 
 export const TOKEN_GAS_FEE_ROSE_TITLE = 'The network fee changed.';
 
@@ -537,9 +524,6 @@ export function erc7677RateSentence(
 ): string {
   return t('tokenGas.erc7677.rate', { native: nativeSymbol, rate: formatUnits(rate, decimals, decimals), symbol, vendor });
 }
-
-export const ERC7677_MARKUP_LABEL = 'Paymaster markup';
-export const ERC7677_MARKUP_VALUE = 'Included in the rate; not shown as a separate figure';
 export function erc7677MarkupNote(vendor = ERC7677_TOKEN_GAS_VENDOR): string {
   return t('tokenGas.erc7677.markupNote', { vendor });
 }
@@ -610,7 +594,7 @@ export interface TokenGasConfirmLines {
   grantSentence: string;
   /** Extra notes shown under the grant (ERC-7677: permissioned, unstaked). */
   notes: string[];
-  /** Replaces "Bundler gas estimate passed" / TOKEN_GAS_ESTIMATE_AFTER_APPROVAL. */
+  /** Replaces "Bundler gas estimate passed" / the string table's 'tokenGas.circle.estimateAfterApproval'. */
   estimateSentence: string;
   /** Short phrase for "…paid in USDC through <this>" sentences elsewhere on the confirm. */
   throughPhrase: string;

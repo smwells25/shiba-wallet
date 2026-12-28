@@ -9,8 +9,8 @@
  *
  * The plain-feature reasons are templates with a `{blockers}` placeholder:
  * the shared clause that readinessDisplayReason substitutes per phone
- * (PLAIN_BLOCKERS / _PROTECTED / _UNPROTECTED) is its own entry, so each
- * language substitutes its own clause.
+ * ('readiness.blockers' and its '.protected' and '.unprotected' forms) is
+ * its own entry, so each language substitutes its own clause.
  *
  * Network names (Ethereum Sepolia, Base Sepolia …) come from the profiles
  * and are never translated; only the joining words are ("o"/"y", which
@@ -46,7 +46,7 @@ function testNetworkNames(conjunction: 'or' | 'and'): string {
   );
 }
 
-/** Rows whose English reason contains PLAIN_BLOCKERS (their entry has `{blockers}`). */
+/** Rows whose English reason contains the 'readiness.blockers' clause (their entry has `{blockers}`). */
 const PLAIN_ROWS: ReadonlySet<FeatureId> = new Set<FeatureId>(['eoa-send', 'tokens', 'nft', 'swap', 'dogecoin-send', 'imported-key']);
 
 export function readinessTitleId(id: FeatureId): StringId {

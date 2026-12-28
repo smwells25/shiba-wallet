@@ -41,6 +41,8 @@
  * Node-loaded check scripts) can use it without pulling in React Native.
  */
 
+import { translateIn } from '../i18n/index.ts';
+
 /** First id of the imported range: 2^31, the first value derivationArgsFor refuses. */
 export const IMPORTED_ACCOUNT_ID_BASE = 0x80000000;
 
@@ -172,17 +174,12 @@ export const IMPORTED_NAME_SUFFIX = ' (imported key)';
 
 /**
  * The Chairperson's condition (2026-10-04), in the words every screen that
- * shows an imported account uses.
+ * shows an imported account uses. The screens read the string table's
+ * 'notice.importedKey' by key; the constant stays exported under this name,
+ * made from the English entry, because the architecture document cites it
+ * by name.
  */
-export const IMPORTED_KEY_NOT_BACKED_UP =
-  'This account comes from an imported private key. Your recovery phrase does NOT back it up: if ' +
-  'this phone is lost or the wallet is removed, the account and its funds are lost unless you kept ' +
-  'the private key yourself.';
-
-/** Shown where a non-Ethereum chain would be for an imported account. */
-export const IMPORTED_KEY_NO_CHAIN =
-  'Not available for an imported key. An imported Ethereum private key has an Ethereum address ' +
-  'only; use an account from your recovery phrase for this network.';
+export const IMPORTED_KEY_NOT_BACKED_UP = translateIn('en', 'notice.importedKey');
 
 /** Thrown by signing for any non-EVM chain while an imported account is active. */
 export const IMPORTED_KEY_EVM_ONLY =
@@ -212,22 +209,6 @@ export function defaultWatchOnlyName(slot: number): string {
  */
 export const WATCH_ONLY_NAME_SUFFIX = ' (watch-only)';
 
-/**
- * The notice on Home and in the account lists while a watch-only account is
- * shown (also Receive, Portfolio, the route gate's refusal and every phase of
- * the off-line signer screen). Phase 22 pass p22a: it said the wallet "cannot
- * send" for the address, which the off-line signer screen (cold signing,
- * feature 11) made untrue — that screen showed it directly above "You can
- * still prepare a send here". It now says what is true on every one of those
- * screens: the wallet cannot SIGN, swap or recover for the address, and a send
- * can be prepared for an off-line signer (named by the Home link's words, as
- * watch-only.ts watchOnlyFooterText does).
- */
-export const WATCH_ONLY_NOTICE =
-  'Watch-only: this wallet can show this address but holds no key for it, so it cannot sign, swap or ' +
-  'recover anything for it. A send on an Ethereum network can still be prepared with "Send with an ' +
-  'off-line signer" and signed by an off-line signer that holds its key.';
-
 /** Thrown by every signing path while a watch-only account is active (WalletContext.signWith). */
 export const WATCH_ONLY_SIGN_REFUSAL =
   'This is a watch-only account: the wallet holds no key for it, so it cannot sign or send. Nothing ' +
@@ -240,10 +221,6 @@ export const WATCH_ONLY_NO_SMART_ACCOUNT =
 /** Thrown by derivationArgsFor for a watch-only id. */
 export const WATCH_ONLY_NO_DERIVATION =
   'A watch-only account has no key and no derivation path; nothing can be derived for it.';
-
-/** Shown where a non-Ethereum chain would be for a watch-only account. */
-export const WATCH_ONLY_NO_CHAIN =
-  'Not available for a watch-only address. A watched Ethereum address has no address on this network.';
 
 /**
  * Refuses, before anything is read from secure storage, every signing
@@ -323,11 +300,6 @@ export const MULTISIG_NO_SMART_ACCOUNT =
 /** Thrown by derivationArgsFor for a multi-signature id. */
 export const MULTISIG_NO_DERIVATION =
   'A multi-signature account has no key and no derivation path; nothing can be derived for it.';
-
-/** Shown where a non-Ethereum chain would be for a multi-signature account. */
-export const MULTISIG_NO_CHAIN =
-  'Not available for a multi-signature account. A multisig is an Ethereum smart account; it has no address on ' +
-  'this network.';
 
 // ---------------------------------------------------------------------------
 // The approval gate's target for the active account

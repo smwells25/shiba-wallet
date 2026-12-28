@@ -647,7 +647,7 @@ console.log('check-cold-signing: zero secure-store reads, no signing anywhere in
     ['prepareEvmSend(', 'prepareErc20Send(', '<BalanceChangePreview', '<RiskWarnings', '<SpendingPolicyNotice', 'validateRecipient(EVM_CHAIN_ID, recipient)', 'disabled={simulationFailed && !overrideSimulation}'].every((s) => screen.includes(s)));
   check('the Developer minimum-fee rehearsal applies to a native cold send (armed check, one-shot consume after the broadcast, the same warning)',
     screen.includes('...(minimumFeeRehearsalArmed(evmChain.caip2) ? { minimumFee: true } : {}),') && onBroadcast.includes('consumeMinimumFeeRehearsal(quote);') &&
-      screen.includes('<WarningBox>{MINIMUM_FEE_REHEARSAL_WARNING}</WarningBox>'));
+      screen.includes("<WarningBox>{t('send.minimumFeeRehearsal.warning')}</WarningBox>"));
   check('the success view shows the pending card (Speed up / Cancel) and the note field', screen.includes('<PendingTransactionsSection from={from} onlyHash={result.txid} />') && screen.includes('<TransactionNoteField'));
   // Pass p22a finding 2: the asset chips showed no chosen state although the
   // amount label followed the chosen asset. Every chip in the "What to send"

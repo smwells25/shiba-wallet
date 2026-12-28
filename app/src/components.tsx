@@ -1,7 +1,6 @@
 import { StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
 import { useTheme } from './theme';
 import { READINESS_TESTNET_HINT, type FeatureReadiness } from './config/readiness';
-import { IMPORTED_KEY_NOT_BACKED_UP, WATCH_ONLY_NOTICE } from './wallet/account-ids';
 import { useI18n } from './i18n/useI18n.ts';
 import { readinessCardTitleText, readinessHintText, readinessReasonText } from './i18n/readiness-text.ts';
 import { WarningBox } from './ui/WarningBox';
@@ -26,8 +25,9 @@ export type { TextVariant } from './ui/Text';
  * nothing when `show` is false, so callers can pass the account's flag.
  */
 export function ImportedKeyNotice({ show = true }: { show?: boolean }) {
+  const { t } = useI18n();
   if (!show) return null;
-  return <WarningBox>{IMPORTED_KEY_NOT_BACKED_UP}</WarningBox>;
+  return <WarningBox>{t('notice.importedKey')}</WarningBox>;
 }
 
 /**
@@ -37,8 +37,9 @@ export function ImportedKeyNotice({ show = true }: { show?: boolean }) {
  * callers can pass the account's flag.
  */
 export function WatchOnlyNotice({ show = true }: { show?: boolean }) {
+  const { t } = useI18n();
   if (!show) return null;
-  return <WarningBox>{WATCH_ONLY_NOTICE}</WarningBox>;
+  return <WarningBox>{t('notice.watchOnly')}</WarningBox>;
 }
 
 /**

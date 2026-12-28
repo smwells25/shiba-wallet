@@ -75,9 +75,7 @@ import {
   PASSKEYS_KEY,
   PASSKEY_7702_REFUSAL,
   PASSKEY_CANCELLED,
-  PASSKEY_GATE_NOTE,
   PASSKEY_GATE_NOTE_NO_RP_ID,
-  PASSKEY_GATE_NOTE_NO_MODULE,
   PASSKEY_NOT_OWNER_REFUSAL,
   PASSKEY_ONE_PER_ACCOUNT_REFUSAL,
   PASSKEY_SIMPLE_REFUSAL,
@@ -119,6 +117,12 @@ import {
 import { KERNEL_ACCOUNT_0, OWNER_0, TEST_MNEMONIC, decodeKernelExecute, fakeKernelNode, fromRpcOp, memoryStore } from './fakes-kernel.mjs';
 import { check, failed, mutantLoader, passed, writeModuleCopies } from './harness.mjs';
 import { appSource, packageLoadRows } from './source-query.mjs';
+import { en as EN_TABLE } from '../src/i18n/en.ts';
+
+// The sentences these names held live only in the string table; they are read from it by key, under the names
+// their module exported them by before.
+const PASSKEY_GATE_NOTE = EN_TABLE['passkey.gate.expoGoNoModule'];
+const PASSKEY_GATE_NOTE_NO_MODULE = EN_TABLE['passkey.gate.expoGoNoModule'];
 
 async function caught(fn) {
   try {

@@ -5,9 +5,6 @@ import { useI18n } from '../../i18n/useI18n';
 import { NotificationSettingsSection } from '../../components/NotificationScheduler';
 import { useTheme } from '../../theme';
 import {
-  SCREEN_PROTECTION_ALWAYS_NOTE,
-  SCREEN_PROTECTION_PLATFORM_NOTE,
-  SCREEN_PROTECTION_SWITCH_LABEL,
   SCREEN_PROTECTION_TITLE,
   describeScreenProtectionStatus,
   type ScreenProtectionStatus,
@@ -27,6 +24,13 @@ import type { SettingsNavigation } from './types';
  * Settings → the app-wide screen protection, the notifications (or why
  * there are none while an app lock is on), and the links to the inbox and
  * the insights.
+ *
+ * The always-on note ('settings.screenProtection.always') names the screens
+ * that keep their own protection whatever this setting: BackupScreen
+ * (usePreventScreenCapture), Settings → Show recovery phrase ('seed-reveal'),
+ * the private-key import and reveal screens, the subscription key hand-over,
+ * the phrase import screen ('import-phrase') and the backup quiz
+ * ('backup-quiz'), which is why the sentence says "show or take in".
  */
 export function ScreenProtectionSection({
   appPinOn,
@@ -50,10 +54,10 @@ export function ScreenProtectionSection({
         <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>{SCREEN_PROTECTION_TITLE}</T></Text>
         <View style={styles.toggleRow}>
           <Text importantForAccessibility="no" accessibilityElementsHidden style={[styles.toggleLabel, { color: theme.text, flexShrink: 1, marginRight: 12 }]}>
-            <T>{SCREEN_PROTECTION_SWITCH_LABEL}</T>
+            {t('settings.screenProtection.switch')}
           </Text>
           <Switch {...switchColors(theme)}
-            accessibilityLabel={localize(SCREEN_PROTECTION_SWITCH_LABEL)}
+            accessibilityLabel={t('settings.screenProtection.switch')}
             accessibilityRole="switch"
             accessibilityState={{ checked: screenProtection, disabled: appPinOn }}
             value={screenProtection}
@@ -62,8 +66,8 @@ export function ScreenProtectionSection({
           />
         </View>
         {appPinOn ? <Text style={[styles.hint, { color: theme.textMuted }]}><T>{settingsLockKind === 'phr' ? SCREEN_PROTECTION_WITH_PASSPHRASE_NOTE : SCREEN_PROTECTION_WITH_PIN_NOTE}</T></Text> : null}
-        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{SCREEN_PROTECTION_PLATFORM_NOTE}</T></Text>
-        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{SCREEN_PROTECTION_ALWAYS_NOTE}</T></Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}>{t('settings.screenProtection.platform')}</Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}>{t('settings.screenProtection.always')}</Text>
         <Text
           style={[
             styles.hint,

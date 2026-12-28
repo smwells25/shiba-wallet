@@ -110,6 +110,22 @@ const recurringModule = await import('../src/wallet/recurring.ts');
 const dcaModule = await import('../src/wallet/dca.ts');
 const subscriptionsModule = await import('../src/wallet/subscriptions.ts');
 const simulationModule = await import('../src/wallet/simulation.ts');
+const endpointProbe = await import('../src/config/endpoint-probe.ts');
+const endpointUrl = await import('../src/config/endpoint-url.ts');
+const evmChain = await import('../src/config/evm-chain.ts');
+const readinessModule = await import('../src/config/readiness.ts');
+const accountIds = await import('../src/wallet/account-ids.ts');
+const ensNames = await import('../src/wallet/ens-names.ts');
+const historyController = await import('../src/wallet/history-controller.ts');
+const passkeysModule = await import('../src/wallet/passkeys.ts');
+const portfolioModule = await import('../src/wallet/portfolio.ts');
+const riskModule = await import('../src/wallet/risk.ts');
+const screenProtection = await import('../src/wallet/screen-protection.ts');
+const sendModule = await import('../src/wallet/send.ts');
+const sessionsModule = await import('../src/wallet/sessions.ts');
+const splTokens = await import('../src/wallet/spl-tokens.ts');
+const tokenGas = await import('../src/wallet/token-gas.ts');
+const tokensModule = await import('../src/wallet/tokens.ts');
 const { STORE_KEYS } = await import('../src/wallet/store-keys.ts');
 const { buildSubscription, subscriptionTokenChoices } = await import('../src/wallet/subscriptions.ts');
 const { recurringDueState, recurringGrantFor, recurringMeta } = await import('../src/wallet/recurring.ts');
@@ -142,6 +158,22 @@ const RE = 'src/wallet/recurring.ts';
 const DC = 'src/wallet/dca.ts';
 const SU = 'src/wallet/subscriptions.ts';
 const SI = 'src/wallet/simulation.ts';
+const EP = 'src/config/endpoint-probe.ts';
+const EU = 'src/config/endpoint-url.ts';
+const EC = 'src/config/evm-chain.ts';
+const RD = 'src/config/readiness.ts';
+const AI = 'src/wallet/account-ids.ts';
+const ENS = 'src/wallet/ens-names.ts';
+const HC = 'src/wallet/history-controller.ts';
+const PK = 'src/wallet/passkeys.ts';
+const PF = 'src/wallet/portfolio.ts';
+const RK = 'src/wallet/risk.ts';
+const SX = 'src/wallet/screen-protection.ts';
+const SN = 'src/wallet/send.ts';
+const SE = 'src/wallet/sessions.ts';
+const SL = 'src/wallet/spl-tokens.ts';
+const TG = 'src/wallet/token-gas.ts';
+const TK = 'src/wallet/tokens.ts';
 const MULTISIG_KEY = STORE_KEYS.multisig.name;
 // The delegate's short address as the upgrade explanation names it.
 const DELEGATE_SHORT = delegation.shortDelegate(delegation.WALLET_7702_DELEGATE);
@@ -431,6 +463,53 @@ const MOVED = [
   [SU, 'SUBSCRIPTION_KEY_HOLDER_TEXT', 'sessions.holder.merchant'],
   [SU, 'SUBSCRIPTION_KEY_WARNING', 'sessions.subscription.keyWarning'],
   [SU, 'SUBSCRIPTION_START_NOTE', 'sessions.subscription.startsWhen'],
+  [EP, 'ENDPOINT_ERROR_ANSWER_SENTENCE', 'network.failure.endpointErrorAnswer'],
+  [EP, 'NO_ANSWER_SENTENCE', 'network.failure.noAnswerSentence'],
+  [EU, 'INSECURE_ENDPOINT_MESSAGE', 'settings.insecureEndpoint'],
+  [EC, 'MULTISIG_UNVERIFIED_NETWORK_NOTE', 'multisig.unverifiedNetwork'],
+  [RD, 'PLAIN_BLOCKERS', 'readiness.blockers'],
+  [RD, 'PLAIN_BLOCKERS_PROTECTED', 'readiness.blockers.protected'],
+  [RD, 'PLAIN_BLOCKERS_UNPROTECTED', 'readiness.blockers.unprotected'],
+  [AI, 'IMPORTED_KEY_NOT_BACKED_UP', 'notice.importedKey'],
+  [AI, 'IMPORTED_KEY_NO_CHAIN', 'home.noChain.imported'],
+  [AI, 'MULTISIG_NO_CHAIN', 'home.noChain.multisig'],
+  [AI, 'WATCH_ONLY_NOTICE', 'notice.watchOnly'],
+  [AI, 'WATCH_ONLY_NO_CHAIN', 'home.noChain.watchOnly'],
+  [ENS, 'SEND_RECIPIENT_NAMES_HINT', 'send.recipient.namesHint'],
+  [HC, 'LOAD_MORE_RETRY_FOOTER', 'activity.loadMoreRetry'],
+  [PK, 'PASSKEY_AUDIT_NOTE', 'settings.passkey.audit'],
+  [PK, 'PASSKEY_EXPLANATION', 'settings.passkey.explanation'],
+  [PK, 'PASSKEY_GATE_NOTE', 'passkey.gate.expoGoNoModule'],
+  [PK, 'PASSKEY_GATE_NOTE_NO_MODULE', 'passkey.gate.expoGoNoModule'],
+  [PK, 'PASSKEY_GATE_NOTE_NO_RP_ID', 'passkey.gate.rpIdUnset'],
+  [PK, 'PASSKEY_SELF_CALL_RISK', 'settings.passkey.risk'],
+  [PK, 'PASSKEY_WIPE_NOTE', 'passkey.wipeNote'],
+  [PF, 'PORTFOLIO_FIAT_OFF_NOTE', 'portfolio.fiatOff'],
+  [PF, 'PORTFOLIO_NOT_COUNTED_NOTE', 'portfolio.notCounted'],
+  [PF, 'PORTFOLIO_READS_NOTE', 'portfolio.note.readsBounded'],
+  [PF, 'PORTFOLIO_ROUNDING_NOTE', 'portfolio.rounding'],
+  [PF, 'PORTFOLIO_WATCHED_HEADING', 'portfolio.watched.title'],
+  [PF, 'PORTFOLIO_WATCHED_NOTE', 'portfolio.watched.note'],
+  [RK, 'CONTRACT_AGE_UNKNOWN_LINE', 'risk.age.uncheckedLine'],
+  [RK, 'FIRST_INTERACTION_NONE_FOUND', 'risk.first.noneFound'],
+  [SX, 'SCREEN_PROTECTION_ALWAYS_NOTE', 'settings.screenProtection.always'],
+  [SX, 'SCREEN_PROTECTION_PLATFORM_NOTE', 'settings.screenProtection.platform'],
+  [SX, 'SCREEN_PROTECTION_SWITCH_LABEL', 'settings.screenProtection.switch'],
+  [SN, 'MINIMUM_FEE_REHEARSAL_HINT', 'settings.dev.minFee.hint'],
+  [SN, 'MINIMUM_FEE_REHEARSAL_SWITCH_LABEL', 'settings.dev.minFee.switch'],
+  [SN, 'MINIMUM_FEE_REHEARSAL_WARNING', 'send.minimumFeeRehearsal.warning'],
+  [SE, 'ERC7715_LIMITATION_NOTE', 'wc.perm.erc7715Note'],
+  [SE, 'SESSIONS_AUDIT_NOTE', 'sessions.audit'],
+  [SE, 'SESSIONS_INSTALL_MODE_NOTE', 'sessions.installMode'],
+  [SE, 'SESSIONS_WIPE_WARNING', 'sessions.wipeWarning'],
+  [SL, 'SPL_DEVNET_HINT', 'spl.devnetHint'],
+  [SL, 'SPL_MINT_ADDRESS_INVALID', 'spl.mintInvalid'],
+  [TG, 'ERC7677_MARKUP_LABEL', 'tokenGas.erc7677.markupLabel'],
+  [TG, 'ERC7677_MARKUP_VALUE', 'tokenGas.erc7677.markupValue'],
+  [TG, 'TOKEN_GAS_ESTIMATE_AFTER_APPROVAL', 'tokenGas.circle.estimateAfterApproval'],
+  [TG, 'TOKEN_GAS_FIXED_ORACLE_NOTE', 'tokenGas.oracle.baseSepolia'],
+  [TG, 'TOKEN_GAS_SPREAD_NOTE', 'tokenGas.circle.spreadNote'],
+  [TK, 'REBASING_TOKEN_NOTE', 'home.rebasing'],
 ].map(([module, name, key, params]) => ({ module, name, key, params }));
 const MOVED_BY_NAME = new Map(MOVED.map((m) => [m.name, m]));
 const MOVED_KEYS = new Set(MOVED.map((m) => m.key));
@@ -443,6 +522,12 @@ const KEPT = new Map([
   ['COLD_SIGN_QR_TOO_LARGE', 'scripts/testnet/cold-signer.mjs reads cs.COLD_SIGN_QR_TOO_LARGE as the message of the error it throws, and no change is made to a script under scripts/testnet that cannot be run to check it'],
   ['SUBSCRIPTION_KEY_WARNING', 'docs/THREAT_MODEL.md (T-98), docs/ARCHITECTURE.md and docs/PERSONAL_AGENT_THREATS.md cite SUBSCRIPTION_KEY_WARNING in subscriptions.ts by name as the statement the key hand-over shows, and this change does not edit those documents'],
   ['SUBSCRIPTION_KEY_CLIPBOARD_WARNING', 'docs/THREAT_MODEL.md (T-98) cites SUBSCRIPTION_KEY_CLIPBOARD_WARNING by name as the warning shown with the Copy button of the key hand-over, and this change does not edit that document'],
+  ['IMPORTED_KEY_NOT_BACKED_UP', 'docs/ARCHITECTURE.md cites IMPORTED_KEY_NOT_BACKED_UP by name as the warning every screen that shows an imported account renders, and this change does not edit that document'],
+  ['PASSKEY_GATE_NOTE_NO_RP_ID', 'docs/PERSONAL_AGENT_THREATS.md cites PASSKEY_GATE_NOTE_NO_RP_ID by name as the refusal passkeyGate gives while the passkey domain is the placeholder, and this change does not edit that document'],
+  ['PASSKEY_SELF_CALL_RISK', 'docs/THREAT_MODEL.md cites PASSKEY_SELF_CALL_RISK in passkeys.ts by name as the risk shown before a passkey is added, and this change does not edit that document'],
+  ['ERC7715_LIMITATION_NOTE', 'docs/PERSONAL_AGENT_THREATS.md cites ERC7715_LIMITATION_NOTE by name as the note the approval sheet shows on an ERC-7715 request, and this change does not edit that document'],
+  ['SESSIONS_WIPE_WARNING', 'docs/PERSONAL_AGENT_THREATS.md, docs/SESSION_KEYS.md and docs/THREAT_MODEL.md cite SESSIONS_WIPE_WARNING by name as the warning that sessions are lost with the wallet, and this change does not edit those documents'],
+  ['REBASING_TOKEN_NOTE', 'docs/THREAT_MODEL.md cites REBASING_TOKEN_NOTE by name as the note shown beside a rebasing token, and tokens.ts rebasingTokenNote still returns it in English for the Home row and the preview, which show it through localize'],
 ]);
 
 // Files that keep a constant of their own under a moved constant's name, with
@@ -751,6 +836,7 @@ function leavingRows(env, add) {
   multisigBridgeRows(env, add, shownNow, refusal);
   rulesRows(env, add, refusal);
   sessionsPreviewRows(env, add, shownNow);
+  networkAndSettingsRows(env, add, shownNow);
 }
 
 // Two signers of a multisig, for the rows below (the addresses of the recurring payment's record above).
@@ -952,6 +1038,85 @@ function sessionsPreviewRows(env, add, shownNow) {
   }
 }
 
+/**
+ * The rows of the sentences the network, readiness, passkey, Solana-token,
+ * session and token modules hand on:
+ *  - 'leaving': describeNetworkFailure's detail when no answer came and when
+ *    the endpoint answered with an error that has no text (the second is
+ *    compared by describeNetworkFailureShown); the refusal of an endpoint URL
+ *    that is not secure and the custom-network form's refusal of one; the
+ *    readiness reason of a row that names the shared clause, for each state of
+ *    the phrase's protection; the passkey gate's two refusals; the detail of a
+ *    session step, a recurring payment and a recurring swap that could not
+ *    reach the endpoint; the rebasing note of Lido's stETH. Each must be
+ *    English in both languages, as the constants were;
+ *  - 'shown': describeNetworkFailureShown for both failures, the passkey
+ *    gate's refusals as their warning box shows them, the refusal of a Solana
+ *    token send and of a mint address that is not one.
+ */
+function networkAndSettingsRows(env, add, shownNow) {
+  const { ep, eu, rd, pk, se, sl, re, dc, cn, tk } = env;
+  const failures = [
+    ['a request that got no answer', () => new TypeError('Network request failed')],
+    ['an endpoint error with no text', () => new Error('')],
+  ];
+  const failure = (f) => `${f.title}\n${f.detail}\n${f.technical}`;
+  for (const [label, make] of failures) {
+    add('leaving', `describeNetworkFailure of ${label}`, () => failure(ep.describeNetworkFailure(make(), 'your NFTs')));
+    add('shown', `describeNetworkFailureShown of ${label}`, () => failure(ep.describeNetworkFailureShown(make(), 'your NFTs')));
+  }
+  const refusal = (fn) => {
+    try {
+      fn();
+      return '(no refusal)';
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e);
+    }
+  };
+  add('leaving', 'assertSecureEndpointUrl of a plain-http endpoint that is not on this phone', () => refusal(() => eu.assertSecureEndpointUrl('http://rpc.example.org')));
+  add('leaving', 'assertSecureEndpointUrl of a text without a scheme', () => refusal(() => eu.assertSecureEndpointUrl('rpc.example.org')));
+  add('leaving', "CUSTOM_RPC_INSECURE_MESSAGE (the custom-network form's refusal of plain http)", () => cn.CUSTOM_RPC_INSECURE_MESSAGE);
+  for (const phrase of ['unknown', 'protected', 'unprotected']) {
+    add('leaving', `readinessDisplayReason of sending from the regular account, the phrase ${phrase}`, () => rd.readinessDisplayReason(rd.featureReadiness('eoa-send'), phrase));
+  }
+  add('leaving', 'readinessReason of imported private keys', () => rd.readinessReason('imported-key'));
+  const gates = [
+    ['without the native passkey module (Expo Go)', { rpId: 'wallet.example.org', nativePresent: false, platformSupported: true }],
+    ['with the module and the rpId placeholder', { rpId: 'passkey-domain-not-configured.invalid', nativePresent: true, platformSupported: true }],
+  ];
+  for (const [label, input] of gates) {
+    add('leaving', `passkeyGate ${label}`, () => { const g = pk.passkeyGate(input); return g.ok ? '(open)' : `${g.kind}\n${g.reason}`; });
+    add('shown', `the passkey gate's refusal ${label} (<WarningBox>{gate.reason}</WarningBox>)`, () => { const g = pk.passkeyGate(input); return g.ok ? '(open)' : shownNow(g.reason); });
+  }
+  const describeSend = (error) => ({ title: 'Send failed', detail: error instanceof Error ? error.message : String(error) });
+  const context = { accountType: 'kernel-v3.3', symbol: 'test ETH' };
+  for (const stage of ['quote', 'send']) {
+    add('leaving', `describeSessionError of a step (${stage}) that got no answer`, () => {
+      const d = se.describeSessionError(new Error('fetch failed'), { ...context, stage }, describeSend);
+      return `${d.title}\n${d.detail}`;
+    });
+  }
+  add('leaving', 'describeRecurringPaymentError of a status that could not be read', () => {
+    const d = re.describeRecurringPaymentError(new re.RecurringStatusUnreachableError('the node did not answer (fetch failed)'), context, describeSend);
+    return `${d.outcome}\n${d.title}\n${d.detail}`;
+  });
+  add('leaving', 'describeDcaSwapError of a status that could not be read', () => {
+    const d = dc.describeDcaSwapError(new recurringModule.RecurringStatusUnreachableError('the node did not answer (fetch failed)'), context, describeSend);
+    return `${d.outcome}\n${d.title}\n${d.detail}`;
+  });
+  const rebasing = Object.entries(tk.KNOWN_STAKING_TOKENS).flatMap(([chain, list]) => list.filter((token) => token.rebasing === true).map((token) => [chain, token.assetId.reference]))[0];
+  add('leaving', "rebasingTokenNote of a known rebasing token (the Home row's and the preview's line)", () => (rebasing ? tk.rebasingTokenNote(rebasing[0], rebasing[1]) : '(no rebasing token known)'));
+  add('shown', 'splSendRefusalText (the refusal of a Solana token send)', () => sl.splSendRefusalText());
+  add('shown', 'previewMint of a mint address that is not one: the refusal', async () => {
+    try {
+      await sl.previewMint(null, 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1', 'not a mint!', []);
+      return '(no refusal)';
+    } catch (e) {
+      return `${e.kind ?? ''}\n${e instanceof Error ? e.message : String(e)}`;
+    }
+  });
+}
+
 /** The nearest NAMED function around `node` (a declaration, a const, a property), or '(module)'. */
 function enclosingName(node) {
   for (let p = node.parent; p; p = p.parent) {
@@ -1151,6 +1316,18 @@ function receiverOf(sf, node) {
       const own = sf.statements.find((st) => ts.isFunctionDeclaration(st) && st.name?.text === 'Row');
       return own && own.getText(sf).includes('label={localized(label)}') ? { label: ` › <Row label> (this file's own Row, through localize)`, show: translated } : unknown('the label of a Row');
     }
+    if (tag === 'UnavailableChains' && attr === 'sentence') {
+      // Home's own UnavailableChains shows its sentence through localize, as text and in each row's spoken label.
+      const own = sf.statements.find((st) => ts.isFunctionDeclaration(st) && st.name?.text === 'UnavailableChains');
+      return own && own.getText(sf).includes('const sentence = localize(englishSentence);')
+        ? { label: ` › <UnavailableChains sentence> (this file's own, through localize)`, show: translated }
+        : unknown('the sentence of an UnavailableChains');
+    }
+    if (tag === 'Section' && attr === 'title') {
+      // The Portfolio screen's own Section shows its title in a header <Text> as it is.
+      const own = sf.statements.find((st) => ts.isFunctionDeclaration(st) && st.name?.text === 'Section');
+      return own && own.getText(sf).includes('{title}') ? { label: ` › <Section title> (this file's own, shown as it is)`, show: asIs } : unknown('the title of a Section');
+    }
     if (tag === 'InfoRow' && attr === 'sub') {
       const own = sf.statements.some((s) => ts.isFunctionDeclaration(s) && s.name?.text === 'InfoRow');
       return own ? unknown('the sub line of this file\'s own InfoRow') : { label, show: asIs };
@@ -1171,6 +1348,12 @@ function receiverOf(sf, node) {
     const at = p.arguments.indexOf(child);
     if (at === 1) return { label: ' › cardLink text', show: translated };
     if (at === 3) return { label: ' › cardLink hint', show: translated };
+  }
+  if (ts.isCallExpression(p) && ts.isIdentifier(p.expression) && p.expression.text === 'field' && p.arguments.indexOf(child) === 2 &&
+    /\bconst field = useFieldLabels\(\);/.test(sf.getText())) {
+    // useFieldLabels' field(key, label, hint) gives the hint to the field's spoken hint through localizeIn
+    // (ui/field-labels.tsx).
+    return { label: ' › the hint of field() (useFieldLabels, translated)', show: translated };
   }
   if (ts.isCallExpression(p) && p.expression.getText(sf) === 'Alert.alert') {
     const at = p.arguments.indexOf(child);
@@ -1352,6 +1535,7 @@ const MODULES = {
   [AS]: activitySentences, [NO]: notesModule, [TD]: tokenDiscovery, [MS]: multisigModule, [BR]: bridgeModule, [WO]: watchOnly,
   [RC]: recoveryModule, [IH]: inheritanceModule, [AP]: approvalsModule, [SP]: spendingModule,
   [RE]: recurringModule, [DC]: dcaModule, [SU]: subscriptionsModule, [SI]: simulationModule,
+  [EP]: endpointProbe, [EU]: endpointUrl, [EC]: evmChain, [RD]: readinessModule, [AI]: accountIds, [ENS]: ensNames, [HC]: historyController, [PK]: passkeysModule, [PF]: portfolioModule, [RK]: riskModule, [SX]: screenProtection, [SN]: sendModule, [SE]: sessionsModule, [SL]: splTokens, [TG]: tokenGas, [TK]: tokensModule,
 };
 
 /** The values of the moved constants that the modules in `modules` export (after the move: only those KEPT). */
@@ -1375,6 +1559,7 @@ const REAL = {
   ib: inboxModule, nt: notifications, pa: priceAlerts, rb: recordsBackup, ik: importedKeys, cn: customNetworks,
   ms: multisigModule, br: bridgeModule, rc: recoveryModule, ih: inheritanceModule, sp: spendingModule,
   re: recurringModule, dc: dcaModule, su: subscriptionsModule, si: simulationModule,
+  ep: endpointProbe, eu: endpointUrl, ec: evmChain, rd: readinessModule, ai: accountIds, ens: ensNames, hc: historyController, pk: passkeysModule, pf: portfolioModule, rk: riskModule, sx: screenProtection, sn: sendModule, se: sessionsModule, sl: splTokens, tg: tokenGas, tk: tokensModule,
 };
 
 // ---------------------------------------------------------------------------
@@ -1629,6 +1814,22 @@ async function mutantEnv(files) {
   const dcUrl = files[DC] || i18nUrl ? write(DC, i18nLink) : null;
   const suUrl = files[SU] || i18nUrl ? write(SU, i18nLink) : null;
   const siUrl = files[SI] || i18nUrl ? write(SI, i18nLink) : null;
+  const epUrl = files[EP] || i18nUrl ? write(EP, i18nLink) : null;
+  const euUrl = files[EU] || i18nUrl ? write(EU, i18nLink) : null;
+  const ecUrl = files[EC] || i18nUrl ? write(EC, i18nLink) : null;
+  const rdUrl = files[RD] || i18nUrl ? write(RD, i18nLink) : null;
+  const aiUrl = files[AI] || i18nUrl ? write(AI, i18nLink) : null;
+  const ensUrl = files[ENS] || i18nUrl ? write(ENS, i18nLink) : null;
+  const hcUrl = files[HC] || i18nUrl ? write(HC, i18nLink) : null;
+  const pkUrl = files[PK] || i18nUrl ? write(PK, i18nLink) : null;
+  const pfUrl = files[PF] || i18nUrl ? write(PF, i18nLink) : null;
+  const rkUrl = files[RK] || i18nUrl ? write(RK, i18nLink) : null;
+  const sxUrl = files[SX] || i18nUrl ? write(SX, i18nLink) : null;
+  const snUrl = files[SN] || i18nUrl ? write(SN, i18nLink) : null;
+  const seUrl = files[SE] || i18nUrl ? write(SE, i18nLink) : null;
+  const slUrl = files[SL] || i18nUrl ? write(SL, i18nLink) : null;
+  const tgUrl = files[TG] || i18nUrl ? write(TG, i18nLink) : null;
+  const tkUrl = files[TK] || i18nUrl ? write(TK, i18nLink) : null;
   const rbUrl = files[RB] || paUrl || cnUrl || msUrl
     ? write(RB, {
       ...i18nLink, ...(paUrl ? { './price-alerts.ts': paUrl } : {}), ...(cnUrl ? { './custom-networks.ts': cnUrl } : {}), ...(msUrl ? { './multisig.ts': msUrl } : {}),
@@ -1658,6 +1859,22 @@ async function mutantEnv(files) {
     dc: dcUrl ? await import(dcUrl) : dcaModule,
     su: suUrl ? await import(suUrl) : subscriptionsModule,
     si: siUrl ? await import(siUrl) : simulationModule,
+    ep: epUrl ? await import(epUrl) : endpointProbe,
+    eu: euUrl ? await import(euUrl) : endpointUrl,
+    ec: ecUrl ? await import(ecUrl) : evmChain,
+    rd: rdUrl ? await import(rdUrl) : readinessModule,
+    ai: aiUrl ? await import(aiUrl) : accountIds,
+    ens: ensUrl ? await import(ensUrl) : ensNames,
+    hc: hcUrl ? await import(hcUrl) : historyController,
+    pk: pkUrl ? await import(pkUrl) : passkeysModule,
+    pf: pfUrl ? await import(pfUrl) : portfolioModule,
+    rk: rkUrl ? await import(rkUrl) : riskModule,
+    sx: sxUrl ? await import(sxUrl) : screenProtection,
+    sn: snUrl ? await import(snUrl) : sendModule,
+    se: seUrl ? await import(seUrl) : sessionsModule,
+    sl: slUrl ? await import(slUrl) : splTokens,
+    tg: tgUrl ? await import(tgUrl) : tokenGas,
+    tk: tkUrl ? await import(tkUrl) : tokensModule,
   };
 }
 
@@ -2155,6 +2372,139 @@ try {
     check('mutant caught: BalanceChangePreview without its useI18n() call', unsubscribedSites(displaySites(q), q).some((s) => s.rel === BP && s.within === 'BalanceChangePreview'));
   } catch (e) {
     check('mutant could be built: BalanceChangePreview without useI18n()', false, e instanceof Error ? e.message : String(e));
+  }
+}
+
+// The network, endpoint, readiness, account, names, history, passkey,
+// portfolio, risk, screen-protection, send, session, Solana-token, token-fee
+// and token modules: what they hand on in English, the constants kept because
+// documents name them, one word of one sentence of each module, and the
+// places on the screens that changed form.
+{
+  const englishMutants = [
+    ["describeNetworkFailure's detail for a read that got no answer in the active language (t) instead of English", ['leaving'],
+      { [EP]: [["      detail: translateIn('en', 'network.failure.noAnswerSentence'),", "      detail: t('network.failure.noAnswerSentence'),"]] }],
+    ["describeNetworkFailure's detail for an answer with no readable text in the active language (t) instead of English", ['leaving'],
+      { [EP]: [["technical === '' ? translateIn('en', 'network.failure.endpointErrorAnswer') : technical", "technical === '' ? t('network.failure.endpointErrorAnswer') : technical"]] }],
+    ["the refusal of a plain-http endpoint that is not on this phone in the active language (t) instead of English", ['leaving'],
+      { [EU]: [["import { translateIn } from '../i18n/index.ts';", "import { t, translateIn } from '../i18n/index.ts';"],
+        ["  if (scheme === 'http' && !LOOPBACK_HOSTS.includes(host)) {\n    throw new Error(translateIn('en', 'settings.insecureEndpoint'));", "  if (scheme === 'http' && !LOOPBACK_HOSTS.includes(host)) {\n    throw new Error(t('settings.insecureEndpoint'));"]] }],
+    ["readinessDisplayReason's clause for this phone in the active language (t) instead of English", ['leaving'],
+      { [RD]: [["import { translateIn } from '../i18n/index.ts';", "import { t, translateIn } from '../i18n/index.ts';"],
+        ["    .split(translateIn('en', 'readiness.blockers'))", "    .split(t('readiness.blockers'))"]] }],
+    ["passkeyGate's refusal without the native module in the active language (t) instead of English", ['leaving'],
+      { [PK]: [["reason: translateIn('en', 'passkey.gate.expoGoNoModule') }", "reason: t('passkey.gate.expoGoNoModule') }"]] }],
+    ["describeSessionError's sentence for a step that got no answer in the active language (t) instead of English", ['leaving'],
+      { [SE]: [["`${translateIn('en', 'network.failure.noAnswerSentence')} Nothing", "`${t('network.failure.noAnswerSentence')} Nothing"]] }],
+    ["describeRecurringPaymentError's sentence for a status that could not be read in the active language (t) instead of English", ['leaving'],
+      { [RE]: [["`${translateIn('en', 'network.failure.noAnswerSentence')} ${RECURRING_NOT_SENT_SENTENCE}`, unreachableTechnical(", "`${t('network.failure.noAnswerSentence')} ${RECURRING_NOT_SENT_SENTENCE}`, unreachableTechnical("]] }],
+    ["describeDcaSwapError's sentence for a status that could not be read in the active language (t) instead of English", ['leaving'],
+      { [DC]: [["`${translateIn('en', 'network.failure.noAnswerSentence')} ${DCA_NOT_SENT_SENTENCE}`, m ?", "`${t('network.failure.noAnswerSentence')} ${DCA_NOT_SENT_SENTENCE}`, m ?"]] }],
+  ];
+  for (const [label, sections, files] of englishMutants) {
+    let caughtByRule = null;
+    await mutant(label, sections, async () => {
+      const rows = await renderEnv(await mutantEnv(files));
+      caughtByRule = englishWhateverTheLanguage(rows).differing.length > 0;
+      return rows;
+    });
+    check(`…and caught by the rule that what leaves is the same English in both languages: ${label}`, caughtByRule === true);
+  }
+
+  // Each constant kept for a document, made with t() instead: Spanish when its module is loaded with the app in Spanish.
+  const keptMutants = [
+    [AI, 'IMPORTED_KEY_NOT_BACKED_UP', "import { translateIn } from '../i18n/index.ts';", "import { t, translateIn } from '../i18n/index.ts';",
+      "export const IMPORTED_KEY_NOT_BACKED_UP = translateIn('en', 'notice.importedKey');", "export const IMPORTED_KEY_NOT_BACKED_UP = t('notice.importedKey');"],
+    [PK, 'PASSKEY_GATE_NOTE_NO_RP_ID', null, null,
+      "export const PASSKEY_GATE_NOTE_NO_RP_ID = translateIn('en', 'passkey.gate.rpIdUnset');", "export const PASSKEY_GATE_NOTE_NO_RP_ID = t('passkey.gate.rpIdUnset');"],
+    [PK, 'PASSKEY_SELF_CALL_RISK', null, null,
+      "export const PASSKEY_SELF_CALL_RISK = translateIn('en', 'settings.passkey.risk');", "export const PASSKEY_SELF_CALL_RISK = t('settings.passkey.risk');"],
+    [SE, 'ERC7715_LIMITATION_NOTE', null, null,
+      "export const ERC7715_LIMITATION_NOTE = translateIn('en', 'wc.perm.erc7715Note');", "export const ERC7715_LIMITATION_NOTE = t('wc.perm.erc7715Note');"],
+    [SE, 'SESSIONS_WIPE_WARNING', null, null,
+      "export const SESSIONS_WIPE_WARNING = translateIn('en', 'sessions.wipeWarning');", "export const SESSIONS_WIPE_WARNING = t('sessions.wipeWarning');"],
+    [TK, 'REBASING_TOKEN_NOTE', null, null,
+      "export const REBASING_TOKEN_NOTE = translateIn('en', 'home.rebasing');", "export const REBASING_TOKEN_NOTE = t('home.rebasing');"],
+  ];
+  for (const [rel, name, importFrom, importTo, from, to] of keptMutants) {
+    try {
+      const loaded = await keptLoadedInSpanish({ [rel]: [...(importFrom ? [[importFrom, importTo]] : []), [from, to]] });
+      check(`mutant caught: the kept ${name} made with t() is Spanish when its module is loaded with the app in Spanish`, loaded[name] !== before.constants[name].en);
+    } catch (e) {
+      check(`mutant could be built: the kept ${name} made with t()`, false, e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  // One word of one sentence of each module.
+  const words = [
+    ['en', 'network.failure.noAnswerSentence', 'what a failed network read and the session, recurring payment and recurring swap errors hand on', ['leaving', 'shown']],
+    ['es', 'settings.insecureEndpoint', 'the https rule under the Settings endpoint fields', ['screen']],
+    ['es', 'multisig.unverifiedNetwork', 'the Multisig screen on a network whose contracts are not verified', ['screen']],
+    ['en', 'readiness.blockers.unprotected', 'the readiness reason on a phone whose phrase is not protected', ['leaving']],
+    ['es', 'home.noChain.watchOnly', "Home's and Receive's other chains for a watch-only address", ['screen']],
+    ['es', 'send.recipient.namesHint', 'the line and the field hint under the Send recipient', ['screen']],
+    ['en', 'activity.loadMoreRetry', "Activity's retry footer and its spoken label", ['screen']],
+    ['en', 'passkey.gate.expoGoNoModule', "passkeyGate's refusal without the native module", ['leaving', 'shown']],
+    ['es', 'portfolio.watched.title', "the Portfolio's heading over watched addresses", ['screen']],
+    ['es', 'settings.screenProtection.always', 'the always-on note of Settings → Privacy', ['screen']],
+    ['es', 'send.minimumFeeRehearsal.warning', 'the warning on a minimum-fee rehearsal quote', ['screen']],
+    ['es', 'sessions.installMode', 'the install note of the Sessions, recurring swap and connected-app screens', ['screen']],
+    ['es', 'spl.mintInvalid', 'the refusal of a text that is not a mint address', ['shown']],
+    ['en', 'home.rebasing', 'the note beside a rebasing token', ['leaving']],
+  ];
+  for (const [table, key, what, sections] of words) {
+    await mutant(`one word of a moved sentence changed in ${table === 'en' ? 'English' : 'Spanish'} (${key}, ${what})`, sections, async () => {
+      const [from, to] = oneWord(table, key);
+      return renderEnv(await mutantEnv({ [`src/i18n/${table}.ts`]: [[from, to]] }));
+    });
+  }
+  // The risk and token-fee modules read their entries by key at call time, as before the move (their constants were
+  // read by no code): a changed word is caught by the rule that each moved key is the constant's sentence.
+  for (const [table, key] of [['en', 'risk.age.uncheckedLine'], ['es', 'tokenGas.oracle.baseSepolia']]) {
+    try {
+      const rel = `src/i18n/${table}.ts`;
+      // The source reader takes only a string literal as an entry, so the changed sentence is the entry's literal and
+      // the old one stays under another key.
+      const sentence = table === 'en' ? enText(key) : esText(key);
+      const word = /[A-Za-zÀ-ÿ]{4,}/.exec(sentence)[0];
+      const from = `'${key}': `;
+      const to = `'${key}': ${JSON.stringify(sentence.replace(word, `${word} ${word}`))},\n  '${key}.wasBeforeTheMutant': `;
+      const text = appSource.text(rel);
+      if (!text.includes(from)) throw new Error(`mutation anchor not found in ${rel}: ${from}`);
+      const q = createSourceQuery({ overlay: { [rel]: text.replace(from, to) } });
+      const bad = MOVED.filter((m) => q.catalogText(m.key, table, m.params) !== before.constants[m.name]?.[table]).map((m) => m.key);
+      check(`mutant caught: one word of a moved sentence changed in ${table === 'en' ? 'English' : 'Spanish'} (${key}), by the rule that each moved key is the constant's sentence — ${bad.join(', ')}`, bad.includes(key));
+    } catch (e) {
+      check(`mutant could be built: one word of ${key} changed`, false, e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  // The screens of this move.
+  const overlayOf = (rel, from, to) => {
+    const text = appSource.text(rel);
+    if (!text.includes(from)) throw new Error(`mutation anchor not found in ${rel}: ${from}`);
+    return createSourceQuery({ overlay: { [rel]: text.replace(from, to) } });
+  };
+  const HS = 'src/screens/HomeScreen.tsx';
+  await mutant("Home gives a watch-only address's other chains the imported key's sentence", ['screen'], async () =>
+    renderEnv(REAL, overlayOf(HS, "sentence={t('home.noChain.watchOnly')}", "sentence={t('home.noChain.imported')}")));
+  await mutant("the Portfolio's heading over watched addresses handed to its Section as the key's English (another form)", ['screen'], async () =>
+    renderEnv(REAL, overlayOf('src/screens/PortfolioScreen.tsx', "<Section title={t('portfolio.watched.title')}>", "<Section title={translateIn('en', 'portfolio.watched.title')}>")));
+  await mutant('the Send recipient hint moved from the hint line into a WarningBox (another receiver)', ['screen'], async () =>
+    renderEnv(REAL, overlayOf('src/screens/SendScreen.tsx', "<Text style={[styles.hint, { color: theme.textMuted }]}>{t('send.recipient.namesHint')}</Text>", "<WarningBox>{t('send.recipient.namesHint')}</WarningBox>")));
+  const unsubscribed = [
+    ['src/components.tsx', 'ImportedKeyNotice', "export function ImportedKeyNotice({ show = true }: { show?: boolean }) {\n  const { t } = useI18n();\n", "export function ImportedKeyNotice({ show = true }: { show?: boolean }) {\n"],
+    ['src/components.tsx', 'WatchOnlyNotice', "export function WatchOnlyNotice({ show = true }: { show?: boolean }) {\n  const { t } = useI18n();\n", "export function WatchOnlyNotice({ show = true }: { show?: boolean }) {\n"],
+    ['src/components/WcApprovalSheet.tsx', 'PermissionRequestBody', "  onReject: () => void;\n}) {\n  useI18n();\n  const requested = parsed.grant;\n", "  onReject: () => void;\n}) {\n  const requested = parsed.grant;\n"],
+    ['src/screens/settings/NftIndexerSection.tsx', 'NftIndexerSection', "  const { t } = useI18n();\n", ''],
+  ];
+  for (const [rel, within, from, to] of unsubscribed) {
+    try {
+      const q = overlayOf(rel, from, to);
+      check(`mutant caught: ${within} without its useI18n() call`, unsubscribedSites(displaySites(q), q).some((s) => s.rel === rel && s.within === within));
+    } catch (e) {
+      check(`mutant could be built: ${within} without useI18n()`, false, e instanceof Error ? e.message : String(e));
+    }
   }
 }
 

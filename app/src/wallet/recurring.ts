@@ -52,7 +52,7 @@ import {
 import { AaLaneBusyError, type AaAccountType } from './aa.ts';
 import type { KeyValueStore } from './tokens.ts';
 import { assertFeatureAllowed, isFeatureAllowed } from '../config/readiness.ts';
-import { NO_ANSWER_SENTENCE, sanitizeEndpointMessage } from '../config/endpoint-probe.ts';
+import { sanitizeEndpointMessage } from '../config/endpoint-probe.ts';
 import { broadcastOutcomeReasonOf, isBroadcastOutcomeUnknown } from './broadcast-outcome.ts';
 import { BROADCAST_TIMEOUT_MS } from '@shiba-wallet/chains-evm';
 import { localize, t, translateIn } from '../i18n/index.ts';
@@ -323,7 +323,6 @@ export function recurringSummary(record: SessionRecord, payeeName?: string | nul
 }
 
 export function recurringKeyStatusText(record: SessionRecord): string {
-  // The two constants above, through the string table (slice p29-N).
   return record.keyHeld ? t('recurring.key.heldHere') : t('recurring.key.goneNow');
 }
 
@@ -1104,7 +1103,7 @@ export function describeRecurringPaymentError(
   if (error instanceof RecurringStatusUnreachableError) {
     return {
       title: SESSION_UNREACHABLE_TITLE,
-      detail: withTechnical(`${NO_ANSWER_SENTENCE} ${RECURRING_NOT_SENT_SENTENCE}`, unreachableTechnical(error.reason)),
+      detail: withTechnical(`${translateIn('en', 'network.failure.noAnswerSentence')} ${RECURRING_NOT_SENT_SENTENCE}`, unreachableTechnical(error.reason)),
       outcome: 'not-sent',
     };
   }
@@ -1135,7 +1134,7 @@ export function describeRecurringPaymentError(
     if (isNodeEndpointFailure(error) || isBundlerTransportFailureBeforeSubmit(error)) {
       return {
         title: SESSION_UNREACHABLE_TITLE,
-        detail: withTechnical(`${NO_ANSWER_SENTENCE} ${RECURRING_NOT_SENT_SENTENCE}`, technical),
+        detail: withTechnical(`${translateIn('en', 'network.failure.noAnswerSentence')} ${RECURRING_NOT_SENT_SENTENCE}`, technical),
         outcome: 'not-sent',
       };
     }

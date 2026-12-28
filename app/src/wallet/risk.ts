@@ -75,7 +75,8 @@ import { knownStakingTokensForChain } from './tokens.ts';
  *    below; when the endpoint refuses that depth, a shallower probe finds
  *    the depth it does serve and searches inside it (contractAgeFacts). A
  *    contract whose age still cannot be compared with the threshold gets
- *    the neutral CONTRACT_AGE_UNKNOWN_LINE, never a "new contract" warning.
+ *    the neutral line of the string table's 'risk.age.uncheckedLine', never
+ *    a "new contract" warning.
  *
  *  - Token transfers (the transaction is transfer(recipient, amount) on an
  *    ERC-20 contract the wallet tracks or knows on the ACTIVE chain, and
@@ -327,9 +328,6 @@ export const FIRST_INTERACTION_FALLBACK_BLOCKS = 9_000n;
  * ethereum.publicnode.com answered at latest-64 and refused at latest-127.
  */
 export const CONTRACT_AGE_PROBE_DEPTHS: readonly bigint[] = [16_384n, 4_096n, 1_024n, 256n, 128n, 64n, 32n];
-
-/** The neutral line when a contract's age cannot be established. */
-export const CONTRACT_AGE_UNKNOWN_LINE = 'Contract age could not be checked on this endpoint.';
 
 /**
  * alchemy_getAssetTransfers page size for the native-ETH first-interaction
@@ -1097,11 +1095,6 @@ export function nativeInteractionScope(result: NativeInteractionResult): string 
     ? t('risk.first.nativeComplete')
     : t('risk.first.nativeLatest', { count: groupThousands(String(result.checkedTransfers)) });
 }
-
-/** The first-interaction notice when a search ran and found nothing. */
-export const FIRST_INTERACTION_NONE_FOUND =
-  'No earlier transfers from you to this address were found. This may be your first time sending ' +
-  'to it, so double-check every character of the address.';
 
 /** The recipient-class sentence (always shown when the class is known). */
 export function recipientClassText(to: string, recipientClass: RecipientClass, ownUpgraded: boolean): string {

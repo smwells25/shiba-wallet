@@ -80,7 +80,6 @@ import * as aa from '../src/wallet/aa.ts';
 import { REBASING_TOKEN_NOTE } from '../src/wallet/tokens.ts';
 import { COLD_SIGN_HOME_LINK } from '../src/wallet/cold-signing.ts';
 import * as as from '../src/wallet/activity-sentences.ts';
-import { LOAD_MORE_RETRY_FOOTER } from '../src/wallet/history-controller.ts';
 import * as rbk from '../src/wallet/records-backup.ts';
 import * as sessionsMod from '../src/wallet/sessions.ts';
 import * as subsMod from '../src/wallet/subscriptions.ts';
@@ -88,16 +87,14 @@ import * as recMod from '../src/wallet/recurring.ts';
 import * as dcaMod from '../src/wallet/dca.ts';
 import * as coldAa from '../src/wallet/cold-aa.ts';
 import * as bcast from '../src/wallet/broadcast-outcome.ts';
-import { SEND_RECIPIENT_NAMES_HINT, sendRecipientPlaceholder } from '../src/wallet/ens-names.ts';
+import { sendRecipientPlaceholder } from '../src/wallet/ens-names.ts';
 import { AUTO_LOCK_CHOICES } from '../src/config/prefs.ts';
 import { formatBalanceDisplay } from '../src/wallet/balances.ts';
 import { activityRowSpokenLead, sendLinkHint, spokenLinkText } from '../src/a11y.ts';
 // Phase 23 item 8 (the second pass): the modules whose sentences Settings,
 // Send and Staking now show through the string table.
 import * as cnets from '../src/wallet/custom-networks.ts';
-import { INSECURE_ENDPOINT_MESSAGE } from '../src/config/endpoint-url.ts';
 import * as passkeys from '../src/wallet/passkeys.ts';
-import { MINIMUM_FEE_REHEARSAL_HINT, MINIMUM_FEE_REHEARSAL_SWITCH_LABEL } from '../src/wallet/send.ts';
 import * as ppc from '../src/wallet/phrase-protection-copy.ts';
 import * as wcm from '../src/wallet/walletconnect.ts';
 import * as pinm from '../src/wallet/pin.ts';
@@ -106,7 +103,6 @@ import * as ikeys from '../src/wallet/imported-keys.ts';
 import * as BR from '../src/wallet/bridge.ts';
 import * as MS from '../src/wallet/multisig.ts';
 import { delegationLabelSuffix } from '../src/wallet/delegation.ts';
-import { MULTISIG_UNVERIFIED_NETWORK_NOTE } from '../src/config/evm-chain.ts';
 import { tokenSendFeeSentence } from '../src/wallet/token-gas.ts';
 // Phase 23 item 8 (the fifth pass): the Settings endpoint tag and its fallback note.
 import * as EP from '../src/config/endpoint-probe.ts';
@@ -1801,10 +1797,6 @@ function oldDeveloperHint(EVM_TEST_PROFILES) {
 // Slice p29-K: the entries whose English a screen shows from an exported constant of a wallet module that is built
 // by string concatenation (so its English stands at no single call site): [id, module under src, export name].
 const P29K_CONSTANT_SOURCES = [
-  ['send.minimumFeeRehearsal.warning', 'wallet/send.ts', 'MINIMUM_FEE_REHEARSAL_WARNING'],
-  ['portfolio.fiatOff', 'wallet/portfolio.ts', 'PORTFOLIO_FIAT_OFF_NOTE'],
-  ['portfolio.watched.note', 'wallet/portfolio.ts', 'PORTFOLIO_WATCHED_NOTE'],
-  ['portfolio.notCounted', 'wallet/portfolio.ts', 'PORTFOLIO_NOT_COUNTED_NOTE'],
   ['preview.aaBatch.note', 'wallet/aa.ts', 'PREVIEW_AA_BATCH_NOTE'],
   ['subscriptions.handover.clipboard', 'wallet/subscriptions.ts', 'SUBSCRIPTION_KEY_CLIPBOARD_WARNING'],
 ];
@@ -1820,7 +1812,6 @@ const P29L_CONSTANT_SOURCES = [
   ['recovery.trust.signMessages', 'wallet/recovery.ts', 'GUARDIANS_TRUST_LINES.1'],
   ['recovery.trust.choose', 'wallet/recovery.ts', 'GUARDIANS_TRUST_LINES.2'],
   ['wc.perm.erc7715Note', 'wallet/sessions.ts', 'ERC7715_LIMITATION_NOTE'],
-  ['passkey.wipeNote', 'wallet/passkeys.ts', 'PASSKEY_WIPE_NOTE'],
 ];
 // The size of slice p29-L's block: the ids recorded from 44c7e43, and how many are literals, templates and composites.
 const P29L_COUNT = 721;
@@ -1833,26 +1824,26 @@ for (const [id, mod, name] of P29L_CONSTANT_SOURCES) {
   P29L_CONSTANTS[id] = index === undefined ? value : value?.[Number(index)];
 }
 
-// Slice p29-M: the entries whose English a screen shows from an exported constant of a wallet or config module.
+// Slice p29-M: the entries whose English a screen shows from what a config module hands on. The two sentences of a
+// failed network read are no longer exported constants: describeNetworkFailure hands them on as its detail, in
+// English, for a read that got no answer and for an answer with no readable text.
+const P29M_EP = await import('../src/config/endpoint-probe.ts');
 const P29M_CONSTANT_SOURCES = [
-  ['network.failure.noAnswerSentence', 'config/endpoint-probe.ts', 'NO_ANSWER_SENTENCE'],
-  ['network.failure.endpointErrorAnswer', 'config/endpoint-probe.ts', 'ENDPOINT_ERROR_ANSWER_SENTENCE'],
+  ['network.failure.noAnswerSentence', 'config/endpoint-probe.ts', P29M_EP.describeNetworkFailure(new TypeError('Network request failed'), 'x').detail],
+  ['network.failure.endpointErrorAnswer', 'config/endpoint-probe.ts', P29M_EP.describeNetworkFailure(new Error(''), 'x').detail],
 ];
 const P29M_CONSTANTS = {};
-for (const [id, mod, name] of P29M_CONSTANT_SOURCES) P29M_CONSTANTS[id] = (await import(`../src/${mod}`))[name];
+for (const [id, , value] of P29M_CONSTANT_SOURCES) P29M_CONSTANTS[id] = value;
 
 // Slice p29-N: the entries whose English a screen shows from an exported constant of a wallet, config or screen module
 // (a name of the form NAME.N is element N of an exported array). A screen file cannot be imported under Node, so its
 // constant is read from the source: the string literals of its `export const` joined as the source joins them.
 const P29N_CONSTANT_SOURCES = [
-  ['risk.age.uncheckedLine', 'wallet/risk.ts', 'CONTRACT_AGE_UNKNOWN_LINE'],
-  ['risk.first.noneFound', 'wallet/risk.ts', 'FIRST_INTERACTION_NONE_FOUND'],
   ['multisig.refusal.messageSigningOff', 'wallet/multisig.ts', 'MULTISIG_ERC1271_REFUSAL'],
   ['inherit.how.heirStartsClock', 'wallet/inheritance.ts', 'INHERITANCE_HOW_IT_WORKS.0'],
   ['inherit.how.approvalsUnannounced', 'wallet/inheritance.ts', 'INHERITANCE_HOW_IT_WORKS.1'],
   ['inherit.how.noProofOfLife', 'wallet/inheritance.ts', 'INHERITANCE_HOW_IT_WORKS.2'],
   ['inherit.how.oneGuardianSet', 'wallet/inheritance.ts', 'INHERITANCE_HOW_IT_WORKS.3'],
-  ['passkey.gate.expoGoNoModule', 'wallet/passkeys.ts', 'PASSKEY_GATE_NOTE_NO_MODULE'],
   ['passkey.gate.rpIdUnset', 'wallet/passkeys.ts', 'PASSKEY_GATE_NOTE_NO_RP_ID'],
   ['browser.residuals.cannotPrevent', 'screens/BrowserScreen.tsx', 'BROWSER_RESIDUALS'],
 ];
@@ -1900,7 +1891,6 @@ for (const [id, mod, name] of P29N_CONSTANT_SOURCES) {
 const P29P_LZ = P29P_ENGINE.LAYERZERO_OFT_TRUST;
 const P29P_CCTP = P29P_ENGINE.CCTP_V2_TRUST;
 const P29P_CONSTANT_SOURCES = [
-  ['portfolio.note.readsBounded', P29P_PF.PORTFOLIO_READS_NOTE],
   ['bridge.trust.layerzeroVerification', P29P_LZ?.verification],
   ['bridge.trust.layerzeroControl', P29P_LZ?.control],
   ['bridge.trust.layerzeroRefundRule', P29P_LZ?.refundRule],
@@ -1949,14 +1939,12 @@ const CONSTANTS = {
   'lock.pin.checking': duress.lockCopy('pin').checking, 'lock.phr.checking': duress.lockCopy('phr').checking,
   'lock.pin.waitOver': pin.PIN_WAIT_OVER_MESSAGE, 'lock.phr.waitOver': pin.PASSPHRASE_WAIT_OVER_MESSAGE,
   'readiness.duress-pin.reason': duress.DURESS_READINESS_REASON,
-  'settings.section.privacy': sp.SCREEN_PROTECTION_TITLE, 'settings.screenProtection.switch': sp.SCREEN_PROTECTION_SWITCH_LABEL,
-  'settings.screenProtection.platform': sp.SCREEN_PROTECTION_PLATFORM_NOTE, 'settings.screenProtection.always': sp.SCREEN_PROTECTION_ALWAYS_NOTE,
+  'settings.section.privacy': sp.SCREEN_PROTECTION_TITLE,
   'settings.screenProtection.applying': sp.describeScreenProtectionStatus({ state: 'applying' }),
   'settings.screenProtection.on': sp.describeScreenProtectionStatus({ state: 'on' }),
   'settings.screenProtection.releasing': sp.describeScreenProtectionStatus({ state: 'releasing' }),
   'settings.screenProtection.off': sp.describeScreenProtectionStatus({ state: 'off' }),
-  'notice.importedKey': ids.IMPORTED_KEY_NOT_BACKED_UP, 'notice.watchOnly': ids.WATCH_ONLY_NOTICE,
-  'home.noChain.imported': ids.IMPORTED_KEY_NO_CHAIN, 'home.noChain.watchOnly': ids.WATCH_ONLY_NO_CHAIN, 'home.noChain.multisig': ids.MULTISIG_NO_CHAIN,
+  'notice.importedKey': ids.IMPORTED_KEY_NOT_BACKED_UP,
   'receive.smart.notDeployed': aa.SMART_ACCOUNT_NOT_DEPLOYED_NOTE, 'receive.smart.deployed': aa.SMART_ACCOUNT_DEPLOYED_NOTE,
   'receive.smart.label.recovered': aa.smartAccountAddressLabel({ recovered: true, accountType: 'kernel-v3.3' }),
   'receive.smart.label.kernel': aa.smartAccountAddressLabel({ accountType: 'kernel-v3.3' }),
@@ -1964,14 +1952,11 @@ const CONSTANTS = {
   'receive.smart.label': aa.smartAccountAddressLabel({ accountType: 'kernel-7702' }),
   'home.rebasing': REBASING_TOKEN_NOTE,
   'home.link.coldSign': COLD_SIGN_HOME_LINK.replace(/\s+↗$/, ''),
-  'activity.loadMoreRetry': LOAD_MORE_RETRY_FOOTER,
   'activity.direction.in': directionLabel('in'), 'inbox.kind.sent': directionLabel('out'), 'activity.direction.self': directionLabel('self'),
-  'readiness.blockers': R.PLAIN_BLOCKERS, 'readiness.blockers.protected': R.PLAIN_BLOCKERS_PROTECTED, 'readiness.blockers.unprotected': R.PLAIN_BLOCKERS_UNPROTECTED,
   'readiness.status.mainnetOk': R.READINESS_STATUS_LABEL['mainnet-ok'], 'readiness.status.testnetOnly': R.READINESS_STATUS_LABEL['testnet-only'],
   'readiness.status.blocked': R.READINESS_STATUS_LABEL.blocked,
   // Pass p22b: the cheap migrations whose English a wallet module exports.
   'settings.section.appPin': duress.APP_PIN_SECTION_TITLE, 'settings.appLock.switch': duress.APP_LOCK_SWITCH_LABEL,
-  'send.recipient.namesHint': SEND_RECIPIENT_NAMES_HINT,
   'send.recipient.placeholder.names': sendRecipientPlaceholder({ namesOffered: true, ethereum: true, symbol: 'ETH' }),
   'settings.autoLock.off': AUTO_LOCK_CHOICES[0].label, 'settings.autoLock.1min': AUTO_LOCK_CHOICES[1].label, 'settings.autoLock.5min': AUTO_LOCK_CHOICES[2].label,
   // Phase 23 item 8 (the second pass): the smart-account confirm's module
@@ -1984,9 +1969,7 @@ const CONSTANTS = {
   'aa.accountType.kernel': aa.aaAccountTypeLabel('kernel-v3.3'), 'aa.accountType.simple': aa.aaAccountTypeLabel('simple'),
   // wallet/custom-networks.ts hands this refusal on in English (an error's message).
   'settings.custom.readOnly': cnets.customNetworksReadOnlyMessage(),
-  'settings.insecureEndpoint': INSECURE_ENDPOINT_MESSAGE,
-  'settings.passkey.explanation': passkeys.PASSKEY_EXPLANATION, 'settings.passkey.risk': passkeys.PASSKEY_SELF_CALL_RISK, 'settings.passkey.audit': passkeys.PASSKEY_AUDIT_NOTE,
-  'settings.dev.minFee.switch': MINIMUM_FEE_REHEARSAL_SWITCH_LABEL, 'settings.dev.minFee.hint': MINIMUM_FEE_REHEARSAL_HINT,
+  'settings.passkey.risk': passkeys.PASSKEY_SELF_CALL_RISK,
   'settings.protect.title': ppc.PROTECT_CONFIRM_TITLE, 'settings.protect.titleButton': ppc.PROTECT_BUTTON_TITLE, 'settings.protect.message': ppc.PROTECT_CONFIRM_MESSAGE,
   'settings.protect.cancelled': ppc.CANCELLED_TEXT, 'settings.protect.notAttempted': ppc.NOT_ATTEMPTED_TEXT, 'settings.protect.noStrongBiometrics': ppc.NO_STRONG_BIOMETRICS_TEXT,
   'settings.protect.policyOff': ppc.POLICY_OFF_TEXT, 'settings.protect.reverted': ppc.REVERTED_TEXT, 'settings.protect.standardCopy': ppc.STANDARD_COPY_NOTE,
@@ -2044,7 +2027,7 @@ const CONSTANTS = {
   'settings.notifications.limits': notif.notificationsLimitsNote('android'), 'settings.notifications.limitsIos': notif.notificationsLimitsNote('ios'),
   'settings.notifications.statusOff': notif.describeNotificationsStatus({ state: 'off' }), 'settings.notifications.statusOn': notif.describeNotificationsStatus({ state: 'on' }),
   'settings.notifications.denied': notif.describeNotificationsStatus({ state: 'blocked' }),
-  'sessions.audit': sessionsMod.SESSIONS_AUDIT_NOTE, 'sessions.wipeWarning': sessionsMod.SESSIONS_WIPE_WARNING, 'sessions.installMode': sessionsMod.SESSIONS_INSTALL_MODE_NOTE,
+  'sessions.wipeWarning': sessionsMod.SESSIONS_WIPE_WARNING,
   'sessions.subscription.keyWarning': subsMod.SUBSCRIPTION_KEY_WARNING,
   // wallet/cold-aa.ts keeps no English constants for its screen copy (it lives only in the table): the caption of a
   // single code is what the module hands on, in English.
@@ -2064,21 +2047,15 @@ const CONSTANTS = {
   'broadcast.nonceUsed.title': BCAST_HANDED_ON.describe(BCAST_HANDED_ON.unknown('tx', true, 'nonce-used')).title,
   'broadcast.tx.nonceUsedUnlisted': bcast.broadcastOutcomeSentence('tx', false, 'nonce-used'),
   // Phase 23 item 8 (the third pass): the constants Bridge, Multisig and Home show through the accessor.
-  'multisig.unverifiedNetwork': MULTISIG_UNVERIFIED_NETWORK_NOTE,
   'multisig.refused.guardians': MS.multisigFeatureRefusal('guardians'), 'multisig.refused.inheritance': MS.multisigFeatureRefusal('inheritance'),
   'multisig.refused.passkeys': MS.multisigFeatureRefusal('passkeys'), 'multisig.refused.sessionKeys': MS.multisigFeatureRefusal('session-keys'),
   'multisig.refused.eip7702': MS.multisigFeatureRefusal('eip7702'), 'multisig.refused.ownerRotation': MS.multisigFeatureRefusal('owner-rotation'),
-  // Phase 23 item 8 (the fourth pass): the module constants the migrated functions now read through the table.
-  'tokenGas.circle.spreadNote': TGM.TOKEN_GAS_SPREAD_NOTE, 'tokenGas.oracle.baseSepolia': TGM.TOKEN_GAS_FIXED_ORACLE_NOTE,
-  'tokenGas.circle.estimateAfterApproval': TGM.TOKEN_GAS_ESTIMATE_AFTER_APPROVAL, 'tokenGas.erc7677.markupLabel': TGM.ERC7677_MARKUP_LABEL,
-  'tokenGas.erc7677.markupValue': TGM.ERC7677_MARKUP_VALUE,
   // wallet/imported-keys.ts keeps no English constants for these: the entries are what accountsBackupHint hands on.
   'settings.protect.unreadable': PHRASE_UNREADABLE_MESSAGE, 'accounts.backupHint.phraseOnly': ikeys.accountsBackupHint(false),
   'accounts.backupHint.imported': ikeys.accountsBackupHint(true), 'settings.pinCost.button': PCOST.PIN_COST_BUTTON,
   'settings.pinCost.stop': PCOST.PIN_COST_STOP_BUTTON, 'settings.pinCost.nativeStop': PCOST.PIN_COST_NATIVE_STOP_NOTE,
   // Phase 28 item 5: the preview and Solana constants the modules export (the screens localize them).
   'preview.aaNote': SIMM.PREVIEW_AA_NOTE,
-  'spl.devnetHint': SPLT.SPL_DEVNET_HINT, 'spl.mintInvalid': SPLT.SPL_MINT_ADDRESS_INVALID,
   ...P29K_CONSTANTS,
   ...P29L_CONSTANTS,
   ...P29M_CONSTANTS,
@@ -2345,7 +2322,7 @@ const isEntryOrDecorated = (text) => I.idOfEnglish(text) !== null || I.localizeI
     appPin: readScreen(appSource, 'Settings', 'ScrollView').includes('{localizeText(copy.sectionTitle)}') && (readScreen(appSource, 'Settings', 'ScrollView').match(/localizeText\(APP_LOCK_SWITCH_LABEL\)/g) ?? []).length === 2,
     customNetwork: readScreen(appSource, 'Settings', 'ScrollView').includes('<Button title="Add a custom network"'),
     sendPlaceholder: src('src/screens/SendScreen.tsx').includes('placeholder={localize(sendRecipientPlaceholder({'),
-    sendHint: src('src/screens/SendScreen.tsx').includes('<T>{SEND_RECIPIENT_NAMES_HINT}</T>'),
+    sendHint: src('src/screens/SendScreen.tsx').includes("{t('send.recipient.namesHint')}"),
     receive: src('src/components/PaymentRequestViews.tsx').includes('<T>Request an amount</T>') && src('src/components/PaymentRequestViews.tsx').includes('title="Request an amount"'),
   };
   // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
@@ -3674,7 +3651,7 @@ const sameInSpanishM = (c) => c.fn === 'firedAlertText' || (c.fn === 'takeoverSt
   check('slice p29-M: every id ends in a specific name, never a single common word', P29M.every((id) => !COMMON_LAST.test(id.split('.').pop())),
     P29M.filter((id) => COMMON_LAST.test(id.split('.').pop())).join(', '));
   const constantsOk = (table) => P29M_CONSTANT_SOURCES.every(([id]) => P29M.includes(id) && typeof P29M_CONSTANTS[id] === 'string' && P29M_CONSTANTS[id] === table[id]);
-  check(`slice p29-M: the ${P29M_CONSTANT_SOURCES.length} entries shown from an exported constant equal that constant`, constantsOk(en));
+  check(`slice p29-M: the ${P29M_CONSTANT_SOURCES.length} entries shown from what endpoint-probe hands on (describeNetworkFailure's detail) equal what it hands on`, P29M_CONSTANT_SOURCES.length === 2 && constantsOk(en));
   const enSrcM = read('src/i18n/en.ts');
   const esSrcM = read('src/i18n/es.ts');
   const blockM = (src) => {
@@ -3769,7 +3746,7 @@ const sameInSpanishM = (c) => c.fn === 'firedAlertText' || (c.fn === 'takeoverSt
   const shownEs = (() => { I.setActiveLanguage('es'); try { return [shown(offline), shown(answered), shown(empty)]; } finally { I.setActiveLanguage('en'); } })();
   check('slice p29-M: describeNetworkFailureShown is describeNetworkFailure in English, for no answer, an endpoint\'s text and an empty answer',
     [offline, answered, empty].every((e) => JSON.stringify(shown(e)) === JSON.stringify(EP.describeNetworkFailure(e, 'your NFTs'))) &&
-      EP.describeNetworkFailure(offline, 'x').detail === EP.NO_ANSWER_SENTENCE && EP.describeNetworkFailure(empty, 'x').detail === EP.ENDPOINT_ERROR_ANSWER_SENTENCE);
+      EP.describeNetworkFailure(offline, 'x').detail === en['network.failure.noAnswerSentence'] && EP.describeNetworkFailure(empty, 'x').detail === en['network.failure.endpointErrorAnswer']);
   check('…in Spanish the two wallet sentences are Spanish, while the endpoint\'s own text, the title and the technical line stay exactly as they were',
     shownEs[0].detail === es['network.failure.noAnswerSentence'] && shownEs[2].detail === es['network.failure.endpointErrorAnswer'] &&
       JSON.stringify(shownEs[1]) === JSON.stringify(EP.describeNetworkFailure(answered, 'your NFTs')) &&
@@ -3841,7 +3818,7 @@ const sameInSpanishM = (c) => c.fn === 'firedAlertText' || (c.fn === 'takeoverSt
   caughtM('the Approvals screen\'s spam note restored as an English template',
     !approvalsNotesOk(apSrc.replace("t(fromNfts.spamSkipped === 1 ? 'approvals.note.spamCollectionSkipped' : 'approvals.note.spamCollectionsSkipped', {", '`${fromNfts.spamSkipped} collections flagged as spam` || ({')));
   caughtM('recovery.ts importing the accessor again', !recSplitOk(`import { t } from '../i18n/index.ts';\n${recSrcM}`, recTextSrc));
-  caughtM('an exported constant changed while its entry stayed', !constantsOk({ ...en, [P29M_CONSTANT_SOURCES[0][0]]: `${en[P29M_CONSTANT_SOURCES[0][0]]} ` }));
+  caughtM('a sentence handed on by endpoint-probe changed while its entry stayed', !constantsOk({ ...en, [P29M_CONSTANT_SOURCES[0][0]]: `${en[P29M_CONSTANT_SOURCES[0][0]]} ` }));
   const driftedGolden = GOLDEN_M.cases.find((c) => c.fn === 'takeoverCoverageText');
   caughtM('a module whose English differs from i18n-p29m-golden.json (a golden case one character off)', (await goldenProblems([{ ...driftedGolden, out: `${driftedGolden.out}x` }], P29M_MODULES)).length === 1);
   caughtM('a Spanish case that lost an address (the sign-in naming another account)', (() => {
@@ -4080,7 +4057,7 @@ const sameInSpanishP = (c) => P29P_STAYS_ENGLISH.includes(c.fn) || (c.fn === 'po
   const twoWords = (id) => /^[a-z]+[A-Z][A-Za-z0-9]*$/.test(id.split('.').pop());
   check('slice p29-P: the last segment of every id is at least two camelCase words', P29P.every(twoWords), P29P.filter((id) => !twoWords(id)).join(', '));
   const constantsOk = (table) => P29P_CONSTANT_SOURCES.every(([id, v]) => P29P.includes(id) && typeof v === 'string' && v === table[id]);
-  check(`slice p29-P: the ${P29P_CONSTANT_SOURCES.length} entries shown from an exported value (the reads note, the six engine trust statements, the two Staking intros, the four Apps site texts, three presets) equal it`, constantsOk(en));
+  check(`slice p29-P: the ${P29P_CONSTANT_SOURCES.length} entries shown from an exported value (the six engine trust statements, the two Staking intros, the four Apps site texts, three presets) equal it`, constantsOk(en));
   check('slice p29-P: the Bridge screens\' BRIDGE_TRUST is the engine\'s own two statements (so the equalities above tie each entry to the engine\'s words)',
     BRM.BRIDGE_TRUST[P29P_ENGINE.LAYERZERO_OFT_PROVIDER_ID] === P29P_LZ && BRM.BRIDGE_TRUST[P29P_ENGINE.CCTP_V2_PROVIDER_ID] === P29P_CCTP &&
     Object.keys(BRM.BRIDGE_TRUST).length === 2);
@@ -4154,7 +4131,7 @@ const sameInSpanishP = (c) => P29P_STAYS_ENGLISH.includes(c.fn) || (c.fn === 'po
   check('slice p29-P: in Spanish the "already above" alert note keeps the threshold, the price and the 1 % hysteresis',
     exP.above === 'ETH ya está por encima de $2,000 ($2,500.00 ahora), así que esta alerta salta la próxima vez que cruce $2,000 después de haber vuelto primero un 1 % al otro lado.', exP.above);
   check('slice p29-P: in Spanish the six trust statements are the drafts, keeping "solo", "falso", "en cualquier momento", "No hay reembolso automático", "2 de 2", "No hay reembolso", "17 a 23 minutos" and "sin garantía"',
-    exP.trust.every((x, i) => x === es[P29P_CONSTANT_SOURCES[1 + i][0]]) &&
+    exP.trust.every((x, i) => x === es[P29P_CONSTANT_SOURCES.filter(([id]) => id.startsWith('bridge.trust.'))[i][0]]) &&
       exP.trust[0].includes('solo la verifican') && exP.trust[0].includes('mensaje falso') && exP.trust[1].includes('en cualquier momento') &&
       exP.trust[2].startsWith('No hay reembolso automático.') && exP.trust[3].includes('(2 de 2, leído en la cadena)') &&
       exP.trust[5].startsWith('No hay reembolso:') && exP.trust[5].includes('unos 17 a 23 minutos') && exP.trust[5].includes('sin garantía'),
@@ -4194,7 +4171,7 @@ const sameInSpanishP = (c) => P29P_STAYS_ENGLISH.includes(c.fn) || (c.fn === 'po
     s.pf.includes("t('portfolio.spoken.netWorthAmount', { amount: spokenMoney(summary.netWorth, { hidden: hideAmounts }) })") &&
     s.pf.includes("t('portfolio.spoken.notCompleteTail')") && s.pf.includes("t('portfolio.spoken.netWorthLoading')") &&
     s.pf.includes("t('portfolio.spoken.watchedTotalAmount', { amount: spokenMoney(summary.watchedTotal, { hidden: hideAmounts }) })") &&
-    s.pf.includes('<T>{PORTFOLIO_READS_NOTE}</T>') && s.pf.includes("t('portfolio.group.notValuedCount', { count: group.unvalued })") &&
+    s.pf.includes("{t('portfolio.note.readsBounded')}") && s.pf.includes("t('portfolio.group.notValuedCount', { count: group.unvalued })") &&
     s.pf.includes("t('portfolio.account.hiddenName', { name: a.name })") && s.pf.includes("t('handle.renew.ownerSmart', { name: h.task.holder.accountName })") &&
     s.nft.includes('const label = localize(') &&
     s.pa.includes("t('priceAlerts.field.alertPriceFor', { symbol: asset.symbol })") && s.pa.includes("placeholder={tx('For example 3000')}") &&

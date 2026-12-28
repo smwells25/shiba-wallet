@@ -41,9 +41,6 @@ import type { SmartAccountHistoryStatus } from './smart-account-history.ts';
 /** How long one page may take before the list offers a retry. */
 export const HISTORY_PAGE_TIMEOUT_MS = 60_000;
 
-/** The footer after a failed or timed-out "Load more"; tapping it tries again. */
-export const LOAD_MORE_RETRY_FOOTER = 'Could not load more — tap to retry';
-
 /** The technical line under that footer (or the first page's error) when a page timed out. */
 export const HISTORY_PAGE_TIMEOUT_MESSAGE = 'The history endpoint did not answer within 60 seconds.';
 

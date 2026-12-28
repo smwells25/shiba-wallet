@@ -88,12 +88,12 @@ import { formatUnits, parseUnits } from './balances.ts';
 import type { BroadcastSpend } from './broadcast-spend.ts';
 import { readAtInclusionBlock } from './recovery.ts';
 import { waitForInclusion } from './inclusion.ts';
-import { t, type StringId } from '../i18n/index.ts';
+import { t, translateIn, type StringId } from '../i18n/index.ts';
 import { WALLET_7702_DELEGATE } from './delegation.ts';
 import { EVM_CHAIN_ID, isInsufficientFundsError, prepareEvmSend, validateRecipient, type EvmSendQuote } from './send.ts';
 import type { KeyValueStore } from './tokens.ts';
 import { assertFeatureAllowed, eip155Caip2 } from '../config/readiness.ts';
-import { NO_ANSWER_SENTENCE, isEndpointFailure, sanitizeEndpointMessage } from '../config/endpoint-probe.ts';
+import { isEndpointFailure, sanitizeEndpointMessage } from '../config/endpoint-probe.ts';
 import { suggestFeesRetryingOnce } from './fee-read.ts';
 
 /**
@@ -181,21 +181,14 @@ export const SESSION_EXPIRY_PRESETS: readonly { label: string; seconds: number }
   { label: '24 hours', seconds: 86400 },
 ];
 
-export const SESSIONS_WIPE_WARNING =
-  'Sessions are enforced by your account on-chain, but this list and the session keys exist only ' +
-  'on this device. Wiping the wallet or restoring it from the recovery phrase loses both, while ' +
-  'the grants stay active on-chain until they expire. Revoke sessions you no longer need before ' +
-  'wiping, and revoke everything you no longer recognise.';
-
-export const SESSIONS_INSTALL_MODE_NOTE =
-  'Installed with an ordinary operation signed by your account key, so the permission is live ' +
-  'on-chain before the session key signs anything. (The alternative "enable mode" signature is ' +
-  'not used: an unused enable signature cannot be cancelled before it expires.)';
-
-export const SESSIONS_AUDIT_NOTE =
-  'The session permission modules (ZeroDev ECDSASigner, CallPolicy v0.0.4, TimestampPolicy, ' +
-  'GasPolicy) have no published security audit that names them. Treat sessions as experimental ' +
-  'with real funds.';
+/**
+ * The warning that sessions are lost when the wallet is wiped. The screen
+ * reads the string table's 'sessions.wipeWarning' by key; the constant stays
+ * exported under this name, made from the English entry, because the threat
+ * model, the session-key evaluation and the Personal Agent Protocol's threat
+ * analysis cite it by name.
+ */
+export const SESSIONS_WIPE_WARNING = translateIn('en', 'sessions.wipeWarning');
 
 export const SESSION_SIMPLE_REFUSAL =
   'Sessions need a Kernel v3.3 account: this network’s smart-account type is SimpleAccount, which ' +
@@ -1483,7 +1476,7 @@ export function describeSessionError(
     return {
       title: SESSION_UNREACHABLE_TITLE,
       detail:
-        `${NO_ANSWER_SENTENCE} Nothing was ${context.stage === 'quote' ? 'signed' : 'sent'}.` +
+        `${translateIn('en', 'network.failure.noAnswerSentence')} Nothing was ${context.stage === 'quote' ? 'signed' : 'sent'}.` +
         (technical ? `\n\nTechnical detail: ${technical}` : ''),
     };
   }
@@ -2567,12 +2560,11 @@ export async function forgetSession(args: {
  * The wallet-defined permission type and the request→grant mapping are the
  * engine's (ERC7715_CALLS_PERMISSION_TYPE, grantFromErc7715Request,
  * grantToErc7715Request).
+ * The approval sheet reads the string table's 'wc.perm.erc7715Note' by key;
+ * the constant stays exported under this name, made from the English entry,
+ * because the Personal Agent Protocol's threat analysis cites it by name.
  */
-export const ERC7715_LIMITATION_NOTE =
-  'Only dApps that understand Kernel session keys can use this. ERC-7715 expects an ERC-7710 ' +
-  '"delegation manager" in the answer; this wallet’s sessions are Kernel permissions instead (the ' +
-  'dApp’s key signs operations for your account), so that field is left out and the dApp receives ' +
-  'the Kernel permission details instead.';
+export const ERC7715_LIMITATION_NOTE = translateIn('en', 'wc.perm.erc7715Note');
 
 /** Namespaced Kernel facts added to the response (see the comment above). */
 export const KERNEL_SESSION_RESPONSE_KEY = 'shiba-wallet:kernelPermission';

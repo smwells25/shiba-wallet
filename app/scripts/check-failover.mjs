@@ -38,7 +38,6 @@
 
 import { DEFAULT_NETWORKS } from '../src/config/defaults.ts';
 import {
-  NO_ANSWER_SENTENCE,
   describeNetworkFailure,
   isEndpointFailure,
   runWithEndpointFailover,
@@ -71,6 +70,11 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'nod
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { check, failed, passed } from './harness.mjs';
+import { en as EN_TABLE } from '../src/i18n/en.ts';
+
+// The sentences these names held live only in the string table; they are read from it by key, under the names
+// their module exported them by before.
+const NO_ANSWER_SENTENCE = EN_TABLE['network.failure.noAnswerSentence'];
 
 async function rejects(promise) {
   try {

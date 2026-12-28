@@ -312,7 +312,7 @@ export interface EvmSendQuote {
   maxAdjustment?: { requested: bigint; reason?: MaxAdjustmentReason };
   /**
    * Present only on a minimum-fee rehearsal quote (Settings → Developer, test
-   * networks only; see MINIMUM_FEE_REHEARSAL_SWITCH_LABEL below): the fees
+   * networks only; the switch is the string table's 'settings.dev.minFee.switch'): the fees
    * above are then exactly a max fee of 1 wei and a priority fee of 1 wei,
    * and this records the base fee read at quote time for the confirm's
    * sentence. Absent on every other quote, which is unchanged.
@@ -423,30 +423,6 @@ export interface MinimumFeeRehearsal {
    */
   baseFeePerGas: bigint;
 }
-
-/** Settings → Developer: the switch's label. */
-export const MINIMUM_FEE_REHEARSAL_SWITCH_LABEL =
-  'Send the next regular-account transaction at the minimum fee (to rehearse Speed up / Cancel)';
-
-/** Settings → Developer: the note under the switch. */
-export const MINIMUM_FEE_REHEARSAL_HINT =
-  'Test networks only. The next native-coin or token send from the Send screen, with the smart account off, ' +
-  'is priced at a max fee of 1 wei and a priority fee of 1 wei per gas. A block can include a transaction only ' +
-  'if its max fee is at least the block’s base fee, so while the base fee is above 1 wei this one stays in the ' +
-  'network’s pool until you speed it up or cancel it from Activity; the speed-up or cancellation is priced at ' +
-  'the node’s normal fee suggestion, so a block can include it. The option turns itself off ' +
-  'once that transaction is sent; going back from the confirm screen leaves it on, and it is off again whenever ' +
-  'the app restarts. NFT sends, swaps, staking, app requests and smart-account operations are always priced ' +
-  'normally. The node may refuse such an under-priced transaction outright ("transaction underpriced"); that ' +
-  'is expected, because the nodes behind one endpoint address can apply different minimums, and the option ' +
-  'then stays on until a send goes through or you turn it off. On the layer-2 test networks the transaction ' +
-  'goes to the network’s sequencer, which may refuse it rather than hold it; that has not been tried.';
-
-/** The Send confirm's warning on a minimum-fee rehearsal quote. */
-export const MINIMUM_FEE_REHEARSAL_WARNING =
-  'Minimum-fee rehearsal: this transaction offers a max fee of only 1 wei per gas, so while the network’s base ' +
-  'fee is above that it stays pending until you speed it up or cancel it from Activity. The node may also ' +
-  'refuse it outright.';
 
 /** The network the rehearsal is armed for (CAIP-2), or null. Memory only: a restart turns it off. */
 let minimumFeeArmedFor: string | null = null;

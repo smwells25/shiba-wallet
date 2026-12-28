@@ -636,30 +636,6 @@ export function portfolioCountedNote(evmLabel: string): string {
   return t('portfolio.note.countedAssets', { network: evmLabel });
 }
 
-export const PORTFOLIO_NOT_COUNTED_NOTE =
-  'Not counted: watched addresses (shown separately, because they are not your funds), test-network assets ' +
-  '(they have no value), tokens you do not track, NFTs, EntryPoint deposits, assets on networks other than the ' +
-  'active ones, assets CoinGecko has no price for, and balances that could not be read. Bitcoin, Dogecoin and ' +
-  'Solana are read only for accounts from your recovery phrase whose addresses this phone already knows.';
-
-export const PORTFOLIO_READS_NOTE =
-  `This screen reads the balance of every account, which takes more requests than the Home screen (Home reads ` +
-  `only the active account): one per account, network and tracked token, at most ${PORTFOLIO_MAX_READS} per ` +
-  `refresh and ${PORTFOLIO_READ_CONCURRENCY} at a time. It reads only when you open it or pull down to refresh.`;
-
-export const PORTFOLIO_ROUNDING_NOTE =
-  'Each figure is rounded to the cent on its own, so the parts can differ from the total by a cent or two.';
-
-export const PORTFOLIO_FIAT_OFF_NOTE =
-  'Show fiat values is off (Settings → Prices), so no prices are requested and no net worth can be shown. ' +
-  'The balances below are still read.';
-
-export const PORTFOLIO_WATCHED_HEADING = 'Watched addresses (not your funds)';
-
-export const PORTFOLIO_WATCHED_NOTE =
-  'Watched addresses are other people’s or your own addresses this wallet holds no key for. Their total is shown ' +
-  'only here and is never added to your net worth.';
-
 /**
  * The "not complete" lines under the total, each only when it applies. Shown on the Portfolio screen only; through the
  * string table (slice p29-P), in English exactly the lines built here before. Names and symbols go in as they are.

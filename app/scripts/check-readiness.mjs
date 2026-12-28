@@ -36,9 +36,6 @@ import {
   readinessRefusal,
 } from '../src/config/readiness.ts';
 import {
-  PLAIN_BLOCKERS,
-  PLAIN_BLOCKERS_PROTECTED,
-  PLAIN_BLOCKERS_UNPROTECTED,
   readinessDisplayReason,
   readinessEvidenceLine,
 } from '../src/config/readiness.ts';
@@ -70,6 +67,13 @@ import {
 } from '../src/wallet/recovery.ts';
 import { KERNEL_ACCOUNT_0, OWNER_0, TEST_MNEMONIC, fakeBundler, fakeKernelNode, memoryStore } from './fakes-kernel.mjs';
 import { valueReexportSpecifiers } from './harness.mjs';
+import { en as EN_TABLE } from '../src/i18n/en.ts';
+
+// The sentences these names held live only in the string table; they are read from it by key, under the names
+// their module exported them by before.
+const PLAIN_BLOCKERS = EN_TABLE['readiness.blockers'];
+const PLAIN_BLOCKERS_PROTECTED = EN_TABLE['readiness.blockers.protected'];
+const PLAIN_BLOCKERS_UNPROTECTED = EN_TABLE['readiness.blockers.unprotected'];
 
 let passed = 0;
 let failed = 0;

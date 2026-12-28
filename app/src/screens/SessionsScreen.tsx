@@ -69,9 +69,6 @@ import { readinessGate, readinessRefusal } from '../config/readiness';
 import { requestReminderSync } from '../wallet/notifications';
 import {
   DCA_SOURCE,
-  SESSIONS_AUDIT_NOTE,
-  SESSIONS_INSTALL_MODE_NOTE,
-  SESSIONS_WIPE_WARNING,
   SESSION_EXPIRY_PRESETS,
   buildManualGrant,
   describeSessionError,
@@ -2361,8 +2358,8 @@ export function SessionsScreen({ navigation }: Props) {
           sessionKeyHolder="this device (secure storage)"
           permissionId={toHex(pendingView.install.permissionId)}
         />
-        <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(SESSIONS_INSTALL_MODE_NOTE)}</Text>
-        {!evmChain.testnet ? <WarningBox>{SESSIONS_AUDIT_NOTE}</WarningBox> : null}
+        <Text style={[styles.hint, { color: theme.textMuted }]}>{t('sessions.installMode')}</Text>
+        {!evmChain.testnet ? <WarningBox>{t('sessions.audit')}</WarningBox> : null}
         <Row
           label="Install operation"
           value={t('sessions.install.twoCalls', { symbol })}
@@ -2535,7 +2532,7 @@ export function SessionsScreen({ navigation }: Props) {
           permissionId={null}
         />
         <Text style={[styles.hint, { color: theme.textMuted }]}>{permissionIdAtStartNote(startButton)}</Text>
-        <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(SESSIONS_INSTALL_MODE_NOTE)}</Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}>{t('sessions.installMode')}</Text>
         <Row
           label="Install operation"
           value={t('sessions.install.twoCalls', { symbol })}
@@ -3169,7 +3166,7 @@ export function SessionsScreen({ navigation }: Props) {
     <Screen key="list" style={screenStyle(theme)} layout={CONTENT}>
       {readiness ? <TestNetworksOnlyCard feature={readiness.feature} hint={readiness.hint} /> : null}
       {header}
-      <WarningBox>{SESSIONS_WIPE_WARNING}</WarningBox>
+      <WarningBox>{t('sessions.wipeWarning')}</WarningBox>
       {!owner ? <Text style={[styles.error, { color: theme.danger }]}><T>No Ethereum address for this account.</T></Text> : null}
       {setupError ? <Text style={[styles.error, { color: theme.danger }]}>{setupError}</Text> : null}
       {resolution === null && !setupError && owner ? <ActivityIndicator color={theme.accent} /> : null}
@@ -3200,7 +3197,7 @@ export function SessionsScreen({ navigation }: Props) {
       ) : null}
       {resolution?.ok ? (
         <>
-          {!evmChain.testnet ? <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(SESSIONS_AUDIT_NOTE)}</Text> : null}
+          {!evmChain.testnet ? <Text style={[styles.hint, { color: theme.textMuted }]}>{t('sessions.audit')}</Text> : null}
           <Button
             title="Grant a new session"
             onPress={() => {

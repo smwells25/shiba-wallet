@@ -7,7 +7,6 @@ import { t, tx } from '../../i18n/index';
 import { localDateLabel } from '../../config/dates';
 import { NetworkEndpoint, getEndpoint } from '../../config/networks';
 import type { NetworkDefault } from '../../config/defaults';
-import { INSECURE_ENDPOINT_MESSAGE } from '../../config/endpoint-url';
 import { useTheme } from '../../theme';
 import type { ChainAccount } from '../../wallet/WalletContext';
 import {
@@ -99,7 +98,7 @@ export function NftIndexerSection({
   accounts: readonly ChainAccount[];
 }) {
   const theme = useTheme();
-  const { localize } = useI18n();
+  const { t } = useI18n();
   return (
       <View style={styles.section} onLayout={(e) => onSectionLayout('nft-indexer', e.nativeEvent.layout.y)}>
         <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>NFT indexer</T></Text>
@@ -116,7 +115,7 @@ export function NftIndexerSection({
           load from the indexer&apos;s image cache when possible, otherwise
           from the NFT&apos;s own host or the public ipfs.io gateway, which
           see your IP address.
-          </T>{' '}{localize(INSECURE_ENDPOINT_MESSAGE)}
+          </T>{' '}{t('settings.insecureEndpoint')}
         </Text>
         {evmEndpoints.map((e) => (
           <NftIndexerChainRow

@@ -1703,6 +1703,288 @@
    "params": null,
    "en": "The subscription starts when you tap Start subscription, not when this screen opened: the dates above move forward by the time you spend here, and the final dates are shown once the bundler accepts the install.",
    "es": "La suscripción empieza cuando tocas Iniciar suscripción, no cuando se abrió esta pantalla: las fechas de arriba avanzan según el tiempo que pases aquí, y las fechas definitivas se muestran cuando el bundler acepta la instalación."
+  },
+  "ENDPOINT_ERROR_ANSWER_SENTENCE": {
+   "key": "network.failure.endpointErrorAnswer",
+   "params": null,
+   "en": "The endpoint answered with an error.",
+   "es": "El endpoint respondió con un error."
+  },
+  "NO_ANSWER_SENTENCE": {
+   "key": "network.failure.noAnswerSentence",
+   "params": null,
+   "en": "The request got no answer from the network endpoint. This usually means the phone has no internet connection right now, or the endpoint is down.",
+   "es": "La solicitud no obtuvo respuesta del endpoint de red. Esto suele significar que el teléfono no tiene conexión a internet en este momento o que el endpoint no funciona."
+  },
+  "INSECURE_ENDPOINT_MESSAGE": {
+   "key": "settings.insecureEndpoint",
+   "params": null,
+   "en": "Endpoints must use https:// (plain http:// is accepted only for localhost or 10.0.2.2 during development).",
+   "es": "Los puntos de conexión deben usar https:// (http:// sin cifrar solo se acepta para localhost o 10.0.2.2 durante el desarrollo)."
+  },
+  "MULTISIG_UNVERIFIED_NETWORK_NOTE": {
+   "key": "multisig.unverifiedNetwork",
+   "params": null,
+   "en": "Multi-signature accounts need the Kernel v3.3 contracts and ZeroDev's weighted signer module on this network; the wallet has not verified them here.",
+   "es": "Las cuentas de firma múltiple necesitan en esta red los contratos de Kernel v3.3 y el módulo de firmantes ponderados de ZeroDev; la billetera no los ha verificado aquí."
+  },
+  "PLAIN_BLOCKERS": {
+   "key": "readiness.blockers",
+   "params": null,
+   "en": "biometric protection of the recovery phrase is opt-in rather than the default, and the wallet has not yet been tested as a real build on real phones",
+   "es": "la protección biométrica de la frase de recuperación es opcional en lugar de estar activada por defecto, y la billetera todavía no se ha probado como una versión real en teléfonos reales"
+  },
+  "PLAIN_BLOCKERS_PROTECTED": {
+   "key": "readiness.blockers.protected",
+   "params": null,
+   "en": "your recovery phrase is protected by biometrics on this phone, but that protection and the wallet itself have not yet been tested as a real build on real phones",
+   "es": "tu frase de recuperación está protegida con biometría en este teléfono, pero esa protección y la propia billetera todavía no se han probado como una versión real en teléfonos reales"
+  },
+  "PLAIN_BLOCKERS_UNPROTECTED": {
+   "key": "readiness.blockers.unprotected",
+   "params": null,
+   "en": "your recovery phrase on this phone is not protected by biometrics (Settings → Recovery phrase protection can turn that on where the phone supports it), and the wallet has not yet been tested as a real build on real phones",
+   "es": "tu frase de recuperación no está protegida con biometría en este teléfono (Ajustes → Protección de la frase de recuperación puede activarla donde el teléfono lo admita), y la billetera todavía no se ha probado como una versión real en teléfonos reales"
+  },
+  "IMPORTED_KEY_NOT_BACKED_UP": {
+   "key": "notice.importedKey",
+   "params": null,
+   "en": "This account comes from an imported private key. Your recovery phrase does NOT back it up: if this phone is lost or the wallet is removed, the account and its funds are lost unless you kept the private key yourself.",
+   "es": "Esta cuenta proviene de una clave privada importada. Tu frase de recuperación NO la respalda: si pierdes este teléfono o se elimina la billetera, la cuenta y sus fondos se pierden, salvo que hayas guardado tú mismo la clave privada."
+  },
+  "IMPORTED_KEY_NO_CHAIN": {
+   "key": "home.noChain.imported",
+   "params": null,
+   "en": "Not available for an imported key. An imported Ethereum private key has an Ethereum address only; use an account from your recovery phrase for this network.",
+   "es": "No disponible para una clave importada. Una clave privada de Ethereum importada solo tiene una dirección de Ethereum; usa una cuenta de tu frase de recuperación para esta red."
+  },
+  "MULTISIG_NO_CHAIN": {
+   "key": "home.noChain.multisig",
+   "params": null,
+   "en": "Not available for a multi-signature account. A multisig is an Ethereum smart account; it has no address on this network.",
+   "es": "No disponible para una cuenta de firma múltiple. Una cuenta de firma múltiple es una cuenta inteligente de Ethereum; no tiene dirección en esta red."
+  },
+  "WATCH_ONLY_NOTICE": {
+   "key": "notice.watchOnly",
+   "params": null,
+   "en": "Watch-only: this wallet can show this address but holds no key for it, so it cannot sign, swap or recover anything for it. A send on an Ethereum network can still be prepared with \"Send with an off-line signer\" and signed by an off-line signer that holds its key.",
+   "es": "Solo lectura: esta billetera puede mostrar esta dirección, pero no tiene ninguna clave para ella, así que no puede firmar, intercambiar ni recuperar nada para ella. En una red de Ethereum aún se puede preparar un envío con «Enviar con un firmante sin conexión» y que lo firme un firmante sin conexión que tenga su clave."
+  },
+  "WATCH_ONLY_NO_CHAIN": {
+   "key": "home.noChain.watchOnly",
+   "params": null,
+   "en": "Not available for a watch-only address. A watched Ethereum address has no address on this network.",
+   "es": "No disponible para una dirección de solo lectura. Una dirección de Ethereum vigilada no tiene dirección en esta red."
+  },
+  "SEND_RECIPIENT_NAMES_HINT": {
+   "key": "send.recipient.namesHint",
+   "params": null,
+   "en": "Enter an Ethereum address (0x…) or an ENS name such as nick.eth.",
+   "es": "Introduce una dirección de Ethereum (0x…) o un nombre ENS como nick.eth."
+  },
+  "LOAD_MORE_RETRY_FOOTER": {
+   "key": "activity.loadMoreRetry",
+   "params": null,
+   "en": "Could not load more — tap to retry",
+   "es": "No se pudieron cargar más: toca para reintentar"
+  },
+  "PASSKEY_AUDIT_NOTE": {
+   "key": "settings.passkey.audit",
+   "params": null,
+   "en": "The WebAuthn validator version this wallet uses (ZeroDev WebAuthnValidator v0.0.3) has no published audit; the audited version had a flaw that this version fixes. Treat passkeys as experimental with real funds.",
+   "es": "La versión del validador WebAuthn que usa esta billetera (WebAuthnValidator v0.0.3 de ZeroDev) no tiene ninguna auditoría publicada; la versión auditada tenía un fallo que esta versión corrige. Trata las llaves de acceso como experimentales con fondos reales."
+  },
+  "PASSKEY_EXPLANATION": {
+   "key": "settings.passkey.explanation",
+   "params": null,
+   "en": "A passkey becomes an ADDITIONAL signer on your smart account, protected by this phone’s biometrics. Your recovery phrase stays in control: it can remove the passkey at any time, and your smart-account address does not change. One passkey per account.",
+   "es": "Una llave de acceso se convierte en un firmante ADICIONAL de tu cuenta inteligente, protegido por la biometría de este teléfono. Tu frase de recuperación sigue al mando: puede quitar la llave de acceso en cualquier momento, y la dirección de tu cuenta inteligente no cambia. Una llave de acceso por cuenta."
+  },
+  "PASSKEY_GATE_NOTE": {
+   "key": "passkey.gate.expoGoNoModule",
+   "params": null,
+   "en": "Passkeys need a development build with a configured rpId. This app was opened in Expo Go, which does not contain the native passkey module. The project’s device-build instructions (the Passkeys section) explain how to set both up.",
+   "es": "Las llaves de acceso necesitan una compilación de desarrollo con un rpId configurado. Esta app se abrió en Expo Go, que no contiene el módulo nativo de llaves de acceso. Las instrucciones del proyecto para compilar en el dispositivo (la sección Passkeys) explican cómo configurar ambas cosas."
+  },
+  "PASSKEY_GATE_NOTE_NO_MODULE": {
+   "key": "passkey.gate.expoGoNoModule",
+   "params": null,
+   "en": "Passkeys need a development build with a configured rpId. This app was opened in Expo Go, which does not contain the native passkey module. The project’s device-build instructions (the Passkeys section) explain how to set both up.",
+   "es": "Las llaves de acceso necesitan una compilación de desarrollo con un rpId configurado. Esta app se abrió en Expo Go, que no contiene el módulo nativo de llaves de acceso. Las instrucciones del proyecto para compilar en el dispositivo (la sección Passkeys) explican cómo configurar ambas cosas."
+  },
+  "PASSKEY_GATE_NOTE_NO_RP_ID": {
+   "key": "passkey.gate.rpIdUnset",
+   "params": null,
+   "en": "Passkeys need a development build with a configured rpId. This build contains the native passkey module, but the passkey domain (rpId) is still the unconfigured placeholder. The project’s device-build instructions (the Passkeys section) explain how to set it up.",
+   "es": "Las llaves de acceso necesitan una compilación de desarrollo con un rpId configurado. Esta compilación contiene el módulo nativo de llaves de acceso, pero el dominio de la llave de acceso (rpId) sigue siendo el marcador de posición sin configurar. Las instrucciones del proyecto para compilar en el dispositivo (la sección Passkeys) explican cómo configurarlo."
+  },
+  "PASSKEY_SELF_CALL_RISK": {
+   "key": "settings.passkey.risk",
+   "params": null,
+   "en": "Risk: anyone who can use this passkey can spend from the smart account. The account contract would also let the passkey change the account’s own settings — even replace your recovery phrase as the owner. This wallet refuses to let the passkey do that, but the refusal is in this app, not enforced on-chain. Protect the passkey like your recovery phrase.",
+   "es": "Riesgo: cualquiera que pueda usar esta llave de acceso puede gastar desde la cuenta inteligente. El contrato de la cuenta también permitiría que la llave de acceso cambiara los ajustes de la propia cuenta, e incluso sustituyera tu frase de recuperación como propietaria. Esta billetera se niega a dejar que la llave de acceso haga eso, pero la negativa está en esta app, no se impone en la cadena. Protege la llave de acceso como tu frase de recuperación."
+  },
+  "PASSKEY_WIPE_NOTE": {
+   "key": "passkey.wipeNote",
+   "params": null,
+   "en": "Wiping this wallet forgets the passkey details on this device, but the passkey stays installed in your smart account and stays in your phone’s passkey list. Remove it here first if you no longer want it. A restored wallet can still remove an installed passkey (the recovery phrase controls the account).",
+   "es": "Al borrar esta billetera se olvidan los datos de la llave de acceso en este dispositivo, pero la llave de acceso sigue instalada en tu cuenta inteligente y sigue en la lista de llaves de acceso de tu teléfono. Quítala aquí primero si ya no la quieres. Una billetera restaurada todavía puede quitar una llave de acceso instalada (la frase de recuperación controla la cuenta)."
+  },
+  "PORTFOLIO_FIAT_OFF_NOTE": {
+   "key": "portfolio.fiatOff",
+   "params": null,
+   "en": "Show fiat values is off (Settings → Prices), so no prices are requested and no net worth can be shown. The balances below are still read.",
+   "es": "Mostrar valores en moneda fiduciaria está desactivado (Ajustes → Precios), así que no se piden precios y no se puede mostrar el patrimonio neto. Los saldos de abajo se siguen leyendo."
+  },
+  "PORTFOLIO_NOT_COUNTED_NOTE": {
+   "key": "portfolio.notCounted",
+   "params": null,
+   "en": "Not counted: watched addresses (shown separately, because they are not your funds), test-network assets (they have no value), tokens you do not track, NFTs, EntryPoint deposits, assets on networks other than the active ones, assets CoinGecko has no price for, and balances that could not be read. Bitcoin, Dogecoin and Solana are read only for accounts from your recovery phrase whose addresses this phone already knows.",
+   "es": "No se cuenta: las direcciones vigiladas (se muestran aparte, porque no son tus fondos), los activos de redes de prueba (no tienen valor), los tokens que no sigues, los NFT, los depósitos en la EntryPoint, los activos en redes distintas de las activas, los activos para los que CoinGecko no tiene precio y los saldos que no se pudieron leer. Bitcoin, Dogecoin y Solana solo se leen para las cuentas de tu frase de recuperación cuyas direcciones este teléfono ya conoce."
+  },
+  "PORTFOLIO_READS_NOTE": {
+   "key": "portfolio.note.readsBounded",
+   "params": null,
+   "en": "This screen reads the balance of every account, which takes more requests than the Home screen (Home reads only the active account): one per account, network and tracked token, at most 60 per refresh and 4 at a time. It reads only when you open it or pull down to refresh.",
+   "es": "Esta pantalla lee el saldo de cada cuenta, lo que requiere más solicitudes que la pantalla Inicio (Inicio solo lee la cuenta activa): una por cuenta, red y token seguido, como máximo 60 por actualización y 4 a la vez. Solo lee cuando la abres o deslizas hacia abajo para actualizar."
+  },
+  "PORTFOLIO_ROUNDING_NOTE": {
+   "key": "portfolio.rounding",
+   "params": null,
+   "en": "Each figure is rounded to the cent on its own, so the parts can differ from the total by a cent or two.",
+   "es": "Cada cifra se redondea al céntimo por separado, así que las partes pueden diferir del total en un céntimo o dos."
+  },
+  "PORTFOLIO_WATCHED_HEADING": {
+   "key": "portfolio.watched.title",
+   "params": null,
+   "en": "Watched addresses (not your funds)",
+   "es": "Direcciones vigiladas (no son tus fondos)"
+  },
+  "PORTFOLIO_WATCHED_NOTE": {
+   "key": "portfolio.watched.note",
+   "params": null,
+   "en": "Watched addresses are other people’s or your own addresses this wallet holds no key for. Their total is shown only here and is never added to your net worth.",
+   "es": "Las direcciones vigiladas son direcciones de otras personas o tuyas para las que esta billetera no tiene ninguna clave. Su total solo se muestra aquí y nunca se suma a tu patrimonio neto."
+  },
+  "CONTRACT_AGE_UNKNOWN_LINE": {
+   "key": "risk.age.uncheckedLine",
+   "params": null,
+   "en": "Contract age could not be checked on this endpoint.",
+   "es": "No se pudo comprobar la antigüedad del contrato en este punto de conexión."
+  },
+  "FIRST_INTERACTION_NONE_FOUND": {
+   "key": "risk.first.noneFound",
+   "params": null,
+   "en": "No earlier transfers from you to this address were found. This may be your first time sending to it, so double-check every character of the address.",
+   "es": "No se encontraron transferencias anteriores tuyas a esta dirección. Puede que sea la primera vez que le envías algo, así que revisa cada carácter de la dirección."
+  },
+  "SCREEN_PROTECTION_ALWAYS_NOTE": {
+   "key": "settings.screenProtection.always",
+   "params": null,
+   "en": "The screens that show or take in your recovery phrase or a private key are always protected, whatever this setting.",
+   "es": "Las pantallas que muestran o reciben tu frase de recuperación o una clave privada siempre están protegidas, sea cual sea este ajuste."
+  },
+  "SCREEN_PROTECTION_PLATFORM_NOTE": {
+   "key": "settings.screenProtection.platform",
+   "params": null,
+   "en": "On Android this also blocks screenshots and screen recording of every screen in this wallet, including your Receive QR; copy the address instead. On iOS, screenshots come out blank and the app switcher shows a cover.",
+   "es": "En Android esto también bloquea las capturas y la grabación de pantalla de todas las pantallas de esta billetera, incluido tu código QR de Recibir; copia la dirección en su lugar. En iOS, las capturas de pantalla salen en blanco y el selector de apps muestra una cubierta."
+  },
+  "SCREEN_PROTECTION_SWITCH_LABEL": {
+   "key": "settings.screenProtection.switch",
+   "params": null,
+   "en": "Hide in the app switcher and block screenshots",
+   "es": "Ocultar en el selector de apps y bloquear las capturas de pantalla"
+  },
+  "MINIMUM_FEE_REHEARSAL_HINT": {
+   "key": "settings.dev.minFee.hint",
+   "params": null,
+   "en": "Test networks only. The next native-coin or token send from the Send screen, with the smart account off, is priced at a max fee of 1 wei and a priority fee of 1 wei per gas. A block can include a transaction only if its max fee is at least the block’s base fee, so while the base fee is above 1 wei this one stays in the network’s pool until you speed it up or cancel it from Activity; the speed-up or cancellation is priced at the node’s normal fee suggestion, so a block can include it. The option turns itself off once that transaction is sent; going back from the confirm screen leaves it on, and it is off again whenever the app restarts. NFT sends, swaps, staking, app requests and smart-account operations are always priced normally. The node may refuse such an under-priced transaction outright (\"transaction underpriced\"); that is expected, because the nodes behind one endpoint address can apply different minimums, and the option then stays on until a send goes through or you turn it off. On the layer-2 test networks the transaction goes to the network’s sequencer, which may refuse it rather than hold it; that has not been tried.",
+   "es": "Solo redes de prueba. El próximo envío de la moneda nativa o de un token desde la pantalla Enviar, con la cuenta inteligente desactivada, se cotiza con una comisión máxima de 1 wei y una comisión de prioridad de 1 wei por unidad de gas. Un bloque solo puede incluir una transacción si su comisión máxima es al menos la comisión base del bloque, así que mientras la comisión base supere 1 wei esta se queda en el pool de la red hasta que la aceleres o la canceles desde Actividad; la aceleración o la cancelación se cotiza con la sugerencia normal de comisión del nodo, así que un bloque puede incluirla. La opción se desactiva sola cuando se envía esa transacción; volver atrás desde la pantalla de confirmación la deja activada, y se desactiva de nuevo cada vez que la app se reinicia. Los envíos de NFT, los intercambios, el staking, las solicitudes de apps y las operaciones de cuenta inteligente siempre se cotizan con normalidad. El nodo puede rechazar directamente una transacción así (\"transaction underpriced\"); es lo esperado, porque los nodos que hay detrás de una misma dirección de punto de conexión pueden aplicar mínimos distintos, y entonces la opción sigue activada hasta que un envío salga o la desactives. En las redes de prueba de capa 2 la transacción va al secuenciador de la red, que puede rechazarla en lugar de retenerla; eso no se ha probado."
+  },
+  "MINIMUM_FEE_REHEARSAL_SWITCH_LABEL": {
+   "key": "settings.dev.minFee.switch",
+   "params": null,
+   "en": "Send the next regular-account transaction at the minimum fee (to rehearse Speed up / Cancel)",
+   "es": "Enviar la próxima transacción de la cuenta normal con la comisión mínima (para ensayar Acelerar / Cancelar)"
+  },
+  "MINIMUM_FEE_REHEARSAL_WARNING": {
+   "key": "send.minimumFeeRehearsal.warning",
+   "params": null,
+   "en": "Minimum-fee rehearsal: this transaction offers a max fee of only 1 wei per gas, so while the network’s base fee is above that it stays pending until you speed it up or cancel it from Activity. The node may also refuse it outright.",
+   "es": "Ensayo con la comisión mínima: esta transacción ofrece una comisión máxima de solo 1 wei por unidad de gas, así que mientras la comisión base de la red esté por encima sigue pendiente hasta que la aceleres o la canceles desde Actividad. El nodo también puede rechazarla directamente."
+  },
+  "ERC7715_LIMITATION_NOTE": {
+   "key": "wc.perm.erc7715Note",
+   "params": null,
+   "en": "Only dApps that understand Kernel session keys can use this. ERC-7715 expects an ERC-7710 \"delegation manager\" in the answer; this wallet’s sessions are Kernel permissions instead (the dApp’s key signs operations for your account), so that field is left out and the dApp receives the Kernel permission details instead.",
+   "es": "Solo las dApps que entienden las claves de sesión de Kernel pueden usar esto. ERC-7715 espera un «delegation manager» de ERC-7710 en la respuesta; las sesiones de esta billetera son en cambio permisos de Kernel (la clave de la dApp firma operaciones para tu cuenta), así que ese campo se omite y la dApp recibe en su lugar los detalles del permiso de Kernel."
+  },
+  "SESSIONS_AUDIT_NOTE": {
+   "key": "sessions.audit",
+   "params": null,
+   "en": "The session permission modules (ZeroDev ECDSASigner, CallPolicy v0.0.4, TimestampPolicy, GasPolicy) have no published security audit that names them. Treat sessions as experimental with real funds.",
+   "es": "Los módulos de permisos de sesión (ECDSASigner, CallPolicy v0.0.4, TimestampPolicy y GasPolicy de ZeroDev) no tienen ninguna auditoría de seguridad publicada que los nombre. Trata las sesiones como experimentales con fondos reales."
+  },
+  "SESSIONS_INSTALL_MODE_NOTE": {
+   "key": "sessions.installMode",
+   "params": null,
+   "en": "Installed with an ordinary operation signed by your account key, so the permission is live on-chain before the session key signs anything. (The alternative \"enable mode\" signature is not used: an unused enable signature cannot be cancelled before it expires.)",
+   "es": "Se instala con una operación normal firmada por la clave de tu cuenta, así que el permiso está activo en la cadena antes de que la clave de sesión firme nada. (No se usa la firma alternativa del \"modo de habilitación\": una firma de habilitación sin usar no se puede cancelar antes de que caduque.)"
+  },
+  "SESSIONS_WIPE_WARNING": {
+   "key": "sessions.wipeWarning",
+   "params": null,
+   "en": "Sessions are enforced by your account on-chain, but this list and the session keys exist only on this device. Wiping the wallet or restoring it from the recovery phrase loses both, while the grants stay active on-chain until they expire. Revoke sessions you no longer need before wiping, and revoke everything you no longer recognise.",
+   "es": "Las sesiones las impone tu cuenta en la cadena, pero esta lista y las claves de sesión solo existen en este dispositivo. Borrar la billetera o restaurarla con la frase de recuperación pierde las dos cosas, mientras las concesiones siguen activas en la cadena hasta que caducan. Revoca las sesiones que ya no necesites antes de borrar, y revoca todo lo que ya no reconozcas."
+  },
+  "SPL_DEVNET_HINT": {
+   "key": "spl.devnetHint",
+   "params": null,
+   "en": "Turn on Solana devnet in Settings → Developer to send Solana tokens.",
+   "es": "Activa Solana devnet en Ajustes → Desarrollador para enviar tokens de Solana."
+  },
+  "SPL_MINT_ADDRESS_INVALID": {
+   "key": "spl.mintInvalid",
+   "params": null,
+   "en": "A mint address is a Solana address: base58 text that decodes to 32 bytes. This text is not one.",
+   "es": "Una dirección de mint es una dirección de Solana: texto base58 que se decodifica en 32 bytes. Este texto no lo es."
+  },
+  "ERC7677_MARKUP_LABEL": {
+   "key": "tokenGas.erc7677.markupLabel",
+   "params": null,
+   "en": "Paymaster markup",
+   "es": "Margen del paymaster"
+  },
+  "ERC7677_MARKUP_VALUE": {
+   "key": "tokenGas.erc7677.markupValue",
+   "params": null,
+   "en": "Included in the rate; not shown as a separate figure",
+   "es": "Incluido en el tipo; no se muestra como cifra aparte"
+  },
+  "TOKEN_GAS_ESTIMATE_AFTER_APPROVAL": {
+   "key": "tokenGas.circle.estimateAfterApproval",
+   "params": null,
+   "en": "The bundler’s gas estimate runs after you approve, because Circle’s paymaster needs a permit signed by your smart account first. If the estimate fails, nothing is sent.",
+   "es": "La estimación de gas del bundler se hace después de que apruebes, porque el paymaster de Circle necesita primero un permiso firmado por tu cuenta inteligente. Si la estimación falla, no se envía nada."
+  },
+  "TOKEN_GAS_FIXED_ORACLE_NOTE": {
+   "key": "tokenGas.oracle.baseSepolia",
+   "params": null,
+   "en": "On Base Sepolia the paymaster’s test oracle returns a fixed price; it is not a market rate.",
+   "es": "En Base Sepolia, el oráculo de prueba del paymaster devuelve un precio fijo; no es un precio de mercado."
+  },
+  "TOKEN_GAS_SPREAD_NOTE": {
+   "key": "tokenGas.circle.spreadNote",
+   "params": null,
+   "en": "Circle’s documentation mentions a 10% surcharge on Arbitrum and Base; this is the figure the paymaster contract itself reports, and it is the one it charges.",
+   "es": "La documentación de Circle menciona un recargo del 10 % en Arbitrum y Base; esta es la cifra que informa el propio contrato del paymaster, y es la que cobra."
+  },
+  "REBASING_TOKEN_NOTE": {
+   "key": "home.rebasing",
+   "params": null,
+   "en": "Rebasing token: the balance changes by itself; the preview can be off by a wei or two.",
+   "es": "Token con rebase (rebasing): el saldo cambia por sí solo; la vista previa puede diferir en uno o dos wei."
   }
  },
  "rows": [
@@ -3459,6 +3741,150 @@
    "es": "Recibes 1 aArbSepUSDC (token de préstamo fijado)"
   },
   {
+   "section": "leaving",
+   "id": "describeNetworkFailure of a request that got no answer",
+   "en": "Could not reach the network endpoint, so your NFTs could not be loaded. Check your connection and try again.\nThe request got no answer from the network endpoint. This usually means the phone has no internet connection right now, or the endpoint is down.\nNetwork request failed.",
+   "es": "Could not reach the network endpoint, so your NFTs could not be loaded. Check your connection and try again.\nThe request got no answer from the network endpoint. This usually means the phone has no internet connection right now, or the endpoint is down.\nNetwork request failed."
+  },
+  {
+   "section": "shown",
+   "id": "describeNetworkFailureShown of a request that got no answer",
+   "en": "Could not reach the network endpoint, so your NFTs could not be loaded. Check your connection and try again.\nThe request got no answer from the network endpoint. This usually means the phone has no internet connection right now, or the endpoint is down.\nNetwork request failed.",
+   "es": "Could not reach the network endpoint, so your NFTs could not be loaded. Check your connection and try again.\nLa solicitud no obtuvo respuesta del endpoint de red. Esto suele significar que el teléfono no tiene conexión a internet en este momento o que el endpoint no funciona.\nNetwork request failed."
+  },
+  {
+   "section": "leaving",
+   "id": "describeNetworkFailure of an endpoint error with no text",
+   "en": "Your NFTs could not be loaded.\nThe endpoint answered with an error.\nnull",
+   "es": "Your NFTs could not be loaded.\nThe endpoint answered with an error.\nnull"
+  },
+  {
+   "section": "shown",
+   "id": "describeNetworkFailureShown of an endpoint error with no text",
+   "en": "Your NFTs could not be loaded.\nThe endpoint answered with an error.\nnull",
+   "es": "Your NFTs could not be loaded.\nEl endpoint respondió con un error.\nnull"
+  },
+  {
+   "section": "leaving",
+   "id": "assertSecureEndpointUrl of a plain-http endpoint that is not on this phone",
+   "en": "Endpoints must use https:// (plain http:// is accepted only for localhost or 10.0.2.2 during development).",
+   "es": "Endpoints must use https:// (plain http:// is accepted only for localhost or 10.0.2.2 during development)."
+  },
+  {
+   "section": "leaving",
+   "id": "assertSecureEndpointUrl of a text without a scheme",
+   "en": "Endpoints must use https:// (plain http:// is accepted only for localhost or 10.0.2.2 during development).",
+   "es": "Endpoints must use https:// (plain http:// is accepted only for localhost or 10.0.2.2 during development)."
+  },
+  {
+   "section": "leaving",
+   "id": "CUSTOM_RPC_INSECURE_MESSAGE (the custom-network form's refusal of plain http)",
+   "en": "Endpoints must use https:// (plain http:// is accepted only for localhost or 10.0.2.2 during development). Nothing was saved.",
+   "es": "Endpoints must use https:// (plain http:// is accepted only for localhost or 10.0.2.2 during development). Nothing was saved."
+  },
+  {
+   "section": "leaving",
+   "id": "readinessDisplayReason of sending from the regular account, the phrase unknown",
+   "en": "Sending works on mainnet in this build, but it is not yet cleared for real funds: biometric protection of the recovery phrase is opt-in rather than the default, and the wallet has not yet been tested as a real build on real phones.",
+   "es": "Sending works on mainnet in this build, but it is not yet cleared for real funds: biometric protection of the recovery phrase is opt-in rather than the default, and the wallet has not yet been tested as a real build on real phones."
+  },
+  {
+   "section": "leaving",
+   "id": "readinessDisplayReason of sending from the regular account, the phrase protected",
+   "en": "Sending works on mainnet in this build, but it is not yet cleared for real funds: your recovery phrase is protected by biometrics on this phone, but that protection and the wallet itself have not yet been tested as a real build on real phones.",
+   "es": "Sending works on mainnet in this build, but it is not yet cleared for real funds: your recovery phrase is protected by biometrics on this phone, but that protection and the wallet itself have not yet been tested as a real build on real phones."
+  },
+  {
+   "section": "leaving",
+   "id": "readinessDisplayReason of sending from the regular account, the phrase unprotected",
+   "en": "Sending works on mainnet in this build, but it is not yet cleared for real funds: your recovery phrase on this phone is not protected by biometrics (Settings → Recovery phrase protection can turn that on where the phone supports it), and the wallet has not yet been tested as a real build on real phones.",
+   "es": "Sending works on mainnet in this build, but it is not yet cleared for real funds: your recovery phrase on this phone is not protected by biometrics (Settings → Recovery phrase protection can turn that on where the phone supports it), and the wallet has not yet been tested as a real build on real phones."
+  },
+  {
+   "section": "leaving",
+   "id": "readinessReason of imported private keys",
+   "en": "Importing an Ethereum private key works on mainnet in this build, but it is not yet cleared for real funds: biometric protection of the recovery phrase is opt-in rather than the default, and the wallet has not yet been tested as a real build on real phones. The recovery phrase does not back up an imported key, so this phone’s secure storage holds its only copy unless you kept the key yourself.",
+   "es": "Importing an Ethereum private key works on mainnet in this build, but it is not yet cleared for real funds: biometric protection of the recovery phrase is opt-in rather than the default, and the wallet has not yet been tested as a real build on real phones. The recovery phrase does not back up an imported key, so this phone’s secure storage holds its only copy unless you kept the key yourself."
+  },
+  {
+   "section": "leaving",
+   "id": "passkeyGate without the native passkey module (Expo Go)",
+   "en": "native-missing\nPasskeys need a development build with a configured rpId. This app was opened in Expo Go, which does not contain the native passkey module. The project’s device-build instructions (the Passkeys section) explain how to set both up.",
+   "es": "native-missing\nPasskeys need a development build with a configured rpId. This app was opened in Expo Go, which does not contain the native passkey module. The project’s device-build instructions (the Passkeys section) explain how to set both up."
+  },
+  {
+   "section": "shown",
+   "id": "the passkey gate's refusal without the native passkey module (Expo Go) (<WarningBox>{gate.reason}</WarningBox>)",
+   "en": "Passkeys need a development build with a configured rpId. This app was opened in Expo Go, which does not contain the native passkey module. The project’s device-build instructions (the Passkeys section) explain how to set both up.",
+   "es": "Las llaves de acceso necesitan una compilación de desarrollo con un rpId configurado. Esta app se abrió en Expo Go, que no contiene el módulo nativo de llaves de acceso. Las instrucciones del proyecto para compilar en el dispositivo (la sección Passkeys) explican cómo configurar ambas cosas."
+  },
+  {
+   "section": "leaving",
+   "id": "passkeyGate with the module and the rpId placeholder",
+   "en": "rp-id-unset\nPasskeys need a development build with a configured rpId. This build contains the native passkey module, but the passkey domain (rpId) is still the unconfigured placeholder. The project’s device-build instructions (the Passkeys section) explain how to set it up.",
+   "es": "rp-id-unset\nPasskeys need a development build with a configured rpId. This build contains the native passkey module, but the passkey domain (rpId) is still the unconfigured placeholder. The project’s device-build instructions (the Passkeys section) explain how to set it up."
+  },
+  {
+   "section": "shown",
+   "id": "the passkey gate's refusal with the module and the rpId placeholder (<WarningBox>{gate.reason}</WarningBox>)",
+   "en": "Passkeys need a development build with a configured rpId. This build contains the native passkey module, but the passkey domain (rpId) is still the unconfigured placeholder. The project’s device-build instructions (the Passkeys section) explain how to set it up.",
+   "es": "Las llaves de acceso necesitan una compilación de desarrollo con un rpId configurado. Esta compilación contiene el módulo nativo de llaves de acceso, pero el dominio de la llave de acceso (rpId) sigue siendo el marcador de posición sin configurar. Las instrucciones del proyecto para compilar en el dispositivo (la sección Passkeys) explican cómo configurarlo."
+  },
+  {
+   "section": "leaving",
+   "id": "describeSessionError of a step (quote) that got no answer",
+   "en": "Could not reach the network endpoint. Check your connection and try again.\nThe request got no answer from the network endpoint. This usually means the phone has no internet connection right now, or the endpoint is down. Nothing was signed.\n\nTechnical detail: fetch failed.",
+   "es": "Could not reach the network endpoint. Check your connection and try again.\nThe request got no answer from the network endpoint. This usually means the phone has no internet connection right now, or the endpoint is down. Nothing was signed.\n\nTechnical detail: fetch failed."
+  },
+  {
+   "section": "leaving",
+   "id": "describeSessionError of a step (send) that got no answer",
+   "en": "Could not reach the network endpoint. Check your connection and try again.\nThe request got no answer from the network endpoint. This usually means the phone has no internet connection right now, or the endpoint is down. Nothing was sent.\n\nTechnical detail: fetch failed.",
+   "es": "Could not reach the network endpoint. Check your connection and try again.\nThe request got no answer from the network endpoint. This usually means the phone has no internet connection right now, or the endpoint is down. Nothing was sent.\n\nTechnical detail: fetch failed."
+  },
+  {
+   "section": "leaving",
+   "id": "describeRecurringPaymentError of a status that could not be read",
+   "en": "not-sent\nCould not reach the network endpoint. Check your connection and try again.\nThe request got no answer from the network endpoint. This usually means the phone has no internet connection right now, or the endpoint is down. The payment was not handed to the bundler, so nothing was sent and none of the allowed payments was used up. Try again once the connection is back.\n\nTechnical detail: fetch failed.",
+   "es": "not-sent\nCould not reach the network endpoint. Check your connection and try again.\nThe request got no answer from the network endpoint. This usually means the phone has no internet connection right now, or the endpoint is down. The payment was not handed to the bundler, so nothing was sent and none of the allowed payments was used up. Try again once the connection is back.\n\nTechnical detail: fetch failed."
+  },
+  {
+   "section": "leaving",
+   "id": "describeDcaSwapError of a status that could not be read",
+   "en": "not-sent\nCould not reach the network endpoint. Check your connection and try again.\nThe request got no answer from the network endpoint. This usually means the phone has no internet connection right now, or the endpoint is down. The swap was not handed to the bundler, so nothing was swapped and none of the allowed swaps was used up. Try again once the connection is back.\n\nTechnical detail: fetch failed.",
+   "es": "not-sent\nCould not reach the network endpoint. Check your connection and try again.\nThe request got no answer from the network endpoint. This usually means the phone has no internet connection right now, or the endpoint is down. The swap was not handed to the bundler, so nothing was swapped and none of the allowed swaps was used up. Try again once the connection is back.\n\nTechnical detail: fetch failed."
+  },
+  {
+   "section": "leaving",
+   "id": "rebasingTokenNote of a known rebasing token (the Home row's and the preview's line)",
+   "en": "Rebasing token: the balance changes by itself; the preview can be off by a wei or two.",
+   "es": "Rebasing token: the balance changes by itself; the preview can be off by a wei or two."
+  },
+  {
+   "section": "shown",
+   "id": "splSendRefusalText (the refusal of a Solana token send)",
+   "en": "Solana token transfers through this wallet’s token layer have been sent only on Solana devnet (USDC and EURC transfers between two accounts of this wallet, from 2026-11-08 UTC, two of them creating the recipient’s token account), never on Solana mainnet; no Token-2022 token and no token with a non-zero transfer fee has been sent. Token-2022 tokens whose extensions this wallet cannot show honestly (a transfer hook, non-transferable, paused, an adjusted display amount or an unknown extension) are refused by class, and a token with a transfer-fee setting is sent only with the fee shown before you approve. This wallet offers Solana token sends only on Solana devnet. Turn on Solana devnet in Settings → Developer to send Solana tokens.",
+   "es": "Solana token transfers through this wallet’s token layer have been sent only on Solana devnet (USDC and EURC transfers between two accounts of this wallet, from 2026-11-08 UTC, two of them creating the recipient’s token account), never on Solana mainnet; no Token-2022 token and no token with a non-zero transfer fee has been sent. Token-2022 tokens whose extensions this wallet cannot show honestly (a transfer hook, non-transferable, paused, an adjusted display amount or an unknown extension) are refused by class, and a token with a transfer-fee setting is sent only with the fee shown before you approve. This wallet offers Solana token sends only on Solana devnet. Activa Solana devnet en Ajustes → Desarrollador para enviar tokens de Solana."
+  },
+  {
+   "section": "shown",
+   "id": "previewMint of a mint address that is not one: the refusal",
+   "en": "\nA mint address is a Solana address: base58 text that decodes to 32 bytes. This text is not one.",
+   "es": "\nUna dirección de mint es una dirección de Solana: texto base58 que se decodifica en 32 bytes. Este texto no lo es."
+  },
+  {
+   "section": "screen",
+   "id": "src/components.tsx › ImportedKeyNotice › <WarningBox> › notice.importedKey #1",
+   "en": "This account comes from an imported private key. Your recovery phrase does NOT back it up: if this phone is lost or the wallet is removed, the account and its funds are lost unless you kept the private key yourself.",
+   "es": "Esta cuenta proviene de una clave privada importada. Tu frase de recuperación NO la respalda: si pierdes este teléfono o se elimina la billetera, la cuenta y sus fondos se pierden, salvo que hayas guardado tú mismo la clave privada."
+  },
+  {
+   "section": "screen",
+   "id": "src/components.tsx › WatchOnlyNotice › <WarningBox> › notice.watchOnly #1",
+   "en": "Watch-only: this wallet can show this address but holds no key for it, so it cannot sign, swap or recover anything for it. A send on an Ethereum network can still be prepared with \"Send with an off-line signer\" and signed by an off-line signer that holds its key.",
+   "es": "Solo lectura: esta billetera puede mostrar esta dirección, pero no tiene ninguna clave para ella, así que no puede firmar, intercambiar ni recuperar nada para ella. En una red de Ethereum aún se puede preparar un envío con «Enviar con un firmante sin conexión» y que lo firme un firmante sin conexión que tenga su clave."
+  },
+  {
    "section": "screen",
    "id": "src/components/AccountSwitcher.tsx › AccountSwitcher › createOverflowAnnouncer's message (kept, and announced through localize when the list overflows) › switcher.scroll.moreBelow #1",
    "en": "More accounts below — scroll the list.",
@@ -3796,6 +4222,24 @@
   },
   {
    "section": "screen",
+   "id": "src/components/WcApprovalSheet.tsx › PermissionRequestBody › <WarningBox> › wc.perm.erc7715Note #1",
+   "en": "Only dApps that understand Kernel session keys can use this. ERC-7715 expects an ERC-7710 \"delegation manager\" in the answer; this wallet’s sessions are Kernel permissions instead (the dApp’s key signs operations for your account), so that field is left out and the dApp receives the Kernel permission details instead.",
+   "es": "Solo las dApps que entienden las claves de sesión de Kernel pueden usar esto. ERC-7715 espera un «delegation manager» de ERC-7710 en la respuesta; las sesiones de esta billetera son en cambio permisos de Kernel (la clave de la dApp firma operaciones para tu cuenta), así que ese campo se omite y la dApp recibe en su lugar los detalles del permiso de Kernel."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/WcApprovalSheet.tsx › PermissionRequestBody › sessions.installMode #1",
+   "en": "Installed with an ordinary operation signed by your account key, so the permission is live on-chain before the session key signs anything. (The alternative \"enable mode\" signature is not used: an unused enable signature cannot be cancelled before it expires.)",
+   "es": "Se instala con una operación normal firmada por la clave de tu cuenta, así que el permiso está activo en la cadena antes de que la clave de sesión firme nada. (No se usa la firma alternativa del \"modo de habilitación\": una firma de habilitación sin usar no se puede cancelar antes de que caduque.)"
+  },
+  {
+   "section": "screen",
+   "id": "src/components/WcApprovalSheet.tsx › PermissionRequestBody › when !evmChain.testnet › <WarningBox> › sessions.audit #1",
+   "en": "The session permission modules (ZeroDev ECDSASigner, CallPolicy v0.0.4, TimestampPolicy, GasPolicy) have no published security audit that names them. Treat sessions as experimental with real funds.",
+   "es": "Los módulos de permisos de sesión (ECDSASigner, CallPolicy v0.0.4, TimestampPolicy y GasPolicy de ZeroDev) no tienen ninguna auditoría de seguridad publicada que los nombre. Trata las sesiones como experimentales con fondos reales."
+  },
+  {
+   "section": "screen",
    "id": "src/screens/ActivityScreen.tsx › EntryRow › when failedIncoming › the const title, shown only through localize(title) › activity.failedIncoming #1",
    "en": "Failed — nothing was received",
    "es": "Fallida: no se recibió nada"
@@ -3823,6 +4267,18 @@
    "id": "src/screens/ActivityScreen.tsx › NoteEditor › activity.note.privacy #1",
    "en": "Notes are kept on this phone and are not sent anywhere. They are deleted when the wallet is wiped. A records backup (Settings → Records backup) includes them, and your recovery phrase restores them from it. Hide amounts does not hide them.",
    "es": "Las notas se guardan en este teléfono y no se envían a ningún sitio. Se eliminan cuando se borra la billetera. Una copia de los registros (Ajustes → Copia de seguridad de los registros) las incluye, y tu frase de recuperación las restaura desde ella. Ocultar importes no las oculta."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ActivityScreen.tsx › ActivityScreen › when not state.loadingMore and state.loadMoreError › <Pressable accessibilityLabel> › activity.loadMoreRetry #1",
+   "en": "Could not load more — tap to retry",
+   "es": "No se pudieron cargar más: toca para reintentar"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ActivityScreen.tsx › ActivityScreen › when not state.loadingMore and state.loadMoreError › activity.loadMoreRetry #1",
+   "en": "Could not load more — tap to retry",
+   "es": "No se pudieron cargar más: toca para reintentar"
   },
   {
    "section": "screen",
@@ -4078,6 +4534,12 @@
   },
   {
    "section": "screen",
+   "id": "src/screens/ColdSignScreen.tsx › ColdSignScreen › when phase === 'review' && quote and quote.kind === 'evm' && minimumFeeRehearsalOf(quote) › <WarningBox> › send.minimumFeeRehearsal.warning #1",
+   "en": "Minimum-fee rehearsal: this transaction offers a max fee of only 1 wei per gas, so while the network’s base fee is above that it stays pending until you speed it up or cancel it from Activity. The node may also refuse it outright.",
+   "es": "Ensayo con la comisión mínima: esta transacción ofrece una comisión máxima de solo 1 wei por unidad de gas, así que mientras la comisión base de la red esté por encima sigue pendiente hasta que la aceleres o la canceles desde Actividad. El nodo también puede rechazarla directamente."
+  },
+  {
+   "section": "screen",
    "id": "src/screens/ColdSignScreen.tsx › ColdSignScreen › when phase === 'review' && quote › <Button title> › coldSign.show #1",
    "en": "Show for the off-line signer",
    "es": "Mostrar para el firmante sin conexión"
@@ -4183,6 +4645,12 @@
    "id": "src/screens/DcaViews.tsx › DcaReviewView › <GrantReview sessionKeyHolder> › sessions.holder.phoneOnly #1",
    "en": "Session key (held by this phone’s secure storage only, never shown or exported)",
    "es": "Clave de sesión (en poder de solo el almacenamiento seguro de este teléfono; nunca se muestra ni se exporta)"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/DcaViews.tsx › DcaReviewView › sessions.installMode #1",
+   "en": "Installed with an ordinary operation signed by your account key, so the permission is live on-chain before the session key signs anything. (The alternative \"enable mode\" signature is not used: an unused enable signature cannot be cancelled before it expires.)",
+   "es": "Se instala con una operación normal firmada por la clave de tu cuenta, así que el permiso está activo en la cadena antes de que la clave de sesión firme nada. (No se usa la firma alternativa del \"modo de habilitación\": una firma de habilitación sin usar no se puede cancelar antes de que caduque.)"
   },
   {
    "section": "screen",
@@ -4351,6 +4819,24 @@
    "id": "src/screens/HomeScreen.tsx › HomeScreen › when activeAccount && (delegation.status?.kind === 'other' || delegation.status?.kind === 'contract') and delegation.status.kind === 'other' › home.delegation.foreign #1",
    "en": "This is not the wallet's Kernel delegate. If you did not do this, revoke it now.",
    "es": "Este no es el delegado Kernel de la billetera. Si no lo hiciste tú, revócalo ahora."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/HomeScreen.tsx › HomeScreen › when activeAccount?.imported › <UnavailableChains sentence> (this file's own, through localize) › home.noChain.imported #1",
+   "en": "Not available for an imported key. An imported Ethereum private key has an Ethereum address only; use an account from your recovery phrase for this network.",
+   "es": "No disponible para una clave importada. Una clave privada de Ethereum importada solo tiene una dirección de Ethereum; usa una cuenta de tu frase de recuperación para esta red."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/HomeScreen.tsx › HomeScreen › when not activeAccount?.imported and watchOnly › <UnavailableChains sentence> (this file's own, through localize) › home.noChain.watchOnly #1",
+   "en": "Not available for a watch-only address. A watched Ethereum address has no address on this network.",
+   "es": "No disponible para una dirección de solo lectura. Una dirección de Ethereum vigilada no tiene dirección en esta red."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/HomeScreen.tsx › HomeScreen › when not activeAccount?.imported and not watchOnly and multisig › <UnavailableChains sentence> (this file's own, through localize) › home.noChain.multisig #1",
+   "en": "Not available for a multi-signature account. A multisig is an Ethereum smart account; it has no address on this network.",
+   "es": "No disponible para una cuenta de firma múltiple. Una cuenta de firma múltiple es una cuenta inteligente de Ethereum; no tiene dirección en esta red."
   },
   {
    "section": "screen",
@@ -4636,6 +5122,12 @@
   },
   {
    "section": "screen",
+   "id": "src/screens/MultisigScreen.tsx › MultisigScreen › when !networkVerified && readiness === null › <WarningBox> › multisig.unverifiedNetwork #1",
+   "en": "Multi-signature accounts need the Kernel v3.3 contracts and ZeroDev's weighted signer module on this network; the wallet has not verified them here.",
+   "es": "Las cuentas de firma múltiple necesitan en esta red los contratos de Kernel v3.3 y el módulo de firmantes ponderados de ZeroDev; la billetera no los ha verificado aquí."
+  },
+  {
+   "section": "screen",
    "id": "src/screens/MultisigViews.tsx › MultisigHonesty › multisig.feesLine #1",
    "en": "Co-signers approve the calls and the nonce, not the network fee or paymaster, which the submitter sets.",
    "es": "Los cofirmantes aprueban las llamadas y el nonce, no la comisión de red ni el paymaster, que fija quien envía."
@@ -4687,6 +5179,84 @@
    "id": "src/screens/OwnerRotationScreen.tsx › OwnerRotationScreen › when (phase === 'confirm' || phase === 'sending') && rotation › <WarningBox> › rotation.warning #1",
    "en": "The current owner key stops working for this account immediately: once the change is included, operations signed by it are refused. Nobody can undo this except the new owner (by changing the owner again) or enough guardians (by a recovery).",
    "es": "La clave del propietario actual deja de funcionar para esta cuenta de inmediato: una vez incluido el cambio, se rechazan las operaciones firmadas con ella. Nadie puede deshacerlo salvo el nuevo propietario (cambiando de nuevo el propietario) o suficientes guardianes (mediante una recuperación)."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/PasskeyScreen.tsx › PasskeyScreen › when (phase === 'confirm-install' || (phase === 'sending' && pendingInstall)) && pendingInstall › settings.passkey.explanation #1",
+   "en": "A passkey becomes an ADDITIONAL signer on your smart account, protected by this phone’s biometrics. Your recovery phrase stays in control: it can remove the passkey at any time, and your smart-account address does not change. One passkey per account.",
+   "es": "Una llave de acceso se convierte en un firmante ADICIONAL de tu cuenta inteligente, protegido por la biometría de este teléfono. Tu frase de recuperación sigue al mando: puede quitar la llave de acceso en cualquier momento, y la dirección de tu cuenta inteligente no cambia. Una llave de acceso por cuenta."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/PasskeyScreen.tsx › PasskeyScreen › when (phase === 'confirm-install' || (phase === 'sending' && pendingInstall)) && pendingInstall › <WarningBox> › settings.passkey.risk #1",
+   "en": "Risk: anyone who can use this passkey can spend from the smart account. The account contract would also let the passkey change the account’s own settings — even replace your recovery phrase as the owner. This wallet refuses to let the passkey do that, but the refusal is in this app, not enforced on-chain. Protect the passkey like your recovery phrase.",
+   "es": "Riesgo: cualquiera que pueda usar esta llave de acceso puede gastar desde la cuenta inteligente. El contrato de la cuenta también permitiría que la llave de acceso cambiara los ajustes de la propia cuenta, e incluso sustituyera tu frase de recuperación como propietaria. Esta billetera se niega a dejar que la llave de acceso haga eso, pero la negativa está en esta app, no se impone en la cadena. Protege la llave de acceso como tu frase de recuperación."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/PasskeyScreen.tsx › PasskeyScreen › when (phase === 'confirm-install' || (phase === 'sending' && pendingInstall)) && pendingInstall and !evmChain.testnet › <WarningBox> › settings.passkey.audit #1",
+   "en": "The WebAuthn validator version this wallet uses (ZeroDev WebAuthnValidator v0.0.3) has no published audit; the audited version had a flaw that this version fixes. Treat passkeys as experimental with real funds.",
+   "es": "La versión del validador WebAuthn que usa esta billetera (WebAuthnValidator v0.0.3 de ZeroDev) no tiene ninguna auditoría publicada; la versión auditada tenía un fallo que esta versión corrige. Trata las llaves de acceso como experimentales con fondos reales."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/PasskeyScreen.tsx › PasskeyScreen › settings.passkey.explanation #1",
+   "en": "A passkey becomes an ADDITIONAL signer on your smart account, protected by this phone’s biometrics. Your recovery phrase stays in control: it can remove the passkey at any time, and your smart-account address does not change. One passkey per account.",
+   "es": "Una llave de acceso se convierte en un firmante ADICIONAL de tu cuenta inteligente, protegido por la biometría de este teléfono. Tu frase de recuperación sigue al mando: puede quitar la llave de acceso en cualquier momento, y la dirección de tu cuenta inteligente no cambia. Una llave de acceso por cuenta."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/PasskeyScreen.tsx › PasskeyScreen › <WarningBox> › settings.passkey.risk #1",
+   "en": "Risk: anyone who can use this passkey can spend from the smart account. The account contract would also let the passkey change the account’s own settings — even replace your recovery phrase as the owner. This wallet refuses to let the passkey do that, but the refusal is in this app, not enforced on-chain. Protect the passkey like your recovery phrase.",
+   "es": "Riesgo: cualquiera que pueda usar esta llave de acceso puede gastar desde la cuenta inteligente. El contrato de la cuenta también permitiría que la llave de acceso cambiara los ajustes de la propia cuenta, e incluso sustituyera tu frase de recuperación como propietaria. Esta billetera se niega a dejar que la llave de acceso haga eso, pero la negativa está en esta app, no se impone en la cadena. Protege la llave de acceso como tu frase de recuperación."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/PasskeyScreen.tsx › PasskeyScreen › settings.passkey.audit #1",
+   "en": "The WebAuthn validator version this wallet uses (ZeroDev WebAuthnValidator v0.0.3) has no published audit; the audited version had a flaw that this version fixes. Treat passkeys as experimental with real funds.",
+   "es": "La versión del validador WebAuthn que usa esta billetera (WebAuthnValidator v0.0.3 de ZeroDev) no tiene ninguna auditoría publicada; la versión auditada tenía un fallo que esta versión corrige. Trata las llaves de acceso como experimentales con fondos reales."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/PasskeyScreen.tsx › PasskeyScreen › when resolution?.ok && phase === 'main' › passkey.wipeNote #1",
+   "en": "Wiping this wallet forgets the passkey details on this device, but the passkey stays installed in your smart account and stays in your phone’s passkey list. Remove it here first if you no longer want it. A restored wallet can still remove an installed passkey (the recovery phrase controls the account).",
+   "es": "Al borrar esta billetera se olvidan los datos de la llave de acceso en este dispositivo, pero la llave de acceso sigue instalada en tu cuenta inteligente y sigue en la lista de llaves de acceso de tu teléfono. Quítala aquí primero si ya no la quieres. Una billetera restaurada todavía puede quitar una llave de acceso instalada (la frase de recuperación controla la cuenta)."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/PortfolioScreen.tsx › PortfolioScreen › when !showFiat › <WarningBox> › portfolio.fiatOff #1",
+   "en": "Show fiat values is off (Settings → Prices), so no prices are requested and no net worth can be shown. The balances below are still read.",
+   "es": "Mostrar valores en moneda fiduciaria está desactivado (Ajustes → Precios), así que no se piden precios y no se puede mostrar el patrimonio neto. Los saldos de abajo se siguen leyendo."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/PortfolioScreen.tsx › PortfolioScreen › when summary && plan and summary.watchedByAccount.length > 0 || watchOnlyAccounts.length > 0 › <Section title> (this file's own, shown as it is) › portfolio.watched.title #1",
+   "en": "Watched addresses (not your funds)",
+   "es": "Direcciones vigiladas (no son tus fondos)"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/PortfolioScreen.tsx › PortfolioScreen › when summary && plan and summary.watchedByAccount.length > 0 || watchOnlyAccounts.length > 0 › portfolio.watched.note #1",
+   "en": "Watched addresses are other people’s or your own addresses this wallet holds no key for. Their total is shown only here and is never added to your net worth.",
+   "es": "Las direcciones vigiladas son direcciones de otras personas o tuyas para las que esta billetera no tiene ninguna clave. Su total solo se muestra aquí y nunca se suma a tu patrimonio neto."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/PortfolioScreen.tsx › PortfolioScreen › portfolio.notCounted #1",
+   "en": "Not counted: watched addresses (shown separately, because they are not your funds), test-network assets (they have no value), tokens you do not track, NFTs, EntryPoint deposits, assets on networks other than the active ones, assets CoinGecko has no price for, and balances that could not be read. Bitcoin, Dogecoin and Solana are read only for accounts from your recovery phrase whose addresses this phone already knows.",
+   "es": "No se cuenta: las direcciones vigiladas (se muestran aparte, porque no son tus fondos), los activos de redes de prueba (no tienen valor), los tokens que no sigues, los NFT, los depósitos en la EntryPoint, los activos en redes distintas de las activas, los activos para los que CoinGecko no tiene precio y los saldos que no se pudieron leer. Bitcoin, Dogecoin y Solana solo se leen para las cuentas de tu frase de recuperación cuyas direcciones este teléfono ya conoce."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/PortfolioScreen.tsx › PortfolioScreen › portfolio.rounding #1",
+   "en": "Each figure is rounded to the cent on its own, so the parts can differ from the total by a cent or two.",
+   "es": "Cada cifra se redondea al céntimo por separado, así que las partes pueden diferir del total en un céntimo o dos."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/PortfolioScreen.tsx › PortfolioScreen › portfolio.note.readsBounded #1",
+   "en": "This screen reads the balance of every account, which takes more requests than the Home screen (Home reads only the active account): one per account, network and tracked token, at most 60 per refresh and 4 at a time. It reads only when you open it or pull down to refresh.",
+   "es": "Esta pantalla lee el saldo de cada cuenta, lo que requiere más solicitudes que la pantalla Inicio (Inicio solo lee la cuenta activa): una por cuenta, red y token seguido, como máximo 60 por actualización y 4 a la vez. Solo lee cuando la abres o deslizas hacia abajo para actualizar."
   },
   {
    "section": "screen",
@@ -4747,6 +5317,24 @@
    "id": "src/screens/ReceiveScreen.tsx › ReceiveScreen › when watchOnly › the screen title (navigation.setOptions) › receive.title.watched #1",
    "en": "Watched address",
    "es": "Dirección vigilada"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ReceiveScreen.tsx › ReceiveScreen › when !account and watchOnly › home.noChain.watchOnly #1",
+   "en": "Not available for a watch-only address. A watched Ethereum address has no address on this network.",
+   "es": "No disponible para una dirección de solo lectura. Una dirección de Ethereum vigilada no tiene dirección en esta red."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ReceiveScreen.tsx › ReceiveScreen › when !account and not watchOnly and multisig › home.noChain.multisig #1",
+   "en": "Not available for a multi-signature account. A multisig is an Ethereum smart account; it has no address on this network.",
+   "es": "No disponible para una cuenta de firma múltiple. Una cuenta de firma múltiple es una cuenta inteligente de Ethereum; no tiene dirección en esta red."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ReceiveScreen.tsx › ReceiveScreen › when !account and not watchOnly and not multisig and activeAccount?.imported › home.noChain.imported #1",
+   "en": "Not available for an imported key. An imported Ethereum private key has an Ethereum address only; use an account from your recovery phrase for this network.",
+   "es": "No disponible para una clave importada. Una clave privada de Ethereum importada solo tiene una dirección de Ethereum; usa una cuenta de tu frase de recuperación para esta red."
   },
   {
    "section": "screen",
@@ -4882,6 +5470,36 @@
   },
   {
    "section": "screen",
+   "id": "src/screens/SendScreen.tsx › SendScreen › when !account and activeAccount?.imported › home.noChain.imported #1",
+   "en": "Not available for an imported key. An imported Ethereum private key has an Ethereum address only; use an account from your recovery phrase for this network.",
+   "es": "No disponible para una clave importada. Una clave privada de Ethereum importada solo tiene una dirección de Ethereum; usa una cuenta de tu frase de recuperación para esta red."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SendScreen.tsx › SendScreen › when namesOffered › the hint of field() (useFieldLabels, translated) › send.recipient.namesHint #1",
+   "en": "Enter an Ethereum address (0x…) or an ENS name such as nick.eth.",
+   "es": "Introduce una dirección de Ethereum (0x…) o un nombre ENS como nick.eth."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SendScreen.tsx › SendScreen › when (phase === 'confirm' || phase === 'sending') && quote?.kind === 'erc20' && network and minimumFeeRehearsalOf(quote) › <WarningBox> › send.minimumFeeRehearsal.warning #1",
+   "en": "Minimum-fee rehearsal: this transaction offers a max fee of only 1 wei per gas, so while the network’s base fee is above that it stays pending until you speed it up or cancel it from Activity. The node may also refuse it outright.",
+   "es": "Ensayo con la comisión mínima: esta transacción ofrece una comisión máxima de solo 1 wei por unidad de gas, así que mientras la comisión base de la red esté por encima sigue pendiente hasta que la aceleres o la canceles desde Actividad. El nodo también puede rechazarla directamente."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SendScreen.tsx › SendScreen › when (phase === 'confirm' || phase === 'sending') && quote && quote.kind !== 'aa' && quote.kind !== 'erc20' && quote.kind !== 'nft' && network and quote.kind === 'evm' && minimumFeeRehearsalOf(quote) › <WarningBox> › send.minimumFeeRehearsal.warning #1",
+   "en": "Minimum-fee rehearsal: this transaction offers a max fee of only 1 wei per gas, so while the network’s base fee is above that it stays pending until you speed it up or cancel it from Activity. The node may also refuse it outright.",
+   "es": "Ensayo con la comisión mínima: esta transacción ofrece una comisión máxima de solo 1 wei por unidad de gas, así que mientras la comisión base de la red esté por encima sigue pendiente hasta que la aceleres o la canceles desde Actividad. El nodo también puede rechazarla directamente."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SendScreen.tsx › SendScreen › when namesOffered › send.recipient.namesHint #1",
+   "en": "Enter an Ethereum address (0x…) or an ENS name such as nick.eth.",
+   "es": "Introduce una dirección de Ethereum (0x…) o un nombre ENS como nick.eth."
+  },
+  {
+   "section": "screen",
    "id": "src/screens/SessionsScreen.tsx › onDcaReview › when /aa21|prefund/i.test(`${raw} ${detail}`) › in a longer text › sessions.dca.reservation #1",
    "en": "A recurring swap’s set-up is unusually large (about 7 million gas), and the bundler asks the smart account to hold its worst-case fee before it will estimate it — about 0.012 ETH on 2026-10-11, more when fees are higher. Fund the smart account, then review again.",
    "es": "A recurring swap’s set-up is unusually large (about 7 million gas), and the bundler asks the smart account to hold its worst-case fee before it will estimate it — about 0.012 ETH on 2026-10-11, more when fees are higher. Fund the smart account, then review again."
@@ -4891,6 +5509,18 @@
    "id": "src/screens/SessionsScreen.tsx › SessionsScreen › when phase === 'progress' && progress and progress.permissionId › <Row label> (this file's own Row, through localize) › sessions.installedPermissionId #1",
    "en": "Kernel permission id (installed)",
    "es": "ID de permiso de Kernel (instalado)"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SessionsScreen.tsx › SessionsScreen › when (phase === 'confirm' || phase === 'sending') && pendingView && account › sessions.installMode #1",
+   "en": "Installed with an ordinary operation signed by your account key, so the permission is live on-chain before the session key signs anything. (The alternative \"enable mode\" signature is not used: an unused enable signature cannot be cancelled before it expires.)",
+   "es": "Se instala con una operación normal firmada por la clave de tu cuenta, así que el permiso está activo en la cadena antes de que la clave de sesión firme nada. (No se usa la firma alternativa del \"modo de habilitación\": una firma de habilitación sin usar no se puede cancelar antes de que caduque.)"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SessionsScreen.tsx › SessionsScreen › when (phase === 'confirm' || phase === 'sending') && pendingView && account and !evmChain.testnet › <WarningBox> › sessions.audit #1",
+   "en": "The session permission modules (ZeroDev ECDSASigner, CallPolicy v0.0.4, TimestampPolicy, GasPolicy) have no published security audit that names them. Treat sessions as experimental with real funds.",
+   "es": "Los módulos de permisos de sesión (ECDSASigner, CallPolicy v0.0.4, TimestampPolicy y GasPolicy de ZeroDev) no tienen ninguna auditoría de seguridad publicada que los nombre. Trata las sesiones como experimentales con fondos reales."
   },
   {
    "section": "screen",
@@ -4954,6 +5584,12 @@
   },
   {
    "section": "screen",
+   "id": "src/screens/SessionsScreen.tsx › SessionsScreen › when (phase === 'sub-confirm' || phase === 'sub-sending') && subPendingView && account › sessions.installMode #1",
+   "en": "Installed with an ordinary operation signed by your account key, so the permission is live on-chain before the session key signs anything. (The alternative \"enable mode\" signature is not used: an unused enable signature cannot be cancelled before it expires.)",
+   "es": "Se instala con una operación normal firmada por la clave de tu cuenta, así que el permiso está activo en la cadena antes de que la clave de sesión firme nada. (No se usa la firma alternativa del \"modo de habilitación\": una firma de habilitación sin usar no se puede cancelar antes de que caduque.)"
+  },
+  {
+   "section": "screen",
    "id": "src/screens/SessionsScreen.tsx › SessionsScreen › when (phase === 'sub-form' || phase === 'sub-quoting') && account and recurringForm › sessions.recurring.intro #1",
    "en": "Pays one recipient up to a fixed amount once per period from your smart account, until the payments run out or you revoke. A new payment key is created on this phone and never leaves it; your account enforces the limits on-chain.",
    "es": "Paga a un destinatario hasta una cantidad fija una vez por periodo desde tu cuenta inteligente, hasta que se acaben los pagos o lo revoques. Se crea una clave de pago nueva en este teléfono que nunca sale de él; tu cuenta impone los límites en la cadena."
@@ -4975,6 +5611,18 @@
    "id": "src/screens/SessionsScreen.tsx › SessionsScreen › when (phase === 'sub-form' || phase === 'sub-quoting') && account and recurringForm › sessions.recurring.spending #1",
    "en": "Your spending limits (this app only) are checked before each payment, by the payment amount: a payment that would go over a limit is not sent. The network fee of a recurring payment is not counted against limits; the fee budget caps it on-chain.",
    "es": "Tus límites de gasto (solo en esta app) se comprueban antes de cada pago, por el importe del pago: un pago que superaría un límite no se envía. La comisión de red de un pago recurrente no cuenta para los límites; el presupuesto de comisiones la limita en la cadena."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SessionsScreen.tsx › SessionsScreen › <WarningBox> › sessions.wipeWarning #1",
+   "en": "Sessions are enforced by your account on-chain, but this list and the session keys exist only on this device. Wiping the wallet or restoring it from the recovery phrase loses both, while the grants stay active on-chain until they expire. Revoke sessions you no longer need before wiping, and revoke everything you no longer recognise.",
+   "es": "Las sesiones las impone tu cuenta en la cadena, pero esta lista y las claves de sesión solo existen en este dispositivo. Borrar la billetera o restaurarla con la frase de recuperación pierde las dos cosas, mientras las concesiones siguen activas en la cadena hasta que caducan. Revoca las sesiones que ya no necesites antes de borrar, y revoca todo lo que ya no reconozcas."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SessionsScreen.tsx › SessionsScreen › when resolution?.ok and !evmChain.testnet › sessions.audit #1",
+   "en": "The session permission modules (ZeroDev ECDSASigner, CallPolicy v0.0.4, TimestampPolicy, GasPolicy) have no published security audit that names them. Treat sessions as experimental with real funds.",
+   "es": "Los módulos de permisos de sesión (ECDSASigner, CallPolicy v0.0.4, TimestampPolicy y GasPolicy de ZeroDev) no tienen ninguna auditoría de seguridad publicada que los nombre. Trata las sesiones como experimentales con fondos reales."
   },
   {
    "section": "screen",
@@ -5104,6 +5752,12 @@
   },
   {
    "section": "screen",
+   "id": "src/screens/settings/AccountAbstractionSection.tsx › AccountAbstractionSection › settings.insecureEndpoint #1",
+   "en": "Endpoints must use https:// (plain http:// is accepted only for localhost or 10.0.2.2 during development).",
+   "es": "Los puntos de conexión deben usar https:// (http:// sin cifrar solo se acepta para localhost o 10.0.2.2 durante el desarrollo)."
+  },
+  {
+   "section": "screen",
    "id": "src/screens/settings/BackupSection.tsx › BackupSection › when multisigAccounts.length > 0 › settings.multisig.listHint #1",
    "en": "Multi-signature accounts have no key of their own: this wallet holds one of their signers, a recovery-phrase account, and every operation also needs the co-signers. On another phone, add one again from its record on the Multisig screen.",
    "es": "Las cuentas de firma múltiple no tienen clave propia: esta billetera tiene uno de sus firmantes, una cuenta de la frase de recuperación, y cada operación necesita además a los cofirmantes. En otro teléfono, vuelve a añadir una a partir de su registro en la pantalla Multisig."
@@ -5122,9 +5776,87 @@
   },
   {
    "section": "screen",
+   "id": "src/screens/settings/DeveloperSection.tsx › DeveloperSection › when minimumFeeRehearsalOffered(evmChain.caip2) › settings.dev.minFee.switch #1",
+   "en": "Send the next regular-account transaction at the minimum fee (to rehearse Speed up / Cancel)",
+   "es": "Enviar la próxima transacción de la cuenta normal con la comisión mínima (para ensayar Acelerar / Cancelar)"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/DeveloperSection.tsx › DeveloperSection › when minimumFeeRehearsalOffered(evmChain.caip2) › <Switch accessibilityLabel> › settings.dev.minFee.switch #1",
+   "en": "Send the next regular-account transaction at the minimum fee (to rehearse Speed up / Cancel)",
+   "es": "Enviar la próxima transacción de la cuenta normal con la comisión mínima (para ensayar Acelerar / Cancelar)"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/DeveloperSection.tsx › DeveloperSection › when minimumFeeRehearsalOffered(evmChain.caip2) › settings.dev.minFee.hint #1",
+   "en": "Test networks only. The next native-coin or token send from the Send screen, with the smart account off, is priced at a max fee of 1 wei and a priority fee of 1 wei per gas. A block can include a transaction only if its max fee is at least the block’s base fee, so while the base fee is above 1 wei this one stays in the network’s pool until you speed it up or cancel it from Activity; the speed-up or cancellation is priced at the node’s normal fee suggestion, so a block can include it. The option turns itself off once that transaction is sent; going back from the confirm screen leaves it on, and it is off again whenever the app restarts. NFT sends, swaps, staking, app requests and smart-account operations are always priced normally. The node may refuse such an under-priced transaction outright (\"transaction underpriced\"); that is expected, because the nodes behind one endpoint address can apply different minimums, and the option then stays on until a send goes through or you turn it off. On the layer-2 test networks the transaction goes to the network’s sequencer, which may refuse it rather than hold it; that has not been tried.",
+   "es": "Solo redes de prueba. El próximo envío de la moneda nativa o de un token desde la pantalla Enviar, con la cuenta inteligente desactivada, se cotiza con una comisión máxima de 1 wei y una comisión de prioridad de 1 wei por unidad de gas. Un bloque solo puede incluir una transacción si su comisión máxima es al menos la comisión base del bloque, así que mientras la comisión base supere 1 wei esta se queda en el pool de la red hasta que la aceleres o la canceles desde Actividad; la aceleración o la cancelación se cotiza con la sugerencia normal de comisión del nodo, así que un bloque puede incluirla. La opción se desactiva sola cuando se envía esa transacción; volver atrás desde la pantalla de confirmación la deja activada, y se desactiva de nuevo cada vez que la app se reinicia. Los envíos de NFT, los intercambios, el staking, las solicitudes de apps y las operaciones de cuenta inteligente siempre se cotizan con normalidad. El nodo puede rechazar directamente una transacción así (\"transaction underpriced\"); es lo esperado, porque los nodos que hay detrás de una misma dirección de punto de conexión pueden aplicar mínimos distintos, y entonces la opción sigue activada hasta que un envío salga o la desactives. En las redes de prueba de capa 2 la transacción va al secuenciador de la red, que puede rechazarla en lugar de retenerla; eso no se ha probado."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/HistoryIndexerSection.tsx › HistoryIndexerSection › settings.insecureEndpoint #1",
+   "en": "Endpoints must use https:// (plain http:// is accepted only for localhost or 10.0.2.2 during development).",
+   "es": "Los puntos de conexión deben usar https:// (http:// sin cifrar solo se acepta para localhost o 10.0.2.2 durante el desarrollo)."
+  },
+  {
+   "section": "screen",
    "id": "src/screens/settings/MultisigSection.tsx › MultisigSection › settings.multisig.blurb #1",
    "en": "Accounts that need several signers for every operation: this wallet’s account plus co-signers on other phones. Transactions only: a multi-signature account never signs messages, logins or token permits. Test networks only; the signer module has no published audit.",
    "es": "Cuentas que necesitan varios firmantes para cada operación: la cuenta de esta billetera más cofirmantes en otros teléfonos. Solo transacciones: una cuenta de firma múltiple nunca firma mensajes, inicios de sesión ni permisos de tokens. Solo redes de prueba; el módulo firmante no tiene ninguna auditoría publicada."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/NetworkEndpointsSection.tsx › NetworkEndpointsSection › settings.insecureEndpoint #1",
+   "en": "Endpoints must use https:// (plain http:// is accepted only for localhost or 10.0.2.2 during development).",
+   "es": "Los puntos de conexión deben usar https:// (http:// sin cifrar solo se acepta para localhost o 10.0.2.2 durante el desarrollo)."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/NftIndexerSection.tsx › NftIndexerSection › settings.insecureEndpoint #1",
+   "en": "Endpoints must use https:// (plain http:// is accepted only for localhost or 10.0.2.2 during development).",
+   "es": "Los puntos de conexión deben usar https:// (http:// sin cifrar solo se acepta para localhost o 10.0.2.2 durante el desarrollo)."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/PasskeySection.tsx › PasskeySection › settings.passkey.explanation #1",
+   "en": "A passkey becomes an ADDITIONAL signer on your smart account, protected by this phone’s biometrics. Your recovery phrase stays in control: it can remove the passkey at any time, and your smart-account address does not change. One passkey per account.",
+   "es": "Una llave de acceso se convierte en un firmante ADICIONAL de tu cuenta inteligente, protegido por la biometría de este teléfono. Tu frase de recuperación sigue al mando: puede quitar la llave de acceso en cualquier momento, y la dirección de tu cuenta inteligente no cambia. Una llave de acceso por cuenta."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/PasskeySection.tsx › PasskeySection › settings.passkey.risk #1",
+   "en": "Risk: anyone who can use this passkey can spend from the smart account. The account contract would also let the passkey change the account’s own settings — even replace your recovery phrase as the owner. This wallet refuses to let the passkey do that, but the refusal is in this app, not enforced on-chain. Protect the passkey like your recovery phrase.",
+   "es": "Riesgo: cualquiera que pueda usar esta llave de acceso puede gastar desde la cuenta inteligente. El contrato de la cuenta también permitiría que la llave de acceso cambiara los ajustes de la propia cuenta, e incluso sustituyera tu frase de recuperación como propietaria. Esta billetera se niega a dejar que la llave de acceso haga eso, pero la negativa está en esta app, no se impone en la cadena. Protege la llave de acceso como tu frase de recuperación."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/PasskeySection.tsx › PasskeySection › settings.passkey.audit #1",
+   "en": "The WebAuthn validator version this wallet uses (ZeroDev WebAuthnValidator v0.0.3) has no published audit; the audited version had a flaw that this version fixes. Treat passkeys as experimental with real funds.",
+   "es": "La versión del validador WebAuthn que usa esta billetera (WebAuthnValidator v0.0.3 de ZeroDev) no tiene ninguna auditoría publicada; la versión auditada tenía un fallo que esta versión corrige. Trata las llaves de acceso como experimentales con fondos reales."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/ScreenProtectionSection.tsx › ScreenProtectionSection › settings.screenProtection.switch #1",
+   "en": "Hide in the app switcher and block screenshots",
+   "es": "Ocultar en el selector de apps y bloquear las capturas de pantalla"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/ScreenProtectionSection.tsx › ScreenProtectionSection › <Switch accessibilityLabel> › settings.screenProtection.switch #1",
+   "en": "Hide in the app switcher and block screenshots",
+   "es": "Ocultar en el selector de apps y bloquear las capturas de pantalla"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/ScreenProtectionSection.tsx › ScreenProtectionSection › settings.screenProtection.platform #1",
+   "en": "On Android this also blocks screenshots and screen recording of every screen in this wallet, including your Receive QR; copy the address instead. On iOS, screenshots come out blank and the app switcher shows a cover.",
+   "es": "En Android esto también bloquea las capturas y la grabación de pantalla de todas las pantallas de esta billetera, incluido tu código QR de Recibir; copia la dirección en su lugar. En iOS, las capturas de pantalla salen en blanco y el selector de apps muestra una cubierta."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/ScreenProtectionSection.tsx › ScreenProtectionSection › settings.screenProtection.always #1",
+   "en": "The screens that show or take in your recovery phrase or a private key are always protected, whatever this setting.",
+   "es": "Las pantallas que muestran o reciben tu frase de recuperación o una clave privada siempre están protegidas, sea cual sea este ajuste."
   },
   {
    "section": "screen",

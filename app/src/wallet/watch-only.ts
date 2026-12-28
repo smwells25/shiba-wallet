@@ -18,8 +18,6 @@ import { watchOnlyDuplicateError } from './accounts.ts';
 import { t } from '../i18n/index.ts';
 
 export {
-  WATCH_ONLY_NOTICE,
-  WATCH_ONLY_NO_CHAIN,
   WATCH_ONLY_SIGN_REFUSAL,
   WATCH_ONLY_NAME_SUFFIX,
 } from './account-ids.ts';

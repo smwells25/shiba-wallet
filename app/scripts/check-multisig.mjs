@@ -1722,7 +1722,7 @@ console.log('check-multisig: the multisig as an account in the switcher (phase 1
   check('Approvals is read-only for a multisig (no Revoke button; the handler refuses first)',
     approvals.includes('{withRevoke && !activeAccount?.watchOnly && !activeAccount?.multisig ? (') &&
       approvals.includes('if (activeAccount?.watchOnly || activeAccount?.multisig) return;'));
-  check('Bitcoin, Dogecoin and Solana rows for a multisig (exact)', ids.MULTISIG_NO_CHAIN ===
+  check('Bitcoin, Dogecoin and Solana rows for a multisig (exact)', EN_TABLE['home.noChain.multisig'] ===
     'Not available for a multi-signature account. A multisig is an Ethereum smart account; it has no address on this network.');
 }
 

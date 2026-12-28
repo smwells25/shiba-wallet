@@ -19,7 +19,6 @@ import { T } from '../i18n/T';
 import { localize, t, tx } from '../i18n/index';
 import { useI18n } from '../i18n/useI18n';
 import { CHAINS } from '../wallet/chains';
-import { IMPORTED_KEY_NO_CHAIN, MULTISIG_NO_CHAIN, WATCH_ONLY_NO_CHAIN } from '../wallet/account-ids';
 import { useTheme } from '../theme';
 import { textOnFill } from '../theme-palette';
 import { FundsMark } from '../ui/FundsMark';
@@ -1223,11 +1222,11 @@ export function HomeScreen({ navigation }: Props) {
             <BitcoinSignetPendingCard onDerive={deriveBitcoinSignetAddresses} />
           ) : null}
           {activeAccount?.imported ? (
-            <UnavailableChains accounts={accounts} sentence={IMPORTED_KEY_NO_CHAIN} />
+            <UnavailableChains accounts={accounts} sentence={t('home.noChain.imported')} />
           ) : watchOnly ? (
-            <UnavailableChains accounts={accounts} sentence={WATCH_ONLY_NO_CHAIN} />
+            <UnavailableChains accounts={accounts} sentence={t('home.noChain.watchOnly')} />
           ) : multisig ? (
-            <UnavailableChains accounts={accounts} sentence={MULTISIG_NO_CHAIN} />
+            <UnavailableChains accounts={accounts} sentence={t('home.noChain.multisig')} />
           ) : null}
           {/* Not offered from an imported account: a recovery onto an
               imported key is refused (recovery.ts

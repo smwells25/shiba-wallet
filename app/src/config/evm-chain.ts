@@ -1200,14 +1200,6 @@ export function customNetworkNote(
 // Multi-signature accounts: where they are offered (phase 17, custom networks)
 // ---------------------------------------------------------------------------
 
-/**
- * Shown on the Multisig screen (and instead of Create) on a network where
- * the multisig contracts are not known to exist.
- */
-export const MULTISIG_UNVERIFIED_NETWORK_NOTE =
-  "Multi-signature accounts need the Kernel v3.3 contracts and ZeroDev's weighted signer module on this " +
-  'network; the wallet has not verified them here.';
-
 /** What was verified about one network's multisig contracts (MULTISIG_VERIFIED_NETWORKS). */
 export interface MultisigNetworkFacts {
   /** keccak256 of the deployed code (eth_getCode) of each contract the multisig needs. */

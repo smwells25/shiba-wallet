@@ -4,6 +4,7 @@ import { EVM_TEST_PROFILES, isCustomTestNetwork } from './evm-chain.ts';
 // under Node type stripping too (scripts/check-duress.mjs), so the scripts
 // that load this file keep working.
 import { DURESS_READINESS_REASON } from '../wallet/duress.ts';
+import { translateIn } from '../i18n/index.ts';
 
 /**
  * Chairperson decision (2026-10-02): the plain-feature rows ('blocked' but
@@ -163,30 +164,6 @@ export const READINESS_STATUS_LABEL: Readonly<Record<ReadinessStatus, string>> =
   blocked: 'Not yet cleared',
 };
 
-/**
- * The shared clause of the plain-feature reasons. The table text uses the
- * neutral wording, true for every install (biometric protection of the
- * phrase is opt-in, docs/THREAT_MODEL.md W1 "Partially met (opt-in)"); the
- * Settings section substitutes the wording that matches THIS phone's
- * storageProtection() result through readinessDisplayReason below, so a
- * user who protected the phrase is never told it is unprotected. Kept as a
- * constant so the substitution is exact.
- */
-export const PLAIN_BLOCKERS =
-  'biometric protection of the recovery phrase is opt-in rather than the default, and the wallet ' +
-  'has not yet been tested as a real build on real phones';
-
-/** The clause when this phone's phrase IS protected by biometrics. */
-export const PLAIN_BLOCKERS_PROTECTED =
-  'your recovery phrase is protected by biometrics on this phone, but that protection and the ' +
-  'wallet itself have not yet been tested as a real build on real phones';
-
-/** The clause when this phone's phrase is NOT protected by biometrics. */
-export const PLAIN_BLOCKERS_UNPROTECTED =
-  'your recovery phrase on this phone is not protected by biometrics (Settings → Recovery phrase ' +
-  'protection can turn that on where the phone supports it), and the wallet has not yet been ' +
-  'tested as a real build on real phones';
-
 /** What Settings knows about this phone's phrase storage. */
 export type PhraseProtectionState = 'protected' | 'unprotected' | 'unknown';
 
@@ -197,7 +174,7 @@ export const FEATURE_READINESS: readonly FeatureReadiness[] = [
     title: 'Sending from your regular account',
     status: 'blocked',
     reason:
-      `Sending works on mainnet in this build, but it is not yet cleared for real funds: ${PLAIN_BLOCKERS}.`,
+      `Sending works on mainnet in this build, but it is not yet cleared for real funds: ${translateIn('en', 'readiness.blockers')}.`,
     evidence: ['W1', 'W2', 'W3', 'W4', 'W13', 'W17', 'W18', 'W19', 'W20', 'N-01'],
     enforced: false,
   },
@@ -207,7 +184,7 @@ export const FEATURE_READINESS: readonly FeatureReadiness[] = [
     status: 'blocked',
     reason:
       'Token balances and sends work on mainnet in this build, but they are not yet cleared for ' +
-      `real funds for the same reasons as regular sends: ${PLAIN_BLOCKERS}. The balance-change ` +
+      `real funds for the same reasons as regular sends: ${translateIn('en', 'readiness.blockers')}. The balance-change ` +
       'preview also comes from a single RPC provider with no second source to check it against.',
     evidence: ['W1', 'W2', 'W13', 'N-10'],
     enforced: false,
@@ -218,7 +195,7 @@ export const FEATURE_READINESS: readonly FeatureReadiness[] = [
     status: 'blocked',
     reason:
       'The NFT gallery and NFT sends work on mainnet in this build, but they are not yet cleared ' +
-      `for real funds for the same reasons as regular sends: ${PLAIN_BLOCKERS}.`,
+      `for real funds for the same reasons as regular sends: ${translateIn('en', 'readiness.blockers')}.`,
     evidence: ['W1', 'W2', 'W13', 'F-47'],
     enforced: false,
   },
@@ -228,7 +205,7 @@ export const FEATURE_READINESS: readonly FeatureReadiness[] = [
     status: 'blocked',
     reason:
       'Swaps have never been run against a live 0x quote, and they share the regular-send items: ' +
-      `${PLAIN_BLOCKERS}. Until a live quote and swap succeed, swaps are not cleared for real funds.`,
+      `${translateIn('en', 'readiness.blockers')}. Until a live quote and swap succeed, swaps are not cleared for real funds.`,
     evidence: ['W7', 'W1', 'W2', 'W13'],
     enforced: false,
   },
@@ -252,7 +229,7 @@ export const FEATURE_READINESS: readonly FeatureReadiness[] = [
     reason:
       'The engine-built Dogecoin send path was proven with one real mainnet self-send on ' +
       '2026-10-03 (txid 2f05331b…a6fd, block 6399309). Dogecoin sending still shares the ' +
-      `conditions every regular-account feature waits on: ${PLAIN_BLOCKERS}.`,
+      `conditions every regular-account feature waits on: ${translateIn('en', 'readiness.blockers')}.`,
     evidence: ['W6', 'F-41', 'W1', 'W2'],
     enforced: false,
   },
@@ -262,7 +239,7 @@ export const FEATURE_READINESS: readonly FeatureReadiness[] = [
     status: 'blocked',
     reason:
       'Importing an Ethereum private key works on mainnet in this build, but it is not yet cleared for ' +
-      `real funds: ${PLAIN_BLOCKERS}. The recovery phrase does not back up an imported key, so this ` +
+      `real funds: ${translateIn('en', 'readiness.blockers')}. The recovery phrase does not back up an imported key, so this ` +
       'phone’s secure storage holds its only copy unless you kept the key yourself.',
     // T-67: the key outside the HD tree (backup gap, storage, clipboard);
     // W1–W3: the storage class and its device verification it shares with
@@ -706,8 +683,8 @@ export function isFeatureAllowed(featureId: FeatureId, network: string | boolean
 export function readinessDisplayReason(feature: FeatureReadiness, phrase: PhraseProtectionState): string {
   if (phrase === 'unknown') return feature.reason;
   return feature.reason
-    .split(PLAIN_BLOCKERS)
-    .join(phrase === 'protected' ? PLAIN_BLOCKERS_PROTECTED : PLAIN_BLOCKERS_UNPROTECTED);
+    .split(translateIn('en', 'readiness.blockers'))
+    .join(translateIn('en', phrase === 'protected' ? 'readiness.blockers.protected' : 'readiness.blockers.unprotected'));
 }
 
 /** The reviewer-facing line with the checklist ids (collapsed by default in Settings). */

@@ -15,6 +15,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as P from '../src/wallet/portfolio.ts';
+import { en as EN_TABLE } from '../src/i18n/en.ts';
 import { USDC_MAINNET } from '../src/wallet/erc20.ts';
 import { KNOWN_TEST_NETWORK_TOKENS } from '../src/wallet/tokens.ts';
 import { translateIn } from '../src/i18n/index.ts';
@@ -149,7 +150,7 @@ console.log('check-portfolio: watched addresses are separated');
 {
   check('the watched balance is NOT in the net worth', !summary.byAccount.some((g) => g.label === 'Watched 1') && summary.byAsset.every((a) => a.amount < 100_000_000_000_000_000_000n));
   check('the watched total is its own figure', P.moneyEquals(summary.watchedTotal, P.moneyOf(100_000_000_000_000_000_000n, 18, '2491.7034609181637')) && summary.watchedByAccount.length === 1);
-  check('the watched heading says it is not your funds', P.PORTFOLIO_WATCHED_HEADING === 'Watched addresses (not your funds)' && P.PORTFOLIO_WATCHED_NOTE.includes('never added to your net worth'));
+  check('the watched heading says it is not your funds', EN_TABLE['portfolio.watched.title'] === 'Watched addresses (not your funds)' && EN_TABLE['portfolio.watched.note'].includes('never added to your net worth'));
 }
 
 // ===========================================================================
@@ -214,9 +215,9 @@ console.log('check-portfolio: what is not counted is said');
   const unpriced = P.computePortfolio({ plan, results, quotes: new Map([[ETH_ID, quotes.get(ETH_ID)]]) });
   check('a held mainnet asset with no price is "no price" and said', unpriced.unpricedSymbols.join() === 'USDC,BTC' && P.portfolioGapLines(unpriced, plan).includes('No price from CoinGecko for USDC and BTC; not counted.'));
   check('the counted sentence names the active network', P.portfolioCountedNote('Ethereum').startsWith('Counted: the native coins of Ethereum, Bitcoin, Dogecoin and Solana, and the tokens you track on Ethereum'));
-  check('the not-counted sentence lists test assets and watched addresses', P.PORTFOLIO_NOT_COUNTED_NOTE.includes('watched addresses') && P.PORTFOLIO_NOT_COUNTED_NOTE.includes('test-network assets (they have no value)'));
+  check('the not-counted sentence lists test assets and watched addresses', EN_TABLE['portfolio.notCounted'].includes('watched addresses') && EN_TABLE['portfolio.notCounted'].includes('test-network assets (they have no value)'));
   check('the price source line names CoinGecko and the age', P.portfolioPriceSourceLine({ oldestPriceMs: 1_800_000_000_000 }, 1_800_000_180_000) === 'Prices: CoinGecko, in US dollars; the oldest price used is from 3 min ago. Indicative market prices, not what a sale would fetch.');
-  check('the reads note says it reads more than Home, and the bound', P.PORTFOLIO_READS_NOTE.includes('more requests than the Home screen') && P.PORTFOLIO_READS_NOTE.includes('at most 60 per refresh'));
+  check('the reads note says it reads more than Home, and the bound', EN_TABLE['portfolio.note.readsBounded'].includes('more requests than the Home screen') && EN_TABLE['portfolio.note.readsBounded'].includes('at most 60 per refresh'));
 }
 
 // ===========================================================================

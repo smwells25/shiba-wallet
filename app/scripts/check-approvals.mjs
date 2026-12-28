@@ -81,7 +81,6 @@ import {
   classifyAddresses,
   computeRiskLines,
   gatherRiskFacts,
-  CONTRACT_AGE_UNKNOWN_LINE,
   findOwnAddress,
   ownAccountText,
   ownWalletAddresses,
@@ -111,6 +110,10 @@ import { en } from '../src/i18n/en.ts';
 import { es } from '../src/i18n/es.ts';
 import { setActiveLanguage } from '../src/i18n/index.ts';
 import { check, failed, passed } from './harness.mjs';
+
+// The sentences these names held live only in the string table; they are read from it by key, under the names
+// their module exported them by before.
+const CONTRACT_AGE_UNKNOWN_LINE = en['risk.age.uncheckedLine'];
 
 // The Button title of the search through another endpoint lives only in the string table; it is read from it by
 // key, under the name its module exported it by before.
