@@ -4494,3 +4494,365 @@ both (C-106).
 
 The threat model gets its two rows with this entry: F-122 (C-107) and
 F-123 (C-108).
+
+### The seventh push of phase 36 (2026-12-28)
+
+Under the same answer (H-05), the CTO pushed `ffccb23..d5a22d5` at 18:22
+UTC on 2026-12-28: four commits, 8967d95 (the second half of the third
+batch of slice 36-4, which ends the slice), 9b6149b and e3838c3 (the
+repairs 36-43 and 36-44) and d5a22d5 (the records of the sixth push, of
+the Chairperson's second answers, of that half and of the repairs). The
+checks before the push, all on d5a22d5: the whole offline runner in the
+main checkout, read before the push, ALL GREEN (engine 1,833; app 18,100
+across 95 suites, 2 live-only skipped; repository suites 3,693 across
+21; engine types 0 errors across 5 packages; 130 steps passed, 2
+skipped; 387.2 s); the secret scan of each of the four trees, clean (885
+files each, 7 binary files skipped); the CTO's own search of the 3,461
+added lines and the 175 message lines, with nothing found but seven
+values of 64 hexadecimal digits, each the SHA-256 of a screen's text in
+app/scripts/fixtures/ui-containers-before.json; the search for the
+private matter of H-04, nothing; no commit from before the history of
+2026-12-26 was rebuilt reachable from main. CI on d5a22d5: completed,
+success (read at 18:37 UTC).
+
+Not pushed, because not built at the time: slices 36-47, 36-5 and 36-8
+(in work).
+
+### p36-s47 (2026-12-28): the SimpleAccount joins the owned smart accounts (slice 36-47; commit 9003cdb)
+
+The part of C-107 that slice 36-43 left open, built by the builder of
+the two repairs and reviewed by the CTO.
+
+THE PROBE FIRST, run offline by the builder on the tree before any
+change (the tree of e3838c3): on Ethereum Sepolia with a stored
+configuration of the account type "simple" and a stand-in factory, a
+connection made with the regular account had a call with call data to
+that account's SimpleAccount QUEUED for the approval sheet, the list of
+owned smart accounts holding the pinned Kernel account alone; with a
+smart-account binding of that owner and network the same call was
+declined. The reading of p36-s43 is confirmed. The probe and its output,
+before and after, are in .local/p36/slices/p36-s47-evidence/.
+
+THE REPAIR. When the network is stored with the account type "simple"
+and a factory, `ownedSmartAccountsOfOwner` (activity-sentences.ts) also
+lists the owner's SimpleAccount. The app keeps that address nowhere
+between runs, so it is read: `readSimpleAccountAddress` goes through the
+node the wallet uses for the network, checks the node's chain id, and
+asks the factory's getAddress(owner, salt) with the engine's
+`createSimpleAccountSpec`, the call a send makes, with the salt
+`smartAccountSaltFor` gives. The wait is bounded at eight seconds. No
+reader, a read that fails or comes late, a node of another chain, or an
+answer that is not an address makes the list count as not known, and the
+controller then refuses every call with call data with the sentence
+36-43 added; a plain transfer is served. A network with no factory (also
+one with nothing stored) or with a Kernel factory is answered without a
+read, exactly as before. No sentence is added and no entry of the string
+table changes. Seven files, 463 lines added and 40 removed; the patch id
+is c64972c377174fb0d4fb06e70b75948d89bb5207 and the patch was applied
+unchanged.
+
+WHAT A USER OF SUCH A NETWORK WILL NOTICE, and the Chairperson is told:
+every transaction request a connected app makes with the regular account
+now waits for that read before the approval sheet opens, a plain
+transfer included (two requests to the node; at most eight seconds when
+the node does not answer). The address is not kept between requests. A
+network that is not configured with a SimpleAccount factory, which is
+every network as the wallet is installed, is not affected.
+
+What the CTO verified:
+
+- The contract fact the code comment states, at the source:
+  eth-infinitism account-abstraction at the tag v0.7.0,
+  contracts/samples/SimpleAccount.sol, downloaded and read (150 lines).
+  `execute` calls `_requireFromEntryPointOrOwner()`, which accepts the
+  entry point or the owner; `_authorizeUpgrade` calls `_onlyOwner()`,
+  which accepts the owner or the account itself. The entry of p36-s43
+  had left the upgrade unread; it is read now.
+- The whole diff of the app's source, read. The six new entries of
+  check-key-import's blind-spot list name the reader's own parameters
+  and calls (the endpoint runner, the node, the reader, the time bound's
+  reject, the spec's getAddress); none is on the path of a key import.
+- The builder's answer on the CTO's mutant of p36-s43 that only lost
+  anchors noticed (the controller asking `context.address ??
+  boundAddress`): it cannot be caught, because it is the same code. On a
+  connection made with the regular account the bound address IS the
+  context's address, read once at the top of the handler, and a
+  connection bound to another account is declined before the list is
+  asked for. The CTO read the handler and agrees; the row asked for is
+  not owed. A new row holds the property itself: a connection bound to
+  another account asks for no list.
+- The CTO's own EIGHTEEN mutants in the app's code, every one planted,
+  each suite run for each: SEVENTEEN fail a named line. NOT CAUGHT: a
+  looser pattern for the network id in `readSimpleAccountAddress` (any
+  namespace, a leading zero). The id handed to it is the wallet's own
+  active network, never a connected app's value, so the CTO did not hold
+  the repair for it; it is in C-107.
+- The staged secret scan clean (7 files); the search for the private
+  matter of H-04 nothing; the whole offline runner, alone, on the tree
+  committed: ALL GREEN (engine 1,833; app 18,138 across 95 suites, 2
+  live-only skipped; repository suites 3,693 across 21; engine types 0
+  errors across 5 packages; 130 steps passed, 2 skipped; 385.5 s). The
+  tree on main equals the one the runner ran on.
+
+NOT COVERED, by the builder's reading and recorded in C-107: a
+SimpleAccount or a Kernel account of a factory that is no longer the one
+stored for the network (the type was switched, or the factory changed or
+cleared), unless a smart-account binding holds it; a SimpleAccount of
+the same factory address on a network stored with a Kernel factory,
+which could only be listed by a read on networks that have no
+SimpleAccount factory stored; a recovered account linked on another
+network only. And the address is the node's answer, as it is for a send:
+a node that answers a wrong address leaves the true one unlisted.
+
+A MULTI-SIGNATURE ACCOUNT, read by the builder at the pinned Kernel v3.3
+source (the commit cd697c7e, the local clone of phase 34): Kernel lets a
+direct caller through only when the root validator is also a hook, and
+the weighted validator the engine's multi-signature account is made with
+says it is a validator only; no selector is installed, so the fallback
+reverts. By that source a signer's key cannot call a multi-signature
+account directly, whatever its weight. The routes by signature (a
+32-byte personal_sign, typed data under that validator's domain, a call
+to the validator) are refused by the parser already, by reading; none
+was run for a multi-signature account.
+
+Not established: nothing was run against a real node or on a device; the
+wallet's endpoint for a network the user added, and the failover after
+the chain-id refusal, were not exercised; the eight seconds are the
+builder's choice, the figure custom-networks.ts uses to verify a
+network. For the emulator pass (C-106): a test network configured with a
+SimpleAccount factory is a change of the real wallet's configuration, so
+the pass uses a throwaway wallet for it.
+
+### p36-s8 (2026-12-28): Staking's flow apart from its layout (stage 3, slice 36-8; commit f3fc39d)
+
+The first of the six flow slices, built by a new builder on the pattern
+of Swap and of the general flow trace of slice 36-1.
+
+What it does. app/src/screens/StakingScreen.tsx goes from 1,067 lines to
+742: it loads the screen's data, binds the steps and lays the views out;
+from `const sendingView` to the end, and the load effect, it is
+unchanged. Two new files hold the flow.
+app/src/screens/staking/staking-flow.ts (460 lines, imports types only)
+has each step that has an effect as a function that receives its effects
+and returns an outcome: `quoteRegular`, `reviewStaking`,
+`approveExactly`, `stakeFromAccount`, `stakeFromSmartAccount`, and the
+table of the phase each outcome leads to.
+app/src/screens/staking/useStakingFlow.ts (572 lines) holds the state
+and `bindStakingActions`, which maps each outcome to the phase and the
+message the screen has always shown. As the amended plan asks: the
+paying account is one input, `source`, with the values regular and
+smart; every alert goes through the one presenter the screen supplies
+(the screen has one `Alert.alert`, the hook and the flow none); what a
+review shows is one object, `review` (the plan, the two quotes, the
+endpoint of the regular quote, the notice). StakingViews.tsx is not
+changed, no sentence is added or changed, and nothing of en.ts or es.ts.
+Twelve files, 7,023 lines added (4,149 of them the record) and 395
+removed; the patch id is 70212733fb9fd032c9aca07813365f6f875a8922 and
+the patch was applied unchanged.
+
+How sameness is shown. app/scripts/staking-trace.mjs is Staking's table
+on flow-trace.mjs: the screen run under Node with recording stand-ins,
+78 scenarios (13 of the form, 23 of the regular path, 17 of the
+approval, 25 of the smart-account path: every refusal, each stage of the
+guard before the prompt, a prompt refused, cancelled and throwing, a
+change of network, endpoint or account mid-flow, the success variants).
+Their record, app/scripts/fixtures/staking-trace-before.json, was taken
+on the tree before the move; `--record` refuses a tree that has the flow
+file. The new suite check-staking-flow (273 checks) holds the screen to
+the record event for event, runs each step with fakes whose confusable
+arguments have distinct values (the owner, the address prepared for and
+the smart account; the network and the key chain id; the endpoints; the
+token and the spender), and plants mutants of its own (63, by the
+builder's count).
+
+The pins converted first, as rule 3.3 asks. check-staking: the wording,
+the success notes and the captured network now read the text of the
+screen's parts; the two adjacency patterns of the captured network and
+the source order of the pre-prompt guard became rows of behaviour
+through the trace, with five new mutants. check-lending: the row of the
+guarded prompts for Staking became a row of behaviour (after the device
+prompt comes `afterDeviceApproval`, then the phase, called once), and
+the count of `afterDeviceApproval` counts the Staking parts apart.
+check-i18n: three lines, the two readers of the Staking source now read
+the parts. The two entries of the coverage allow-list that named
+StakingScreen.tsx for the prompt titles name useStakingFlow.ts; a new
+blind-spot list of 23 entries for staking-flow.ts holds the steps' own
+parameters.
+
+What the CTO verified:
+
+- The two new files read whole, line by line against the four handlers
+  of the tree before: the same gates in the same order, the same
+  arguments, the device prompt before the signature on the three paths,
+  the same sets in the same order after each outcome, the same messages.
+  One thing differs in form only: the smart-account handler returned at
+  once without a session, and now the step answers "no session" and the
+  hook does nothing.
+- THE RECORD TAKEN AGAIN by the CTO, on a fresh tree at the commit
+  before with only the patch's scripts applied: 78 scenarios, byte for
+  byte the patch's fixture (SHA-256 953de5fa…). On that same tree
+  before, the converted pins pass: check-staking 152, check-lending 154,
+  check-i18n 497.
+- The CTO's own THIRTY-SEVEN mutants in the three app files, every one
+  planted: THIRTY-SEVEN fail a named line, 33 of them a line of the
+  record and four a row of a step. Among them: each gate left out or
+  made deaf to a refusal (the endpoint check, the simulation, the
+  spending limits, the device prompt, on each path), the "approved"
+  stage drawn before the prompt, the wrong key asked to sign, the limits
+  asked for the wrong account or endpoint, owner and spender swapped in
+  the allowance wait, the plan made for the owner where the smart
+  account pays, the quote kept with the wrong endpoint after a failover,
+  an amount one unit off, a reverted operation shown as a success, the
+  presenter's arguments swapped, the confirm run outside the guard.
+- The staged secret scan clean (12 files); the search for the private
+  matter of H-04 nothing; the whole offline runner, alone, on the tree
+  committed: ALL GREEN (engine 1,833; app 18,420 across 96 suites, 2
+  live-only skipped; repository suites 3,693 across 21; engine types 0
+  errors across 5 packages; 131 steps passed, 2 skipped; 406.8 s). The
+  tree on main equals the one the runner ran on. The pins and the move
+  are one commit; that the pins pass before the move is shown by the run
+  above, not by a commit of its own.
+
+What the builder found and did not change (C-115): a device prompt that
+THROWS escapes all three handlers as an unhandled rejection, before and
+after (three scenarios of the record hold exactly that); the two
+messages for a failed simulation at the tap cannot be reached, the
+button being disabled then, and no check holds their wording (the
+builder's one surviving mutant of 42); the trace draws the outcome card
+as a stand-in, so what leaves and what arrives are held by check-staking
+and not by the record; a smart-account confirm without a session does
+nothing and says nothing; check-flow-trace checks only Swap's world
+rule, Staking's being checked in its own suite. The plan's line numbers
+for the screen were off by three.
+
+The builder's four questions, answered by the CTO: the review object
+holds the state's values, not figures shaped for display, which is right
+for this slice (the views are not to change; slice 36-32 shapes them);
+the messages shown in the form stay state, only alerts go through the
+presenter (36-34 changes the presenter alone); the unreachable messages
+stay, refusing being the safe side; and the spending limits of the
+smart-account path are asked for the owner's address, as before; the
+builder notes that Swap asks them for the address prepared for, or the
+owner, and on Staking the address prepared for is the owner on both
+paths, so the value would be the same. Whether what a smart account
+spends should be counted under its own address is a question of the
+spending limits' design, not of this slice (C-115).
+
+Not established: nothing was run on a device. For the emulator pass
+(C-106): on the real wallet, the Staking form and both reviews in
+English and in Spanish, then Back; nothing is signed.
+
+### p36-s5 (2026-12-28): the app lock's 65 sentences read by key; slice 10 is done (stage 2, slice 36-5; commit 43e62d4)
+
+The fifth and last part of slice 10, built by the builder of slice 36-4
+with the rule of that slice: a screen reads `t(key)`; what leaves a
+module as English reads `translateIn('en', key)`; a constant a document
+cites by name stays exported, made from its English entry.
+
+What it does. The builder's recount on the tree before gives the plan's
+65: duress.ts 38, pin.ts 12, phrase-protection-copy.ts 9, pin-cost.ts 4,
+lock.ts 2; every one has its entry in en.ts and es.ts already, so the
+string table does not change. REMOVED, 58. KEPT because a document cites
+the name, 4: `APP_PIN_LIMITS_NOTE` (docs/THREAT_MODEL.md, T-09, and
+docs/DURESS_WALLET.md), `DURESS_HONEST_CLAIM`, `DURESS_BACKUP_NOTE` and
+`PIN_NOT_USABLE_MESSAGE` (docs/DURESS_WALLET.md). LEFT because app files
+outside this slice name them, 3: `PIN_ACTION_NOT_COMPLETED`
+(WalletContext.tsx throws it on the second wallet's paths),
+`DURESS_MUST_DIFFER` (WalletContext.tsx and the app-lock section) and
+`DURESS_READINESS_REASON` (config/readiness.ts). Each of the seven is
+now made with `translateIn('en', key)` and has the same bytes. Twenty
+files, 2,486 lines added (most of them the record of check-wallet-words)
+and 546 removed; the patch id is
+f499484aebba6522afa24675270eb3b7583cf619 and the patch was applied
+unchanged.
+
+What is NOT touched, which is the point of the slice's care: no logic,
+stored value, comparison or timing in pin.ts, duress.ts, lock.ts or
+pin-cost.ts, only how a sentence is produced and the comments;
+storage.ts, pin-native-scrypt.ts and WalletContext.tsx not at all. The
+CTO read the whole diff of the five modules and of the seven components
+for this.
+
+THE SECOND WALLET. No sentence of the slice is chosen by which wallet is
+open: the screens choose by the lock's kind alone, and both wallets read
+the same entries. The refusals that must not tell the wallets apart are
+one sentence each, before and after: a new PIN equal to the other
+wallet's is refused with the words of a PIN that is too easy to guess; a
+new passphrase equal to the other wallet's, or a near copy of the app
+passphrase, with the words of one repeated character. Before the wallet
+is unlocked: the lock screen's PIN pad is handed the English entry where
+it was handed the constant, the same bytes, and shows it through
+localize in the language active at that moment, as before.
+
+What the CTO verified:
+
+- THE CTO'S OWN COMPARISON (own-same-36-5.mjs), the five modules loaded
+  from a fresh tree at the commit before and from the tree after. The
+  English and the Spanish tables are the same in both trees. Of the 58
+  removed constants, 55 equal an entry that an added line of the patch
+  asks for, in English byte for byte and in Spanish as `localize` showed
+  the old constant. THREE had no reader in the app before, checked by
+  search on the tree before: the two sentences of a wait that has ended
+  (the pad reads them by key since phase 22) and the native note of the
+  PIN cost hint (its function reads the key). The 50 exports that stay
+  have the same values. And 176 values that the modules' functions hand
+  on are the same before and after, in English and in Spanish, as handed
+  and as shown through localize: the lock's copy of both kinds, the
+  Notifications and the wipe sentences, every refusal of a new PIN or
+  passphrase (the form, too easy, one repeated character, words of the
+  recovery phrase, a near copy), the lock screen's sentences for a wrong
+  entry and a wait, the protect dialog's message with and without
+  imported keys, every protection status, every outcome of an upgrade,
+  the PIN cost hint.
+- Every changed component calls `useI18n()`, so a sentence it now asks
+  for by key follows a change of language, as the `<T>` it replaced did.
+- The CTO's own TWENTY-NINE mutants in the app's code, every one
+  planted: TWENTY-NINE fail a named line (check-duress 12,
+  check-wallet-words 16, check-i18n 1). Among them the ones that would
+  make the wallets tell apart or mislead: one repeated character given a
+  sentence of its own; a near copy of the app passphrase answered with
+  the must-differ sentence; the neutral ending of an action naming the
+  duress PIN; the remove dialog of a PIN naming a duress PIN that is not
+  set; a set duress PIN shown as not set; the sentences of the two kinds
+  swapped.
+- The staged secret scan clean (20 files); the search for the private
+  matter of H-04 nothing; the whole offline runner, alone, on the tree
+  committed: ALL GREEN (engine 1,833; app 18,433 across 96 suites, 2
+  live-only skipped; repository suites 3,693 across 21; engine types 0
+  errors across 5 packages; 131 steps passed, 2 skipped; 443.3 s). The
+  tree on main equals the one the runner ran on.
+
+Changes to the checks, by the builder, read by the CTO in the diff:
+check-wallet-words gains the receivers of the app lock and nine mutants,
+and its record was taken again on the tree before (the builder reports
+its 699 earlier rows unchanged; 410 constants and 927 rows now);
+check-duress reads the lock's words from the table and its rule against
+"undetectable", "hidden" and "invisible" now covers the 32 entries too;
+check-i18n's rows of removed constants are replaced by the functions'
+outputs; check-settings-split's rule on the props of a moved place reads
+the sources from the tree the places were read from, with a mutant that
+shows it still catches a missing source.
+
+What the builder found and did not change (C-116): sentence constants of
+the same five modules that have no entry in the string table and so are
+outside the 65 (`APP_PIN_SWITCH_LABEL`, `APP_PIN_BACKUP_NOTE` and
+`APP_PIN_OFF_STATUS`, which no app file uses; the two wipe notes,
+`PIN_BACKUP_PROMPT`, `PIN_DAMAGED_MESSAGE`, `UNLOCK_PROMPT`,
+`PIN_COST_HINT`; literals of the lock's copy such as "Checking the PIN";
+eight literal error messages of pin.ts; the "Not protected" titles of
+phrase-protection-copy.ts); on the REAL wallet, a duress PIN equal to
+the app PIN is refused with the must-differ sentence by the section and
+by WalletContext, where pin.ts's own refusal is the shared one,
+unchanged and reachable only by the user who knows the app PIN;
+docs/DURESS_WALLET.md cites line numbers of duress.ts and pin.ts that
+were stale before and have moved again.
+
+With this, slice 10 of phase 35 is carried out: the wallet's sentence
+constants that had an entry read it by key.
+
+Not established: nothing was run on a device. The emulator pass (C-106)
+looks at the lock, the PIN and the duress screens ONLY on a new
+throwaway wallet in the development build, in English and in Spanish,
+with a PIN lock and with a passphrase lock, and compares the second
+wallet's Settings with the real one's; no PIN is set on the emulator's
+real wallet.

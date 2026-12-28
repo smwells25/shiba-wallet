@@ -273,7 +273,7 @@ sources, are in docs/OPEN_ITEMS.md, part 3. These must not be missed:
 - PUSHING: the verified commits of phases 32 to 36 may be pushed after
   the pre-push checks recorded with every push (phase 36: "approved for
   phase 36 assuming all pre-push checks are complete", 2026-12-28;
-  pushed up to ffccb23). No answer names a later phase: a later
+  pushed up to d5a22d5). No answer names a later phase: a later
   phase's commits stay local until the Chairperson says they may be
   pushed.
 - The mandate feature is APPROVED FOR ETHEREUM SEPOLIA, a test
@@ -340,12 +340,13 @@ by the runner before and after and by mutations; the key vault is not
 restructured (H-24); no dependency upgrade; nothing cited as evidence is
 removed. THE CUT IS C (H-27): Home, "Pay from" and the first run and
 backup go to a phase 38 after the mandate; the rest of the amended plan
-is the phase. DONE (commits: phase-36.md): 36-1 to 36-4, 36-16, 36-18,
-36-19, 36-26, the first batch of 36-20, the repairs 36-43 (9b6149b) and
-36-44 (e3838c3), the emulator pass p36-emu1. IN WORK: 36-47, the part of
-C-107 that 36-43 leaves open (a SimpleAccount). NEXT, never two on one
-file: 36-5 to 36-7, the flow slices 36-8 on, 36-46 (C-105 lists them).
-OWED: an emulator pass (C-106, C-112). WAITING FOR THE CHAIRPERSON: the
-five status words (Q-02). No agent uses `git stash`. For new code:
-docs/CONTRIBUTING.md. Counts: engine 1,833; app 18,100 across 95 suites;
+is the phase. DONE (commits: phase-36.md): 36-1 to 36-5, 36-8, 36-16,
+36-18, 36-19, 36-26, the first batch of 36-20, the repairs 36-43, 36-44
+and 36-47, the emulator pass p36-emu1. IN WORK, three builders, none on
+a file of another: 36-6 (the device prompts; Lend's are left for later),
+36-9 (Lend's flow), 36-46 (the send of SOL). NEXT, never two on one
+file: 36-7, the flow slices 36-10 on (C-105 lists them). OWED: an
+emulator pass (C-106, C-112). WAITING FOR THE CHAIRPERSON: the five
+status words (Q-02). No agent uses `git stash`. For new code:
+docs/CONTRIBUTING.md. Counts: engine 1,833; app 18,433 across 96 suites;
 repo suites 3,693 across 21. What is open: docs/OPEN_ITEMS.md.
