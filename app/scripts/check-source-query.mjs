@@ -306,7 +306,9 @@ new Worker().go();
 
 const BLIND_FILES = {
   'src/screens/Blind.tsx': BLIND,
-  'src/wallet/runner.ts': `export function useRunner() {\n  return { run: () => 1 };\n}\n`,
+  // A hook whose value the helper cannot see: it hands out what another function made (an object literal returned
+  // by the hook itself would be resolved, see the tree of hooks that make their value below).
+  'src/wallet/runner.ts': `export function useRunner() {\n  return makeRunner();\n}\nfunction makeRunner() {\n  return { run: () => 1 };\n}\n`,
   'src/wallet/vault.ts': `export const vault = {\n  read: () => secretRead(),\n};\nfunction secretRead() {}\n`,
   'src/wallet/audit.ts': `export function note(s: string) {\n  return s;\n}\n`,
   'src/wallet/engine.ts': `export class Engine {\n  start() {}\n}\n`,
@@ -463,6 +465,171 @@ const CTX_FILES = {
   'src/wallet/LockContext.tsx': CTX_LOCK,
   'src/wallet/secret.ts': `export function readSecret(x: number) {\n  return x;\n}\n`,
   'src/screens/Screen.tsx': CTX_SCREEN,
+};
+
+// A tree for functions that make the value they hand out: a hook that returns
+// an object literal (as useI18n does), a factory called with no arguments at
+// the top of a file (as createDefaultEndpointResolver is), and three shapes
+// the helper does not take for that. The checks follow calls only
+// ({ followReferences: false }) where a member's function is also named in
+// the hook's own body, so that they show the member resolved, not the body.
+const MADE_HOOK = `import { useSyncExternalStore } from 'react';
+import { translate, current, subscribe } from './strings';
+
+export function useStrings() {
+  const language = useSyncExternalStore(subscribe, current, current);
+  return {
+    language,
+    t: translate,
+    shout: (s: string) => translate(s),
+    method() {
+      return translate('m');
+    },
+  };
+}
+export function useTwice(flag: boolean) {
+  if (flag) return { t: translate };
+  return { t: translate };
+}
+export function useSpread() {
+  return { ...extra, t: translate };
+}
+export function useHeld() {
+  const value = { t: translate };
+  return value;
+}
+const extra = {};
+`;
+
+const MADE_SCREEN = `import { useStrings, useTwice, useSpread, useHeld } from '../i18n/strings-hook';
+import { createCounter } from '../wallet/counter';
+
+const counter = createCounter();
+
+export function Words() {
+  const { t } = useStrings();
+  const onSay = () => t('hello');
+  return null;
+}
+export function Whole() {
+  const s = useStrings();
+  const onSay = () => s.t('hello');
+  const onShout = () => s.shout('hello');
+  const onMethod = () => s.method();
+  return null;
+}
+export const onDirect = () => useStrings().t('x');
+export function onCount() {
+  return counter.bump();
+}
+export function Twice() {
+  const { t } = useTwice();
+  const onSay = () => t('x');
+  return null;
+}
+export function Spread() {
+  const { t } = useSpread();
+  const onSay = () => t('x');
+  return null;
+}
+export function Held() {
+  const { t } = useHeld();
+  const onSay = () => t('x');
+  return null;
+}
+`;
+
+const MADE_FILES = {
+  'src/i18n/strings-hook.ts': MADE_HOOK,
+  'src/i18n/strings.ts': `import { readSecret } from '../wallet/secret';\nexport function translate(s: string) {\n  return readSecret(s.length);\n}\nexport function current() {\n  return 'en';\n}\nexport function subscribe() {\n  return current;\n}\n`,
+  'src/wallet/counter.ts': `import { readSecret } from './secret';\nexport function createCounter() {\n  let n = 0;\n  return {\n    bump() {\n      n += 1;\n      return readSecret(n);\n    },\n    peek: () => n,\n  };\n}\n`,
+  'src/wallet/secret.ts': `export function readSecret(x: number) {\n  return x;\n}\n`,
+  'src/screens/Made.tsx': MADE_SCREEN,
+};
+
+// A tree for elements wrapped by a component of their own file: wrappers that
+// can be seen through (children destructured or read off props, placed in an
+// element or at the top, a wrapper inside a wrapper, and one whose own tree
+// places its children inside another wrapper below an element of its own) and
+// wrappers that cannot (children placed twice or counted, props handed on
+// whole, no props, a rest element named children, a component that wraps
+// itself), an element given in an attribute, and an imported component, which
+// is not a wrapper of this file.
+const WRAP = `import { Text, View } from 'react-native';
+import { Card } from '../ui/Card';
+
+function Group({ children }: { children: React.ReactNode }) {
+  return (
+    <View testID="group" accessible accessibilityLabel="group">
+      <Text>title</Text>
+      <View testID="holder">{children}</View>
+    </View>
+  );
+}
+const Plain = (props: { children: React.ReactNode }) => <View testID="plain">{props.children}</View>;
+function Bare({ children }: { children: React.ReactNode }) {
+  return <>{children}</>;
+}
+function Twice({ children }: { children: React.ReactNode }) {
+  return <View>{children}{children}</View>;
+}
+function Counted({ children }: { children: React.ReactNode }) {
+  return <View>{React.Children.count(children)}</View>;
+}
+function Whole(props: { children: React.ReactNode }) {
+  return <View {...props} />;
+}
+function Nothing() {
+  return <View />;
+}
+function Nested({ children }: { children: React.ReactNode }) {
+  return <Group>{children}</Group>;
+}
+function Header({ title, children }: { title: React.ReactNode; children: React.ReactNode }) {
+  return <View testID="header">{title}{children}</View>;
+}
+function Self({ children }: { children: React.ReactNode }) {
+  return <Self>{children}</Self>;
+}
+function Section({ children }: { children: React.ReactNode }) {
+  return (
+    <View testID="section">
+      <Group>{children}</Group>
+    </View>
+  );
+}
+function Rest({ title, ...children }: { title: string; children?: React.ReactNode }) {
+  return <View testID="rest">{title}{children}</View>;
+}
+
+export function Wrapped() {
+  return (
+    <View testID="outer">
+      <Group>
+        <Text testID="a">a</Text>
+      </Group>
+      <Plain><Text testID="b">b</Text></Plain>
+      <Bare><Text testID="c">c</Text></Bare>
+      <Twice><Text testID="d">d</Text></Twice>
+      <Counted><Text testID="e">e</Text></Counted>
+      <Whole><Text testID="f">f</Text></Whole>
+      <Nothing><Text testID="g">g</Text></Nothing>
+      <Nested><Text testID="h">h</Text></Nested>
+      <Header title={<Text testID="i">i</Text>}><Text testID="j">j</Text></Header>
+      <Card><Text testID="k">k</Text></Card>
+      <Self><Text testID="l">l</Text></Self>
+      <View testID="around">
+        <Section><Text testID="m">m</Text></Section>
+      </View>
+      <Rest title="t"><Text testID="n">n</Text></Rest>
+    </View>
+  );
+}
+`;
+
+const WRAP_FILES = {
+  'src/screens/Wrapped.tsx': WRAP,
+  'src/ui/Card.tsx': `import { View } from 'react-native';\nexport function Card({ children }: { children: React.ReactNode }) {\n  return <View>{children}</View>;\n}\n`,
 };
 
 // A fourth tree for findExported: a module (aa.ts) that defines some of its
@@ -967,6 +1134,56 @@ async function runChecks(lib, record) {
   guard('jsxElementsIn: every file under a folder (the three switches of Pay.tsx, nothing else)', () =>
     q.jsxElementsIn('src', 'Switch').length === 3 && q.jsxElementsIn('src/wallet', 'Switch').length === 0);
 
+  // An element wrapped by a component of its own file
+  const w = lib.createSourceQuery({ files: WRAP_FILES });
+  const WR = 'src/screens/Wrapped.tsx';
+  /** The element <Text testID="id"> of Wrapped.tsx. */
+  const marked = (id) => w.jsxElements(WR, 'Text').find((el) => el.text('testID') === id);
+  /** The chain of parents of a marked text, through local wrappers, each as its testID or tag (and "opaque" when it is one). */
+  const chain = (id) => {
+    const out = [];
+    for (let p = w.parentElement(marked(id), { throughLocal: true }); p; p = p.opaque ? null : w.parentElement(p, { throughLocal: true })) {
+      out.push(`${p.text('testID') ?? p.tag}${p.opaque ? ' (opaque)' : ''}`);
+    }
+    return out.join(' > ');
+  };
+  guard('localWrapper: a component of the file that places {children} once is found with the element that holds them (destructured, or props.children); a tag of no function of the file is not one', () => {
+    const g = w.localWrapper(WR, 'Group');
+    const p = w.localWrapper(WR, 'Plain');
+    return g && g.why === null && g.holder.text('testID') === 'holder' && g.line === lineIn(WRAP, 'function Group') &&
+      p && p.why === null && p.holder.text('testID') === 'plain' && w.localWrapper(WR, 'Card') === null && w.localWrapper(WR, 'View') === null;
+  }, () => JSON.stringify([w.localWrapper(WR, 'Group'), w.localWrapper(WR, 'Plain')]));
+  guard('localWrapper: a component that places its children at the top of what it returns has no holding element', () => {
+    const b = w.localWrapper(WR, 'Bare');
+    return b && b.why === null && b.holder === null;
+  });
+  guard('localWrapper: a component that places its children twice, uses them in another way, hands its props on whole, or takes no props, says why it cannot be seen through', () =>
+    /places its children 2 times/.test(w.localWrapper(WR, 'Twice')?.why) && /uses its children other than as \{children\}/.test(w.localWrapper(WR, 'Counted')?.why) &&
+      /hands its props on whole/.test(w.localWrapper(WR, 'Whole')?.why) && /takes no props/.test(w.localWrapper(WR, 'Nothing')?.why),
+  () => JSON.stringify(['Twice', 'Counted', 'Whole', 'Nothing'].map((t) => w.localWrapper(WR, t)?.why)));
+  guard('parentElement { throughLocal }: an element inside a local wrapper has for parent the element that holds {children}, then the wrapper\'s own tree, then the element around the wrapper; without it, the wrapper', () =>
+    chain('a') === 'holder > group > outer' && w.parentElement(marked('a')).tag === 'Group' &&
+      w.parentElement(marked('a'), { throughLocal: true }).usedAt.map((u) => u.tag).join() === 'Group',
+  () => chain('a'));
+  guard('parentElement { throughLocal }: through props.children, through a wrapper that places its children at its top, and through a wrapper inside a wrapper', () =>
+    chain('b') === 'plain > outer' && chain('c') === 'outer' && chain('h') === 'holder > group > outer',
+  () => JSON.stringify([chain('b'), chain('c'), chain('h')]));
+  guard('parentElement { throughLocal }: a wrapper it cannot see through, or one given the element in an attribute, is the parent, marked opaque with the reason', () => {
+    const op = (id) => w.parentElement(marked(id), { throughLocal: true });
+    return /places its children 2 times/.test(op('d').opaque) && /other than as \{children\}/.test(op('e').opaque) && /hands its props on whole/.test(op('f').opaque) &&
+      /takes no props/.test(op('g').opaque) && /given to it in an attribute/.test(op('i').opaque) && op('i').tag === 'Header' && chain('j') === 'header > outer';
+  }, () => JSON.stringify(['d', 'e', 'f', 'g', 'i'].map((id) => w.parentElement(marked(id), { throughLocal: true })?.opaque)));
+  guard('parentElement { throughLocal }: an imported component is an element as before (not opaque), and a component that wraps itself ends as opaque', () =>
+    chain('k') === 'Card > outer' && /wrap each other more than 8 deep/.test(w.parentElement(marked('l'), { throughLocal: true }).opaque),
+  () => JSON.stringify([chain('k'), w.parentElement(marked('l'), { throughLocal: true })?.opaque]));
+  guard('parentElement { throughLocal }: leaving a wrapper used inside another wrapper\'s own tree goes on in that tree, then outside it (holder > group > section > around > outer)', () =>
+    chain('m') === 'holder > group > section > around > outer',
+  () => chain('m'));
+  guard('localWrapper: a component whose children are a rest element ({ title, ...children }) does not take its children by name and is the parent, marked opaque', () => {
+    const p = w.parentElement(marked('n'), { throughLocal: true });
+    return /does not take its children by name/.test(w.localWrapper(WR, 'Rest')?.why) && p.tag === 'Rest' && /does not take its children by name/.test(p.opaque);
+  }, () => JSON.stringify([w.localWrapper(WR, 'Rest'), w.parentElement(marked('n'), { throughLocal: true })?.opaque]));
+
   // overlay
   guard('overlay: a replaced file is read from the overlay, the others as before; an added file is scanned', () => {
     const o = lib.createSourceQuery({ files: FILES, overlay: { 'src/wallet/flow.ts': FLOW.replace('  signWith(q);\n', '  void q;\n'), 'src/screens/New.tsx': 'export const x = <Switch />;\n' } });
@@ -1146,6 +1363,33 @@ async function runChecks(lib, record) {
       "import React, { createContext, useCallback, useMemo } from 'react';\nimport { useContext } from 'other-context';")));
   guard('context, not resolved: the default given to createContext holds a function of that name', () =>
     unresolvedSign(variant('createContext<Value | null>(null)', 'createContext<Value | null>({ signWith: (x: number) => x, status: \'\' })')));
+
+  // Values made by the function that hands them out (a hook such as useI18n, a factory)
+  const m = lib.createSourceQuery({ files: MADE_FILES });
+  const MD = 'src/screens/Made.tsx';
+  const callsOnly = (entry, within = null) => m.reach(MD, entry, { within, followReferences: false });
+  guard('made value: a member destructured from a hook that returns an object literal (const { t } = useStrings(); t()) is the function the literal names (translate → readSecret), followed with calls only, and nothing is listed', () => {
+    const r = callsOnly('onSay', 'Words');
+    const path = r.pathTo('readSecret');
+    return r.has('readSecret') && r.has('translate') && m.reach(MD, 'onSay', { within: 'Words' }).notFollowed.length === 0 &&
+      Array.isArray(path) && path.some((p) => p.startsWith('src/i18n/strings.ts:'));
+  }, () => JSON.stringify(m.reach(MD, 'onSay', { within: 'Words' }).notFollowed));
+  guard('made value: a member called on the whole value (s.t()), one written in the literal as an arrow function (s.shout(), named useStrings.shout) or a method (s.method()), and one called on the hook\'s result (useStrings().t())', () =>
+    callsOnly('onSay', 'Whole').has('readSecret') && callsOnly('onShout', 'Whole').functions.some((f) => f.endsWith(' useStrings.shout')) &&
+      callsOnly('onShout', 'Whole').has('readSecret') && callsOnly('onMethod', 'Whole').has('readSecret') && callsOnly('onDirect').has('readSecret'),
+  () => JSON.stringify(callsOnly('onShout', 'Whole').functions));
+  guard('made value: a factory called with no arguments at the top of the file (const counter = createCounter(); counter.bump()) is followed into the closure it returns, which nothing else reaches', () => {
+    const r = m.reach(MD, 'onCount');
+    return r.has('readSecret') && r.functions.some((f) => f.endsWith(' createCounter.bump')) && !r.notFollowed.some((e) => e.name === 'counter.bump');
+  }, () => JSON.stringify(m.reach(MD, 'onCount').notFollowed));
+  const unresolvedT = (within) => {
+    const r = callsOnly('onSay', within);
+    const e = r.notFollowed.find((x) => x.name === 't');
+    return !r.has('readSecret') && Boolean(e) && e.reason === 'unknown binding' && e.binding.property === 't';
+  };
+  guard('made value, not resolved: a function with more than one return', () => unresolvedT('Twice'));
+  guard('made value, not resolved: the object it returns has a spread', () => unresolvedT('Spread'));
+  guard('made value, not resolved: the object is held in a variable before it is returned', () => unresolvedT('Held'));
 
   // findExported: a function named by the file that exports it
   const x = lib.createSourceQuery({ files: EXP_FILES });
@@ -1418,6 +1662,28 @@ realCheck('reach { exported } (app): from recovery.ts\'s re-export, formatDurati
     reexported.length > 0 && differRe.length === 0, JSON.stringify(differRe));
 }
 
+// Values taken from a hook, on the app's own tree: useI18n makes its value, the WalletConnect context is a provider's
+// value, and src/config/networks.ts makes its endpoint resolver at the top of the file. Each is followed with calls
+// only, so that the member is shown resolved and not only reached through the body of the function that made it.
+{
+  const probe = (body, from, hook) => app.withOverlay({
+    'src/screens/ReachProbe.tsx': `import { ${hook} } from '${from}';\nexport function Probe() {\n${body}\n}\n`,
+  }).reach('src/screens/ReachProbe.tsx', 'Probe', { followReferences: false });
+  realCheck('made value (app): a member taken from useI18n (const { localize } = useI18n(); localize()) is src/i18n/index.ts\'s localize, and it is not listed as a place not followed', () => {
+    const r = probe("  const { localize } = useI18n();\n  return localize('Cancel');", '../i18n/useI18n', 'useI18n');
+    return r.functions.some((f) => /^src\/i18n\/index\.ts:\d+ localize$/.test(f)) && !r.notFollowed.some((e) => e.name === 'localize');
+  });
+  realCheck('context (app): a member taken from useWalletConnect (const { pair } = useWalletConnect(); pair()) is the provider\'s pair in src/wallet/WalletConnectContext.tsx, and it is not listed as a place not followed', () => {
+    const r = probe("  const { pair } = useWalletConnect();\n  return pair('wc:probe');", '../wallet/WalletConnectContext', 'useWalletConnect');
+    return r.functions.some((f) => /^src\/wallet\/WalletConnectContext\.tsx:\d+ pair$/.test(f)) && !r.notFollowed.some((e) => e.name === 'pair');
+  });
+  realCheck('made value (app): the endpoint resolver src/config/networks.ts makes at the top of the file is followed into its closures (reportEndpointFailure → defaultResolver.reportFailure → createDefaultEndpointResolver.reportFailure)', () => {
+    const r = app.reach('src/config/networks.ts', 'reportEndpointFailure');
+    return r.functions.some((f) => /^src\/config\/endpoint-probe\.ts:\d+ createDefaultEndpointResolver\.reportFailure$/.test(f)) &&
+      !r.notFollowed.some((e) => e.name === 'defaultResolver.reportFailure');
+  }, () => JSON.stringify(app.reach('src/config/networks.ts', 'reportEndpointFailure').notFollowed.map((e) => e.at)));
+}
+
 // The string tables: catalogText must answer as the app's own lookup does.
 {
   const keys = app.catalogAllKeys();
@@ -1559,6 +1825,31 @@ const MUTANTS = [
     'for (const r of memory.keys()) if (r.startsWith(`${d}/`) && SOURCE_FILE.test(r)) found.add(r);'],
   ['the parent element is never found', 'parentElement, jsxElementsWithin and childText',
     'if (ts.isJsxElement(p)) return elementRecord(record.rel, p.openingElement);', 'if (ts.isJsxElement(p)) return null;'],
+  // An element wrapped by a component of its own file
+  ['{ throughLocal } is ignored', 'parentElement { throughLocal }: an element inside a local wrapper',
+    'if (throughLocal) return parentThroughLocal(record.rel, record.element, record.usedAt ?? [], 0);', ''],
+  ['the walk does not go on from where the wrapper is used', 'parentElement { throughLocal }: an element inside a local wrapper',
+    'if (usedAt.length > 0) return parentThroughLocal(rel, usedAt[0].element, usedAt.slice(1), depth);', ''],
+  ['a wrapper that places its children at its top is taken for their parent', 'parentElement { throughLocal }: through props.children',
+    'if (w.holder === null) return parentThroughLocal(rel, p, usedAt, depth + 1);', 'if (w.holder === null) return parent;'],
+  ['props.children is not seen as the children', 'localWrapper: a component of the file that places {children} once',
+    "else if (p.name.text === 'children') (placedAsChild(p) ? placements : others).push(p);", ''],
+  ['a wrapper that cannot be seen through is seen through anyway', 'parentElement { throughLocal }: a wrapper it cannot see through',
+    'if (w.why !== null) return { ...parent, opaque:', 'if (false) return { ...parent, opaque:'],
+  ['an element given in an attribute is taken for a child', 'parentElement { throughLocal }: a wrapper it cannot see through',
+    'if (node.pos < p.openingElement.end) return', 'if (false) return'],
+  ['children placed twice are taken as placed once', 'localWrapper: a component that places its children twice',
+    'if (placements.length !== 1) return answer(', 'if (placements.length < 1) return answer('],
+  ['children used in another way are not told apart', 'localWrapper: a component that places its children twice',
+    'if (others.length > 0) return answer(`uses its children other than as {children}', 'if (false) return answer(`uses its children other than as {children}'],
+  ['props handed on whole are not told apart', 'localWrapper: a component that places its children twice',
+    "if (others.some((n) => ts.isIdentifier(n) && n.text === props)) return answer('hands its props on whole');", ''],
+  ['a component that wraps itself is followed without end', 'parentElement { throughLocal }: an imported component is an element as before',
+    'if (depth >= WRAPPER_DEPTH) return', 'if (false) return'],
+  ['the uses of nested wrappers kept in the wrong order', 'parentElement { throughLocal }: leaving a wrapper used inside another wrapper',
+    '[parent, ...usedAt], depth + 1)', '[...usedAt, parent], depth + 1)'],
+  ['a rest element named children taken for the children', 'localWrapper: a component whose children are a rest element',
+    'param.name.elements.find((e) => !e.dotDotDotToken && propertyNameText', 'param.name.elements.find((e) => propertyNameText'],
   ['line numbers are off by one', 'findFunction: a function declaration, with its line', '.line + 1;', '.line;'],
   ['the overlay is ignored', 'overlay:', 'if (over.has(r)) text = over.get(r);', 'if (false) text = over.get(r);'],
   ['the base\'s tree is used for a file the overlay replaces', 'base:', 'if (base && !over.has(r)) return base.parse(r);', 'if (base) return base.parse(r);'],
@@ -1685,6 +1976,15 @@ const MUTANTS = [
     'if (parts.length === 1) return true;'],
   ['a default value that holds a function of that name is ignored', 'context, not resolved: the default given to createContext',
     'if (value.fallback && mayHoldFunction(value.fallback, prop)) return null;', ''],
+  // Values made by the function that hands them out
+  ['a value a hook makes is not resolved', 'made value: a member destructured from a hook', 'if (literals.length > 0) {', 'if (false) {'],
+  ['a value a factory makes is not resolved', 'made value: a factory called with no arguments', 'if (literals.length > 0) {', 'if (false) {'],
+  ['a member written in the made value is named by another function', 'made value: a member called on the whole value',
+    'return { ok: true, rel, object: literals[0], fallback: null, context: hookDef.name };', "return { ok: true, rel, object: literals[0], fallback: null, context: 'value' };"],
+  ['a function with more than one return is resolved by its first', 'made value, not resolved: a function with more than one return',
+    "if (returns.length !== 1) return fail('the function has more than one return and returns an object literal');", ''],
+  ['a made value with a spread is resolved', 'made value, not resolved: the object it returns has a spread',
+    "if (literals[0].properties.some((p) => ts.isSpreadAssignment(p))) return fail('the object the function returns has a spread');", ''],
   // findExported, and the entries named through it
   ['findExported does not follow star exports', 'findExported: export * from a file is followed',
     'return stars.flatMap((from) => exportImport(rel, from, wanted, via, seen));', 'return [];'],

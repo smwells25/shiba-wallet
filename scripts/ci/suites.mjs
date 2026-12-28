@@ -295,9 +295,11 @@ export const APP_SCRIPTS = {
   // records, each moved size moved by a row of the look review's snapping
   // table to that row's step by at most 2 dp, the input row naming only
   // styles given to a TextInput, every such style at the body step and none
-  // handed into a component of the app that draws a TextInput, and a
-  // change of a step's value seen place by place; with mutants of the tree,
-  // the tokens and the list (no network).
+  // handed into a component of the app that draws a TextInput, a
+  // change of a step's value seen place by place, and every stylesheet
+  // style of those files that sets no font size held, as source text, to
+  // its record (scripts/fixtures/type-scale-styles.json); with mutants of
+  // the tree, the tokens, the list and the record (no network).
   'check-type-scale.mjs': { kind: 'offline', summary: 'counts' },
   // Loads a component or a JSX place of the app under Node, with React
   // Native and the app's hooks replaced by stand-ins, and draws it as a plain

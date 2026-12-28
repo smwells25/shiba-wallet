@@ -42,6 +42,19 @@
 //      long as the piece's own source gives look.input to its TextInput's
 //      style and look.label to its Text's style and to nothing else (held
 //      by a rule of its own, with mutants).
+//   6. the styles of the finished files that set no font size are the ones
+//      of scripts/fixtures/type-scale-styles.json: every entry of a
+//      StyleSheet.create in those files that sets no font size (a card, a
+//      row, a radio, a gap) has, property by property as source text with
+//      the spaces taken out, the properties the record holds, and the record
+//      holds no other style. A change to one of them fails, naming the style
+//      and its properties, until the record is changed with it (the failure
+//      prints the properties as the record would hold them). The rule does
+//      not read a style written on an element (inline) or built by a
+//      function, does not resolve a token (`radius.md` is held as that
+//      text, not as its value) and does not say which element is given a
+//      style; a StyleSheet.create it cannot read (not an object held in a
+//      const, or an entry that is not a named object) is reported.
 //
 // A size written outside the finished files and handed in (a spread of an
 // object defined in another file) is not a place this suite reads; none of the
@@ -63,6 +76,7 @@ import { APP_ROOT, appSource } from './source-query.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const LIST = JSON.parse(readFileSync(join(HERE, 'fixtures', 'type-scale.json'), 'utf8'));
+const STYLE_RECORD = JSON.parse(readFileSync(join(HERE, 'fixtures', 'type-scale-styles.json'), 'utf8'));
 const TOKENS_REL = 'src/theme-tokens.ts';
 const json = (v) => JSON.stringify(v);
 
@@ -272,6 +286,82 @@ function placesOf(q, rel) {
     ts.forEachChild(n, visit);
   };
   visit(sf);
+  return out;
+}
+
+/** The properties of a style as source text with the spaces taken out, by name (a spread or a computed name by its own text). */
+function styleText(object) {
+  const out = {};
+  for (const p of object.properties) {
+    const name = propertyName(p);
+    const key = name ?? p.getText().replace(/\s+/g, '');
+    out[key] = ts.isPropertyAssignment(p) ? p.initializer.getText().replace(/\s+/g, '') : p.getText().replace(/\s+/g, '');
+  }
+  return out;
+}
+
+/**
+ * Every entry of a StyleSheet.create in `rel` that sets no font size, as
+ * { styles: { '<const>.<entry>': { line, properties } }, problems }. An entry
+ * that is not written as an object, or a sheet that is not an object held in
+ * a const, is a problem: this rule could not read what it draws.
+ */
+function unsizedStylesOf(q, rel) {
+  const sf = q.parse(rel);
+  const styles = {};
+  const problems = [];
+  const lineOf = (n) => sf.getLineAndCharacterOfPosition(n.getStart()).line + 1;
+  const visit = (n) => {
+    if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && n.expression.getText() === 'StyleSheet.create') {
+      const sheet = n.arguments[0] && strip(n.arguments[0]);
+      const decl = n.parent;
+      if (!sheet || !ts.isObjectLiteralExpression(sheet) || !decl || !ts.isVariableDeclaration(decl) || !ts.isIdentifier(decl.name)) {
+        problems.push(`${rel}:${lineOf(n)}: a StyleSheet.create that is not an object written in a const, which this rule cannot read`);
+      } else {
+        for (const entry of sheet.properties) {
+          const object = ts.isPropertyAssignment(entry) ? entry.initializer : null;
+          const name = propertyName(entry);
+          if (object === null || !ts.isObjectLiteralExpression(object) || name === null) {
+            problems.push(`${rel}:${lineOf(entry)} (${decl.name.text}): the entry ${entry.getText().slice(0, 40)} is not a named style written as an object, which this rule cannot read`);
+            continue;
+          }
+          if (object.properties.some((p) => propertyName(p) === 'fontSize')) continue;
+          const place = styleSheetPlace(object);
+          if (Object.hasOwn(styles, place)) problems.push(`${rel}:${lineOf(entry)}: ${place} is written twice`);
+          styles[place] = { line: lineOf(entry), properties: styleText(object) };
+        }
+      }
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  return { styles, problems };
+}
+
+/**
+ * Rule 6: every style of a StyleSheet.create of the finished files that sets
+ * no font size (a card, a row, a radio, a gap) has, property by property as
+ * source text, the properties the style record holds, and the record holds
+ * no other style.
+ */
+function styleRecordProblems(q, record) {
+  const out = [];
+  for (const rel of Object.keys(record.styles)) if (!FILES.includes(rel)) out.push(`the style record holds ${rel}, which is not a finished file`);
+  for (const rel of FILES) {
+    if (!q.exists(rel)) {
+      out.push(`${rel} does not exist`);
+      continue;
+    }
+    const { styles, problems } = unsizedStylesOf(q, rel);
+    out.push(...problems);
+    const recorded = record.styles[rel] ?? {};
+    for (const [place, s] of Object.entries(styles)) {
+      const r = recorded[place];
+      if (r === undefined) out.push(`${rel}:${s.line} ${place} sets no font size and is not in the style record; its properties are ${json(s.properties)}`);
+      else if (json(s.properties) !== json(r)) out.push(`${rel}:${s.line} ${place}: its properties are ${json(s.properties)}; the style record says ${json(r)}`);
+    }
+    for (const place of Object.keys(recorded)) if (!Object.hasOwn(styles, place)) out.push(`${rel} ${place} is in the style record and is not a style without a font size in its file`);
+  }
   return out;
 }
 
@@ -686,6 +776,10 @@ console.log('check-type-scale: the font sizes of the finished files are steps of
   const i = guarded(() => inputProblems(appSource, LIST, scale));
   check('the inputs: a place that names the input row is given, wherever src/ reads it, only to the style of a TextInput, and every place of the finished files given to a TextInput is drawn at the body step, and none is handed to a component of the app whose own function draws a TextInput',
     i.length === 0, i.join('; '));
+  const recordedStyles = Object.values(STYLE_RECORD.styles).reduce((n, s) => n + Object.keys(s).length, 0);
+  const st = guarded(() => styleRecordProblems(appSource, STYLE_RECORD));
+  check(`the styles of those files that set no font size are exactly the ${recordedStyles} of the style record (scripts/fixtures/type-scale-styles.json), each with the properties it records, as source text (rule 6)`,
+    st.length === 0, st.join('; '));
 }
 
 // ---------------------------------------------------------------------------
@@ -993,6 +1087,47 @@ treeMutant('the text fields\' style also given to a Text (a custom network field
 treeMutant('a new style of the Settings stylesheet that sets a size and is not in the list', SETTINGS,
   '  section: {\n    gap: 12,\n  },', '  section: {\n    gap: 12,\n  },\n  extra: { fontSize: typeScale.body.fontSize },',
   (q) => placeProblems(q, LIST), /settings\/styles\.ts:\d+ styles\.extra sets a font size and is not in the list/);
+
+// Rule 6: the styles that set no font size.
+const BRIDGE_VIEWS = 'src/screens/BridgeViews.tsx';
+const HANDLE_VIEWS = 'src/screens/HandleViews.tsx';
+const styleRule = (q) => styleRecordProblems(q, STYLE_RECORD);
+treeMutant('a style that sets no font size changed (Bridge\'s radio drawn 24 wide instead of 20)', BRIDGE_VIEWS,
+  "  radioOuter: { width: 20, height: 20,", "  radioOuter: { width: 24, height: 20,", styleRule,
+  /BridgeViews\.tsx:\d+ styles\.radioOuter: its properties are \{"width":"24","height":"20",.*\}; the style record says \{"width":"20","height":"20",/);
+treeMutant('a style that sets no font size changed in the other stylesheet of a file (Handle\'s name block with a gap of 12)', HANDLE_VIEWS,
+  '  nameBlock: { gap: 8 },', '  nameBlock: { gap: 12 },', styleRule,
+  /HandleViews\.tsx:\d+ handleStyles\.nameBlock: its properties are \{"gap":"12"\}; the style record says \{"gap":"8"\}$/);
+treeMutant('a property added to a style that sets no font size (Bridge\'s inner radio given a margin)', BRIDGE_VIEWS,
+  '  radioInner: { width: 10, height: 10, borderRadius: 5 },', '  radioInner: { width: 10, height: 10, borderRadius: 5, marginTop: 1 },', styleRule,
+  /BridgeViews\.tsx:\d+ styles\.radioInner: its properties are \{"width":"10","height":"10","borderRadius":"5","marginTop":"1"\}/);
+treeMutant('a new style that sets no font size and is not in the style record', HANDLE_VIEWS,
+  '  lines: { gap: 8 },', '  lines: { gap: 8 },\n  extraRow: { gap: 4 },', styleRule,
+  /HandleViews\.tsx:\d+ styles\.extraRow sets no font size and is not in the style record; its properties are \{"gap":"4"\}$/);
+treeMutant('a style of the record taken away (Bridge\'s radio body)', BRIDGE_VIEWS,
+  '  radioBody: { gap: 8 },\n', '', styleRule,
+  /^src\/screens\/BridgeViews\.tsx styles\.radioBody is in the style record and is not a style without a font size in its file$/);
+treeMutant('an entry of a stylesheet that is not a named object (Handle\'s card layout handed in whole)', HANDLE_VIEWS,
+  '  lines: { gap: 8 },', '  lines: { gap: 8 },\n  card: handleCard,', styleRule,
+  /HandleViews\.tsx:\d+ \(styles\): the entry card: handleCard is not a named style written as an object/);
+{
+  const recordMutant = (label, expected, change) => {
+    const copy = JSON.parse(JSON.stringify(STYLE_RECORD));
+    if (change(copy) === false) {
+      check(`…mutant caught: ${label}`, false, 'the mutant could not be built: its style is not in the record');
+      return;
+    }
+    const found = guarded(() => styleRecordProblems(appSource, copy));
+    check(`…mutant caught: ${label}`, found.some((m) => expected.test(m)), `expected ${expected}; found ${json(found)}`);
+  };
+  recordMutant('the style record holding a file that is not finished', /the style record holds src\/screens\/NotFinished\.tsx, which is not a finished file/, (c) => {
+    c.styles['src/screens/NotFinished.tsx'] = { 'styles.row': { gap: '8' } };
+  });
+  recordMutant('a style left out of the style record (Bridge\'s radio head)', /BridgeViews\.tsx:\d+ styles\.radioHead sets no font size and is not in the style record/, (c) => {
+    if (!c.styles[BRIDGE_VIEWS]?.['styles.radioHead']) return false;
+    delete c.styles[BRIDGE_VIEWS]['styles.radioHead'];
+  });
+}
 
 // The scale itself changed: a copy of the tokens module.
 {

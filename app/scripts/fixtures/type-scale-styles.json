@@ -1,0 +1,1296 @@
+{
+  "about": "The styles of the finished files of type-scale.json that set no font size: every entry of a StyleSheet.create in those files without a fontSize, by file and by `<const>.<entry>`, with each of its properties as source text with the spaces taken out. check-type-scale.mjs (rule 6) holds the tree to it, so that a change to a card, a row or a radio of a finished file is seen; a deliberate change is made here with it.",
+  "styles": {
+    "src/ui/confirm-styles.ts": {
+      "confirmStyles.center": {
+        "alignItems": "'center'",
+        "justifyContent": "'center'",
+        "gap": "10",
+        "padding": "12"
+      },
+      "confirmStyles.choiceRow": {
+        "flexDirection": "'row'",
+        "flexWrap": "'wrap'",
+        "gap": "10"
+      },
+      "confirmStyles.choiceButton": {
+        "paddingHorizontal": "16"
+      },
+      "confirmStyles.box": {
+        "borderRadius": "12",
+        "borderWidth": "1",
+        "padding": "14"
+      },
+      "confirmStyles.toggleRow": {
+        "flexDirection": "'row'",
+        "alignItems": "'center'",
+        "gap": "10"
+      }
+    },
+    "src/screens/BridgeViews.tsx": {
+      "styles.radioHead": {
+        "flexDirection": "'row'",
+        "alignItems": "'center'",
+        "gap": "10",
+        "minHeight": "44"
+      },
+      "styles.radioBody": {
+        "gap": "8"
+      },
+      "styles.radioOuter": {
+        "width": "20",
+        "height": "20",
+        "borderRadius": "10",
+        "borderWidth": "2",
+        "alignItems": "'center'",
+        "justifyContent": "'center'"
+      },
+      "styles.radioInner": {
+        "width": "10",
+        "height": "10",
+        "borderRadius": "5"
+      },
+      "styles.strong": {
+        "fontWeight": "'700'"
+      },
+      "styles.statusRow": {
+        "flexDirection": "'row'",
+        "flexWrap": "'wrap'",
+        "alignItems": "'baseline'",
+        "gap": "6"
+      }
+    },
+    "src/screens/HandleViews.tsx": {
+      "handleStyles.nameBlock": {
+        "gap": "8"
+      },
+      "styles.lines": {
+        "gap": "8"
+      }
+    },
+    "src/components/RecoveryViews.tsx": {
+      "recoveryLayout.center": {
+        "alignItems": "'center'",
+        "justifyContent": "'center'",
+        "gap": "10",
+        "padding": "12"
+      },
+      "recoveryLayout.toggleRow": {
+        "flexDirection": "'row'",
+        "alignItems": "'center'",
+        "justifyContent": "'space-between'",
+        "gap": "12"
+      },
+      "styles.stack": {
+        "gap": "8"
+      },
+      "styles.guardianRow": {
+        "gap": "2"
+      },
+      "styles.qrBox": {
+        "alignSelf": "'center'",
+        "backgroundColor": "'#ffffff'",
+        "padding": "16",
+        "borderRadius": "12"
+      },
+      "styles.barTrack": {
+        "height": "8",
+        "borderRadius": "4",
+        "overflow": "'hidden'"
+      },
+      "styles.barFill": {
+        "height": "8"
+      }
+    },
+    "src/screens/MultisigViews.tsx": {
+      "barStyles.stack": {
+        "gap": "8"
+      },
+      "barStyles.track": {
+        "height": "8",
+        "borderRadius": "4",
+        "overflow": "'hidden'"
+      },
+      "barStyles.fill": {
+        "height": "8",
+        "borderRadius": "4"
+      }
+    },
+    "src/screens/ColdSignScreen.tsx": {
+      "styles.center": {
+        "alignItems": "'center'",
+        "justifyContent": "'center'"
+      },
+      "styles.stack": {
+        "gap": "6"
+      },
+      "styles.row": {
+        "flexDirection": "'row'",
+        "flexWrap": "'wrap'",
+        "gap": "8"
+      },
+      "styles.rowBlock": {
+        "gap": "2"
+      },
+      "styles.overrideRow": {
+        "flexDirection": "'row'",
+        "alignItems": "'center'",
+        "gap": "10"
+      },
+      "styles.box": {
+        "borderWidth": "1",
+        "borderRadius": "8",
+        "padding": "10"
+      },
+      "styles.multiline": {
+        "minHeight": "96",
+        "textAlignVertical": "'top'"
+      }
+    },
+    "src/screens/ColdSignViews.tsx": {
+      "styles.stack": {
+        "gap": "8"
+      },
+      "styles.row": {
+        "flexDirection": "'row'",
+        "gap": "8",
+        "flexWrap": "'wrap'"
+      },
+      "styles.rowBlock": {
+        "gap": "2"
+      }
+    },
+    "src/components/BalanceChangePreview.tsx": {
+      "styles.loading": {
+        "flexDirection": "'row'",
+        "alignItems": "'center'",
+        "gap": "8"
+      },
+      "styles.bold": {
+        "fontWeight": "'700'"
+      },
+      "styles.warning": {
+        "borderWidth": "1",
+        "borderRadius": "8",
+        "padding": "8"
+      }
+    },
+    "src/components/RiskWarnings.tsx": {
+      "styles.block": {
+        "gap": "6"
+      },
+      "styles.loading": {
+        "flexDirection": "'row'",
+        "alignItems": "'center'",
+        "gap": "8"
+      },
+      "styles.bold": {
+        "fontWeight": "'700'"
+      },
+      "styles.row": {
+        "flexDirection": "'row'",
+        "gap": "6"
+      },
+      "styles.lineText": {
+        "flex": "1"
+      },
+      "styles.warning": {
+        "borderWidth": "1",
+        "borderRadius": "8",
+        "padding": "8"
+      },
+      "styles.notice": {
+        "borderWidth": "1",
+        "borderRadius": "8",
+        "padding": "8"
+      }
+    },
+    "src/components/AaDepositNote.tsx": {
+      "styles.row": {
+        "borderBottomWidth": "StyleSheet.hairlineWidth",
+        "paddingBottom": "10",
+        "gap": "4"
+      }
+    },
+    "src/components/PrePromptCheckNote.tsx": {
+      "styles.row": {
+        "flexDirection": "'row'",
+        "alignItems": "'center'",
+        "gap": "10",
+        "marginTop": "8"
+      }
+    },
+    "src/components/PendingTransactions.tsx": {
+      "styles.section": {
+        "gap": "10",
+        "marginBottom": "12"
+      },
+      "styles.actions": {
+        "flexDirection": "'row'",
+        "flexWrap": "'wrap'",
+        "gap": "10"
+      },
+      "styles.confirm": {
+        "gap": "8",
+        "marginTop": "4"
+      }
+    },
+    "src/screens/SwapScreen.tsx": {
+      "styles.center": {
+        "alignItems": "'center'",
+        "justifyContent": "'center'",
+        "gap": "10",
+        "padding": "12"
+      },
+      "styles.choiceRow": {
+        "flexDirection": "'row'",
+        "flexWrap": "'wrap'",
+        "gap": "10"
+      },
+      "styles.choiceButton": {
+        "paddingHorizontal": "16"
+      },
+      "styles.simulationBlock": {
+        "gap": "10"
+      },
+      "styles.overrideRow": {
+        "flexDirection": "'row'",
+        "alignItems": "'center'",
+        "gap": "10"
+      },
+      "styles.box": {
+        "borderRadius": "12",
+        "borderWidth": "1",
+        "padding": "14"
+      }
+    },
+    "src/components/DelegationViews.tsx": {
+      "styles.block": {
+        "gap": "6"
+      }
+    },
+    "src/screens/ApprovalsScreen.tsx": {
+      "styles.centerFill": {
+        "flex": "1",
+        "alignItems": "'center'",
+        "justifyContent": "'center'",
+        "gap": "12",
+        "padding": "24"
+      },
+      "styles.center": {
+        "alignItems": "'center'",
+        "gap": "8"
+      },
+      "styles.headerBlock": {
+        "gap": "8"
+      },
+      "styles.spender": {
+        "gap": "2"
+      },
+      "styles.box": {
+        "borderWidth": "1",
+        "borderRadius": "10",
+        "padding": "12"
+      },
+      "styles.badge": {
+        "borderWidth": "1",
+        "borderRadius": "10",
+        "paddingVertical": "8",
+        "paddingHorizontal": "12",
+        "alignItems": "'center'"
+      },
+      "styles.row": {
+        "borderBottomWidth": "StyleSheet.hairlineWidth",
+        "paddingBottom": "8",
+        "gap": "2"
+      },
+      "styles.simulationBlock": {
+        "gap": "8"
+      },
+      "styles.overrideRow": {
+        "flexDirection": "'row'",
+        "alignItems": "'center'",
+        "gap": "8"
+      },
+      "styles.revokedToggle": {
+        "flexDirection": "'row'",
+        "alignItems": "'center'",
+        "gap": "8",
+        "marginTop": "8"
+      }
+    },
+    "src/screens/SessionsScreen.tsx": {
+      "styles.center": {
+        "alignItems": "'center'",
+        "justifyContent": "'center'",
+        "gap": "10",
+        "padding": "12"
+      },
+      "styles.rowButtons": {
+        "gap": "8"
+      }
+    },
+    "src/screens/DcaViews.tsx": {
+      "styles.center": {
+        "alignItems": "'center'",
+        "justifyContent": "'center'",
+        "gap": "10",
+        "padding": "12"
+      },
+      "styles.rowButtons": {
+        "gap": "8"
+      }
+    },
+    "src/components/SessionGrantViews.tsx": {
+      "styles.block": {
+        "gap": "8"
+      },
+      "styles.call": {
+        "borderWidth": "1",
+        "borderRadius": "10",
+        "padding": "10",
+        "gap": "4"
+      }
+    },
+    "src/screens/UpgradeAccountScreen.tsx": {
+      "styles.center": {
+        "alignItems": "'center'",
+        "justifyContent": "'center'",
+        "gap": "10",
+        "padding": "12"
+      },
+      "styles.block": {
+        "gap": "8"
+      },
+      "styles.box": {
+        "borderWidth": "1",
+        "borderRadius": "10",
+        "padding": "12"
+      }
+    },
+    "src/screens/PasskeyScreen.tsx": {
+      "styles.center": {
+        "alignItems": "'center'",
+        "justifyContent": "'center'",
+        "gap": "10",
+        "padding": "12"
+      }
+    },
+    "src/screens/ActivityScreen.tsx": {
+      "styles.center": {
+        "alignItems": "'center'",
+        "justifyContent": "'center'",
+        "padding": "32",
+        "gap": "12"
+      },
+      "styles.rowCard": {
+        "borderRadius": "12",
+        "borderWidth": "1",
+        "overflow": "'hidden'"
+      },
+      "styles.row": {
+        "flexDirection": "'row'",
+        "alignItems": "'center'",
+        "padding": "14",
+        "gap": "12"
+      },
+      "styles.noteBar": {
+        "borderTopWidth": "StyleSheet.hairlineWidth",
+        "paddingHorizontal": "14",
+        "paddingVertical": "8",
+        "gap": "4"
+      },
+      "styles.noteAction": {
+        "alignSelf": "'flex-start'",
+        "paddingVertical": "2"
+      },
+      "styles.notesDamaged": {
+        "borderWidth": "1",
+        "borderRadius": "10",
+        "padding": "12",
+        "gap": "8"
+      },
+      "styles.exportBlock": {
+        "gap": "6",
+        "marginTop": "4"
+      },
+      "styles.modalBackdrop": {
+        "flex": "1",
+        "justifyContent": "'flex-end'",
+        "backgroundColor": "'rgba(0,0,0,0.4)'"
+      },
+      "styles.modalSheet": {
+        "borderTopLeftRadius": "16",
+        "borderTopRightRadius": "16",
+        "borderWidth": "1",
+        "padding": "20",
+        "gap": "10"
+      },
+      "styles.dirBadge": {
+        "width": "38",
+        "height": "38",
+        "borderRadius": "19",
+        "borderWidth": "1",
+        "alignItems": "'center'",
+        "justifyContent": "'center'"
+      },
+      "styles.rowBody": {
+        "flex": "1",
+        "gap": "2"
+      },
+      "styles.rowRight": {
+        "alignItems": "'flex-end'",
+        "gap": "2",
+        "maxWidth": "150"
+      },
+      "styles.chips": {
+        "flexDirection": "'row'",
+        "gap": "4"
+      },
+      "styles.chip": {
+        "borderRadius": "8",
+        "borderWidth": "1",
+        "paddingHorizontal": "6",
+        "paddingVertical": "1"
+      },
+      "styles.notice": {
+        "marginHorizontal": "16",
+        "marginTop": "8"
+      },
+      "styles.listHeader": {
+        "gap": "6"
+      },
+      "styles.headerBlock": {
+        "gap": "2",
+        "alignSelf": "'stretch'"
+      },
+      "styles.retry": {
+        "minWidth": "140"
+      },
+      "styles.footer": {
+        "alignItems": "'center'",
+        "paddingVertical": "12",
+        "gap": "8"
+      }
+    },
+    "src/screens/NftsScreen.tsx": {
+      "styles.center": {
+        "alignItems": "'center'",
+        "justifyContent": "'center'"
+      },
+      "styles.padded": {
+        "padding": "24",
+        "gap": "14"
+      },
+      "styles.headerBlock": {
+        "gap": "8",
+        "marginBottom": "4"
+      },
+      "styles.spamToggle": {
+        "flexDirection": "'row'",
+        "alignItems": "'center'",
+        "gap": "10"
+      },
+      "styles.groupHeader": {
+        "marginTop": "12",
+        "gap": "2"
+      },
+      "styles.tileRow": {
+        "flexDirection": "'row'",
+        "gap": "10"
+      },
+      "styles.tile": {
+        "flex": "1",
+        "gap": "4"
+      },
+      "styles.tileImage": {
+        "width": "'100%'",
+        "aspectRatio": "1",
+        "borderRadius": "10"
+      },
+      "styles.footer": {
+        "gap": "12",
+        "marginTop": "16"
+      }
+    },
+    "src/screens/TokensScreen.tsx": {
+      "styles.section": {
+        "gap": "12"
+      },
+      "styles.tokenRow": {
+        "flexDirection": "'row'",
+        "alignItems": "'center'",
+        "borderRadius": "12",
+        "borderWidth": "1",
+        "padding": "14",
+        "gap": "12"
+      },
+      "styles.tokenInfo": {
+        "flex": "1",
+        "gap": "3"
+      },
+      "styles.rowButtons": {
+        "gap": "6"
+      },
+      "styles.removeButton": {
+        "paddingVertical": "8",
+        "paddingHorizontal": "12"
+      },
+      "styles.previewCard": {
+        "borderRadius": "12",
+        "borderWidth": "1",
+        "padding": "14",
+        "gap": "10"
+      },
+      "styles.manualBlock": {
+        "gap": "10"
+      },
+      "styles.previewButtons": {
+        "flexDirection": "'row'",
+        "gap": "10"
+      },
+      "styles.previewButton": {
+        "flex": "1"
+      }
+    },
+    "src/screens/SolanaTokensScreen.tsx": {
+      "styles.section": {
+        "gap": "12"
+      },
+      "styles.tokenRow": {
+        "flexDirection": "'row'",
+        "alignItems": "'center'",
+        "borderRadius": "12",
+        "borderWidth": "1",
+        "padding": "14",
+        "gap": "12"
+      },
+      "styles.tokenInfo": {
+        "flex": "1",
+        "gap": "3"
+      },
+      "styles.rowButtons": {
+        "gap": "6"
+      },
+      "styles.rowButton": {
+        "paddingVertical": "8",
+        "paddingHorizontal": "12"
+      },
+      "styles.previewCard": {
+        "borderRadius": "12",
+        "borderWidth": "1",
+        "padding": "14",
+        "gap": "10"
+      },
+      "styles.manualBlock": {
+        "gap": "10"
+      },
+      "styles.previewButtons": {
+        "flexDirection": "'row'",
+        "gap": "10"
+      },
+      "styles.previewButton": {
+        "flex": "1"
+      }
+    },
+    "src/screens/SolanaTokenSendScreen.tsx": {
+      "styles.center": {
+        "flex": "1",
+        "alignItems": "'center'",
+        "justifyContent": "'center'"
+      },
+      "styles.row": {
+        "gap": "2"
+      }
+    },
+    "src/screens/PortfolioViews.tsx": {
+      "styles.section": {
+        "gap": "10"
+      },
+      "styles.chips": {
+        "flexDirection": "'row'",
+        "flexWrap": "'wrap'",
+        "gap": "10"
+      },
+      "styles.chip": {
+        "flexGrow": "1",
+        "flexBasis": "'40%'",
+        "minWidth": "140",
+        "paddingVertical": "10"
+      },
+      "styles.figure": {
+        "flexDirection": "'row'",
+        "justifyContent": "'space-between'",
+        "flexWrap": "'wrap'",
+        "gap": "8"
+      },
+      "styles.exportBlock": {
+        "gap": "6",
+        "marginTop": "4"
+      }
+    },
+    "src/screens/InsightsScreen.tsx": {
+      "styles.section": {
+        "gap": "10"
+      }
+    },
+    "src/components/AccountsSection.tsx": {
+      "styles.section": {
+        "gap": "12"
+      },
+      "styles.row": {
+        "borderRadius": "12",
+        "borderWidth": "1",
+        "padding": "14",
+        "gap": "8"
+      },
+      "styles.rowHeader": {
+        "flexDirection": "'row'",
+        "justifyContent": "'space-between'",
+        "alignItems": "'center'",
+        "gap": "8"
+      },
+      "styles.links": {
+        "flexDirection": "'row'",
+        "gap": "20"
+      },
+      "styles.editor": {
+        "gap": "10"
+      },
+      "styles.buttons": {
+        "flexDirection": "'row'",
+        "gap": "10"
+      },
+      "styles.flex": {
+        "flex": "1"
+      }
+    },
+    "src/components/BitcoinSignetBanner.tsx": {
+      "styles.banner": {
+        "borderRadius": "10",
+        "paddingHorizontal": "12",
+        "paddingVertical": "8"
+      }
+    },
+    "src/components/Contacts.tsx": {
+      "styles.contactBox": {
+        "borderRadius": "12",
+        "borderWidth": "1",
+        "padding": "14",
+        "gap": "6"
+      },
+      "styles.modal": {
+        "flex": "1",
+        "padding": "24",
+        "paddingTop": "64",
+        "gap": "16"
+      },
+      "styles.link": {
+        "alignSelf": "'flex-start'",
+        "paddingVertical": "4"
+      },
+      "styles.buttonRow": {
+        "flexDirection": "'row'",
+        "gap": "10"
+      },
+      "styles.flexButton": {
+        "flex": "1"
+      }
+    },
+    "src/components/ImportedKeyReveal.tsx": {
+      "styles.keyBox": {
+        "borderRadius": "12",
+        "borderWidth": "1",
+        "padding": "14"
+      }
+    },
+    "src/components/NotificationScheduler.tsx": {
+      "styles.block": {
+        "gap": "12",
+        "marginTop": "8"
+      },
+      "styles.toggleRow": {
+        "flexDirection": "'row'",
+        "alignItems": "'center'",
+        "justifyContent": "'space-between'"
+      }
+    },
+    "src/components/PaymentRequestViews.tsx": {
+      "styles.box": {
+        "borderRadius": "12",
+        "borderWidth": "1",
+        "padding": "14",
+        "gap": "8"
+      },
+      "styles.stretch": {
+        "alignSelf": "'stretch'"
+      },
+      "styles.nameBlock": {
+        "gap": "6"
+      },
+      "styles.chips": {
+        "flexDirection": "'row'",
+        "flexWrap": "'wrap'",
+        "gap": "8"
+      },
+      "styles.qrBox": {
+        "alignSelf": "'center'",
+        "backgroundColor": "'#ffffff'",
+        "padding": "16",
+        "borderRadius": "16"
+      }
+    },
+    "src/components/PinCostMeasurement.tsx": {
+      "styles.box": {
+        "gap": "8",
+        "marginTop": "8"
+      },
+      "styles.running": {
+        "flexDirection": "'row'",
+        "alignItems": "'center'",
+        "gap": "8"
+      }
+    },
+    "src/components/PriceAlertMonitor.tsx": {
+      "styles.banner": {
+        "borderTopWidth": "2",
+        "paddingHorizontal": "16",
+        "paddingVertical": "10",
+        "gap": "8"
+      },
+      "styles.buttons": {
+        "flexDirection": "'row'",
+        "gap": "8"
+      },
+      "styles.button": {
+        "flex": "1"
+      }
+    },
+    "src/components/QrScanner.tsx": {
+      "styles.container": {
+        "flex": "1",
+        "padding": "24",
+        "paddingTop": "64",
+        "gap": "20"
+      },
+      "styles.cameraBox": {
+        "flex": "1",
+        "borderRadius": "16",
+        "overflow": "'hidden'",
+        "alignItems": "'center'",
+        "justifyContent": "'center'"
+      },
+      "styles.frame": {
+        "width": "220",
+        "height": "220",
+        "borderRadius": "18",
+        "borderWidth": "3",
+        "borderColor": "'rgba(255,255,255,0.85)'"
+      },
+      "styles.messageBox": {
+        "flex": "1",
+        "justifyContent": "'center'",
+        "gap": "16"
+      }
+    },
+    "src/components/RecurringDueBanner.tsx": {
+      "styles.banner": {
+        "borderTopWidth": "2",
+        "paddingHorizontal": "16",
+        "paddingVertical": "10",
+        "gap": "8"
+      },
+      "styles.buttons": {
+        "flexDirection": "'row'",
+        "gap": "8"
+      },
+      "styles.button": {
+        "flex": "1"
+      }
+    },
+    "src/components/SolanaDevnetBanner.tsx": {
+      "styles.banner": {
+        "borderRadius": "10",
+        "paddingHorizontal": "12",
+        "paddingVertical": "8"
+      }
+    },
+    "src/components/SubscriptionKeyHandover.tsx": {
+      "styles.stack": {
+        "gap": "8"
+      }
+    },
+    "src/components/WatchOnlyGate.tsx": {
+      "styles.body": {
+        "padding": "16",
+        "gap": "12"
+      }
+    },
+    "src/components/WcApprovalSheet.tsx": {
+      "styles.backdrop": {
+        "position": "'absolute'",
+        "top": "0",
+        "left": "0",
+        "right": "0",
+        "bottom": "0",
+        "justifyContent": "'flex-end'",
+        "backgroundColor": "'rgba(0,0,0,0.45)'"
+      },
+      "styles.card": {
+        "maxHeight": "'88%'",
+        "borderTopLeftRadius": "18",
+        "borderTopRightRadius": "18",
+        "borderWidth": "1"
+      },
+      "styles.content": {
+        "padding": "24",
+        "gap": "14"
+      },
+      "styles.footer": {
+        "flexShrink": "0",
+        "borderTopWidth": "StyleSheet.hairlineWidth",
+        "paddingHorizontal": "24",
+        "paddingTop": "FOOTER_PADDING",
+        "gap": "14"
+      },
+      "styles.center": {
+        "alignItems": "'center'",
+        "justifyContent": "'center'",
+        "gap": "10",
+        "padding": "12"
+      },
+      "styles.fieldRow": {
+        "borderBottomWidth": "StyleSheet.hairlineWidth",
+        "paddingBottom": "8",
+        "gap": "3"
+      },
+      "styles.box": {
+        "borderRadius": "12",
+        "borderWidth": "1",
+        "padding": "14"
+      }
+    },
+    "src/screens/BrowserScreen.tsx": {
+      "styles.fill": {
+        "flex": "1"
+      },
+      "styles.hiddenWhileLocked": {
+        "flex": "1",
+        "display": "'none'"
+      },
+      "styles.panel": {
+        "borderBottomWidth": "1",
+        "paddingHorizontal": "12",
+        "paddingVertical": "8",
+        "gap": "8"
+      },
+      "styles.bar": {
+        "borderBottomWidth": "1",
+        "paddingHorizontal": "12",
+        "paddingVertical": "8",
+        "gap": "6"
+      },
+      "styles.barButtons": {
+        "flexDirection": "'row'",
+        "flexWrap": "'wrap'",
+        "gap": "8"
+      }
+    },
+    "src/screens/ConfirmBackupScreen.tsx": {
+      "styles.question": {
+        "gap": "10"
+      },
+      "styles.choices": {
+        "flexDirection": "'row'",
+        "gap": "10"
+      },
+      "styles.choice": {
+        "flex": "1",
+        "borderRadius": "10",
+        "borderWidth": "1",
+        "paddingVertical": "12",
+        "alignItems": "'center'"
+      }
+    },
+    "src/screens/ConnectionsScreen.tsx": {
+      "styles.center": {
+        "alignItems": "'center'",
+        "justifyContent": "'center'",
+        "gap": "10",
+        "padding": "12"
+      },
+      "styles.section": {
+        "gap": "12"
+      }
+    },
+    "src/screens/ContactsScreen.tsx": {
+      "styles.section": {
+        "gap": "10"
+      },
+      "styles.buttonRow": {
+        "flexDirection": "'row'",
+        "gap": "10"
+      },
+      "styles.smallButton": {
+        "paddingVertical": "8",
+        "paddingHorizontal": "14"
+      },
+      "styles.chainRow": {
+        "flexDirection": "'row'",
+        "flexWrap": "'wrap'",
+        "gap": "8"
+      },
+      "styles.chainButton": {
+        "paddingVertical": "8",
+        "paddingHorizontal": "12"
+      },
+      "styles.addressRow": {
+        "flexDirection": "'row'",
+        "gap": "10",
+        "alignItems": "'center'"
+      },
+      "styles.flex": {
+        "flex": "1"
+      }
+    },
+    "src/screens/ImportKeyScreen.tsx": {
+      "styles.row": {
+        "flexDirection": "'row'",
+        "gap": "8"
+      },
+      "styles.flex": {
+        "flex": "1"
+      }
+    },
+    "src/screens/InboxScreen.tsx": {
+      "styles.section": {
+        "gap": "12"
+      }
+    },
+    "src/screens/PriceAlertsScreen.tsx": {
+      "styles.section": {
+        "gap": "12"
+      },
+      "styles.alertRow": {
+        "flexDirection": "'row'",
+        "alignItems": "'center'",
+        "gap": "10"
+      },
+      "styles.alertText": {
+        "flex": "1",
+        "gap": "2"
+      },
+      "styles.chips": {
+        "flexDirection": "'row'",
+        "flexWrap": "'wrap'",
+        "gap": "10"
+      },
+      "styles.chip": {
+        "flexGrow": "1",
+        "flexBasis": "'40%'",
+        "minWidth": "120",
+        "paddingVertical": "10"
+      },
+      "styles.smallButton": {
+        "paddingVertical": "8",
+        "paddingHorizontal": "12"
+      }
+    },
+    "src/screens/ProveOwnershipScreen.tsx": {
+      "styles.center": {
+        "alignItems": "'center'",
+        "justifyContent": "'center'"
+      },
+      "styles.row": {
+        "borderBottomWidth": "StyleSheet.hairlineWidth",
+        "paddingBottom": "8",
+        "gap": "3"
+      },
+      "styles.choiceRow": {
+        "flexDirection": "'row'",
+        "gap": "10"
+      },
+      "styles.flex": {
+        "flex": "1"
+      },
+      "styles.multiline": {
+        "minHeight": "110",
+        "textAlignVertical": "'top'"
+      }
+    },
+    "src/screens/RecordsBackupSection.tsx": {
+      "styles.section": {
+        "gap": "12"
+      }
+    },
+    "src/screens/SpendingLimitsScreen.tsx": {
+      "styles.block": {
+        "gap": "10"
+      },
+      "styles.choiceRow": {
+        "flexDirection": "'row'",
+        "flexWrap": "'wrap'",
+        "gap": "10"
+      },
+      "styles.choiceButton": {
+        "paddingHorizontal": "16"
+      },
+      "styles.switchRow": {
+        "flexDirection": "'row'",
+        "alignItems": "'center'",
+        "gap": "10"
+      }
+    },
+    "src/screens/HomeScreen.tsx": {
+      "styles.cardTop": {
+        "flexDirection": "'row'",
+        "alignItems": "'center'",
+        "gap": "14"
+      },
+      "styles.receiveArea": {
+        "flex": "1",
+        "flexDirection": "'row'",
+        "alignItems": "'center'",
+        "gap": "14"
+      },
+      "styles.badge": {
+        "width": "52",
+        "height": "52",
+        "borderRadius": "26",
+        "alignItems": "'center'",
+        "justifyContent": "'center'"
+      },
+      "styles.cardBody": {
+        "flex": "1",
+        "gap": "4"
+      },
+      "styles.unavailableList": {
+        "gap": "12",
+        "marginBottom": "12"
+      },
+      "styles.linkRow": {
+        "flexDirection": "'row'",
+        "flexWrap": "'wrap'",
+        "columnGap": "16",
+        "rowGap": "10"
+      },
+      "styles.toolsRow": {
+        "flexDirection": "'row'",
+        "flexWrap": "'wrap'",
+        "columnGap": "16",
+        "rowGap": "10"
+      },
+      "styles.balanceCell": {
+        "alignItems": "'flex-end'",
+        "gap": "2",
+        "maxWidth": "140"
+      },
+      "styles.evmGroup": {
+        "gap": "8"
+      },
+      "styles.tokenSection": {
+        "marginLeft": "20",
+        "gap": "8"
+      },
+      "styles.tokenRow": {
+        "flexDirection": "'row'",
+        "alignItems": "'center'",
+        "borderRadius": "12",
+        "borderWidth": "1",
+        "padding": "12",
+        "gap": "12"
+      },
+      "styles.tokenBadge": {
+        "minWidth": "36",
+        "maxWidth": "72",
+        "height": "36",
+        "paddingHorizontal": "5",
+        "borderRadius": "18",
+        "borderWidth": "1",
+        "alignItems": "'center'",
+        "justifyContent": "'center'"
+      },
+      "styles.headerStack": {
+        "gap": "8"
+      },
+      "styles.delegationWarning": {
+        "borderWidth": "1",
+        "borderRadius": "8",
+        "padding": "8"
+      },
+      "styles.privacyRow": {
+        "flexDirection": "'row'",
+        "justifyContent": "'flex-end'",
+        "paddingBottom": "4"
+      },
+      "styles.recoverLink": {
+        "textAlign": "'center'",
+        "marginTop": "12"
+      }
+    },
+    "src/components.tsx": {
+      "styles.readinessCard": {
+        "borderWidth": "1",
+        "borderRadius": "10",
+        "padding": "12",
+        "gap": "6"
+      },
+      "styles.grid": {
+        "flexDirection": "'row'",
+        "flexWrap": "'wrap'",
+        "gap": "8"
+      },
+      "styles.wordChip": {
+        "flexDirection": "'row'",
+        "alignItems": "'center'",
+        "borderRadius": "10",
+        "borderWidth": "1",
+        "paddingVertical": "10",
+        "paddingHorizontal": "12",
+        "width": "'48%'",
+        "gap": "8"
+      }
+    },
+    "src/screens/SendScreen.tsx": {
+      "styles.center": {
+        "alignItems": "'center'",
+        "justifyContent": "'center'",
+        "gap": "10",
+        "padding": "12"
+      },
+      "styles.amountRow": {
+        "flexDirection": "'row'",
+        "gap": "10",
+        "alignItems": "'center'"
+      },
+      "styles.amountInput": {
+        "flex": "1"
+      },
+      "styles.maxButton": {
+        "paddingHorizontal": "16"
+      },
+      "styles.simulationBlock": {
+        "gap": "10"
+      },
+      "styles.overrideRow": {
+        "flexDirection": "'row'",
+        "alignItems": "'center'",
+        "gap": "10"
+      },
+      "styles.aaToggleBox": {
+        "borderRadius": "12",
+        "borderWidth": "1",
+        "padding": "14",
+        "gap": "10"
+      },
+      "styles.aaTag": {
+        "borderRadius": "6",
+        "borderWidth": "1",
+        "paddingHorizontal": "6",
+        "paddingVertical": "2",
+        "alignSelf": "'center'"
+      },
+      "styles.box": {
+        "borderRadius": "12",
+        "borderWidth": "1",
+        "padding": "14"
+      }
+    },
+    "src/screens/settings/styles.ts": {
+      "styles.content": {
+        "padding": "24",
+        "gap": "28"
+      },
+      "styles.section": {
+        "gap": "12"
+      },
+      "styles.revealBlock": {
+        "gap": "14"
+      },
+      "styles.endpointRow": {
+        "borderRadius": "12",
+        "borderWidth": "1",
+        "padding": "14",
+        "gap": "10"
+      },
+      "styles.endpointHeader": {
+        "flexDirection": "'row'",
+        "justifyContent": "'space-between'",
+        "alignItems": "'center'"
+      },
+      "styles.endpointEditor": {
+        "gap": "10"
+      },
+      "styles.endpointButtons": {
+        "flexDirection": "'row'",
+        "gap": "10"
+      },
+      "styles.endpointButton": {
+        "flex": "1"
+      },
+      "styles.choiceChips": {
+        "flexDirection": "'row'",
+        "flexWrap": "'wrap'",
+        "gap": "10"
+      },
+      "styles.choiceChip": {
+        "flexGrow": "1",
+        "flexBasis": "'40%'",
+        "minWidth": "140",
+        "minHeight": "56",
+        "justifyContent": "'center'"
+      },
+      "styles.aaField": {
+        "gap": "8"
+      },
+      "styles.toggleRow": {
+        "flexDirection": "'row'",
+        "alignItems": "'center'",
+        "justifyContent": "'space-between'"
+      },
+      "styles.readinessTitle": {
+        "flexShrink": "1"
+      },
+      "styles.readinessChip": {
+        "borderWidth": "1",
+        "borderRadius": "999",
+        "paddingVertical": "3",
+        "paddingHorizontal": "10",
+        "marginLeft": "8"
+      }
+    },
+    "src/ui/detail-row-looks.ts": {
+      "styles.strongRow": {
+        "borderBottomWidth": "StyleSheet.hairlineWidth",
+        "paddingBottom": "10",
+        "gap": "4"
+      },
+      "styles.plainRow": {
+        "borderBottomWidth": "StyleSheet.hairlineWidth",
+        "paddingBottom": "8",
+        "gap": "2"
+      }
+    },
+    "src/ui/network-badge-looks.ts": {
+      "styles.bannerBadge": {
+        "borderRadius": "12",
+        "borderWidth": "1.5",
+        "padding": "12",
+        "alignItems": "'center'"
+      },
+      "styles.compactBadge": {
+        "borderWidth": "1",
+        "borderRadius": "10",
+        "paddingVertical": "8",
+        "paddingHorizontal": "12"
+      }
+    },
+    "src/ui/consent-switch-looks.ts": {
+      "styles.standardRow": {
+        "flexDirection": "'row'",
+        "alignItems": "'center'",
+        "gap": "10"
+      }
+    }
+  }
+}

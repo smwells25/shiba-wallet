@@ -55,7 +55,9 @@
 //                                   its line and the function it sits in
 //   jsxElementsIn(dir, tag)         the same over every source file under a folder
 //   jsxElementsWithin(el, tag)      the elements of a tag inside another element
-//   parentElement(el)               the JSX element that contains another
+//   parentElement(el, opts)         the JSX element that contains another; with { throughLocal: true }
+//                                   seen through a component of the same file that wraps its
+//                                   children (localWrapper(rel, tag) says which tags are such)
 //   scanTree(dir, visit)            every .ts and .tsx file under a folder
 //   catalogText(key, lang, params)  the sentence a string-table key shows (src/i18n/en.ts and
 //                                   es.ts read by structure, with the app's English fallback);
@@ -75,8 +77,14 @@
 // What it does not do: it has no type checker, so a call through an object
 // whose type only the checker knows (`controller.beginApproval()`, a value
 // returned by a hook) is recorded by name but not followed; a function that
-// arrives as a parameter or from a hook is a leaf. Package imports are never
-// followed. A check that must hold through such a boundary names it.
+// arrives as a parameter, or from a hook or a call whose value this helper
+// cannot see (contextValueOfHook says which values it can see), is a leaf.
+// A member assigned after the value was made (`thing.go = other` after
+// `const thing = useThing()`, or after `const thing = { go }`) is not seen: a
+// call of `thing.go()` is followed to the function the object literal names,
+// for a value a function makes as for an object literal held in a const.
+// Package imports are never followed. A check that must hold through such a
+// boundary names it.
 
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
@@ -946,8 +954,20 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
    *    to `useMemo(() => objectLiteral, deps)` (React's; a block body with a
    *    single return of an object literal counts too), with no spread in it.
    *
+   * A function that makes the value it hands out itself is resolved too: a
+   * hook such as useI18n (`return { language, t, tx, localize }`), or a
+   * factory such as createDefaultEndpointResolver (the callers below ask
+   * only about a call written with no arguments). Its one return statement
+   * returns an object literal written in that statement, with no spread. Its
+   * members are the functions the literal names where it stands (closures
+   * of the function included), as for a provider's value, and there is no
+   * default value. A function with more than one return, or whose literal
+   * has a spread, is not resolved; a literal held in a variable first is not
+   * taken for this shape (code between the two could change it).
+   *
    * Returns { ok: true, rel, object, fallback, context } (`fallback` is the
-   * object literal given to createContext as its default, or null) or
+   * object literal given to createContext as its default, or null; `context`
+   * is the context's name, or the hook's for a value the hook makes) or
    * { ok: false, why }. Cached per hook.
    */
   function contextValueOfHook(hookDef) {
@@ -958,6 +978,12 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
       const fail = (why) => ({ ok: false, why });
       const returns = ownReturns(hookDef.node);
       if (returns.length === 0) return fail('the hook returns nothing');
+      const literals = returns.map((ret) => skipOuter(ret)).filter((e) => e && ts.isObjectLiteralExpression(e));
+      if (literals.length > 0) {
+        if (returns.length !== 1) return fail('the function has more than one return and returns an object literal');
+        if (literals[0].properties.some((p) => ts.isSpreadAssignment(p))) return fail('the object the function returns has a spread');
+        return { ok: true, rel, object: literals[0], fallback: null, context: hookDef.name };
+      }
       let ctxName = null;
       for (const ret of returns) {
         let e = skipOuter(ret);
@@ -2085,12 +2111,115 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
    * The nearest JSX element that contains `record`, also across a render
    * callback (`{rows.map((r) => <Row … />)}` inside a `<View>`), or null at
    * the top of a tree.
+   *
+   * With `{ throughLocal: true }` an element placed among the children of a
+   * local wrapper (localWrapper: a component of the same file that places its
+   * children in one element of its own) has for its parent the element of
+   * the wrapper that holds `{children}`, and the walk goes on from there up
+   * the wrapper's own tree and then from where the wrapper is used. Such a
+   * record carries `usedAt`, the uses of wrappers it was reached through,
+   * innermost first. A parent that is a component of the same file which
+   * cannot be seen through, or that receives the element in an attribute,
+   * is returned as it is with `opaque` saying why: a check that walks up
+   * must treat it as unknown, not as an element with those attributes.
    */
-  function parentElement(record) {
+  function parentElement(record, { throughLocal = false } = {}) {
+    if (throughLocal) return parentThroughLocal(record.rel, record.element, record.usedAt ?? [], 0);
     for (let p = record.element.parent; p; p = p.parent) {
       if (ts.isJsxElement(p)) return elementRecord(record.rel, p.openingElement);
     }
     return null;
+  }
+
+  /** How many local wrappers parentElement sees through in one step before it gives up (a component that wraps itself). */
+  const WRAPPER_DEPTH = 8;
+
+  /** parentElement with { throughLocal }: the element `node` sits in, `usedAt` the wrapper uses it was reached through. */
+  function parentThroughLocal(rel, node, usedAt, depth) {
+    for (let p = node.parent; p; p = p.parent) {
+      if (!ts.isJsxElement(p)) continue;
+      const parent = { ...elementRecord(rel, p.openingElement), usedAt };
+      const w = localWrapper(rel, parent.tag);
+      if (w === null) return parent;
+      if (node.pos < p.openingElement.end) return { ...parent, opaque: `<${parent.tag}> is a component of this file and the element is given to it in an attribute` };
+      if (w.why !== null) return { ...parent, opaque: `<${parent.tag}> is a component of this file that ${w.why}` };
+      if (depth >= WRAPPER_DEPTH) return { ...parent, opaque: `<${parent.tag}>: components of this file wrap each other more than ${WRAPPER_DEPTH} deep` };
+      // The children land where the wrapper places them: in its holding element, or, when it places them at the top of
+      // what it returns, among the children of whatever holds the wrapper itself.
+      if (w.holder === null) return parentThroughLocal(rel, p, usedAt, depth + 1);
+      return parentThroughLocal(rel, w.holder.expression, [parent, ...usedAt], depth + 1);
+    }
+    if (usedAt.length > 0) return parentThroughLocal(rel, usedAt[0].element, usedAt.slice(1), depth);
+    return null;
+  }
+
+  /**
+   * The local wrapper a JSX tag names: a function component written at the
+   * top of the same file (`function Card(…)`, or a const set to an arrow
+   * function, also inside memo or forwardRef; an imported one is not seen
+   * through, since its source is another file's), that takes its
+   * children (`{ children }` destructured, or `props.children`) and places
+   * them exactly once, as `{children}` written among the children of JSX.
+   * Returns null when the tag names no function of the file; otherwise
+   * { rel, name, line, holder, why }: `holder` is the element record of the
+   * nearest element around that `{children}` inside the component, with
+   * `expression` the JSX expression itself (null when the component places
+   * them at the top of what it returns); `why` is null, or says why the
+   * component cannot be seen through (it takes no children, places them
+   * more than once or in another form, or hands its props on whole).
+   */
+  function localWrapper(rel, tag) {
+    const r = normalizeRel(rel);
+    if (!/^[A-Z][A-Za-z0-9_$]*$/.test(tag)) return null;
+    let fn = null;
+    for (const st of parse(r).statements) {
+      if (ts.isFunctionDeclaration(st) && st.name && st.name.text === tag && st.body) fn = st;
+      else if (ts.isVariableStatement(st)) {
+        for (const d of st.declarationList.declarations) {
+          if (ts.isIdentifier(d.name) && d.name.text === tag && d.initializer && functionValue(d.initializer)) fn = functionValue(d.initializer);
+        }
+      }
+    }
+    if (fn === null || !fn.body) return null;
+    const answer = (why, holder = null) => ({ rel: r, name: tag, line: lineOf(fn), holder, why });
+    const param = fn.parameters[0];
+    if (!param) return answer('takes no props, so it places no children');
+    const placements = [];
+    const others = [];
+    const placedAsChild = (n) => {
+      const e = n.parent;
+      return e && ts.isJsxExpression(e) && e.expression === n && (ts.isJsxElement(e.parent) || ts.isJsxFragment(e.parent));
+    };
+    if (ts.isObjectBindingPattern(param.name)) {
+      const el = param.name.elements.find((e) => !e.dotDotDotToken && propertyNameText(e.propertyName ?? e.name) === 'children');
+      if (!el || !ts.isIdentifier(el.name)) return answer('does not take its children by name');
+      const local = el.name.text;
+      walk(fn.body, (n) => {
+        if (!ts.isIdentifier(n) || n.text !== local) return true;
+        const p = n.parent;
+        if ((ts.isPropertyAccessExpression(p) && p.name === n) || ((ts.isPropertyAssignment(p) || ts.isJsxAttribute(p)) && p.name === n)) return true;
+        (placedAsChild(n) ? placements : others).push(n);
+        return true;
+      });
+    } else if (ts.isIdentifier(param.name)) {
+      const props = param.name.text;
+      walk(fn.body, (n) => {
+        if (!ts.isIdentifier(n) || n.text !== props) return true;
+        const p = n.parent;
+        if ((ts.isPropertyAccessExpression(p) && p.name === n) || ((ts.isPropertyAssignment(p) || ts.isJsxAttribute(p)) && p.name === n)) return true;
+        if (!(ts.isPropertyAccessExpression(p) && p.expression === n)) others.push(n);
+        else if (p.name.text === 'children') (placedAsChild(p) ? placements : others).push(p);
+        return true;
+      });
+      if (others.some((n) => ts.isIdentifier(n) && n.text === props)) return answer('hands its props on whole');
+    } else return answer('does not take its children by name');
+    if (others.length > 0) return answer(`uses its children other than as {children} (line ${lineOf(others[0])})`);
+    if (placements.length !== 1) return answer(`places its children ${placements.length} times`);
+    const expression = placements[0].parent;
+    for (let p = expression.parent; p && p !== fn; p = p.parent) {
+      if (ts.isJsxElement(p)) return answer(null, { ...elementRecord(r, p.openingElement), expression });
+    }
+    return answer(null, null);
   }
 
   /** Every .ts and .tsx file under `dir` (relative to the root), sorted; `visit(rel, sourceFile)` is called for each when given. */
@@ -2184,6 +2313,7 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
     jsxElementsIn,
     jsxElementsWithin,
     parentElement,
+    localWrapper,
     scanTree,
     lineOf,
     normalized,

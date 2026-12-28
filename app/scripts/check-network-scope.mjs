@@ -293,9 +293,15 @@ function appBannerProblems(q) {
   return problems;
 }
 
-/** Whether an element or one of its JSX ancestors is accessible and its label says the spoken mark. */
+/**
+ * Whether an element or one of its JSX ancestors is accessible and its label says the spoken mark. The ancestors are
+ * read through a component of the screen's own file that wraps its children (source-query.mjs, parentElement with
+ * { throughLocal }), so an accessible element of such a wrapper is seen; an ancestor that is a component of the file
+ * which cannot be seen through counts as no label.
+ */
 function labelledAround(q, el) {
-  for (let p = q.parentElement(el); p; p = q.parentElement(p)) {
+  for (let p = q.parentElement(el, { throughLocal: true }); p; p = q.parentElement(p, { throughLocal: true })) {
+    if (p.opaque) return false;
     const label = norm(p.text('accessibilityLabel'));
     const spread = p.spreads?.map(norm).join(' ') ?? '';
     if ((label + spread).includes('fundsMarkText(fundsScope, { spoken: true })') || (label + spread).includes('fundsMarkText(fundsScope, {spoken: true})')) return true;
@@ -382,6 +388,12 @@ console.log('check-network-scope: App.tsx draws the scoped banner; Home, Receive
     ['MH4 Home: the pending Bitcoin signet card\'s mark taken from the Ethereum profile', [['src/screens/HomeScreen.tsx', 'const fundsScope = slotFundsScope(BITCOIN_MAINNET_SLOT, { testNetwork, solanaDevnet, bitcoinSignet });', "const fundsScope = evmChain.testnet ? ('test' as const) : ('main' as const);"]], cardsCaught],
     ['MR1 Receive: the mark taken from the Ethereum profile', [['src/screens/ReceiveScreen.tsx', 'const fundsScope = slotFundsScope(route.params.chainId, { testNetwork, solanaDevnet, bitcoinSignet });', "const fundsScope = isEvmSlot ? null : evmChain.testnet ? ('test' as const) : ('main' as const);"]], cardsCaught],
     ['MR2 Receive: the mark a stray stop (no label around it)', [['src/screens/ReceiveScreen.tsx', 'accessible accessibilityLabel={`${networkName}, ${fundsMarkText(fundsScope, { spoken: true })}`}', '']], cardsCaught],
+    // The labelled element stays around the mark, but a wrapper written in the screen's file puts the mark in an
+    // accessible element of its own, without the label, which the label of the element around it no longer covers.
+    ['MR3 Receive: the mark moved into a component of the file that groups it in an accessible element without the label',
+      [['src/screens/ReceiveScreen.tsx', '<FundsMark scope={fundsScope} />', '<OwnGroup><FundsMark scope={fundsScope} /></OwnGroup>'],
+        ['src/screens/ReceiveScreen.tsx', 'export function ReceiveScreen({ route, navigation }: Props) {', 'function OwnGroup({ children }: { children: React.ReactNode }) {\n  return <View accessible>{children}</View>;\n}\n\nexport function ReceiveScreen({ route, navigation }: Props) {']],
+      (t) => cardMarkProblems(t).includes('Receive: the mark is not drawn inside an element whose label says it')],
     ['MS1 Send: the mark taken from the Ethereum profile', [['src/screens/SendScreen.tsx', 'const fundsScope = network && !isEvmKind ? nonEvmScopeOf(network.chainId) : null;', "const fundsScope = network && !isEvmKind ? (evmChain.testnet ? ('test' as const) : ('main' as const)) : null;"]], cardsCaught],
     ['MS2 Send: the mark dropped', [['src/screens/SendScreen.tsx', '        {fundsScope ? <FundsMark scope={fundsScope} /> : null}\n', '']], cardsCaught],
   ]) {
