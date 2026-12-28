@@ -42,7 +42,7 @@
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { ethers } from 'ethers';
 import { Siwe } from 'ox';
@@ -99,6 +99,8 @@ import {
   EIP7702_WC_REFUSAL,
   KERNEL_TYPED_DATA_WC_REFUSAL,
   OWN_ACCOUNT_WC_REFUSAL,
+  OWNED_SMART_ACCOUNT_WC_REFUSAL,
+  OWNED_SMART_ACCOUNTS_UNKNOWN_WC_REFUSAL,
   PERSONAL_SIGN_HASH_WC_REFUSAL,
   SMART_SESSION_TYPED_DATA_WC_REFUSAL,
   WC_ERRORS,
@@ -772,6 +774,176 @@ const answerOf = async (ctrl, request) => {
   check('p34-14: …and is declined with 4001 like any other, by the user (the sheet), not by the rule',
     g?.code === 4001 && g.message !== DELEGATION_TYPED_DATA_WC_REFUSAL, g?.message);
   b.detachPage();
+}
+// ADR D6: on a browser connection made with the regular account, a call with
+// call data to one of the smart accounts that account's key controls is
+// refused before the sheet (5000 → 4001, its own sentence), exactly as over
+// WalletConnect, because the browser's requests go through the same
+// controller and parser. A plain transfer to that smart account and a token
+// transfer that names it as the recipient still reach the sheet; with the
+// list not known, every call with data is refused. A separate bridge and
+// controller, so that the rows can also run with mutant modules.
+{
+  const KERNEL_0 = predictKernelAddress(ACCOUNT_0.address, { index: 0n });
+  const ORIGIN = 'https://app.ens.dev'; // an allow-listed site (browser-sites.ts); each run has a bridge of its own
+  const TOKEN = '0x1c7d4b196cb0c7b01d743fbc6116a902379c7238'; // any token contract the wallet does not own
+  const install = toHex(encodeFunctionCall('installModule(uint256,address,bytes)', [
+    { kind: 'uint256', value: 1n }, { kind: 'address', value: ACCOUNT_1.address }, { kind: 'bytes', value: new Uint8Array(0) },
+  ]));
+  const tokenTransfer = toHex(encodeFunctionCall('transfer(address,uint256)', [
+    { kind: 'address', value: KERNEL_0 }, { kind: 'uint256', value: 5n },
+  ]));
+  /** A bridge, controller and page for one run; `owned` is the provider's answer (undefined: no provider). */
+  async function ownedBrowser(Controller, owned) {
+    const b = new BrowserBridgeClient({ getContext: () => ({ address: ACCOUNT_0.address, activeChain: SEPOLIA }), readRpc: async () => ({ result: null }) });
+    b.records.set(ORIGIN, {
+      origin: ORIGIN, address: ACCOUNT_0.address, owner: ACCOUNT_0.address, chain: SEPOLIA, approvedAt: 1,
+      namespaces: { eip155: { chains: [SEPOLIA], methods: WC_SUPPORTED_METHODS, events: [], accounts: [`${SEPOLIA}:${ACCOUNT_0.address}`] } },
+    });
+    const asked = [];
+    const extra = owned === undefined ? {} : { ownedSmartAccounts: async (args) => { asked.push(args); return owned; } };
+    const c = new Controller(new CompositeWcClient(b), () => ({ address: ACCOUNT_0.address, activeChain: SEPOLIA, labelFor, ...extra }), {});
+    c.attach();
+    const p = fakePage({ origin: ORIGIN, nonce: NONCE, chainIdHex: '0xaa36a7', browser: b });
+    b.attachPage({ origin: ORIGIN, nonce: NONCE, deliver: p.deliver });
+    p.inject();
+    await settle();
+    const send = (tx) => answerOf(c, p.request('eth_sendTransaction', [{ from: ACCOUNT_0.address, ...tx }]));
+    return { b, c, p, asked, send };
+  }
+  // The provider answers in lower case, the page writes the target in its checksummed form.
+  const LISTED = [KERNEL_0.toLowerCase()];
+  const ROWS = {
+    refused: async (Ctl) => {
+      const { b, c, asked, send } = await ownedBrowser(Ctl, LISTED);
+      const r = await send({ to: KERNEL_0, data: install });
+      const notice = c.notices[0]?.text ?? '';
+      b.detachPage();
+      return {
+        ok: r.queued === 0 && r.error?.code === 4001 && r.error.message === OWNED_SMART_ACCOUNT_WC_REFUSAL &&
+          notice.startsWith('Declined eth_sendTransaction from ') && notice.includes(OWNED_SMART_ACCOUNT_WC_REFUSAL) &&
+          JSON.stringify(asked) === JSON.stringify([{ owner: ACCOUNT_0.address, chain: SEPOLIA }]),
+        detail: { queued: r.queued, error: r.error?.message, notice, asked },
+      };
+    },
+    allowed: async (Ctl) => {
+      const { b, send } = await ownedBrowser(Ctl, LISTED);
+      const plain = await send({ to: KERNEL_0, value: '0x1' });
+      const token = await send({ to: TOKEN, data: tokenTransfer });
+      b.detachPage();
+      const byUser = (r) => r.queued === 1 && r.error?.code === 4001 && r.error.message !== OWNED_SMART_ACCOUNT_WC_REFUSAL;
+      return { ok: byUser(plain) && byUser(token), detail: { plain: { q: plain.queued, m: plain.error?.message }, token: { q: token.queued, m: token.error?.message } } };
+    },
+    unknown: async (Ctl) => {
+      const { b, send } = await ownedBrowser(Ctl, undefined);
+      const call = await send({ to: TOKEN, data: tokenTransfer });
+      const plain = await send({ to: KERNEL_0, value: '0x1' });
+      b.detachPage();
+      return {
+        ok: call.queued === 0 && call.error?.code === 4001 && call.error.message === OWNED_SMART_ACCOUNTS_UNKNOWN_WC_REFUSAL && plain.queued === 1,
+        detail: { call: { q: call.queued, m: call.error?.message }, plain: plain.queued },
+      };
+    },
+  };
+  const NAMES = {
+    refused: 'D6 owned: on a regular-account browser connection a call with data to a smart account the account\'s key controls is refused before the sheet (5000 → 4001, the owned-smart-account sentence), nothing queued, the user told; the list was asked for the connected account on the active chain',
+    allowed: 'D6 owned: …a plain transfer to that smart account, and a token transfer naming it as the recipient, still reach the sheet and are declined by the user (4001), not by the rule',
+    unknown: 'D6 owned: …with no list (no provider) a call with data is refused with the not-known sentence, nothing queued, while a plain transfer still reaches the sheet',
+  };
+  for (const [rule, run] of Object.entries(ROWS)) {
+    const result = await run(WcController);
+    check(NAMES[rule], result.ok, JSON.stringify(result.detail));
+  }
+  {
+    const { b, c, p } = await ownedBrowser(WcController, LISTED);
+    const r = await answerOf(c, p.request('wallet_sendCalls', [{ version: '2.0.0', from: ACCOUNT_0.address, chainId: '0xaa36a7', atomicRequired: false, calls: [{ to: KERNEL_0, data: install }] }]));
+    b.detachPage();
+    // The bridge refuses it first: a regular-account connection's approved methods do not include
+    // wallet_sendCalls (the controller's own refusal, 5101, is the second layer; check-wc-5792).
+    check('D6 owned: wallet_sendCalls on a regular-account browser connection is refused before the sheet (not an approved method of the connection, 4200), nothing queued',
+      !WC_SUPPORTED_METHODS.includes('wallet_sendCalls') && r.queued === 0 && r.error?.code === 4200 && r.error.message === 'wallet_sendCalls is not offered on this connection.', JSON.stringify({ queued: r.queued, code: r.error?.code, message: r.error?.message }));
+  }
+
+  // Mutants, each run through the rows above with a mutant controller (and,
+  // for the parser's rule, a mutant parser loaded by that controller).
+  const controllerWith = async (ctlPairs, wcPairs = null) => {
+    const pairs = [...ctlPairs];
+    if (wcPairs) {
+      await mutants.mutate('wallet/walletconnect.ts', wcPairs);
+      const file = join(mutants.dir, `m${mutants.count}-walletconnect.ts`);
+      pairs.push(["} from './walletconnect.ts';", `} from '${pathToFileURL(file).href}';`]);
+    }
+    return (await mutants.mutate('wallet/wc-controller.ts', pairs)).WcController;
+  };
+  const OWNED_BLOCK =
+    '      if (callsOwnedSmartAccount(validated.normalized, data, owned)) {\n' +
+    '        throw new WcRequestRejection(WC_ERRORS.userRejected.code, OWNED_SMART_ACCOUNT_WC_REFUSAL);\n' +
+    '      }\n';
+  const MUTANTS = [
+    ['the rule removed (the call reaches the sheet: the refusal moved after it)', 'refused', [], [[OWNED_BLOCK, '']]],
+    ['the comparison made case-sensitive', 'refused', [], [['return owned.some((a) => a.toLowerCase() === lower);', 'return owned.some((a) => a === to);']]],
+    ['the empty-data exception widened to any data', 'refused', [], [['  if (data.length === 0) return false;\n  const lower', '  if (data.length >= 0) return false;\n  const lower']]],
+    ['the rule also applied to a call without data', 'allowed', [], [['  if (data.length === 0) return false;\n  const lower', '  const lower'], ['    if (!smart && data.length > 0) {\n      const owned', '    if (!smart) {\n      const owned']]],
+    ['the list handed over empty', 'refused', [[': { ownedSmartAccounts },', ': { ownedSmartAccounts: [] },']]],
+    ['an unknown list read as empty', 'unknown', [['if (!context.ownedSmartAccounts) return null;', 'if (!context.ownedSmartAccounts) return [];']]],
+  ];
+  for (const [what, rule, ctlPairs, wcPairs] of MUTANTS) {
+    let Ctl;
+    try {
+      Ctl = await controllerWith(ctlPairs, wcPairs ?? null);
+    } catch (e) {
+      check(`D6 owned: MUTANT (${what}) could be built`, false, e instanceof Error ? e.message : String(e));
+      continue;
+    }
+    let caught;
+    try {
+      caught = !(await ROWS[rule](Ctl)).ok;
+    } catch (e) {
+      caught = false;
+      check(`D6 owned: MUTANT (${what}): the row "${NAMES[rule]}" ran`, false, e instanceof Error ? e.message : String(e));
+    }
+    check(`D6 owned: MUTANT (${what}) is caught by "${NAMES[rule]}"`, caught);
+  }
+  // The page is left while the controller waits for the owned-smart-account
+  // list: the bridge withdraws the request (browser_requests_withdrawn), and
+  // the controller must then not queue it when the list arrives. The list is
+  // held open by a promise the row resolves by hand; the control shows the
+  // same request queued when the page stays.
+  const WITHDRAWN_ROW = 'arriving: a page left while its transaction waits for the owned-smart-account list → the bridge withdraws it and the controller does not queue it afterwards, and nothing is left behind (control: queued when the page stays)';
+  const withdrawnRow = async (Ctl) => {
+    const run = async (leave) => {
+      let resolve;
+      const list = new Promise((r) => (resolve = r));
+      const { b, c, p } = await ownedBrowser(Ctl, list);
+      const answer = rejection(p.request('eth_sendTransaction', [{ from: ACCOUNT_0.address, to: ACCOUNT_1.address, value: '0x1' }]));
+      await settle();
+      const waiting = c.arriving.size === 1 && c.queue.length === 0;
+      if (leave) b.detachPage();
+      resolve(LISTED);
+      await settle();
+      const queued = c.queue.length;
+      for (const item of [...c.queue]) await c.decline(item.key);
+      if (!leave) {
+        await answer;
+        b.detachPage();
+      }
+      return { waiting, queued, arrivingLeft: c.arriving.size };
+    };
+    const control = await run(false);
+    const left = await run(true);
+    return { ok: control.waiting && control.queued === 1 && left.waiting && left.queued === 0 && left.arrivingLeft === 0, detail: { control, left } };
+  };
+  {
+    const r = await withdrawnRow(WcController);
+    check(WITHDRAWN_ROW, r.ok, JSON.stringify(r.detail));
+    let Ctl = null;
+    try {
+      Ctl = await controllerWith([['    this.markLeft((key) => keys.has(key));\n', '']]);
+    } catch (e) {
+      check('arriving: MUTANT (onRequestsWithdrawn does not mark the arriving requests) could be built', false, e instanceof Error ? e.message : String(e));
+    }
+    if (Ctl) check(`arriving: MUTANT (onRequestsWithdrawn does not mark the arriving requests) is caught by "${WITHDRAWN_ROW}"`, !(await withdrawnRow(Ctl)).ok);
+  }
 }
 // A plain transaction reaches the queue as a 'transaction' for the sheet.
 {

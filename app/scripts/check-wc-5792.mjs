@@ -26,6 +26,7 @@ import {
   KERNEL_WEBAUTHN_VALIDATOR,
   encodeFunctionCall,
   ownerRotationCalls,
+  predictKernelAddress,
   toBytes,
   toHex,
   verifyErc6492Signature,
@@ -38,6 +39,8 @@ import {
   MAX_BATCH_CALLS,
   OWN_ACCOUNT_MODULES,
   OWN_ACCOUNT_WC_REFUSAL,
+  OWNED_SMART_ACCOUNT_WC_REFUSAL,
+  OWNED_SMART_ACCOUNTS_UNKNOWN_WC_REFUSAL,
   SIMPLE_ACCOUNT_SIGNING_REFUSAL,
   WC_5792_METHODS,
   WC_SMART_ACCOUNT_METHODS,
@@ -45,6 +48,7 @@ import {
   WC_SUPPORTED_METHODS,
   WcRequestRejection,
   approveProposal,
+  callsOwnedSmartAccount,
   callsStatusFromReceipt,
   decideGetCapabilities,
   decideProposal,
@@ -59,7 +63,12 @@ import {
   touchesOwnAccount,
 } from '../src/wallet/walletconnect.ts';
 import { WcController } from '../src/wallet/wc-controller.ts';
-import { createAaClientFromConfig, prepareAaCalls, sendAa, signHashAsSmartAccount } from '../src/wallet/aa.ts';
+import { createAaClientFromConfig, getAaConfig, getAaConfigOrThrow, prepareAaCalls, sendAa, signHashAsSmartAccount } from '../src/wallet/aa.ts';
+import { ownedSmartAccountsFor, ownedSmartAccountsOfOwner } from '../src/wallet/activity-sentences.ts';
+import { importedAccountId, multisigAccountId, watchOnlyAccountId } from '../src/wallet/account-ids.ts';
+import { PRIMARY_STORE_PROFILE, setActiveStoreProfile } from '../src/wallet/store-keys.ts';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   KERNEL_ACCOUNT_0,
   OWNER_0,
@@ -70,7 +79,7 @@ import {
   fakeKernelNode,
   memoryStore,
 } from './fakes-kernel.mjs';
-import { check, failed, passed } from './harness.mjs';
+import { check, failed, mutantLoader, passed } from './harness.mjs';
 
 function rejection(fn) {
   try {
@@ -211,6 +220,372 @@ console.log('check-wc-5792: ADR D6, slice p31-2: no dApp call that changes the a
   check('touchesOwnAccount: data to the account, any case → true; empty data → false; another target → false',
     touchesOwnAccount(SMART.toLowerCase(), new Uint8Array([0]), SMART) && !touchesOwnAccount(SMART, new Uint8Array(0), SMART.toLowerCase()) &&
       !touchesOwnAccount(TARGET, new Uint8Array([1, 2, 3, 4]), SMART));
+}
+
+// ---------------------------------------------------------------------------
+console.log('check-wc-5792: ADR D6: no dApp call from the regular account to a smart account its key controls');
+// ---------------------------------------------------------------------------
+// On a connection made with the regular account, the account's key owns its
+// smart accounts, and by the repository's reading of Kernel v3.3 the owner may
+// call their management functions directly (kernel-spending.ts, header, reason
+// 2). Before this rule, an eth_sendTransaction from the regular account to its
+// Kernel account with execute or installModule data parsed as an ordinary
+// 'transaction' and reached the approval sheet. Each rule below is a named
+// function over a module, run once on the real module and once on each mutant
+// planted in it, which must make exactly that rule fail.
+const mutants = mutantLoader({ root: join(dirname(fileURLToPath(import.meta.url)), '..'), tag: 'wc-5792-owned' });
+/** The refusal a call throws, read without the class (a mutant module has its own WcRequestRejection). */
+function refusalOf(fn) {
+  try {
+    return { kind: fn().kind };
+  } catch (e) {
+    return typeof e?.code === 'number' ? { code: e.code, message: e.message } : { code: 'other', message: String(e) };
+  }
+}
+/**
+ * Plants `pairs` in a copy of `rel` and requires `rule` to fail on it. A
+ * mutant that cannot be built, or whose rule throws instead of answering, is
+ * a FAIL line, never counted as caught.
+ */
+async function mutantCaughtBy(what, ruleName, rule, rel, pairs) {
+  let mod;
+  try {
+    mod = await mutants.mutate(rel, pairs);
+  } catch (e) {
+    check(`MUTANT (${what}) could be built`, false, e.message);
+    return;
+  }
+  let held;
+  try {
+    held = await rule(mod);
+  } catch (e) {
+    check(`MUTANT (${what}) is caught by "${ruleName}"`, false, `the rule threw instead of answering: ${e.message}`);
+    return;
+  }
+  check(`MUTANT (${what}) is caught by "${ruleName}"`, held === false);
+}
+{
+  const WC = 'src/wallet/walletconnect.ts';
+  const ATTACKER = '0x2222222222222222222222222222222222222222';
+  const RECOVERED = '0x3333333333333333333333333333333333333333';
+  const GUARDIAN = KERNEL_RECOVERY_MODULES.weightedEcdsaValidator;
+  const hex = (sig, args) => toHex(encodeFunctionCall(sig, args));
+  const execute = hex('execute(bytes32,bytes)', [
+    { kind: 'fixedBytes', value: new Uint8Array(32) },
+    { kind: 'bytes', value: ethers.getBytes(ethers.solidityPacked(['address', 'uint256', 'bytes'], [ATTACKER, 10n ** 18n, '0x'])) },
+  ]);
+  const install = hex('installModule(uint256,address,bytes)', [
+    { kind: 'uint256', value: 1n }, { kind: 'address', value: ATTACKER }, { kind: 'bytes', value: new Uint8Array(0) },
+  ]);
+  const transferToSmart = hex('transfer(address,uint256)', [{ kind: 'address', value: SMART }, { kind: 'uint256', value: 1n }]);
+  const OWNED = [SMART, RECOVERED];
+  const known = { ownedSmartAccounts: OWNED };
+  const ev = (method, params) => ({ id: 1, topic: 'T', params: { chainId: M, request: { method, params } } });
+  /** eth_sendTransaction from the regular account OWNER_0 on its own connection. */
+  const regTx = (w, to, data, options = known, value) =>
+    refusalOf(() => w.parseWcRequest(ev('eth_sendTransaction', [{ from: OWNER_0, to, ...(data !== undefined ? { data } : {}), ...(value ? { value } : {}) }]), OWNER_0, M, options));
+  const owned = (r) => r.code === WC_ERRORS.userRejected.code && r.message === OWNED_SMART_ACCOUNT_WC_REFUSAL;
+  const unknown = (r) => r.code === WC_ERRORS.userRejected.code && r.message === OWNED_SMART_ACCOUNTS_UNKNOWN_WC_REFUSAL;
+  const parsesAs = (w, event, options) => {
+    try {
+      return w.parseWcRequest(event, OWNER_0, M, options);
+    } catch {
+      return null;
+    }
+  };
+
+  const R = {
+    calls: 'regular connection: execute and installModule data to the Kernel account the key owns → 5000, the owned-smart-account sentence',
+    any: '…as is the recovered account of the list, and a call of one byte of data',
+    case: '…compared without regard to case: the target in lower case, or the list in lower case',
+    empty: '…a plain transfer to it with no data, or "0x", still parses as a transaction with its value',
+    token: '…a token transfer whose RECIPIENT is the smart account is not refused: its target is the token',
+    unknown: 'the list not known (left out or null) → every call with data refused with the unknown-list sentence (5000); a transfer with no data still parses; an empty list serves a call to an unrelated contract',
+    order: 'the guardian and own-account refusals keep their places: checked first, also while the list is not known',
+    smart: 'a smart-account connection is not affected: there the list is not consulted',
+    batch: 'wallet_sendCalls on a regular-account connection is refused 5101 before any call is read, also one that calls an owned smart account, whatever the list',
+  };
+  const rules = {
+    [R.calls]: (w) => owned(regTx(w, SMART, execute)) && owned(regTx(w, SMART, install)) && owned(regTx(w, SMART, execute, known, '0x1')),
+    [R.any]: (w) => owned(regTx(w, RECOVERED, execute)) && owned(regTx(w, SMART, '0x00')) && owned(regTx(w, SMART, '0x12345678')),
+    [R.case]: (w) => owned(regTx(w, SMART.toLowerCase(), execute)) && owned(regTx(w, SMART, execute, { ownedSmartAccounts: OWNED.map((a) => a.toLowerCase()) })),
+    [R.empty]: (w) => {
+      const a = parsesAs(w, ev('eth_sendTransaction', [{ from: OWNER_0, to: SMART, value: '0x1' }]), known);
+      const b = parsesAs(w, ev('eth_sendTransaction', [{ from: OWNER_0, to: SMART.toLowerCase(), value: '0x2', data: '0x' }]), known);
+      return a?.kind === 'transaction' && a.tx.to === SMART && a.tx.valueWei === 1n && a.tx.data.length === 0 && b?.kind === 'transaction' && b.tx.valueWei === 2n;
+    },
+    [R.token]: (w) => {
+      const p = parsesAs(w, ev('eth_sendTransaction', [{ from: OWNER_0, to: USDC, data: transferToSmart }]), known);
+      return p?.kind === 'transaction' && p.tx.to === USDC && toHex(p.tx.data) === transferToSmart;
+    },
+    [R.unknown]: (w) =>
+      unknown(regTx(w, TARGET, execute, {})) && unknown(regTx(w, TARGET, execute, { ownedSmartAccounts: null })) && unknown(regTx(w, SMART, install, {})) &&
+      parsesAs(w, ev('eth_sendTransaction', [{ from: OWNER_0, to: SMART, value: '0x1' }]), {})?.kind === 'transaction' &&
+      parsesAs(w, ev('eth_sendTransaction', [{ from: OWNER_0, to: USDC, data: transferToSmart }]), { ownedSmartAccounts: [] })?.kind === 'transaction',
+    [R.order]: (w) =>
+      regTx(w, OWNER_0, install).message === OWN_ACCOUNT_WC_REFUSAL && regTx(w, OWNER_0, install, {}).message === OWN_ACCOUNT_WC_REFUSAL &&
+      regTx(w, GUARDIAN, '0x12345678').message === GUARDIAN_WC_REFUSAL && regTx(w, GUARDIAN, '0x12345678', {}).message === GUARDIAN_WC_REFUSAL,
+    [R.smart]: (w) => {
+      const smartTx = (options) => {
+        try {
+          return w.parseWcRequest(ev('eth_sendTransaction', [{ from: SMART, to: TARGET, data: execute }]), SMART, M, options).kind;
+        } catch (e) {
+          return e?.message;
+        }
+      };
+      return smartTx({ smartAccount: { accountType: 'kernel-v3.3', signsMessages: true } }) === 'transaction' &&
+        smartTx({ smartAccount: { accountType: 'kernel-v3.3', signsMessages: true }, ownedSmartAccounts: [TARGET] }) === 'transaction';
+    },
+    [R.batch]: (w) => {
+      const batch = sendCallsParams({ from: OWNER_0, calls: [{ to: SMART, data: execute }] });
+      return [known, {}, { ownedSmartAccounts: [] }].every((options) => refusalOf(() => w.parseWcRequest(ev('wallet_sendCalls', batch), OWNER_0, M, options)).code === WC_ERRORS.unsupportedMethods.code);
+    },
+  };
+  const real = await import('../src/wallet/walletconnect.ts');
+  for (const [name, rule] of Object.entries(rules)) check(name, rule(real));
+  const HELPER = 'callsOwnedSmartAccount: data to a listed address, any case → true; empty data → false; an unlisted target → false; an empty list → false';
+  rules[HELPER] = (w) =>
+    w.callsOwnedSmartAccount(SMART.toLowerCase(), new Uint8Array([0]), OWNED) && !w.callsOwnedSmartAccount(SMART, new Uint8Array(0), OWNED) &&
+      !w.callsOwnedSmartAccount(TARGET, new Uint8Array([1, 2, 3, 4]), OWNED) && !w.callsOwnedSmartAccount(SMART, new Uint8Array([1]), []);
+  check(HELPER, rules[HELPER](real) && real.callsOwnedSmartAccount === callsOwnedSmartAccount);
+  check('the two sentences say what was refused, why, and that nothing was signed; neither is the own-account sentence',
+    /call one of your smart accounts/.test(OWNED_SMART_ACCOUNT_WC_REFUSAL) && /give control of it to someone else/.test(OWNED_SMART_ACCOUNT_WC_REFUSAL) &&
+      /could not read which smart accounts/.test(OWNED_SMART_ACCOUNTS_UNKNOWN_WC_REFUSAL) &&
+      [OWNED_SMART_ACCOUNT_WC_REFUSAL, OWNED_SMART_ACCOUNTS_UNKNOWN_WC_REFUSAL].every((s) => s.endsWith('Nothing was signed.') && s !== OWN_ACCOUNT_WC_REFUSAL));
+
+  const ruleOf = (name) => (m) => rules[name](m);
+  await mutantCaughtBy('the rule removed from parseWcRequest', R.calls, ruleOf(R.calls), WC,
+    [['      if (callsOwnedSmartAccount(validated.normalized, data, owned)) {', '      if (false) {']]);
+  await mutantCaughtBy('the comparison made case-sensitive', R.case, ruleOf(R.case), WC,
+    [['  return owned.some((a) => a.toLowerCase() === lower);', '  return owned.some((a) => a === to);']]);
+  await mutantCaughtBy('the empty-data exception widened to any data', R.calls, ruleOf(R.calls), WC,
+    [['  if (data.length === 0) return false;\n  const lower = to.toLowerCase();\n  return owned.some', '  if (data.length >= 0) return false;\n  const lower = to.toLowerCase();\n  return owned.some']]);
+  await mutantCaughtBy('the empty-data exception widened to a bare selector (four bytes or fewer)', R.any, ruleOf(R.any), WC,
+    [['  if (data.length === 0) return false;\n  const lower = to.toLowerCase();\n  return owned.some', '  if (data.length <= 4) return false;\n  const lower = to.toLowerCase();\n  return owned.some']]);
+  await mutantCaughtBy('the empty-data exception taken out of callsOwnedSmartAccount', HELPER, ruleOf(HELPER), WC,
+    [['  if (data.length === 0) return false;\n  const lower = to.toLowerCase();\n  return owned.some', '  const lower = to.toLowerCase();\n  return owned.some']]);
+  await mutantCaughtBy('a list that is not known taken as an empty list', R.unknown, ruleOf(R.unknown), WC,
+    [['      const owned = options.ownedSmartAccounts;', '      const owned = options.ownedSmartAccounts ?? [];']]);
+  await mutantCaughtBy('the unknown-list refusal applied to a transfer with no data too', R.unknown, ruleOf(R.unknown), WC,
+    [['    if (!smart && data.length > 0) {\n      const owned', '    if (!smart) {\n      const owned']]);
+  await mutantCaughtBy('the rule applied on a smart-account connection too', R.smart, ruleOf(R.smart), WC,
+    [['    if (!smart && data.length > 0) {\n      const owned', '    if (data.length > 0) {\n      const owned']]);
+  await mutantCaughtBy('the rule moved before the guardian and own-account refusals', R.order, ruleOf(R.order), WC, [
+    ["    if (!smart && data.length > 0) {\n      const owned = options.ownedSmartAccounts;\n      if (owned === undefined || owned === null) {\n        throw new WcRequestRejection(WC_ERRORS.userRejected.code, OWNED_SMART_ACCOUNTS_UNKNOWN_WC_REFUSAL);\n      }\n      if (callsOwnedSmartAccount(validated.normalized, data, owned)) {\n        throw new WcRequestRejection(WC_ERRORS.userRejected.code, OWNED_SMART_ACCOUNT_WC_REFUSAL);\n      }\n    }\n", ''],
+    ["    if (touchesGuardianModules(validated.normalized, data)) {\n      throw new WcRequestRejection(WC_ERRORS.userRejected.code, GUARDIAN_WC_REFUSAL);\n    }\n    if (touchesOwnAccount(validated.normalized, data, walletAddress)) {", "    if (!smart && data.length > 0) {\n      const owned = options.ownedSmartAccounts;\n      if (owned === undefined || owned === null) {\n        throw new WcRequestRejection(WC_ERRORS.userRejected.code, OWNED_SMART_ACCOUNTS_UNKNOWN_WC_REFUSAL);\n      }\n      if (callsOwnedSmartAccount(validated.normalized, data, owned)) {\n        throw new WcRequestRejection(WC_ERRORS.userRejected.code, OWNED_SMART_ACCOUNT_WC_REFUSAL);\n      }\n    }\n    if (touchesGuardianModules(validated.normalized, data)) {\n      throw new WcRequestRejection(WC_ERRORS.userRejected.code, GUARDIAN_WC_REFUSAL);\n    }\n    if (touchesOwnAccount(validated.normalized, data, walletAddress)) {"],
+  ]);
+  await mutantCaughtBy('wallet_sendCalls served on a regular-account connection', R.batch, ruleOf(R.batch), WC,
+    [["  if (method === 'wallet_sendCalls') {\n    if (!smart) {", "  if (method === 'wallet_sendCalls') {\n    if (false) {"]]);
+}
+
+// The list itself: activity-sentences.ts ownedSmartAccountsFor.
+{
+  const ACT = 'src/wallet/activity-sentences.ts';
+  const RECOVERED = '0x3333333333333333333333333333333333333333';
+  const OTHER_RECOVERED = '0x4444444444444444444444444444444444444444';
+  const CUSTOM_FACTORY = '0x7777777777777777777777777777777777777777';
+  const IMPORTED_EOA = other.address;
+  const kernelConfig = { accountType: 'kernel-v3.3', factory: KERNEL_V3_3.factory, factoryImplementation: KERNEL_V3_3.implementation, kernelValidator: KERNEL_V3_3.ecdsaValidator };
+  const customConfig = { ...kernelConfig, factory: CUSTOM_FACTORY };
+  const customKernel = predictKernelAddress(OWNER_0, { index: 0n, factory: CUSTOM_FACTORY, implementation: KERNEL_V3_3.implementation, ecdsaValidator: KERNEL_V3_3.ecdsaValidator });
+  const has = (list, a) => list.some((x) => x.toLowerCase() === a.toLowerCase());
+  const H = {
+    pinned: 'ownedSmartAccountsFor: the pinned Kernel account at the account\'s salt is listed whatever the network is configured with (nothing, a SimpleAccount factory, the pinned Kernel factory), once',
+    configured: '…the Kernel account of a configured factory that is not the pinned one is listed as well',
+    recovered: '…a recovered account linked to this owner is listed; one linked to another owner is not',
+    salt: '…the salt is the derivation index (index 2: salt 2, not 0) and 0 for an imported key (not its id)',
+    self: '…the regular account itself is never listed, also when it is upgraded with EIP-7702 (its smart account is its own address)',
+    throws: '…an id that can own no smart account (watch-only, multi-signature) throws instead of answering a list',
+  };
+  const rules = {
+    [H.pinned]: (a) => [null, { accountType: 'simple', factory: '0x5555555555555555555555555555555555555555', factoryImplementation: null, kernelValidator: null }, kernelConfig]
+      .every((aa) => JSON.stringify(a.ownedSmartAccountsFor(OWNER_0, 0, aa)) === JSON.stringify([SMART])),
+    [H.configured]: (a) => {
+      const list = a.ownedSmartAccountsFor(OWNER_0, 0, customConfig);
+      return list.length === 2 && has(list, SMART) && has(list, customKernel) && customKernel.toLowerCase() !== SMART.toLowerCase();
+    },
+    [H.recovered]: (a) => {
+      const list = a.ownedSmartAccountsFor(OWNER_0, 0, { ...kernelConfig, recoveredAccounts: [{ owner: other.address, account: OTHER_RECOVERED }, { owner: OWNER_0.toLowerCase(), account: RECOVERED }] });
+      return has(list, RECOVERED) && !has(list, OTHER_RECOVERED) && has(list, SMART);
+    },
+    [H.salt]: (a) => {
+      const two = a.ownedSmartAccountsFor(OWNER_0, 2, kernelConfig);
+      const imported = a.ownedSmartAccountsFor(IMPORTED_EOA, importedAccountId(3), kernelConfig);
+      return has(two, predictKernelAddress(OWNER_0, { index: 2n })) && !has(two, SMART) &&
+        has(imported, predictKernelAddress(IMPORTED_EOA, { index: 0n })) && !has(imported, predictKernelAddress(IMPORTED_EOA, { index: BigInt(importedAccountId(3)) }));
+    },
+    [H.self]: (a) => !has(a.ownedSmartAccountsFor(OWNER_0, 0, { ...kernelConfig, eip7702Owners: [OWNER_0] }), OWNER_0) && !has(a.ownedSmartAccountsFor(OWNER_0, 0, null), OWNER_0),
+    [H.throws]: (a) => [watchOnlyAccountId(0), multisigAccountId(0)].every((id) => {
+      try {
+        a.ownedSmartAccountsFor(OWNER_0, id, kernelConfig);
+        return false;
+      } catch {
+        return true;
+      }
+    }),
+  };
+  const real = await import('../src/wallet/activity-sentences.ts');
+  check('ownedSmartAccountsFor is the module\'s export the provider imports', real.ownedSmartAccountsFor === ownedSmartAccountsFor);
+  for (const [name, rule] of Object.entries(rules)) check(name, rule(real));
+  const ruleOf = (name) => (m) => rules[name](m);
+  await mutantCaughtBy('the pinned Kernel account left out', H.pinned, ruleOf(H.pinned), ACT,
+    [['  return dedupe([pinned, ...walletAddressesFor(eoa, accountIndex, aa)])', '  return dedupe([...walletAddressesFor(eoa, accountIndex, aa)])']]);
+  await mutantCaughtBy('the configured accounts left out (only the pinned Kernel account)', H.recovered, ruleOf(H.recovered), ACT,
+    [['  return dedupe([pinned, ...walletAddressesFor(eoa, accountIndex, aa)])', '  return dedupe([pinned])']]);
+  await mutantCaughtBy('the configured accounts left out (only the pinned Kernel account), seen by the custom factory', H.configured, ruleOf(H.configured), ACT,
+    [['  return dedupe([pinned, ...walletAddressesFor(eoa, accountIndex, aa)])', '  return dedupe([pinned])']]);
+  await mutantCaughtBy('the account id taken for the salt', H.salt, ruleOf(H.salt), ACT,
+    [['  const pinned = predictKernelAddress(eoa, { index: BigInt(smartAccountSaltFor(accountIndex)) });', '  const pinned = predictKernelAddress(eoa, { index: BigInt(accountIndex) });']]);
+  await mutantCaughtBy('the account id taken for the salt, seen by the ids that own nothing', H.throws, ruleOf(H.throws), ACT,
+    [['  const pinned = predictKernelAddress(eoa, { index: BigInt(smartAccountSaltFor(accountIndex)) });', '  const pinned = predictKernelAddress(eoa, { index: BigInt(accountIndex) });']]);
+  await mutantCaughtBy('the salt fixed at 0', H.salt, ruleOf(H.salt), ACT,
+    [['  const pinned = predictKernelAddress(eoa, { index: BigInt(smartAccountSaltFor(accountIndex)) });', '  const pinned = predictKernelAddress(eoa, { index: 0n });']]);
+  await mutantCaughtBy('the regular account left in the list', H.self, ruleOf(H.self), ACT,
+    [['.filter((a) => a.toLowerCase() !== own);', ';']]);
+}
+
+// The configuration reader the provider uses for the list: aa-config.ts getAaConfigOrThrow.
+{
+  const CONFIG = 'src/wallet/aa-config.ts';
+  const KEY = 'shiba-wallet.aa-config.v1';
+  const stored = { [M]: { accountType: 'kernel-v3.3', factory: '0x7777777777777777777777777777777777777777', kernelValidator: KERNEL_V3_3.ecdsaValidator, recoveredAccounts: [{ owner: OWNER_0, account: '0x3333333333333333333333333333333333333333', attachedAt: 'x' }] } };
+  const mapStore = (entries) => {
+    const map = new Map(Object.entries(entries));
+    return { getItem: async (k) => (map.has(k) ? map.get(k) : null), setItem: async (k, v) => void map.set(k, v), removeItem: async (k) => void map.delete(k) };
+  };
+  const storeWith = (text) => mapStore(text === null ? {} : { [KEY]: text });
+  const failingStore = { getItem: async () => { throw new Error('read failed'); }, setItem: async () => {}, removeItem: async () => {} };
+  const rejects = async (p) => p.then(() => false, () => true);
+  const G = {
+    same: 'getAaConfigOrThrow: a readable record (none stored, or one with a Kernel factory and a recovered link) reads exactly as getAaConfig reads it',
+    unreadable: '…corrupt JSON, a stored array or a failing read is an error, where getAaConfig reads an unconfigured chain',
+    primary: '…for another profile, an unreadable primary copy (the shared endpoint fields) is an error too; a readable one is not',
+  };
+  const rules = {
+    [G.same]: async (c) => {
+      for (const text of [null, JSON.stringify(stored)]) {
+        const a = await c.getAaConfigOrThrow(M, storeWith(text));
+        const b = await getAaConfig(M, storeWith(text));
+        if (JSON.stringify(a) !== JSON.stringify(b)) return false;
+      }
+      return (await c.getAaConfigOrThrow(M, storeWith(JSON.stringify(stored)))).recoveredAccounts.length === 1;
+    },
+    [G.unreadable]: async (c) => {
+      for (const s of [storeWith('{not json'), storeWith('[]'), failingStore]) {
+        if (!(await rejects(c.getAaConfigOrThrow(M, s)))) return false;
+        if ((await getAaConfig(M, s)).factory !== null) return false;
+      }
+      return true;
+    },
+    [G.primary]: async (c) => {
+      const decoyKey = 'shiba-wallet.profile-w2.aa-config.v1';
+      const s = mapStore({ [KEY]: '{not json', [decoyKey]: JSON.stringify({}) });
+      const fine = mapStore({ [KEY]: JSON.stringify(stored), [decoyKey]: JSON.stringify({}) });
+      setActiveStoreProfile({ id: 'second', keyPrefix: 'w2' });
+      try {
+        return (await rejects(c.getAaConfigOrThrow(M, s))) && !(await rejects(c.getAaConfigOrThrow(M, fine)));
+      } finally {
+        setActiveStoreProfile(PRIMARY_STORE_PROFILE);
+      }
+    },
+  };
+  const real = await import('../src/wallet/aa-config.ts');
+  check('getAaConfigOrThrow is the export of aa.ts the provider imports', real.getAaConfigOrThrow === getAaConfigOrThrow);
+  for (const [name, rule] of Object.entries(rules)) check(name, await rule(real));
+  const ruleOf = (name) => (m) => rules[name](m);
+  await mutantCaughtBy('an unreadable copy read as unconfigured', G.unreadable, ruleOf(G.unreadable), CONFIG,
+    [["    if ((await readConfigMap(copy)) === 'unreadable') {", "    if ((await readConfigMap(copy)) === 'never') {"]]);
+  await mutantCaughtBy('only the profile\'s own copy read', G.primary, ruleOf(G.primary), CONFIG,
+    [['  for (const copy of shared ? [store, shared] : [store]) {', '  for (const copy of [store]) {']]);
+  await mutantCaughtBy('another configuration answered than getAaConfig\'s', G.same, ruleOf(G.same), CONFIG,
+    [['  return getAaConfig(chainId, store);\n}', '  return { ...(await getAaConfig(chainId, store)), recoveredAccounts: [] };\n}']]);
+}
+
+// The provider's list, run: activity-sentences.ts ownedSmartAccountsOfOwner, which the provider's callback
+// calls with the owner and chain the controller asks about, the wallet's lookup of an account by address
+// and getAaConfigOrThrow (check-wc.mjs holds those arguments in the provider's text). Here it runs with a
+// fake lookup and the real configuration reader over a store holding two networks' settings.
+{
+  const ACT = 'src/wallet/activity-sentences.ts';
+  const KEY = 'shiba-wallet.aa-config.v1';
+  const ACCOUNT_2 = other.address; // a wallet account at derivation index 2 in this row's lookup
+  const IMPORTED = '0x5151515151515151515151515151515151515151'; // an imported key's address
+  const FOREIGN = '0x6161616161616161616161616161616161616161';
+  const RECOVERED = '0x3333333333333333333333333333333333333333';
+  const CUSTOM_FACTORY = '0x7777777777777777777777777777777777777777';
+  const IMPORTED_ID = importedAccountId(3);
+  const stores = new Map([[KEY, JSON.stringify({
+    // Mainnet: a Kernel factory that is not the pinned one, no recovered link.
+    [M]: { accountType: 'kernel-v3.3', factory: CUSTOM_FACTORY, kernelValidator: KERNEL_V3_3.ecdsaValidator },
+    // Sepolia: the pinned factory, and a recovered account linked to OWNER_0.
+    [S]: { accountType: 'kernel-v3.3', factory: KERNEL_V3_3.factory, kernelValidator: KERNEL_V3_3.ecdsaValidator, recoveredAccounts: [{ owner: OWNER_0, account: RECOVERED, attachedAt: 'x' }] },
+  })]]);
+  const store = { getItem: async (k) => (stores.has(k) ? stores.get(k) : null), setItem: async () => {}, removeItem: async () => {} };
+  const brokenStore = { getItem: async (k) => (k === KEY ? '{not json' : null), setItem: async () => {}, removeItem: async () => {} };
+  const readConfig = (chain) => getAaConfigOrThrow(chain, store);
+  const indexOf = new Map([[OWNER_0.toLowerCase(), 0], [ACCOUNT_2.toLowerCase(), 2], [IMPORTED.toLowerCase(), IMPORTED_ID]]);
+  const accountFor = (address) => (indexOf.has(address.toLowerCase()) ? { index: indexOf.get(address.toLowerCase()) } : null);
+  const kernelAt = (eoa, salt, factory) => predictKernelAddress(eoa, factory ? { index: BigInt(salt), factory, ecdsaValidator: KERNEL_V3_3.ecdsaValidator } : { index: BigInt(salt) });
+  const has = (list, a) => list.some((x) => x.toLowerCase() === a.toLowerCase());
+  const rejects = async (p) => p.then(() => false, () => true);
+  const O = {
+    index0: 'ownedSmartAccountsOfOwner: the first account (index 0) lists its Kernel account at salt 0',
+    index2: '…an account at index 2 lists its Kernel account at salt 2, not the one at salt 0',
+    imported: '…an imported key lists its Kernel account at salt 0, not one at its id',
+    foreign: '…an owner that is not one of the wallet\'s accounts rejects',
+    unreadable: '…a configuration that cannot be read rejects (getAaConfigOrThrow over a store holding corrupt JSON, and a rejecting reader)',
+    chains: '…the list follows the chain asked for: on mainnet the custom-factory Kernel account and no recovered link, on Sepolia the recovered link and no custom-factory account',
+    recovered: '…the recovered account linked to the owner is listed for that owner only',
+    asks: '…the lookup is asked about the owner and the reader about the chain, once each',
+  };
+  const rules = {
+    [O.index0]: async (a) => has(await a.ownedSmartAccountsOfOwner(OWNER_0, S, accountFor, readConfig), SMART),
+    [O.index2]: async (a) => {
+      const list = await a.ownedSmartAccountsOfOwner(ACCOUNT_2, S, accountFor, readConfig);
+      return has(list, kernelAt(ACCOUNT_2, 2)) && !has(list, kernelAt(ACCOUNT_2, 0));
+    },
+    [O.imported]: async (a) => {
+      const list = await a.ownedSmartAccountsOfOwner(IMPORTED, S, accountFor, readConfig);
+      return has(list, kernelAt(IMPORTED, 0)) && !has(list, kernelAt(IMPORTED, IMPORTED_ID));
+    },
+    [O.foreign]: async (a) => rejects(a.ownedSmartAccountsOfOwner(FOREIGN, S, accountFor, readConfig)),
+    [O.unreadable]: async (a) =>
+      (await rejects(a.ownedSmartAccountsOfOwner(OWNER_0, S, accountFor, (chain) => getAaConfigOrThrow(chain, brokenStore)))) &&
+      (await rejects(a.ownedSmartAccountsOfOwner(OWNER_0, S, accountFor, async () => { throw new Error('read failed'); }))),
+    [O.chains]: async (a) => {
+      const custom = kernelAt(OWNER_0, 0, CUSTOM_FACTORY);
+      const mainnet = await a.ownedSmartAccountsOfOwner(OWNER_0, M, accountFor, readConfig);
+      const sepolia = await a.ownedSmartAccountsOfOwner(OWNER_0, S, accountFor, readConfig);
+      return custom.toLowerCase() !== SMART.toLowerCase() &&
+        has(mainnet, custom) && !has(mainnet, RECOVERED) && has(sepolia, RECOVERED) && !has(sepolia, custom);
+    },
+    [O.recovered]: async (a) =>
+      has(await a.ownedSmartAccountsOfOwner(OWNER_0, S, accountFor, readConfig), RECOVERED) &&
+      !has(await a.ownedSmartAccountsOfOwner(ACCOUNT_2, S, accountFor, readConfig), RECOVERED),
+    [O.asks]: async (a) => {
+      const looked = [];
+      const read = [];
+      await a.ownedSmartAccountsOfOwner(ACCOUNT_2, M, (address) => (looked.push(address), accountFor(address)), (chain) => (read.push(chain), readConfig(chain)));
+      return JSON.stringify(looked) === JSON.stringify([ACCOUNT_2]) && JSON.stringify(read) === JSON.stringify([M]);
+    },
+  };
+  const real = await import('../src/wallet/activity-sentences.ts');
+  check('ownedSmartAccountsOfOwner is the module\'s export the provider imports', real.ownedSmartAccountsOfOwner === ownedSmartAccountsOfOwner);
+  for (const [name, rule] of Object.entries(rules)) check(name, await rule(real));
+  const ruleOf = (name) => (m) => rules[name](m);
+  const BODY = '  return ownedSmartAccountsFor(owner, account.index, await readConfig(chain));';
+  await mutantCaughtBy('the index fixed at 0', O.index2, ruleOf(O.index2), ACT,
+    [[BODY, '  return ownedSmartAccountsFor(owner, 0, await readConfig(chain));']]);
+  await mutantCaughtBy('the chain replaced by another (Sepolia whatever is asked)', O.chains, ruleOf(O.chains), ACT,
+    [[BODY, "  return ownedSmartAccountsFor(owner, account.index, await readConfig('eip155:11155111'));"]]);
+  await mutantCaughtBy('the configuration left out', O.recovered, ruleOf(O.recovered), ACT,
+    [[BODY, '  return ownedSmartAccountsFor(owner, account.index, null);']]);
+  await mutantCaughtBy('a foreign owner answered with the list at index 0', O.foreign, ruleOf(O.foreign), ACT,
+    [["  if (!account) throw new Error('Not one of this wallet’s accounts.');\n  return ownedSmartAccountsFor(", "  if (!account) return ownedSmartAccountsFor(owner, 0, await readConfig(chain));\n  return ownedSmartAccountsFor("]]);
+  await mutantCaughtBy('the reader\'s rejection swallowed (an unreadable configuration read as none)', O.unreadable, ruleOf(O.unreadable), ACT,
+    [[BODY, '  return ownedSmartAccountsFor(owner, account.index, await readConfig(chain).catch(() => null));']]);
+  await mutantCaughtBy('the lookup asked about the first account instead of the owner', O.index2, ruleOf(O.index2), ACT,
+    [['  const account = accountFor(owner);\n  if (!account)', "  const account = accountFor(owner) && { index: 0 };\n  if (!account)"]]);
 }
 
 // ---------------------------------------------------------------------------
@@ -439,6 +814,70 @@ const last = (kit) => kit.calls.respond[kit.calls.respond.length - 1]?.response;
   check('EOA session: getCallsStatus → 5730 (no batches ever sent)', last(kit).error?.code === 5730);
   await kit.fire('session_request', req(33, 'personal_sign', [toHex(new TextEncoder().encode('hi')), OWNER_0], M, 'T2'));
   check('EOA session: personal_sign queued exactly as before', ctl.getSnapshot().queue.length === 1 && ctl.getSnapshot().queue[0].smart === null);
+}
+
+{
+  // A wallet_sendCalls with an app-provided id waits for the lookup of that id
+  // (callsIdKnown, a storage read) before it is queued or refused as a
+  // duplicate. A connection that ends, or a request that expires, during that
+  // wait: the request is neither queued nor answered, and nothing is left
+  // behind (WcController.arriving). The lookup is held open by a promise the
+  // row resolves by hand; the controls show the same request queued, or
+  // refused as a duplicate, when nothing leaves.
+  const held = () => {
+    let resolve;
+    const promise = new Promise((r) => (resolve = r));
+    return { promise, resolve };
+  };
+  async function heldCalls(Ctl, id, { known, during = null }) {
+    const kit = fakeKit(session('T1', M, SMART));
+    const holds = [];
+    const ctx = { address: OWNER_0, activeChain: M, callsIdKnown: () => { const h = held(); holds.push(h); return h.promise; } };
+    const ctl = new Ctl(kit, () => ctx);
+    ctl.attach();
+    await ctl.rememberSmartBinding(kernelBinding);
+    const firing = kit.fire('session_request', req(id, 'wallet_sendCalls', sendCallsParams({ id: `0xheld-${id}` })));
+    await new Promise((r) => setTimeout(r, 0));
+    const waiting = holds.length === 1 && ctl.arriving.has(`r:${id}`);
+    if (during === 'delete') {
+      kit.sessions = {};
+      await kit.fire('session_delete', { id: 1, topic: 'T1' });
+    } else if (during === 'expire') {
+      await kit.fire('session_request_expire', { id });
+    }
+    for (const h of holds) h.resolve(known);
+    await firing;
+    await new Promise((r) => setTimeout(r, 0));
+    return {
+      waiting,
+      queued: ctl.getSnapshot().queue.filter((i) => i.key === `r:${id}`).length,
+      answered: kit.calls.respond.filter((r) => r.response?.id === id).length,
+      code: kit.calls.respond.find((r) => r.response?.id === id)?.response?.error?.code ?? null,
+      arrivingLeft: ctl.arriving.size,
+    };
+  }
+  const CALLS_ROW = 'arriving: a wallet_sendCalls whose connection ends, or which expires, while its batch id is looked up (callsIdKnown) is neither queued nor answered (also as a duplicate id), and nothing is left behind (controls: queued; refused 5720)';
+  const callsRow = async (Ctl) => {
+    const control = await heldCalls(Ctl, 41, { known: false });
+    const controlDup = await heldCalls(Ctl, 42, { known: true });
+    const deleted = await heldCalls(Ctl, 43, { known: false, during: 'delete' });
+    const deletedDup = await heldCalls(Ctl, 44, { known: true, during: 'delete' });
+    const expired = await heldCalls(Ctl, 45, { known: false, during: 'expire' });
+    const ok = control.waiting && control.queued === 1 && controlDup.answered === 1 && controlDup.code === 5720 && controlDup.queued === 0 &&
+      [deleted, deletedDup, expired].every((r) => r.waiting && r.queued === 0 && r.answered === 0 && r.arrivingLeft === 0);
+    return { ok, detail: { control, controlDup, deleted, deletedDup, expired } };
+  };
+  const r = await callsRow(WcController);
+  check(CALLS_ROW, r.ok, JSON.stringify(r.detail));
+  try {
+    const m = await mutants.mutate('src/wallet/wc-controller.ts', [[
+      '        .catch(() => false);\n      if (!this.stillArriving(key)) return; // redelivered, or left while waiting\n',
+      '        .catch(() => false);\n',
+    ]]);
+    check(`arriving: MUTANT (no check after the batch-id lookup) is caught by "${CALLS_ROW}"`, !(await callsRow(m.WcController)).ok);
+  } catch (e) {
+    check('arriving: MUTANT (no check after the batch-id lookup) could be built and run', false, e instanceof Error ? e.message : String(e));
+  }
 }
 
 // ---------------------------------------------------------------------------

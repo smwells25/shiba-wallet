@@ -217,12 +217,14 @@ const LOCAL_HOMONYMS = {
 /** Exports aa.ts gained: name → the declaration's file, its kind (exportOrigin), and why. */
 const ADDED_EXPORTS = {
   AaLaneDecision: { file: SUB, kind: 'interface', why: 'the type of the lane guard\'s answer, which callers hold between the guard and the funnel (cold-aa.ts declares a variable of it)' },
+  getAaConfigOrThrow: { file: CONFIG, kind: 'function', why: 'getAaConfig that refuses an unreadable stored copy instead of reading it as unconfigured, for the list of the smart accounts an account controls (WalletConnectContext.tsx ownedSmartAccounts)' },
 };
 /** Top-level declarations that did not exist in aa.ts before: name → its file and why. */
 const ADDED_DECLARATIONS = {
   AaLaneDecision: { file: SUB, why: 'the lane guard\'s answer that the funnel requires' },
   laneDecisions: { file: SUB, why: 'the answers assertAaLaneFree made that no submission has used yet (module state, below)' },
   readLane: { file: SUB, why: 'the guard\'s reads and verdict together with the records\' states, shared by checkAaLaneFree and assertAaLaneFree so the guard reads once' },
+  getAaConfigOrThrow: { file: CONFIG, why: 'a reader of the configuration for which an unreadable stored copy is an error, not an unconfigured chain' },
 };
 /** Module-level state that did not exist before: name → the file that makes it, once. */
 const ADDED_STATE = {

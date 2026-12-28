@@ -509,6 +509,28 @@ export async function getAaConfig(
   return normalizeEntry(map[chainId], chainId) ?? { ...EMPTY_CONFIG, chain: chainId };
 }
 
+/**
+ * The same configuration as getAaConfig, but a stored copy that cannot be
+ * read (corrupt JSON, a wrong shape, a failed read; for another profile also
+ * the primary profile's copy, which holds the shared endpoint fields) is an
+ * error here, where getAaConfig reads it as an unconfigured chain. For a
+ * caller that must not take an unreadable record for an empty one: the list
+ * of the smart accounts an account's key controls, from which a connected
+ * app's calls are refused (WalletConnectContext.tsx ownedSmartAccounts).
+ */
+export async function getAaConfigOrThrow(
+  chainId: string,
+  store: KeyValueStore = AsyncStorage,
+): Promise<AaChainConfig> {
+  const shared = sharedSettingsStore(store);
+  for (const copy of shared ? [store, shared] : [store]) {
+    if ((await readConfigMap(copy)) === 'unreadable') {
+      throw new Error('The smart-account settings stored on this phone could not be read.');
+    }
+  }
+  return getAaConfig(chainId, store);
+}
+
 /** True when `owner` was upgraded (EIP-7702) for smart-account sends on this chain. */
 export function isEip7702Owner(config: AaChainConfig, owner: string | null | undefined): boolean {
   if (!owner) return false;

@@ -168,6 +168,7 @@ const RECORDED_MODULES = [
   'src/wallet/store-keys.ts', 'src/config/networks.ts', 'src/wallet/biometric.ts', 'src/wallet/account-ids.ts', 'src/wallet/aa.ts',
   'src/wallet/pre-prompt-guard.ts', 'src/wallet/sessions.ts', 'src/wallet/walletconnect.ts', 'src/wallet/wc-sent.ts',
   'src/wallet/passkeys.ts', 'src/wallet/passkey-native.ts', 'src/wallet/wc-extensions.ts', 'src/components/SpendingPolicyViews.tsx',
+  'src/wallet/activity-sentences.ts',
 ];
 const shortName = (rel) => rel.split('/').pop().replace(/\.tsx?$/, '');
 

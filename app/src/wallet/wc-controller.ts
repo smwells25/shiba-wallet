@@ -215,6 +215,18 @@ export interface WcControllerContext {
   }) => Promise<{ result: unknown } | { error: { code: number; message: string } }>;
   /** True when an app-provided wallet_sendCalls id was already used. */
   callsIdKnown?: (args: { id: string; from: string; dappUrl: string }) => Promise<boolean>;
+  /**
+   * The smart accounts whose control the key of the regular account `owner`
+   * holds on `chain`, known without a network request (provider-supplied:
+   * it reads the wallet's accounts and the AA configuration;
+   * activity-sentences.ts ownedSmartAccountsFor). Asked for every
+   * eth_sendTransaction on a connection made with the regular account, so
+   * that the parser refuses a call with call data to one of them
+   * (walletconnect.ts OWNED_SMART_ACCOUNT_WC_REFUSAL). Absent, rejecting, or
+   * answering anything but an array means that the list is not known, and
+   * the parser then refuses every such call with call data.
+   */
+  ownedSmartAccounts?: (args: { owner: string; chain: string }) => Promise<readonly string[]>;
 }
 
 const MAX_NOTICES = 5;
@@ -257,6 +269,19 @@ export class WcController {
    * not held back: it signs nothing.
    */
   detachedKeys = new Set<string>();
+  /**
+   * The requests that onRequest is still routing, by key, with the topic of
+   * their connection and whether they left meanwhile. Routing awaits before
+   * a request is queued (the stored bindings at start-up, the smart accounts
+   * of a regular account, a batch id), and a session_delete, an expiry or a
+   * withdrawal by the in-app browser can arrive during such a wait. It then
+   * finds nothing in the queue to remove, so it marks the arriving request
+   * as left instead, and onRequest drops it without an answer: the
+   * connection is gone, the SDK has expired the request, or the bridge has
+   * already answered the page. Each entry is removed when onRequest returns,
+   * so the map holds only the requests being routed at that moment.
+   */
+  arriving = new Map<string, { topic: string; left: boolean }>();
   sessions: WcSessionSummary[] = [];
   /** The topics of the last successful read of the active connections; null before the first. */
   knownTopics: Set<string> | null = null;
@@ -431,6 +456,34 @@ export class WcController {
     return null;
   }
 
+  /**
+   * The smart accounts the key of the regular account `owner` controls on
+   * `chain`, for the parser's refusal of calls to them: the provider's list
+   * (WcControllerContext.ownedSmartAccounts) together with the address of
+   * every smart-account binding this controller holds for that owner and
+   * chain (the one source that knows a SimpleAccount's address without a
+   * network request). Null when the provider's list is not known: no
+   * provider, a rejected lookup, or an answer that is not an array. The
+   * bindings alone never stand in for it, because they hold only the
+   * accounts a connection was once made with.
+   */
+  async ownedSmartAccountsOf(context: WcControllerContext, owner: string, chain: string): Promise<string[] | null> {
+    if (!context.ownedSmartAccounts) return null;
+    let listed: unknown;
+    try {
+      listed = await context.ownedSmartAccounts({ owner, chain });
+    } catch {
+      return null;
+    }
+    if (!Array.isArray(listed) || !listed.every((a) => typeof a === 'string')) return null;
+    const out: string[] = [...(listed as string[])];
+    const lowerOwner = owner.toLowerCase();
+    for (const binding of this.smartBindings.values()) {
+      if (binding.chain === chain && binding.owner.toLowerCase() === lowerOwner) out.push(binding.address);
+    }
+    return out;
+  }
+
   addNotice(text: string): void {
     this.noticeSeq += 1;
     this.notices = [{ id: this.noticeSeq, text }, ...this.notices].slice(0, MAX_NOTICES);
@@ -474,10 +527,39 @@ export class WcController {
     // A request delivered again while the answer to its first delivery is
     // still being carried out (detachedKeys) is not queued: declining the
     // copy would end the hold of the original (complete removes the key).
-    if (this.queue.some((i) => i.key === key) || this.detachedKeys.has(key)) return; // at-least-once delivery
+    // Nor is one delivered again while its first delivery is still being
+    // routed (arriving).
+    if (this.queue.some((i) => i.key === key) || this.detachedKeys.has(key) || this.arriving.has(key)) return; // at-least-once delivery
+    this.arriving.set(key, { topic: event.topic, left: false });
+    try {
+      await this.routeRequest(event, key);
+    } finally {
+      this.arriving.delete(key);
+    }
+  }
+
+  /**
+   * After a wait in routeRequest: true while the request `key` may still be
+   * answered or queued, that is, it was not queued or carried out meanwhile
+   * by another delivery, and it did not leave (its connection ended, it
+   * expired, or the in-app browser withdrew it; see arriving).
+   */
+  stillArriving(key: string): boolean {
+    return !this.queue.some((i) => i.key === key) && !this.detachedKeys.has(key) && this.arriving.get(key)?.left !== true;
+  }
+
+  /** Marks the arriving requests that `matches` selects as left (see arriving). */
+  markLeft(matches: (key: string, topic: string) => boolean): void {
+    for (const [key, entry] of this.arriving) {
+      if (matches(key, entry.topic)) entry.left = true;
+    }
+  }
+
+  /** The body of onRequest, run while the request is marked as arriving. */
+  async routeRequest(event: WcRequestEvent, key: string): Promise<void> {
     if (this.bindingStore) {
       await this.bindingsReady;
-      if (this.queue.some((i) => i.key === key) || this.detachedKeys.has(key)) return; // redelivered while waiting
+      if (!this.stillArriving(key)) return; // redelivered, or left while waiting
     }
     const context = this.getContext();
     const { address, activeChain, labelFor } = context;
@@ -628,6 +710,15 @@ export class WcController {
       return;
     }
 
+    // A transaction on a connection made with the regular account: the smart
+    // accounts that account's key controls, which the parser refuses as
+    // targets of a call with call data (null when they are not known).
+    let ownedSmartAccounts: readonly string[] | null = null;
+    if (!smart && method === 'eth_sendTransaction') {
+      ownedSmartAccounts = await this.ownedSmartAccountsOf(context, boundAddress, activeChain);
+      if (!this.stillArriving(key)) return; // redelivered, or left while waiting
+    }
+
     let parsed: ParsedWcRequest;
     try {
       parsed = parseWcRequest(
@@ -641,7 +732,7 @@ export class WcController {
                 signsMessages: smart.accountType === 'kernel-v3.3',
               },
             }
-          : {},
+          : { ownedSmartAccounts },
       );
     } catch (e) {
       const rejection =
@@ -655,6 +746,7 @@ export class WcController {
       const known = await context
         .callsIdKnown({ id: parsed.batch.id, from: boundAddress, dappUrl: this.dappUrl(event.topic) })
         .catch(() => false);
+      if (!this.stillArriving(key)) return; // redelivered, or left while waiting
       if (known) {
         await this.autoDecline(
           event,
@@ -713,6 +805,7 @@ export class WcController {
       this.queue = this.queue.filter((i) => !(i.type === 'request' && i.event.topic === topic));
       const actedOn = this.busyKey !== null && dropped.some((i) => i.key === this.busyKey);
       if (actedOn) this.detachBusy();
+      this.markLeft((_key, arrivingTopic) => arrivingTopic === topic);
       this.addNotice(sessionEndedNotice(name, dropped.length, actedOn));
     }
     this.refreshSessions();
@@ -730,6 +823,7 @@ export class WcController {
     const ids = Array.isArray(event?.ids) ? event.ids.filter((x): x is number => typeof x === 'number' && x < 0) : [];
     if (ids.length === 0) return;
     const keys = new Set(ids.flatMap((id) => [`p:${id}`, `r:${id}`]));
+    this.markLeft((key) => keys.has(key));
     const before = this.queue.length;
     this.queue = this.queue.filter((i) => !keys.has(i.key));
     const actedOn = this.busyKey !== null && keys.has(this.busyKey);
@@ -740,7 +834,9 @@ export class WcController {
   }
 
   onRequestExpire(event: { id?: number }): void {
-    this.dropExpired(`r:${event?.id}`, 'request');
+    const key = `r:${event?.id}`;
+    this.markLeft((arrivingKey) => arrivingKey === key);
+    this.dropExpired(key, 'request');
   }
 
   onProposalExpire(event: { id?: number }): void {

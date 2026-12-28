@@ -208,6 +208,13 @@
      "deps": []
     },
     {
+     "hook": "useCallback",
+     "name": "ownedSmartAccounts",
+     "deps": [
+      "fn:wallet.accountForEvmAddress"
+     ]
+    },
+    {
      "hook": "useRef",
      "name": "contextRef"
     },
@@ -758,6 +765,13 @@
      "hook": "useCallback",
      "name": "callsIdKnown",
      "deps": []
+    },
+    {
+     "hook": "useCallback",
+     "name": "ownedSmartAccounts",
+     "deps": [
+      "fn:wallet.accountForEvmAddress"
+     ]
     },
     {
      "hook": "useRef",
@@ -1337,6 +1351,13 @@
      "deps": []
     },
     {
+     "hook": "useCallback",
+     "name": "ownedSmartAccounts",
+     "deps": [
+      "fn:wallet.accountForEvmAddress"
+     ]
+    },
+    {
      "hook": "useRef",
      "name": "contextRef"
     },
@@ -1912,6 +1933,13 @@
      "hook": "useCallback",
      "name": "callsIdKnown",
      "deps": []
+    },
+    {
+     "hook": "useCallback",
+     "name": "ownedSmartAccounts",
+     "deps": [
+      "fn:wallet.accountForEvmAddress"
+     ]
     },
     {
      "hook": "useRef",
@@ -2497,6 +2525,13 @@
      "deps": []
     },
     {
+     "hook": "useCallback",
+     "name": "ownedSmartAccounts",
+     "deps": [
+      "fn:wallet.accountForEvmAddress"
+     ]
+    },
+    {
      "hook": "useRef",
      "name": "contextRef"
     },
@@ -3080,6 +3115,13 @@
      "deps": []
     },
     {
+     "hook": "useCallback",
+     "name": "ownedSmartAccounts",
+     "deps": [
+      "fn:wallet.accountForEvmAddress"
+     ]
+    },
+    {
      "hook": "useRef",
      "name": "contextRef"
     },
@@ -3657,6 +3699,13 @@
      "deps": []
     },
     {
+     "hook": "useCallback",
+     "name": "ownedSmartAccounts",
+     "deps": [
+      "fn:wallet.accountForEvmAddress"
+     ]
+    },
+    {
      "hook": "useRef",
      "name": "contextRef"
     },
@@ -4180,6 +4229,13 @@
      "deps": []
     },
     {
+     "hook": "useCallback",
+     "name": "ownedSmartAccounts",
+     "deps": [
+      "fn:wallet.accountForEvmAddress"
+     ]
+    },
+    {
      "hook": "useRef",
      "name": "contextRef"
     },
@@ -4670,6 +4726,13 @@
      "hook": "useCallback",
      "name": "callsIdKnown",
      "deps": []
+    },
+    {
+     "hook": "useCallback",
+     "name": "ownedSmartAccounts",
+     "deps": [
+      "fn:wallet.accountForEvmAddress"
+     ]
     },
     {
      "hook": "useRef",
@@ -5242,6 +5305,13 @@
      "deps": []
     },
     {
+     "hook": "useCallback",
+     "name": "ownedSmartAccounts",
+     "deps": [
+      "fn:wallet.accountForEvmAddress"
+     ]
+    },
+    {
      "hook": "useRef",
      "name": "contextRef"
     },
@@ -5724,6 +5794,13 @@
      "deps": []
     },
     {
+     "hook": "useCallback",
+     "name": "ownedSmartAccounts",
+     "deps": [
+      "fn:wallet.accountForEvmAddress"
+     ]
+    },
+    {
      "hook": "useRef",
      "name": "contextRef"
     },
@@ -6201,6 +6278,13 @@
      "hook": "useCallback",
      "name": "callsIdKnown",
      "deps": []
+    },
+    {
+     "hook": "useCallback",
+     "name": "ownedSmartAccounts",
+     "deps": [
+      "fn:wallet.accountForEvmAddress"
+     ]
     },
     {
      "hook": "useRef",
@@ -6782,6 +6866,13 @@
      "deps": []
     },
     {
+     "hook": "useCallback",
+     "name": "ownedSmartAccounts",
+     "deps": [
+      "fn:wallet.accountForEvmAddress"
+     ]
+    },
+    {
      "hook": "useRef",
      "name": "contextRef"
     },
@@ -7351,6 +7442,13 @@
      "deps": []
     },
     {
+     "hook": "useCallback",
+     "name": "ownedSmartAccounts",
+     "deps": [
+      "fn:wallet.accountForEvmAddress"
+     ]
+    },
+    {
      "hook": "useRef",
      "name": "contextRef"
     },
@@ -7878,6 +7976,13 @@
      "deps": []
     },
     {
+     "hook": "useCallback",
+     "name": "ownedSmartAccounts",
+     "deps": [
+      "fn:wallet.accountForEvmAddress"
+     ]
+    },
+    {
      "hook": "useRef",
      "name": "contextRef"
     },
@@ -8349,6 +8454,13 @@
      "deps": []
     },
     {
+     "hook": "useCallback",
+     "name": "ownedSmartAccounts",
+     "deps": [
+      "fn:wallet.accountForEvmAddress"
+     ]
+    },
+    {
      "hook": "useRef",
      "name": "contextRef"
     },
@@ -8813,6 +8925,13 @@
      "hook": "useCallback",
      "name": "callsIdKnown",
      "deps": []
+    },
+    {
+     "hook": "useCallback",
+     "name": "ownedSmartAccounts",
+     "deps": [
+      "fn:wallet.accountForEvmAddress"
+     ]
     },
     {
      "hook": "useRef",
@@ -9373,6 +9492,13 @@
      "deps": []
     },
     {
+     "hook": "useCallback",
+     "name": "ownedSmartAccounts",
+     "deps": [
+      "fn:wallet.accountForEvmAddress"
+     ]
+    },
+    {
      "hook": "useRef",
      "name": "contextRef"
     },
@@ -9923,6 +10049,13 @@
      "hook": "useCallback",
      "name": "callsIdKnown",
      "deps": []
+    },
+    {
+     "hook": "useCallback",
+     "name": "ownedSmartAccounts",
+     "deps": [
+      "fn:wallet.accountForEvmAddress"
+     ]
     },
     {
      "hook": "useRef",

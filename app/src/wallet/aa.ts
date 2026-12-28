@@ -203,6 +203,7 @@ export {
   forgetAaConfigForChain,
   aaKernelPrefillFor,
   getAaConfig,
+  getAaConfigOrThrow,
   isEip7702Owner,
   effectiveAaAccountType,
   recoveredAccountFor,

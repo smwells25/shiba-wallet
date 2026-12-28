@@ -1307,6 +1307,64 @@ export function touchesOwnAccount(to: string, data: Uint8Array, account: string)
 }
 
 /**
+ * ADR D6: on a connection made with the regular account, a dApp never gets a
+ * call from that account to one of the smart accounts its key controls.
+ *
+ * The regular account's key is the owner of its smart accounts (ADR D1; the
+ * Kernel account at the same index, a recovered account linked to it, and
+ * for an imported key the Kernel account at salt 0, ADR D9). By the
+ * repository's reading of Kernel v3.3 the root ECDSA validator is also a
+ * hook, so Kernel's onlyEntryPointOrSelfOrRoot lets the owner call execute,
+ * installModule, uninstallModule, changeRootValidator and the other
+ * management functions directly in a plain transaction
+ * (@shiba-wallet/chains-evm kernel-spending.ts, header, reason 2). A dApp's
+ * eth_sendTransaction from the regular account to such an account, with call
+ * data, could therefore move everything the smart account holds or hand it
+ * to another owner after one confirmation. touchesOwnAccount does not see it:
+ * its target is the smart account, not the account the connection is bound
+ * to. Refused before the approval sheet whenever the target is one of the
+ * smart accounts the caller lists (WcController hands over the list the
+ * provider derives, activity-sentences.ts ownedSmartAccountsFor, together
+ * with the smart-account bindings it holds for that owner) and the call
+ * carries any call data; a plain transfer of value with empty data stays
+ * allowed, as the transfer to oneself does. A token transfer whose recipient
+ * is the smart account is not affected: its target is the token. The
+ * comparison ignores letter case. OWN_ACCOUNT_WC_REFUSAL's sentence ("asks
+ * your account to run a function on itself") would not be true here, so
+ * this case has its own sentence, with the same code (5000).
+ *
+ * wallet_sendCalls is never served on such a connection (parseWcRequest
+ * refuses it with 5101 before parseSendCalls), so only eth_sendTransaction
+ * needs the rule.
+ */
+export const OWNED_SMART_ACCOUNT_WC_REFUSAL =
+  'This wallet refused the request: it asks this account to call one of your smart accounts, which this ' +
+  'account’s key controls. Such a call could change the smart account’s security settings, move what it ' +
+  'holds or give control of it to someone else, so the wallet never accepts one from a dApp. Nothing was signed.';
+
+/**
+ * The refusal of a call with call data on a connection made with the regular
+ * account while the list of the smart accounts that account controls is not
+ * known (the caller handed none over, or reading it failed): the wallet
+ * cannot tell whether the call reaches one of them, so it does not serve it
+ * as if the list were empty. A plain transfer with empty data is still
+ * served. Code 5000, as OWNED_SMART_ACCOUNT_WC_REFUSAL.
+ */
+export const OWNED_SMART_ACCOUNTS_UNKNOWN_WC_REFUSAL =
+  'This wallet refused the request: it could not read which smart accounts this account controls, so it ' +
+  'cannot tell whether this call would reach one of them. Try again in a moment. Nothing was signed.';
+
+/**
+ * True when a dApp-requested call carries call data and targets one of
+ * `owned` (OWNED_SMART_ACCOUNT_WC_REFUSAL), compared without regard to case.
+ */
+export function callsOwnedSmartAccount(to: string, data: Uint8Array, owned: readonly string[]): boolean {
+  if (data.length === 0) return false;
+  const lower = to.toLowerCase();
+  return owned.some((a) => a.toLowerCase() === lower);
+}
+
+/**
  * ADR D6, slice p31-2b (2026-12-19): on a connection made with the regular
  * account, the wallet never signs a message that a smart account owned by
  * that account would accept as its own authorisation.
@@ -1611,8 +1669,19 @@ export function parseWcRequest(
    * Set when the session is bound to a smart account (walletAddress is
    * then the smart account): enables wallet_sendCalls, and refuses message
    * signing for implementations without ERC-1271 (SimpleAccount).
+   *
+   * `ownedSmartAccounts` matters only on a connection made with the regular
+   * account (no `smartAccount`): the smart accounts that account's key
+   * controls, to which a call with call data is refused
+   * (OWNED_SMART_ACCOUNT_WC_REFUSAL). Left out or null means that the list
+   * is not known, and then every eth_sendTransaction with call data is
+   * refused (OWNED_SMART_ACCOUNTS_UNKNOWN_WC_REFUSAL); an empty list means
+   * that the account controls none.
    */
-  options: { smartAccount?: { accountType: string; signsMessages: boolean } } = {},
+  options: {
+    smartAccount?: { accountType: string; signsMessages: boolean };
+    ownedSmartAccounts?: readonly string[] | null;
+  } = {},
 ): ParsedWcRequest {
   const chainId = event.params?.chainId;
   if (chainId !== activeChain) {
@@ -1786,6 +1855,15 @@ export function parseWcRequest(
     }
     if (touchesOwnAccount(validated.normalized, data, walletAddress)) {
       throw new WcRequestRejection(WC_ERRORS.userRejected.code, OWN_ACCOUNT_WC_REFUSAL);
+    }
+    if (!smart && data.length > 0) {
+      const owned = options.ownedSmartAccounts;
+      if (owned === undefined || owned === null) {
+        throw new WcRequestRejection(WC_ERRORS.userRejected.code, OWNED_SMART_ACCOUNTS_UNKNOWN_WC_REFUSAL);
+      }
+      if (callsOwnedSmartAccount(validated.normalized, data, owned)) {
+        throw new WcRequestRejection(WC_ERRORS.userRejected.code, OWNED_SMART_ACCOUNT_WC_REFUSAL);
+      }
     }
     // dApp-supplied gas/gasPrice/maxFeePerGas/nonce are deliberately
     // ignored: the app re-quotes through its own machinery (endpoint

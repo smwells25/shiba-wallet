@@ -48,6 +48,7 @@ import {
   describeAaError,
   fetchUserOpReceipt,
   getAaConfig,
+  getAaConfigOrThrow,
   isAaConfigured,
   resolveAaSender,
   sendAa,
@@ -101,6 +102,7 @@ import {
 import { makePasskeyAssert, passkeyRecordForAccount, signHashWithPasskey } from './passkeys';
 import { loadPasskeyNative } from './passkey-native';
 import { connectionRefOf, notifyWcEvent } from './wc-extensions';
+import { ownedSmartAccountsOfOwner } from './activity-sentences';
 
 /**
  * Tells the observers of wc-extensions.ts that a typed-data request was
@@ -360,6 +362,21 @@ export function WalletConnectProvider({ children }: { children: React.ReactNode 
       (await findCallsRecord(args.id, args.from, args.dappUrl)) !== null,
     [],
   );
+  /**
+   * The smart accounts the key of the regular account `owner` controls on
+   * `chain`, for the refusal of a connected app's call to one of them
+   * (walletconnect.ts OWNED_SMART_ACCOUNT_WC_REFUSAL). The work is
+   * activity-sentences.ts ownedSmartAccountsOfOwner, which the checks run:
+   * it takes the account's index from accountForEvmAddress(owner) and the
+   * configuration from getAaConfigOrThrow(chain), and rejects, so that the
+   * controller treats the list as not known, when `owner` is not one of the
+   * wallet's accounts or the configuration cannot be read.
+   */
+  const ownedSmartAccounts = useCallback(
+    (args: { owner: string; chain: string }) =>
+      ownedSmartAccountsOfOwner(args.owner, args.chain, accountForEvmAddress, getAaConfigOrThrow),
+    [accountForEvmAddress],
+  );
 
   // The controller reads the live context through a ref, so an address,
   // account or mode change is seen by the next event without re-attaching
@@ -372,6 +389,7 @@ export function WalletConnectProvider({ children }: { children: React.ReactNode 
     labelFor,
     lookupCallsStatus,
     callsIdKnown,
+    ownedSmartAccounts,
     activeIndex,
   };
   const contextRef = useRef(liveContext);

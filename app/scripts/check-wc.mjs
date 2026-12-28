@@ -60,6 +60,8 @@ import {
   accountGrantInTypedData,
   KERNEL_TYPED_DATA_WC_REFUSAL,
   OWN_ACCOUNT_WC_REFUSAL,
+  OWNED_SMART_ACCOUNT_WC_REFUSAL,
+  OWNED_SMART_ACCOUNTS_UNKNOWN_WC_REFUSAL,
   PERSONAL_SIGN_HASH_WC_REFUSAL,
   WC_ERRORS,
   WC_SIGNING_METHODS,
@@ -119,9 +121,9 @@ import { prepareEvmSend, sendEvm } from '../src/wallet/send.ts';
 import { spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { check, failed, passed } from './harness.mjs';
-import { appSource, packageLoadRows } from './source-query.mjs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { check, failed, mutantLoader, passed } from './harness.mjs';
+import { appSource, createSourceQuery, packageLoadRows } from './source-query.mjs';
 
 // The English of a string-table entry (src/i18n/en.ts read by structure), with its placeholders filled:
 // the sentences of wallet/broadcast-outcome.ts live only in the table.
@@ -870,16 +872,23 @@ console.log('check-wc: request routing — eth_sendTransaction mapping');
     params: { request: { method: 'eth_sendTransaction', params: [tx] }, chainId: 'eip155:1' },
   });
 
+  // A regular-account connection: the smart accounts this account controls
+  // are handed over (none here), as WcController does; without a list every
+  // call with data is refused (the routing rows of the owned smart accounts
+  // in check-wc-5792.mjs).
+  const knownList = { ownedSmartAccounts: [] };
   const parsed = parseWcRequest(
     event({ from: ADDRESS.toLowerCase(), to: to.toLowerCase(), value: '0x2386f26fc10000', data: calldata, gas: '0x5208', gasPrice: '0x1' }),
     ADDRESS,
+    'eip155:1',
+    knownList,
   );
   check('routes to transaction', parsed.kind === 'transaction');
   check('recipient normalized to EIP-55', parsed.tx.to === to, parsed.tx.to);
   check('value parsed as wei bigint', parsed.tx.valueWei === 10000000000000000n);
   check('calldata parsed to bytes', toHex(parsed.tx.data) === calldata);
 
-  const viaInput = parseWcRequest(event({ to, input: calldata }), ADDRESS);
+  const viaInput = parseWcRequest(event({ to, input: calldata }), ADDRESS, 'eip155:1', knownList);
   check('geth-style input alias accepted', toHex(viaInput.tx.data) === calldata);
   check('missing value defaults to 0', viaInput.tx.valueWei === 0n);
 
@@ -1733,6 +1742,393 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
       ctl.getSnapshot().notices.length === 1);
   await kit.fire('session_request', req(71, 'eth_sendTransaction', [{ from: ADDRESS, to: ADDRESS, value: '0x1' }]));
   check('p31-2: controller: a transfer to oneself with no data is queued for the sheet', ctl.getSnapshot().queue[0]?.parsed?.kind === 'transaction');
+}
+
+console.log('check-wc: calls to the smart accounts the regular account\'s key controls (ADR D6), through the controller');
+{
+  // On a connection made with the regular account, a call with call data to
+  // one of the smart accounts that account's key controls is declined at once
+  // (5000, its own sentence) and never reaches the approval sheet. The
+  // controller asks the provider for the list (context.ownedSmartAccounts),
+  // adds the smart-account bindings of the same owner and chain, and hands
+  // the parser null when the list is not known.
+  const KERNEL_0 = predictKernelAddress(ADDRESS, { index: 0n }); // the pinned Kernel at account 0's salt
+  const SIMPLE_BOUND = '0x51a1e00000000000000000000000000000005150'; // a SimpleAccount known only from a binding
+  const OTHER_OWNER = '0x0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e';
+  const BOUND_OTHER_OWNER = '0xb0b0000000000000000000000000000000000b0b'; // a binding of another owner
+  const BOUND_OTHER_CHAIN = '0xc4c4000000000000000000000000000000000c4c'; // a binding of this owner on Sepolia
+  const UNRELATED = '0x7777000000000000000000000000000000007777';
+  const SMART_SESSION_ACCOUNT = '0x5e55000000000000000000000000000000005e55';
+  const CALL_DATA = '0xc0ffee01' + '00'.repeat(32);
+  const simpleBinding = (chain, address, owner) => ({ chain, address, owner, accountIndex: 0, accountType: 'simple', factory: '0x91E60e0613810449d098b0b5Ec8b51A0FE8c8985' });
+
+  /** Runs the given eth_sendTransaction requests through a fresh controller; returns how each was answered. */
+  async function ownedRound(Controller, ctxExtra, txs, { bindings = [], sessions = session('T1', M), from = ADDRESS, topic = 'T1' } = {}) {
+    const kit = fakeKit(sessions);
+    const ctl = new Controller(kit, () => ({ address: ADDRESS, activeChain: M, ...ctxExtra }));
+    ctl.attach();
+    for (const b of bindings) await ctl.rememberSmartBinding(b);
+    const answers = [];
+    let id = 7300;
+    for (const tx of txs) {
+      id += 1;
+      await kit.fire('session_request', req(id, 'eth_sendTransaction', [{ from, ...tx }], M, topic));
+      const answer = kit.calls.respond.find((r) => r.response?.id === id)?.response;
+      if (answer?.error) answers.push(answer.error.message === OWNED_SMART_ACCOUNT_WC_REFUSAL && answer.error.code === 5000 ? 'owned' : answer.error.message === OWNED_SMART_ACCOUNTS_UNKNOWN_WC_REFUSAL && answer.error.code === 5000 ? 'unknown' : `refused ${answer.error.code}: ${answer.error.message}`);
+      else answers.push(ctl.getSnapshot().queue.some((i) => i.key === `r:${id}`) ? 'queued' : 'nothing');
+    }
+    return { answers, ctl, kit };
+  }
+  const listing = (list, asked = []) => async (args) => {
+    asked.push(args);
+    return list;
+  };
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+  // The rows, each a function of the controller class so that the mutants below run through them.
+  const C = {
+    listed: async (Ctl) => {
+      const asked = [];
+      const { answers, ctl } = await ownedRound(Ctl, { ownedSmartAccounts: listing([KERNEL_0.toLowerCase()], asked) }, [
+        { to: KERNEL_0, data: CALL_DATA },
+        { to: KERNEL_0.toLowerCase(), data: CALL_DATA },
+        { to: KERNEL_0, value: '0x1' },
+        { to: UNRELATED, data: CALL_DATA },
+      ]);
+      return { ok: same(answers, ['owned', 'owned', 'queued', 'queued']) && ctl.getSnapshot().queue.length === 2 && ctl.getSnapshot().notices.length === 2, answers, asked };
+    },
+    asked: async (Ctl) => {
+      const asked = [];
+      await ownedRound(Ctl, { ownedSmartAccounts: listing([], asked) }, [{ to: UNRELATED, data: CALL_DATA }, { to: UNRELATED, value: '0x1' }]);
+      return { ok: same(asked, [{ owner: ADDRESS, chain: M }, { owner: ADDRESS, chain: M }]), asked };
+    },
+    bindings: async (Ctl) => {
+      const { answers } = await ownedRound(Ctl, { ownedSmartAccounts: listing([]) }, [
+        { to: SIMPLE_BOUND, data: CALL_DATA },
+        { to: BOUND_OTHER_OWNER, data: CALL_DATA },
+        { to: BOUND_OTHER_CHAIN, data: CALL_DATA },
+      ], { bindings: [simpleBinding(M, SIMPLE_BOUND, ADDRESS), simpleBinding(M, BOUND_OTHER_OWNER, OTHER_OWNER), simpleBinding(S, BOUND_OTHER_CHAIN, ADDRESS)] });
+      return { ok: same(answers, ['owned', 'queued', 'queued']), answers };
+    },
+    unknown: async (Ctl) => {
+      const shapes = {
+        'no provider': {},
+        'a rejecting provider': { ownedSmartAccounts: async () => { throw new Error('the AA settings could not be read'); } },
+        'an answer that is not an array': { ownedSmartAccounts: async () => ({ 0: KERNEL_0 }) },
+        'an array with a non-address entry': { ownedSmartAccounts: async () => [KERNEL_0, 7] },
+      };
+      const seen = {};
+      for (const [name, extra] of Object.entries(shapes)) {
+        const { answers } = await ownedRound(Ctl, extra, [{ to: UNRELATED, data: CALL_DATA }, { to: KERNEL_0, value: '0x1' }, { to: SIMPLE_BOUND, data: CALL_DATA }], { bindings: [simpleBinding(M, SIMPLE_BOUND, ADDRESS)] });
+        seen[name] = answers;
+      }
+      return { ok: Object.values(seen).every((a) => same(a, ['unknown', 'queued', 'unknown'])), seen };
+    },
+    notAsked: async (Ctl) => {
+      const asked = [];
+      const sessions = {
+        ...session('T1', M),
+        T9: { topic: 'T9', peer: { metadata: { name: 'Smart dApp', url: 'https://app.example' } }, namespaces: { eip155: { accounts: [`${M}:${SMART_SESSION_ACCOUNT}`], methods: [...SIGN3] } } },
+      };
+      const kernelBinding = { chain: M, address: SMART_SESSION_ACCOUNT, owner: ADDRESS, accountIndex: 0, accountType: 'kernel-v3.3', factory: KERNEL_V3_3.factory };
+      const { answers, kit } = await ownedRound(Ctl, { ownedSmartAccounts: listing([KERNEL_0], asked) }, [{ to: UNRELATED, data: CALL_DATA }], { sessions, bindings: [kernelBinding], from: SMART_SESSION_ACCOUNT, topic: 'T9' });
+      await kit.fire('session_request', signReq(7399, 'not a transaction'));
+      return { ok: asked.length === 0 && same(answers, ['queued']), asked, answers };
+    },
+  };
+  const NAMES = {
+    listed: 'controller: on a regular-account connection a call with data to a listed smart account (the list and the target in different cases) is declined 5000 with the owned-smart-account sentence, never queued, the user told; a plain transfer to it and a call to an unrelated contract reach the sheet',
+    asked: 'controller: the provider is asked for the list of the connection\'s own account on the active chain, once per eth_sendTransaction',
+    bindings: 'controller: a smart-account binding of the same owner and chain counts as owned (a SimpleAccount); a binding of another owner or another chain does not',
+    unknown: 'controller: with the list not known (no provider, a rejecting one, an answer that is not a list of strings) every call with data is declined 5000 with the not-known sentence, the bindings do not stand in, and a plain transfer still reaches the sheet',
+    notAsked: 'controller: the list is not asked for on a smart-account connection, nor for a request that is not eth_sendTransaction',
+  };
+  for (const [rule, run] of Object.entries(C)) {
+    const result = await run(WcController);
+    check(`D6 owned: ${NAMES[rule]}`, result.ok, JSON.stringify(result));
+  }
+
+  // Mutants of the controller (and of the parser, loaded by a mutant controller), each caught by a named row above.
+  const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
+  const mutants = mutantLoader({ root: SRC, tag: 'wc-owned' });
+  const controllerWith = async (ctlPairs, wcPairs = null) => {
+    const pairs = [...ctlPairs];
+    if (wcPairs) {
+      await mutants.mutate('wallet/walletconnect.ts', wcPairs);
+      const file = join(mutants.dir, `m${mutants.count}-walletconnect.ts`);
+      pairs.push(["} from './walletconnect.ts';", `} from '${pathToFileURL(file).href}';`]);
+    }
+    return (await mutants.mutate('wallet/wc-controller.ts', pairs)).WcController;
+  };
+  const OWNED_BLOCK =
+    '      if (callsOwnedSmartAccount(validated.normalized, data, owned)) {\n' +
+    '        throw new WcRequestRejection(WC_ERRORS.userRejected.code, OWNED_SMART_ACCOUNT_WC_REFUSAL);\n' +
+    '      }\n';
+  const MUTANTS = [
+    ['the refusal moved after the sheet (the parser\'s rule taken out, so the call is queued for the sheet)', 'listed', [], [[OWNED_BLOCK, '']]],
+    ['the comparison made case-sensitive', 'listed', [], [['return owned.some((a) => a.toLowerCase() === lower);', 'return owned.some((a) => a === to);']]],
+    ['the empty-data exception widened to any data', 'listed', [], [['  if (data.length === 0) return false;\n  const lower', '  if (data.length >= 0) return false;\n  const lower']]],
+    ['the list handed over empty', 'listed', [[': { ownedSmartAccounts },', ': { ownedSmartAccounts: [] },']]],
+    ['the owner and the chain swapped in the provider\'s question', 'asked', [['this.ownedSmartAccountsOf(context, boundAddress, activeChain)', 'this.ownedSmartAccountsOf(context, activeChain, boundAddress)']]],
+    ['one kind of own smart account left out: the bindings not added', 'bindings', [['out.push(binding.address);', 'void binding;']]],
+    ['a binding of any chain counted', 'bindings', [['if (binding.chain === chain && binding.owner', 'if (binding.owner']]],
+    ['a binding of any owner counted', 'bindings', [[' && binding.owner.toLowerCase() === lowerOwner) out.push', ') out.push']]],
+    ['no provider read as an empty list', 'unknown', [['if (!context.ownedSmartAccounts) return null;', 'if (!context.ownedSmartAccounts) return [];']]],
+    ['a rejected lookup read as an empty list', 'unknown', [['      listed = await context.ownedSmartAccounts({ owner, chain });\n    } catch {\n      return null;', '      listed = await context.ownedSmartAccounts({ owner, chain });\n    } catch {\n      return [];']]],
+    ['an answer that is not a list of strings read as an empty list', 'unknown', [[".every((a) => typeof a === 'string')) return null;", ".every((a) => typeof a === 'string')) return [];"]]],
+    ['the bindings standing in for an unknown list', 'unknown', [['if (!context.ownedSmartAccounts) return null;', 'if (!context.ownedSmartAccounts) return [...this.smartBindings.values()].map((b) => b.address);']]],
+    ['the list asked for on smart-account connections too', 'notAsked', [["if (!smart && method === 'eth_sendTransaction') {", "if (method === 'eth_sendTransaction') {"]]],
+  ];
+  for (const [what, rule, ctlPairs, wcPairs] of MUTANTS) {
+    let Ctl;
+    try {
+      Ctl = await controllerWith(ctlPairs, wcPairs ?? null);
+    } catch (e) {
+      check(`D6 owned: MUTANT (${what}) could be built`, false, e instanceof Error ? e.message : String(e));
+      continue;
+    }
+    let caught;
+    try {
+      caught = !(await C[rule](Ctl)).ok;
+    } catch (e) {
+      caught = false;
+      check(`D6 owned: MUTANT (${what}): the row "${NAMES[rule]}" ran`, false, e instanceof Error ? e.message : String(e));
+    }
+    check(`D6 owned: MUTANT (${what}) is caught by "${NAMES[rule]}"`, caught);
+  }
+
+  // The provider's list: its callback only calls activity-sentences.ts ownedSmartAccountsOfOwner (run by
+  // check-wc-5792.mjs), with exactly the owner and the chain the controller asks about, the wallet's lookup
+  // of an account by address and the configuration reader that rejects an unreadable store; and it hands
+  // the callback to the controller.
+  const PROVIDER = 'src/wallet/WalletConnectContext.tsx';
+  const PROVIDER_ROW = 'the provider\'s callback calls ownedSmartAccountsOfOwner(args.owner, args.chain, accountForEvmAddress, getAaConfigOrThrow) and nothing else, imports it from activity-sentences, and hands the callback to the controller';
+  const providerOk = (q) => {
+    const fn = q.findFunction(PROVIDER, 'ownedSmartAccounts');
+    const names = q.calls(fn).map((c) => c.name);
+    const text = fn.node.getText().replace(/\s+/g, ' ');
+    const live = q.findFunction(PROVIDER, 'WalletConnectProvider').node.getText();
+    return JSON.stringify(names) === JSON.stringify(['ownedSmartAccountsOfOwner']) &&
+      /=> ownedSmartAccountsOfOwner\(args\.owner, args\.chain, accountForEvmAddress, getAaConfigOrThrow\)$/.test(text) &&
+      /const liveContext = \{[^}]*\bownedSmartAccounts,/.test(live);
+  };
+  check(`D6 owned: ${PROVIDER_ROW}`, providerOk(appSource));
+  const providerText = readFileSync(join(SRC, '..', PROVIDER), 'utf8');
+  check('D6 owned: …the provider imports ownedSmartAccountsOfOwner from activity-sentences and getAaConfigOrThrow from aa',
+    providerText.includes("import { ownedSmartAccountsOfOwner } from './activity-sentences';") && /import \{[^}]*\bgetAaConfigOrThrow,[^}]*\} from '\.\/aa';/.test(providerText));
+  const CALL = 'ownedSmartAccountsOfOwner(args.owner, args.chain, accountForEvmAddress, getAaConfigOrThrow)';
+  const providerMutants = [
+    ['the owner replaced by the active address', [[CALL, 'ownedSmartAccountsOfOwner(ethAddress ?? args.owner, args.chain, accountForEvmAddress, getAaConfigOrThrow)']]],
+    ['the chain replaced by the active chain', [[CALL, 'ownedSmartAccountsOfOwner(args.owner, evmChain.caip2, accountForEvmAddress, getAaConfigOrThrow)']]],
+    ['the active account looked up instead of the owner\'s', [[CALL, 'ownedSmartAccountsOfOwner(args.owner, args.chain, () => activeAccount, getAaConfigOrThrow)']]],
+    ['the configuration read with getAaConfig (an unreadable store read as unconfigured)', [[CALL, 'ownedSmartAccountsOfOwner(args.owner, args.chain, accountForEvmAddress, getAaConfig)']]],
+    ['the callback not calling the function (an empty list)', [[CALL, 'Promise.resolve([] as string[])']]],
+    ['the list not handed to the controller', [['    ownedSmartAccounts,\n', '']]],
+  ];
+  for (const [what, pairs] of providerMutants) {
+    let text = providerText;
+    let anchored = true;
+    for (const [from, to] of pairs) {
+      if (!text.includes(from)) anchored = false;
+      text = text.replace(from, to);
+    }
+    if (!anchored) {
+      check(`D6 owned: MUTANT (${what}) could be built`, false, 'anchor not found');
+      continue;
+    }
+    let caught;
+    try {
+      caught = !providerOk(createSourceQuery({ overlay: { [PROVIDER]: text } }));
+    } catch (e) {
+      caught = false;
+      check(`D6 owned: MUTANT (${what}): the provider row ran`, false, e instanceof Error ? e.message : String(e));
+    }
+    check(`D6 owned: MUTANT (${what}) is caught by "${PROVIDER_ROW}"`, caught);
+  }
+}
+
+console.log('check-wc: a request that leaves while the controller is still routing it (a wait before the queue)');
+{
+  // The controller awaits before it queues some requests: the owned-smart-
+  // account list of a regular account (a storage read through the provider)
+  // and, at start-up, the stored bindings. A session_delete, an expiry or a
+  // withdrawal by the in-app browser that arrives during such a wait finds
+  // nothing in the queue; the request must then not be queued, not be
+  // answered, and leave nothing behind (WcController.arriving). Each row
+  // holds the wait open with a promise it resolves by hand, fires the event
+  // during it, and has a control that shows the same request is queued, or
+  // answered, when nothing leaves.
+  const KERNEL_0 = predictKernelAddress(ADDRESS, { index: 0n });
+  const UNRELATED = '0x7777000000000000000000000000000000007777';
+  const CALL_DATA = '0xc0ffee02' + '00'.repeat(32);
+  const held = () => {
+    let resolve;
+    const promise = new Promise((r) => (resolve = r));
+    return { promise, resolve };
+  };
+  const answeredFor = (kit, id) => kit.calls.respond.filter((r) => r.response?.id === id).length;
+
+  /**
+   * One run: a regular-account connection T1 (and T2, another dApp), a
+   * provider whose list is held open, request `id` fired, `during` called
+   * while the list is held, then the list resolved. Returns what became of
+   * the request.
+   */
+  async function heldRound(Ctl, { id, tx, during = async () => {}, sessions = { ...session('T1', M), ...session('T2', M, 'Other') }, topic = 'T1' }) {
+    const kit = fakeKit(sessions);
+    const ctx = { address: ADDRESS, activeChain: M };
+    const holds = [];
+    ctx.ownedSmartAccounts = () => {
+      const h = held();
+      holds.push(h);
+      return h.promise;
+    };
+    const ctl = new Ctl(kit, () => ctx);
+    ctl.attach();
+    const firing = kit.fire('session_request', req(id, 'eth_sendTransaction', [{ from: ADDRESS, ...tx }], M, topic));
+    await tick();
+    const waiting = holds.length === 1 && ctl.arriving.has(`r:${id}`);
+    await during({ kit, ctl, ctx });
+    for (const h of holds) h.resolve([KERNEL_0]);
+    await firing;
+    await tick();
+    await tick();
+    return {
+      waiting,
+      asked: holds.length,
+      queued: ctl.getSnapshot().queue.filter((i) => i.key === `r:${id}`).length,
+      answered: answeredFor(kit, id),
+      arrivingLeft: ctl.arriving.size,
+      ctl,
+      kit,
+    };
+  }
+  const deleteT1 = async ({ kit }) => {
+    delete kit.sessions.T1;
+    await kit.fire('session_delete', { id: 1, topic: 'T1' });
+  };
+
+  const ROWS = {
+    deleted: async (Ctl) => {
+      // A call the rule refuses (data to an owned smart account) and a plain transfer, each with its connection ended during the wait.
+      const refusedCtl = await heldRound(Ctl, { id: 7401, tx: { to: KERNEL_0, data: CALL_DATA } });
+      const refusedLeft = await heldRound(Ctl, { id: 7402, tx: { to: KERNEL_0, data: CALL_DATA }, during: deleteT1 });
+      const plainCtl = await heldRound(Ctl, { id: 7403, tx: { to: UNRELATED, value: '0x1' } });
+      const plainLeft = await heldRound(Ctl, { id: 7404, tx: { to: UNRELATED, value: '0x1' }, during: deleteT1 });
+      const ok = refusedCtl.waiting && refusedCtl.answered === 1 && plainCtl.queued === 1 &&
+        refusedLeft.waiting && refusedLeft.answered === 0 && refusedLeft.queued === 0 &&
+        plainLeft.waiting && plainLeft.answered === 0 && plainLeft.queued === 0 && plainLeft.arrivingLeft === 0;
+      return { ok, detail: { refusedCtl: refusedCtl.answered, plainCtl: plainCtl.queued, refusedLeft: [refusedLeft.answered, refusedLeft.queued], plainLeft: [plainLeft.answered, plainLeft.queued, plainLeft.arrivingLeft] } };
+    },
+    otherTopic: async (Ctl) => {
+      const r = await heldRound(Ctl, { id: 7405, tx: { to: UNRELATED, value: '0x1' }, during: async ({ kit }) => {
+        delete kit.sessions.T2;
+        await kit.fire('session_delete', { id: 2, topic: 'T2' });
+      } });
+      return { ok: r.waiting && r.queued === 1 && r.answered === 0, detail: [r.queued, r.answered] };
+    },
+    expired: async (Ctl) => {
+      const left = await heldRound(Ctl, { id: 7406, tx: { to: KERNEL_0, data: CALL_DATA }, during: async ({ kit }) => kit.fire('session_request_expire', { id: 7406 }) });
+      const plain = await heldRound(Ctl, { id: 7407, tx: { to: UNRELATED, value: '0x1' }, during: async ({ kit }) => kit.fire('session_request_expire', { id: 7407 }) });
+      const other = await heldRound(Ctl, { id: 7408, tx: { to: UNRELATED, value: '0x1' }, during: async ({ kit }) => kit.fire('session_request_expire', { id: 9999 }) });
+      const ok = left.waiting && left.answered === 0 && left.queued === 0 && plain.queued === 0 && plain.answered === 0 && plain.arrivingLeft === 0 && other.queued === 1;
+      return { ok, detail: { left: [left.answered, left.queued], plain: [plain.answered, plain.queued], other: other.queued } };
+    },
+    withdrawn: async (Ctl) => {
+      // The in-app browser's requests have negative ids; the bridge answers the page itself when it withdraws them.
+      const withdraw = (ids) => async ({ kit }) => kit.fire('browser_requests_withdrawn', { ids, notice: 'The page from app.example was left or closed, so its 1 waiting request(s) were withdrawn without an answer.' });
+      const left = await heldRound(Ctl, { id: -7409, tx: { to: KERNEL_0, data: CALL_DATA }, during: withdraw([-7409]) });
+      const plain = await heldRound(Ctl, { id: -7410, tx: { to: UNRELATED, value: '0x1' }, during: withdraw([-7410]) });
+      const other = await heldRound(Ctl, { id: -7411, tx: { to: UNRELATED, value: '0x1' }, during: withdraw([-1]) });
+      const ok = left.waiting && left.answered === 0 && left.queued === 0 && plain.queued === 0 && plain.answered === 0 && plain.arrivingLeft === 0 && other.queued === 1;
+      return { ok, detail: { left: [left.answered, left.queued], plain: [plain.answered, plain.queued], other: other.queued } };
+    },
+    redelivered: async (Ctl) => {
+      // The second delivery is not awaited here: were it routed again, it would wait for a list of its own.
+      const r = await heldRound(Ctl, { id: 7412, tx: { to: UNRELATED, value: '0x1' }, during: async ({ kit }) => {
+        void kit.fire('session_request', req(7412, 'eth_sendTransaction', [{ from: ADDRESS, to: UNRELATED, value: '0x1' }]));
+        await tick();
+      } });
+      return { ok: r.asked === 1 && r.queued === 1 && r.answered === 0 && r.arrivingLeft === 0, detail: { asked: r.asked, queued: r.queued, answered: r.answered } };
+    },
+    bindings: async (Ctl) => {
+      // At start-up a request waits for the stored bindings; an expiry during that read. A personal_sign,
+      // so that no later wait (the owned-smart-account list) checks again.
+      const run = async (expireDuring) => {
+        const kit = fakeKit(session('T1', M));
+        const gate = held();
+        const store = { getItem: async () => { await gate.promise; return null; }, setItem: async () => {}, removeItem: async () => {} };
+        const ctl = new Ctl(kit, () => ({ address: ADDRESS, activeChain: M }), { bindingStore: store });
+        ctl.attach();
+        const firing = kit.fire('session_request', signReq(7413, 'a message while the bindings load'));
+        await tick();
+        const waiting = ctl.arriving.has('r:7413');
+        if (expireDuring) await kit.fire('session_request_expire', { id: 7413 });
+        gate.resolve();
+        await firing;
+        await tick();
+        return { waiting, queued: ctl.getSnapshot().queue.length, answered: answeredFor(kit, 7413), arrivingLeft: ctl.arriving.size };
+      };
+      const control = await run(false);
+      const left = await run(true);
+      return { ok: control.waiting && control.queued === 1 && left.waiting && left.queued === 0 && left.answered === 0 && left.arrivingLeft === 0, detail: { control, left } };
+    },
+    switched: async (Ctl) => {
+      // An account or network switch during the wait: the request is queued with the address and chain read before it,
+      // and the approval's re-checks decline it.
+      const account = await heldRound(Ctl, { id: 7414, tx: { to: UNRELATED, value: '0x1' }, during: async ({ ctx }) => { ctx.address = '0x2222000000000000000000000000000000002222'; } });
+      const chain = await heldRound(Ctl, { id: 7415, tx: { to: UNRELATED, value: '0x1' }, during: async ({ ctx }) => { ctx.activeChain = S; } });
+      const itemA = account.ctl.getSnapshot().queue[0];
+      const itemC = chain.ctl.getSnapshot().queue[0];
+      const ok = account.queued === 1 && itemA.address === ADDRESS && account.ctl.staleAccountError(itemA)?.code === WC_ERRORS.unsupportedAccounts.code &&
+        chain.queued === 1 && itemC.chain === M && chain.ctl.staleChainError(itemC)?.code === WC_ERRORS.unsupportedChains.code;
+      return { ok, detail: { account: [account.queued, itemA?.address], chain: [chain.queued, itemC?.chain] } };
+    },
+  };
+  const NAMES = {
+    deleted: 'arriving: a connection ended during the wait for the owned-smart-account list → the request is neither queued nor answered, for a call the rule refuses and for a plain transfer, and nothing is left behind (controls: answered, queued)',
+    otherTopic: 'arriving: the end of ANOTHER connection during the wait does not touch the request (queued)',
+    expired: 'arriving: an expiry of the request during the wait → neither queued nor answered, nothing left behind; an expiry of another id does not touch it',
+    withdrawn: 'arriving: a withdrawal of the in-app browser\'s request during the wait → neither queued nor answered, nothing left behind; a withdrawal of other ids does not touch it',
+    redelivered: 'arriving: the same request delivered again during the wait is dropped at once: the list is asked for once and the request queued once',
+    bindings: 'arriving: at start-up, an expiry during the wait for the stored bindings → not queued, not answered, nothing left behind (control: queued)',
+    switched: 'arriving: an account or network switch during the wait → queued with the address and chain read before it, and the approval\'s re-checks (staleAccountError, staleChainError) decline it',
+  };
+  for (const [rule, run] of Object.entries(ROWS)) {
+    const r = await run(WcController);
+    check(NAMES[rule], r.ok, JSON.stringify(r.detail));
+  }
+
+  const SRC_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
+  const arrivingMutants = mutantLoader({ root: SRC_DIR, tag: 'wc-arriving' });
+  const MUTANTS = [
+    ['onSessionDelete does not mark the arriving requests of its connection', 'deleted', [['      this.markLeft((_key, arrivingTopic) => arrivingTopic === topic);\n', '']]],
+    ['onSessionDelete marks every arriving request, of any connection', 'otherTopic', [['this.markLeft((_key, arrivingTopic) => arrivingTopic === topic);', 'this.markLeft(() => true);']]],
+    ['onRequestExpire does not mark the arriving request', 'expired', [['    this.markLeft((arrivingKey) => arrivingKey === key);\n    this.dropExpired(key, \'request\');', '    this.dropExpired(key, \'request\');']]],
+    ['onRequestsWithdrawn does not mark the arriving requests', 'withdrawn', [['    this.markLeft((key) => keys.has(key));\n', '']]],
+    ['the check after the owned-smart-account wait reverted to redelivery only', 'deleted', [['      ownedSmartAccounts = await this.ownedSmartAccountsOf(context, boundAddress, activeChain);\n      if (!this.stillArriving(key)) return;', '      ownedSmartAccounts = await this.ownedSmartAccountsOf(context, boundAddress, activeChain);\n      if (this.queue.some((i) => i.key === key) || this.detachedKeys.has(key)) return;']]],
+    ['the check after the bindings wait reverted to redelivery only', 'bindings', [['      await this.bindingsReady;\n      if (!this.stillArriving(key)) return;', '      await this.bindingsReady;\n      if (this.queue.some((i) => i.key === key) || this.detachedKeys.has(key)) return;']]],
+    ['stillArriving ignores the mark', 'expired', [[' && this.arriving.get(key)?.left !== true;', ';']]],
+    ['the entry is not removed when routing ends', 'deleted', [['    } finally {\n      this.arriving.delete(key);\n    }', '    } finally {\n      void key;\n    }']]],
+    ['a delivery again during routing is routed again', 'redelivered', [[' || this.detachedKeys.has(key) || this.arriving.has(key)) return; // at-least-once delivery', ' || this.detachedKeys.has(key)) return; // at-least-once delivery']]],
+  ];
+  for (const [what, rule, pairs] of MUTANTS) {
+    let Ctl;
+    try {
+      Ctl = (await arrivingMutants.mutate('wallet/wc-controller.ts', pairs)).WcController;
+    } catch (e) {
+      check(`arriving: MUTANT (${what}) could be built`, false, e instanceof Error ? e.message : String(e));
+      continue;
+    }
+    let caught;
+    try {
+      caught = !(await ROWS[rule](Ctl)).ok;
+    } catch (e) {
+      caught = false;
+      check(`arriving: MUTANT (${what}): the row "${NAMES[rule]}" ran`, false, e instanceof Error ? e.message : String(e));
+    }
+    check(`arriving: MUTANT (${what}) is caught by "${NAMES[rule]}"`, caught);
+  }
 }
 
 console.log('check-wc: WalletConnect Verify (verifyContext, threat-model N-06)');

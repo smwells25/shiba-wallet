@@ -1335,6 +1335,66 @@ export function walletAddressesFor(
   return dedupe(out);
 }
 
+/**
+ * The smart accounts whose control the key of the regular account `eoa`
+ * holds on one network, known WITHOUT a network request, for the refusal of
+ * a connected app's call with call data from that account to one of them
+ * (walletconnect.ts OWNED_SMART_ACCOUNT_WC_REFUSAL). By the repository's
+ * reading of Kernel v3.3 the owner may call such an account's management
+ * functions directly in a plain transaction (@shiba-wallet/chains-evm
+ * kernel-spending.ts, header, reason 2), so one confirmed transaction could
+ * change who controls the account or move what it holds.
+ *
+ * The list is:
+ *  - the Kernel v3.3 account of the engine's pinned deployment (KERNEL_V3_3:
+ *    factory, implementation and ECDSA validator) at the account's salt
+ *    (smartAccountSaltFor: the derivation index, or 0 for an imported key),
+ *    whatever account type this network is configured with: the factory is
+ *    at the same address on every network it is deployed to, so the same
+ *    account can exist on this network even when the wallet does not use it
+ *    here;
+ *  - the addresses walletAddressesFor derives from this network's AA
+ *    configuration: the Kernel account of the configured factory, which can
+ *    differ from the pinned one, and a recovered account linked to `eoa`.
+ * The regular account itself is never listed: a call to it is the subject of
+ * walletconnect.ts touchesOwnAccount. Not listed, because their address needs
+ * a network request or because the key does not control them alone: a
+ * SimpleAccount (its address is read from the factory), a multi-signature
+ * account, and a recovered account linked on another network only.
+ *
+ * Throws for an account id that can own no smart account (a watch-only or a
+ * multi-signature id, smartAccountSaltFor), so a caller never takes such an
+ * id for one whose list is empty.
+ */
+export function ownedSmartAccountsFor(eoa: string, accountIndex: number, aa: AaAddressFacts | null): string[] {
+  const pinned = predictKernelAddress(eoa, { index: BigInt(smartAccountSaltFor(accountIndex)) });
+  const own = eoa.toLowerCase();
+  return dedupe([pinned, ...walletAddressesFor(eoa, accountIndex, aa)]).filter((a) => a.toLowerCase() !== own);
+}
+
+/**
+ * The list the WalletConnect provider hands the controller for the regular
+ * account `owner` on `chain` (wc-controller.ts WcControllerContext
+ * ownedSmartAccounts): ownedSmartAccountsFor for `owner`, with the index of
+ * the wallet account whose address `owner` is (looked up with `accountFor`,
+ * so never the index of the active account when another is asked about) and
+ * with the AA configuration of `chain` as `readConfig` reads it. Rejects when
+ * `owner` is not one of the wallet's accounts, or when `readConfig` rejects
+ * (aa-config.ts getAaConfigOrThrow does for a store it cannot read), so that
+ * the controller treats the list as not known and refuses every call with
+ * call data. Kept apart from the provider so that checks can run it.
+ */
+export async function ownedSmartAccountsOfOwner(
+  owner: string,
+  chain: string,
+  accountFor: (address: string) => { index: number } | null | undefined,
+  readConfig: (chain: string) => Promise<AaAddressFacts | null>,
+): Promise<string[]> {
+  const account = accountFor(owner);
+  if (!account) throw new Error('Not one of this wallet’s accounts.');
+  return ownedSmartAccountsFor(owner, account.index, await readConfig(chain));
+}
+
 /** Addresses without repeats, compared over the 20 bytes (first spelling kept). */
 function dedupe(addresses: string[]): string[] {
   const seen = new Set<string>();
