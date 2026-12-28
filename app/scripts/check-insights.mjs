@@ -461,6 +461,8 @@ console.log('check-insights: strings (English and the Spanish draft)');
   check(`${ids.length} insights ids, each with a Spanish draft that differs from the English and keeps its placeholders`,
     ids.length >= 70 && ids.every((id) => typeof es[id] === 'string' && es[id] !== en[id] || id === 'insights.endpoint.fallback') && ids.every((id) => ph(en[id]) === ph(es[id])));
   const src = read('src/wallet/insights.ts') + read('src/screens/InsightsScreen.tsx') + read('src/screens/PortfolioScreen.tsx') + readScreen(appSource, 'Settings', 'ScrollView');
+// Not a wiring pin (decided for an index of Settings): every insights sentence must be shown somewhere; Settings
+// is read whole (every part), so a section moved to a sub-screen is still searched.
   check('every insights id is used by its id in the source', ids.every((id) => src.includes(`'${id}'`)));
   check('no sentence gives advice beyond naming a screen to open (no "should", "must", "we recommend")', ids.every((id) => !/\b(should|must|recommend)\b/i.test(en[id])));
 }

@@ -417,6 +417,9 @@ check('…mutant caught: importPrivateKey derives the signet address but never p
   !importKeySignet(wallet.replace('          setSignet((prev) => ({ ...prev, ...signetFound }));\n          signetRef.current = { ...signetRef.current, ...signetFound };\n          setDerived((prev) => ({ ...prev, ...cached }));', '          setDerived((prev) => ({ ...prev, ...cached }));')));
 check('…mutant caught: launch\'s missing-account derivation without the signet output',
   !everyDeriveHasSignet(wallet.replace('const fresh = derivePublic(mnemonic, missing, freshSignet);', 'const fresh = derivePublic(mnemonic, missing);')));
+// Not a wiring pin (decided for an index of Settings): it holds the signet switch to its own setter and its
+// notes. "After the Solana devnet switch" is an order inside DeveloperSection, which an index moves whole; the
+// reading covers every part of Settings, so the check holds wherever the section is drawn.
 check('Settings: the switch with its notes, after the Solana devnet switch',
   settings.includes('onValueChange={(v) => void setBitcoinSignet(v)}') && settings.includes('{bitcoinSignet ? bitcoinSignetText.onNote() : bitcoinSignetText.offNote()}') &&
     settings.indexOf('setBitcoinSignet(v)') > settings.indexOf('setSolanaDevnet(v)'));

@@ -25,13 +25,21 @@
 //   partHolding(q, parts, text)       the one part whose text holds `text` (the route
 //                                     file when none or several do), for a literal
 //                                     mutant edit that follows code between parts
-//   composedText(q, parts, { component, root })
+//   subScreens(q, name)               the screen's sub-screens: the routes App.tsx
+//                                     registers whose component is written in a part
+//                                     other than the route file
+//   subScreensReached(q, name)        which sub-screens can be opened from the route
+//                                     component, following navigate calls that name a
+//                                     route, place by place
+//   composedText(q, parts, { component, root, subScreens })
 //                                     the parts' texts with the route component's root
-//                                     element written out in the order it draws: each
+//                                     element written out in the order it draws, and
+//                                     so each sub-screen's returned element: each
 //                                     child that is a section component of the parts
 //                                     is followed by the JSX that section returns
 //   readScreen(q, name, root)         composedText of one screen: its parts, the route
-//                                     component <name>Screen and its root element
+//                                     component <name>Screen and its root element, and
+//                                     its sub-screens
 //   callSites(q, parts, callee)       every call of `callee` in the parts, with its
 //                                     normalized text, its arguments, the file, the
 //                                     line and the nearest named function around it
@@ -127,6 +135,72 @@ export function isScreenPart(name, rel) {
     (rel.startsWith(folder) && /\.(ts|tsx)$/.test(rel) && !/\.d\.ts$/.test(rel));
 }
 
+/** The file that registers the app's routes, relative to the app folder. */
+export const ROUTES_FILE = 'App.tsx';
+
+/**
+ * The sub-screens of the screen `name`: every route that ROUTES_FILE registers
+ * as `<Stack.Screen name="…" component={C} … />` where C is imported from a
+ * part of the screen other than its route file (a file under
+ * src/screens/<name>/, or its views file). [{ route, component, rel }] in the
+ * order the routes are registered: `component` is the function's name in
+ * `rel` (the imported name, whatever the routes file calls it locally). A
+ * screen with no such route, or a tree without the routes file, has none.
+ */
+export function subScreens(q, name) {
+  if (!q.exists(ROUTES_FILE)) return [];
+  const route = `${SCREENS_DIR}/${name}Screen.tsx`;
+  const out = [];
+  for (const e of q.jsxElements(ROUTES_FILE, 'Stack.Screen')) {
+    const routeName = e.attributes.get('name');
+    const component = e.attributes.get('component');
+    if (!routeName || routeName.kind !== 'string' || !component || component.kind !== 'expression' || !/^[A-Za-z_$][\w$]*$/.test(component.text)) continue;
+    const imported = q.imports(ROUTES_FILE).find((i) => i.local === component.text && !i.typeOnly);
+    const rel = imported ? q.resolveModule(ROUTES_FILE, imported.module) : null;
+    if (rel === null || rel === route || !isScreenPart(name, rel)) continue;
+    out.push({ route: routeName.text, component: imported.imported, rel });
+  }
+  return out;
+}
+
+/** The route names a function opens: the first argument of each navigate or push call under it, when that argument is a string. */
+function routesOpenedBy(q, fn) {
+  const out = [];
+  for (const callee of ['navigate', 'push']) {
+    for (const c of callsUnder(q, fn, callee)) {
+      const first = c.node.arguments[0];
+      if (first && ts.isStringLiteralLike(first)) out.push(first.text);
+    }
+  }
+  return out;
+}
+
+/**
+ * Which sub-screens of the screen `name` can be opened from it: starting from
+ * the route component <name>Screen, a sub-screen is reached when a reached
+ * place (the route component or a reached sub-screen) opens its route with a
+ * navigate or push call written inside that place's own function, its route
+ * name a string. { reached, unreached }, each a list of route names in the
+ * order subScreens gives them. A route opened only through a variable or a
+ * table is not followed, so it is unreached.
+ */
+export function subScreensReached(q, name) {
+  const parts = screenParts(q, name);
+  const subs = subScreens(q, name);
+  const reached = new Set();
+  const queue = [functionIn(q, parts, `${name}Screen`).node];
+  while (queue.length > 0) {
+    const fn = queue.shift();
+    for (const opened of routesOpenedBy(q, fn)) {
+      const sub = subs.find((s) => s.route === opened);
+      if (!sub || reached.has(sub.route)) continue;
+      reached.add(sub.route);
+      queue.push(functionIn(q, [sub.rel], sub.component).node);
+    }
+  }
+  return { reached: subs.filter((s) => reached.has(s.route)).map((s) => s.route), unreached: subs.filter((s) => !reached.has(s.route)).map((s) => s.route) };
+}
+
 /** What a function returns at the end of its body: { node, text } with the text as JSX (the element as written, or `{expression}` for anything else); null when it has no such return. */
 function returnedJsx(fn) {
   const sf = fn.getSourceFile();
@@ -156,10 +230,16 @@ export const DRAWN_IN_SCREEN = '/* drawn where the screen draws it */ null';
  * each piece of the screen is in the reading once, and a section's JSX stands
  * where the screen draws it whichever file it is written in; the section's
  * element stays in the text too. A child drawn by a component from elsewhere,
- * or under a condition (`{c ? <X /> : null}`), is left as written. Throws
- * when the function or the root element is not found.
+ * or under a condition (`{c ? <X /> : null}`), is left as written.
+ *
+ * `subScreens` names further functions of the parts, each a screen of its own
+ * that draws sections (subScreens() gives them for a screen): the element each
+ * returns at the end of its body is written out the same way, in its own
+ * file. A section drawn in more than one place has its JSX after each of its
+ * elements and is taken out where it is written once. Throws when a function,
+ * the root element or a sub-screen's returned element is not found.
  */
-export function composedText(q, parts, { component, root }) {
+export function composedText(q, parts, { component, root, subScreens: subs = [] }) {
   const fn = functionIn(q, parts, component);
   let found = null;
   walk(fn.node, (n) => {
@@ -172,14 +252,18 @@ export function composedText(q, parts, { component, root }) {
     return true;
   });
   if (!found) throw new Error(`screen-parts: no <${root}> element in ${component}`);
-  const sf = found.getSourceFile();
   const edits = new Map();
   const edit = (rel, start, end, text) => {
     if (!edits.has(rel)) edits.set(rel, []);
-    edits.get(rel).push({ start, end, text });
+    const list = edits.get(rel);
+    // A section drawn in two places is taken out where it is written once.
+    if (start !== end && list.some((e) => e.start === start && e.end === end)) return;
+    list.push({ start, end, text });
   };
-  if (ts.isJsxElement(found)) {
-    for (const child of found.children) {
+  const writeOut = (host, element) => {
+    if (!ts.isJsxElement(element) && !ts.isJsxFragment(element)) return;
+    const sf = element.getSourceFile();
+    for (const child of element.children) {
       const opening = ts.isJsxSelfClosingElement(child) ? child : ts.isJsxElement(child) ? child.openingElement : null;
       if (!opening) continue;
       const tag = opening.tagName.getText(sf);
@@ -195,8 +279,17 @@ export function composedText(q, parts, { component, root }) {
       if (body === null) continue;
       const defSf = body.node.getSourceFile();
       edit(def.rel, body.node.getStart(defSf), body.node.end, DRAWN_IN_SCREEN);
-      edit(fn.rel, child.end, child.end, body.text);
+      edit(host, child.end, child.end, body.text);
     }
+  };
+  writeOut(fn.rel, found);
+  for (const name of subs) {
+    const sub = functionIn(q, parts, name);
+    const body = returnedJsx(sub.node);
+    if (body === null || !(ts.isJsxElement(body.node) || ts.isJsxFragment(body.node) || ts.isJsxSelfClosingElement(body.node))) {
+      throw new Error(`screen-parts: the sub-screen ${name} returns no element at the end of its body`);
+    }
+    writeOut(sub.rel, body.node);
   }
   const textOf = (rel) => {
     let text = q.text(rel);
@@ -207,9 +300,9 @@ export function composedText(q, parts, { component, root }) {
   return [textOf(fn.rel), ...parts.filter((rel) => rel !== fn.rel).map(textOf)].join('\n\n');
 }
 
-/** composedText of the screen `name`: its parts, the route component `<name>Screen` and its root element `root` ('ScrollView'). */
+/** composedText of the screen `name`: its parts, the route component `<name>Screen` and its root element `root` ('ScrollView'), and each of its sub-screens (subScreens). */
 export function readScreen(q, name, root) {
-  return composedText(q, screenParts(q, name), { component: `${name}Screen`, root });
+  return composedText(q, screenParts(q, name), { component: `${name}Screen`, root, subScreens: subScreens(q, name).map((s) => s.component) });
 }
 
 /** The name of the nearest NAMED function around `node`: a declaration, a const (also through useCallback), a method or a property. */

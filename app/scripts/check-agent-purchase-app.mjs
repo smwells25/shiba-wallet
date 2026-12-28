@@ -849,6 +849,8 @@ check(`no write to the app\'s key-value store during the whole suite (${storageW
   check('the module\'s code holds no switch: no state that turns it on or off, no subscription, no React',
     !/switchedOn|setAgentPurchase|subscribe|useSyncExternalStore|from 'react|Switch|onAgentPurchaseDemoOff/.test(code));
   const settings = readScreen(appSource, 'Settings', 'ScrollView');
+// Not a wiring pin (decided for an index of Settings): the demonstration must stay removable, so no part of
+// Settings, wherever it is drawn, may name it.
   check('Settings no longer renders or imports anything of the module', !settings.includes('demo:agent-purchase') && !settings.includes('demo/agent-purchase') && !/AgentPurchase/.test(settings));
   const app = readFileSync(join(APP, 'App.tsx'), 'utf8');
   check('the one registration point: App.tsx imports register between the markers',

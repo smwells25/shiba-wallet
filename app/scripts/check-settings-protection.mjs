@@ -4,7 +4,11 @@
 // upgradePhraseProtection() state documented in src/wallet/storage.ts,
 // and drives the real key vault (createKeyVault over an in-memory
 // secure-store fake) through opt-in → protect → biometric change so the
-// copy is checked against statuses the vault itself produces.
+// copy is checked against statuses the vault itself produces. Over every
+// part of the Settings screen (screen-parts.mjs), wherever its sections are
+// drawn, it also holds by structure that the upgrade starts only from the
+// confirm dialog's Protect button, and that screen capture is blocked while
+// the recovery phrase is revealed.
 //
 // Run from the app directory:
 //
@@ -33,7 +37,7 @@ import {
 } from '../src/wallet/phrase-protection-copy.ts';
 import { appSource } from './source-query.mjs';
 import ts from 'typescript';
-import { callSites, functionIn, mutantCaught, readScreen, removed, screenParts } from './screen-parts.mjs';
+import { callSites, callsUnder, declarationsIn, functionIn, guardsOf, mutantCaught, readScreen, removed, screenParts } from './screen-parts.mjs';
 
 let passed = 0;
 let failed = 0;
@@ -283,6 +287,122 @@ console.log('check-settings-protection: source rules');
     protectConfirmMessage(null) === PROTECT_CONFIRM_MESSAGE &&
       protectConfirmMessage({ importedKeys: { total: 1, standard: 0, protected: 1, unreadable: 0, damaged: false } }) === PROTECT_CONFIRM_MESSAGE);
   check('Settings re-reads the status on focus', /useFocusEffect\(reloadProtection\)/.test(src));
+}
+
+// The screen-capture block while the recovery phrase is shown, asked by structure over every part of Settings
+// (screen-parts.mjs), so that it holds wherever the reveal is drawn: in the one scroll today, or in a sub-screen of
+// its own. Each component that holds a revealed phrase ([revealed, setRevealed] = useState) runs one effect, re-run
+// when `revealed` changes, that blocks screen capture with the key 'seed-reveal' only while a phrase is revealed and
+// returns the cleanup that allows it again with the same key; the capture calls come from expo-screen-capture; and
+// every element that hands the revealed phrase to a section is drawn by such a component.
+console.log('check-settings-protection: the screen-capture block of the revealed phrase (by structure)');
+{
+  const CAPTURE_KEY = "'seed-reveal'";
+  const captureProblems = (t) => {
+    const problems = [];
+    const parts = screenParts(t, 'Settings');
+    const decls = declarationsIn(t, parts, '[revealed, setRevealed]');
+    if (decls.length === 0) return ['the revealed phrase\'s state ([revealed, setRevealed] = useState) is declared nowhere in Settings'];
+    // Each component that holds a revealed phrase (one today; an index may give the reveal and the wipe a
+    // screen each) runs the block itself.
+    const holders = [];
+    for (const d of decls) {
+      if (!/^useState\b/.test(d.init ?? '')) problems.push(`${d.rel}: [revealed, setRevealed] is not a useState (${d.init})`);
+      let holder = d.node.parent;
+      while (holder && !ts.isFunctionLike(holder)) holder = holder.parent;
+      if (!holder) {
+        problems.push(`${d.rel}: the revealed phrase's state is declared outside a component`);
+        continue;
+      }
+      holders.push({ rel: d.rel, holder });
+      const rel = d.rel;
+      const blocks = callsUnder(t, holder, 'useEffect').filter((c) => c.node.arguments[0] && callsUnder(t, c.node.arguments[0], 'preventScreenCaptureAsync').length > 0);
+      if (blocks.length !== 1) problems.push(`${rel}: the component that holds the revealed phrase runs ${blocks.length} effects that block screen capture (one expected)`);
+      for (const b of blocks) {
+        const [effect, deps] = b.node.arguments;
+        if (!deps || !ts.isArrayLiteralExpression(deps) || !deps.elements.some((x) => t.normalized(x) === 'revealed')) problems.push(`${rel}: the capture block is not re-run when the revealed phrase changes (its dependencies are ${deps ? t.normalized(deps) : 'missing'})`);
+        const prevents = callsUnder(t, effect, 'preventScreenCaptureAsync');
+        const allows = callsUnder(t, effect, 'allowScreenCaptureAsync');
+        if (prevents.length !== 1 || prevents[0].args[0] !== CAPTURE_KEY || prevents[0].args.length !== 1) problems.push(`${rel}: the block calls preventScreenCaptureAsync as ${JSON.stringify(prevents.map((c) => c.text))} (one call with ${CAPTURE_KEY} expected)`);
+        else if (!guardsOf(t, prevents[0].node).some((g) => g.condition === 'revealed' && g.branch === 'then')) problems.push(`${rel}: the block does not run only while a phrase is revealed (not under if (revealed))`);
+        const cleanup = allows.filter((c) => {
+          let fn = c.node.parent;
+          while (fn && !ts.isFunctionLike(fn)) fn = fn.parent;
+          return fn && ts.isReturnStatement(fn.parent) && fn.parent.expression === fn && (() => {
+            let up = fn.parent.parent;
+            while (up && !ts.isFunctionLike(up)) up = up.parent;
+            return up === effect;
+          })();
+        });
+        if (allows.length !== 1 || cleanup.length !== 1 || cleanup[0].args[0] !== CAPTURE_KEY) problems.push(`${rel}: the block's cleanup does not allow capture again with ${CAPTURE_KEY} (allowScreenCaptureAsync calls: ${JSON.stringify(allows.map((c) => c.text))}, in the returned cleanup: ${cleanup.length})`);
+      }
+      for (const name of ['preventScreenCaptureAsync', 'allowScreenCaptureAsync']) {
+        const from = t.imports(rel).find((i) => i.local === name && !i.typeOnly);
+        if (!from || from.module !== 'expo-screen-capture' || from.imported !== name) problems.push(`${name} does not come from expo-screen-capture in ${rel}`);
+      }
+    }
+    // Every element that hands the revealed phrase on is drawn by a component that holds it and runs the block.
+    let handers = 0;
+    for (const r of parts) {
+      const visit = (n) => {
+        if ((ts.isJsxSelfClosingElement(n) || ts.isJsxOpeningElement(n)) && n.attributes.properties.some((a) => ts.isJsxAttribute(a) && a.name.getText() === 'revealed')) {
+          handers += 1;
+          const inside = holders.some((h) => r === h.rel && n.getStart() >= h.holder.getStart() && n.end <= h.holder.end);
+          if (!inside) problems.push(`${r}:${t.lineOf(n)} hands the revealed phrase to ${n.tagName.getText()} outside a component that blocks screen capture`);
+        }
+        ts.forEachChild(n, visit);
+      };
+      visit(t.parse(r));
+    }
+    if (handers === 0) problems.push('no element hands the revealed phrase to a section');
+    return problems;
+  };
+  const problems = captureProblems(appSource);
+  check('while the recovery phrase is revealed, screen capture is blocked with the key \'seed-reveal\' by each component that holds it, and allowed again by the effect\'s cleanup; the phrase is handed on only where such a component draws it (by structure, every part of the screen)',
+    problems.length === 0, problems.join('; '));
+  const effectOf = (t) => {
+    const d = declarationsIn(t, screenParts(t, 'Settings'), '[revealed, setRevealed]')[0];
+    let holder = d.node.parent;
+    while (holder && !ts.isFunctionLike(holder)) holder = holder.parent;
+    return callsUnder(t, holder, 'useEffect').find((c) => callsUnder(t, c.node.arguments[0], 'preventScreenCaptureAsync').length > 0)?.node ?? null;
+  };
+  const ifIn = (t) => {
+    let found = null;
+    const visit = (n) => {
+      if (!found && ts.isIfStatement(n)) found = n;
+      ts.forEachChild(n, visit);
+    };
+    const e = effectOf(t);
+    if (e) visit(e.arguments[0]);
+    return found;
+  };
+  for (const [name, edits] of [
+    ['the capture block removed from the reveal', [{ node: (t) => effectOf(t)?.parent ?? null, to: removed, what: 'the statement of the capture block' }]],
+    ['the block run whether or not a phrase is revealed', [{ node: (t) => ifIn(t)?.expression ?? null, to: 'true', what: 'the condition of the capture block' }]],
+    ['the block under the opposite condition', [{ node: (t) => ifIn(t)?.expression ?? null, to: '!revealed', what: 'the condition of the capture block' }]],
+    ['the block with another key', [{ node: (t) => (effectOf(t) ? callsUnder(t, effectOf(t).arguments[0], 'preventScreenCaptureAsync')[0].node.arguments[0] : null), to: "'default'", what: 'the key of the capture block' }]],
+    ['the block without its cleanup (capture never allowed again)', [{
+      node: (t) => {
+        const i = ifIn(t);
+        return i && ts.isBlock(i.thenStatement) ? i.thenStatement.statements.find((x) => ts.isReturnStatement(x)) ?? null : null;
+      },
+      to: removed, what: 'the return of the cleanup',
+    }]],
+    ['the cleanup with another key', [{ node: (t) => (effectOf(t) ? callsUnder(t, effectOf(t).arguments[0], 'allowScreenCaptureAsync')[0].node.arguments[0] : null), to: "'default'", what: 'the key of the cleanup' }]],
+    ['the block not re-run when the phrase is revealed (no dependencies)', [{ node: (t) => effectOf(t)?.arguments[1] ?? null, to: '[]', what: 'the dependencies of the capture block' }]],
+    ['the phrase handed to a section by a component without the block', [{
+      node: (t) => t.parse(declarationsIn(t, screenParts(t, 'Settings'), '[revealed, setRevealed]')[0].rel).statements.at(-1),
+      to: (old) => `${old}\n\nexport function ElsewhereScreen({ revealed }: { revealed: string | null }) {\n  return <BackupSection revealed={revealed} />;\n}`,
+      what: 'the last statement of the file that holds the revealed phrase',
+    }]],
+    ['a second component that holds a revealed phrase of its own, without the block', [{
+      node: (t) => t.parse(declarationsIn(t, screenParts(t, 'Settings'), '[revealed, setRevealed]')[0].rel).statements.at(-1),
+      to: (old) => `${old}\n\nexport function ElsewhereScreen() {\n  const [revealed, setRevealed] = useState<string | null>(null);\n  return <BackupSection revealed={revealed} setRevealed={setRevealed} />;\n}`,
+      what: 'the last statement of the file that holds the revealed phrase',
+    }]],
+  ]) {
+    check(`…mutant caught: ${name}`, ...mutantCaught(appSource, edits, (t) => captureProblems(t).length > 0));
+  }
 }
 
 console.log(`\ncheck-settings-protection: ${passed} passed, ${failed} failed`);

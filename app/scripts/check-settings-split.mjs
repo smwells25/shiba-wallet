@@ -4,12 +4,23 @@
 // scroll. The split is meant to be a move and nothing else: nothing a user
 // sees or hears changes. This suite shows it against a record of the screen
 // taken before the move (fixtures/settings-split-before.json), asked over
-// every part of the screen (screen-parts.mjs):
+// every part of the screen (screen-parts.mjs).
 //
-//   1. the scroll: the root ScrollView's children, with each NEW section
-//      component's element replaced by the JSX that section returns, are the
-//      children of the scroll before, one for one, in the same order and with
-//      the same attributes and children (as source text);
+// Settings may become an index of sub-screens: each a route of its own,
+// written under src/screens/settings/, that draws some of the sections (the
+// sub-screens of screen-parts.mjs). The PLACES that draw sections are the
+// route component's scroll and the element each sub-screen returns; today the
+// scroll is the only place. Rules 1', 7, 7', 7'' and 8 are asked over the
+// places, so they hold for an index as for the one scroll; rule 1 pins the
+// one scroll and is marked as wiring, which a rebuild of the screen may drop.
+//
+//   1. (wiring) the scroll: the root ScrollView's children, with each NEW
+//      section component's element replaced by the JSX that section returns,
+//      are the children of the scroll before, one for one, in the same order
+//      and with the same attributes and children (as source text);
+//   1'. every child of the scroll before is drawn exactly once by the places
+//      together, a new section's element read as the JSX it returns: none is
+//      lost, none is drawn twice, in one place or in two, and none changed;
 //   2. every other JSX element of the screen (in the rows, the PIN section,
 //      the custom networks section and the rest) exists once, in the function
 //      of the same name, with the same text;
@@ -29,12 +40,23 @@
 //   5. every string written in the screen (each string id, sentence and
 //      value) is still written, as often as before; only import paths differ;
 //   6. the wallet's wipe is taken from useWallet() once, as before;
-//   7. each section component is drawn once, as a plain element of the scroll
-//      (never under a condition), is handed every value it reads as a prop of
-//      the same name (`x={x}`), and does nothing before its return but read
-//      the theme and the string accessor;
-//   8. the state that several places share stays the screen's own and is
-//      handed to each section that reads it (the COUPLINGS list below);
+//   7. each component the scroll drew before (the section components, the
+//      account list, the records backup, the language and app lock sections)
+//      is drawn by exactly one element in all of the parts, a plain child of
+//      one place (never under a condition, never inside another element); each
+//      new section component is handed every value it reads as a prop of the
+//      same name (`x={x}`), and does nothing before its return but read the
+//      theme and the string accessor;
+//   7'. each of those components is handed the props it was handed before,
+//      each from the same sources: the expression handed and every name it
+//      reads, in turn, as declared in the component of the place that draws it
+//      or at the top of that place's file (an import as the file it resolves
+//      to), comments left out, against fixtures/settings-sections-before.json;
+//   7''. every sub-screen can be opened from Settings: a navigate or push
+//      call names its route, as a string, in a place that can be opened;
+//   8. the state that several sections share stays the own state of the place
+//      that draws each section that reads it, declared there once, and is
+//      handed to it (the COUPLINGS list below);
 //   9. each place listed in STRING_TABLE_MOVES is found exactly once, the
 //      text before it names is in the record, and the entry it asks for shows
 //      what the removed constant showed, in English and in Spanish.
@@ -67,7 +89,11 @@
 //     place is written back as it was before the other rules read the tree.
 //
 // Each rule is shown to catch a planted mutant. A mutant that cannot be built
-// (its anchor is gone) is a FAIL line, never a silent pass.
+// (its anchor is gone) is a FAIL line, never a silent pass. The rules over
+// places are also asked of a made-up index, built in memory from today's tree
+// with two sections moved into a sub-screen: they must pass for it, and fail
+// for a section drawn in two sub-screens, a section in none, a sub-screen that
+// cannot be opened or is no route, and a prop from another source there.
 //
 //   export PATH="$HOME/.nvm/versions/node/v24.21.0/bin:$PATH"
 //   node scripts/check-settings-split.mjs
@@ -75,18 +101,23 @@
 // The fixture was taken from the tree before the move with
 //   node scripts/check-settings-split.mjs --record <the app folder of that tree>
 // which reads only that folder; running it again on a checkout of the same
-// commit gives the same file.
+// commit gives the same file. The record of the props and their sources was
+// taken, the same way, from the tree of one scroll with the section components:
+//   node scripts/check-settings-split.mjs --record-sections <the app folder of that tree>
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { check, failed, passed } from './harness.mjs';
 import { appSource, createSourceQuery } from './source-query.mjs';
-import { functionIn, mutantCaught, removed, screenParts } from './screen-parts.mjs';
+import { functionIn, mutantCaught, readScreen, removed, screenParts, subScreens, subScreensReached } from './screen-parts.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FIXTURE_FILE = join(HERE, 'fixtures', 'settings-split-before.json');
+const SECTIONS_FILE = join(HERE, 'fixtures', 'settings-sections-before.json');
+/** The components the scroll drew before Settings has sub-screens, with the sources of each prop (rule 7'). */
+const SECTIONS_BEFORE = existsSync(SECTIONS_FILE) ? JSON.parse(readFileSync(SECTIONS_FILE, 'utf8')) : { components: {} };
 /** The places whose font size names a step of the type scale, with the size and weight each had before and has now. */
 const TYPE_SCALE_LIST = JSON.parse(readFileSync(join(HERE, 'fixtures', 'type-scale.json'), 'utf8'));
 const { typeScale: SCALE } = await import('../src/theme-tokens.ts');
@@ -332,23 +363,43 @@ function readTree(q, before, list = TYPE_SCALE_LIST, scale = SCALE) {
     return true;
   });
   if (!scroll) throw new Error(`no <${ROOT}> in ${COMPONENT}`);
+  // The places that draw sections: the route component's scroll, then the element each sub-screen returns.
+  const places = [{ name: COMPONENT, route: SCREEN, fn: functionNode(component.node), rel: component.rel, root: scroll }];
+  for (const sub of subScreens(q, SCREEN)) {
+    const def = functionIn(q, parts, sub.component);
+    const root = returnedExpression(def.node);
+    if (!root || !(ts.isJsxElement(root) || ts.isJsxFragment(root))) throw new Error(`the sub-screen ${sub.component} returns no element with children`);
+    places.push({ name: sub.component, route: sub.route, fn: def.node, rel: def.rel, root });
+  }
   const oldNames = before ? new Set(Object.keys(before.functions)) : null;
-  const sections = new Map(); // name -> { def, element }
+  const sections = new Map(); // name -> { def, element, returned, place }, for the first place that draws it
   const scrollChildren = [];
   const sectionUses = [];
-  for (const child of scroll.children) {
-    if (ts.isJsxText(child) && child.getText().trim() === '') continue;
-    const opening = ts.isJsxSelfClosingElement(child) ? child : ts.isJsxElement(child) ? child.openingElement : null;
-    const tag = opening ? opening.tagName.getText() : null;
-    const defs = tag && oldNames && !oldNames.has(tag) ? keys.get(tag) ?? [] : [];
-    if (defs.length === 1) {
-      const def = defs[0];
-      const e = returnedExpression(functionNode(def.node));
-      sectionUses.push(tag);
-      sections.set(tag, { def, element: child, returned: e });
-      scrollChildren.push(e === null ? `(${tag} returns nothing)` : norm(isJsx(e) ? e.getText() : `{${e.getText()}}`));
-    } else {
-      scrollChildren.push(norm(child.getText()));
+  const drawn = []; // { place, text }: every child of every place, a new section's element read as the JSX it returns
+  const components = []; // { tag, element, place }: every child of a place that is a component of the app
+  for (const place of places) {
+    for (const child of place.root.children) {
+      if (ts.isJsxText(child) && child.getText().trim() === '') continue;
+      const opening = ts.isJsxSelfClosingElement(child) ? child : ts.isJsxElement(child) ? child.openingElement : null;
+      const tag = opening ? opening.tagName.getText() : null;
+      const defs = tag && oldNames && !oldNames.has(tag) ? keys.get(tag) ?? [] : [];
+      let text;
+      if (defs.length === 1) {
+        const def = defs[0];
+        const e = returnedExpression(functionNode(def.node));
+        sectionUses.push(tag);
+        if (!sections.has(tag)) sections.set(tag, { def, element: child, returned: e, place });
+        text = e === null ? `(${tag} returns nothing)` : norm(isJsx(e) ? e.getText() : `{${e.getText()}}`);
+      } else {
+        text = norm(child.getText());
+      }
+      drawn.push({ place: place.name, text });
+      if (place.root === scroll) scrollChildren.push(text);
+      // A component of the app (a function of the parts, or imported from a file of the app) drawn here.
+      if (tag && /^[A-Z][A-Za-z0-9]*$/.test(tag)) {
+        const imported = q.imports(place.rel).find((i) => i.local === tag && !i.typeOnly);
+        if ((keys.get(tag) ?? []).length > 0 || (imported && q.resolveModule(place.rel, imported.module) !== null)) components.push({ tag, element: child, place });
+      }
     }
   }
   const inside = (n, outer) => outer && n.getSourceFile() === outer.getSourceFile() && n.getStart() >= outer.getStart() && n.end <= outer.end;
@@ -357,7 +408,7 @@ function readTree(q, before, list = TYPE_SCALE_LIST, scale = SCALE) {
     walk(q.parse(rel), (n) => {
       if (!isJsx(n)) return true;
       const inSection = [...sections.values()].some((s) => inside(n, s.returned));
-      if (!inside(n, scroll) && !inSection) jsx.push(`${keyOf(n) || '(module)'}: ${norm(n.getText())}`);
+      if (!places.some((p) => inside(n, p.root)) && !inSection) jsx.push(`${keyOf(n) || '(module)'}: ${norm(n.getText())}`);
       return false;
     });
   }
@@ -400,12 +451,147 @@ function readTree(q, before, list = TYPE_SCALE_LIST, scale = SCALE) {
     });
   }
   strings.sort();
-  return { parts, scroll, scrollChildren, sections, sectionUses, jsx, functions, duplicates, statements, styles, styleProblems, sheets, strings, wipeTakers };
+  return { parts, scroll, places, scrollChildren, drawn, components, sections, sectionUses, jsx, functions, duplicates, statements, styles, styleProblems, sheets, strings, wipeTakers };
 }
 
 /** What the fixture holds: the reading of the screen before the move. */
 function recordOf(r) {
   return { scroll: r.scrollChildren, jsx: r.jsx, functions: r.functions, statements: r.statements, styles: r.styles, strings: r.strings, wipeTakers: r.wipeTakers };
+}
+
+// ---------------------------------------------------------------------------
+// Where each section's props come from
+// ---------------------------------------------------------------------------
+
+/** A node's code without its comments, each run of white space read as one space. */
+function codeOf(node) {
+  const sf = node.getSourceFile();
+  const out = [];
+  const visit = (n) => {
+    const kids = n.getChildren(sf);
+    if (kids.length > 0) {
+      for (const k of kids) visit(k);
+      return;
+    }
+    const start = n.getStart(sf);
+    if (out.length > 0 && start > n.pos) out.push(' ');
+    out.push(sf.text.slice(start, n.end));
+  };
+  visit(node);
+  return norm(out.join(''));
+}
+
+/**
+ * The names a declaration binds, each read as the expression it comes from:
+ * `const x = e` gives x as e, `const { a, b: c } = e` gives a as e.a and c as
+ * e.b, `const [v, setV] = e` gives v as e[0] and setV as e[1]. `node` is what
+ * the name's own references are read in.
+ */
+function bindNames(nameNode, from, node, out) {
+  if (ts.isIdentifier(nameNode)) {
+    out.set(nameNode.text, { source: from, node });
+  } else if (ts.isObjectBindingPattern(nameNode)) {
+    for (const el of nameNode.elements) bindNames(el.name, `${from}.${el.dotDotDotToken ? '...' : (el.propertyName ?? el.name).getText()}`, node, out);
+  } else if (ts.isArrayBindingPattern(nameNode)) {
+    nameNode.elements.forEach((el, i) => {
+      if (ts.isBindingElement(el)) bindNames(el.name, `${from}[${i}]`, node, out);
+    });
+  }
+}
+
+/** The names a place's component declares: its props (read as props.<name>) and the declarations at the top of its body. */
+function placeBindings(fn) {
+  const out = new Map();
+  for (const p of fn.parameters) bindNames(p.name, 'props', null, out);
+  if (fn.body && ts.isBlock(fn.body)) {
+    for (const st of fn.body.statements) {
+      if (ts.isVariableStatement(st)) {
+        for (const d of st.declarationList.declarations) if (d.initializer) bindNames(d.name, codeOf(d.initializer), d.initializer, out);
+      } else if (ts.isFunctionDeclaration(st) && st.name) {
+        out.set(st.name.text, { source: codeOf(st), node: st });
+      }
+    }
+  }
+  return out;
+}
+
+/** The names a file declares at its top, other than the function `except`: each import (read as the file it resolves to, or the package, and the name it imports) and each declaration. */
+function fileBindings(q, rel, except) {
+  const out = new Map();
+  for (const i of q.imports(rel)) if (!i.typeOnly) out.set(i.local, { source: `import ${q.resolveModule(rel, i.module) ?? i.module}#${i.imported}`, node: null });
+  for (const st of q.parse(rel).statements) {
+    if (ts.isVariableStatement(st)) {
+      for (const d of st.declarationList.declarations) if (d.initializer) bindNames(d.name, `module ${codeOf(d.initializer)}`, d.initializer, out);
+    } else if (ts.isFunctionDeclaration(st) && st.name && st !== except) {
+      out.set(st.name.text, { source: `module ${codeOf(st).replace(/^export (default )?/, '')}`, node: st });
+    }
+  }
+  return out;
+}
+
+/** The names a piece of code reads as values (not property names, names it declares, or names in types). */
+function namesRead(node) {
+  const out = new Set();
+  const visit = (n) => {
+    if (ts.isTypeNode(n)) return;
+    if (ts.isIdentifier(n)) {
+      const p = n.parent;
+      const notRead = (ts.isPropertyAccessExpression(p) && p.name === n) || (ts.isPropertyAssignment(p) && p.name === n) ||
+        (ts.isBindingElement(p) && p.propertyName === n) || (ts.isJsxAttribute(p) && p.name === n) ||
+        ((ts.isParameter(p) || ts.isVariableDeclaration(p) || ts.isBindingElement(p) || ts.isFunctionDeclaration(p)) && p.name === n);
+      if (!notRead) out.add(n.text);
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(node);
+  return out;
+}
+
+/**
+ * Where the value handed as one prop comes from, in the place that draws the
+ * component: the expression handed, then every name it reads, and every name
+ * those read in turn, each with what it is declared as in the place's
+ * component or at the top of the place's file (an import as the file it
+ * resolves to and the name it imports). Names declared nowhere there (globals)
+ * are left out. Sorted lines.
+ */
+function sourcesOf(q, place, expression) {
+  const locals = placeBindings(place.fn);
+  const files = fileBindings(q, place.rel, place.fn);
+  const lines = new Set([`handed ${codeOf(expression)}`]);
+  const seen = new Set();
+  const queue = [...namesRead(expression)];
+  while (queue.length > 0) {
+    const name = queue.shift();
+    if (seen.has(name)) continue;
+    seen.add(name);
+    const b = locals.get(name) ?? files.get(name);
+    if (!b) continue;
+    lines.add(`${name} = ${b.source}`);
+    if (b.node) queue.push(...namesRead(b.node));
+  }
+  return [...lines].sort();
+}
+
+/** The props each component of the app drawn by a place is handed, with their sources: { name: { prop: lines } }, or a problem for each component that cannot be read. */
+function componentProps(q, r) {
+  const out = {};
+  const problems = [];
+  for (const c of r.components) {
+    const opening = ts.isJsxSelfClosingElement(c.element) ? c.element : c.element.openingElement;
+    const props = {};
+    for (const a of opening.attributes.properties) {
+      if (!ts.isJsxAttribute(a)) {
+        problems.push(`${c.tag} is handed a spread`);
+        continue;
+      }
+      const e = a.initializer && ts.isJsxExpression(a.initializer) ? a.initializer.expression : a.initializer;
+      props[a.name.getText()] = e ? sourcesOf(q, c.place, e) : ['handed true'];
+    }
+    if (c.tag in out) problems.push(`${c.tag} is drawn more than once`);
+    else out[c.tag] = props;
+  }
+  return { props: out, problems };
 }
 
 // ---------------------------------------------------------------------------
@@ -422,8 +608,11 @@ function listDiff(name, a, b) {
   return out;
 }
 
-/** Problems with each rule, by rule: { scroll, jsx, functions, statements, styles, strings, wipe, sections, couplings, moves }. */
-function problemsOf(q, before, list = TYPE_SCALE_LIST, scale = SCALE, moves = STRING_TABLE_MOVES, record = WALLET_WORDS_RECORD, language = LANGUAGE) {
+/** The rules problemsOf answers, in the order the suite reports them. */
+const RULE_KEYS = ['scroll', 'drawn', 'jsx', 'functions', 'statements', 'styles', 'strings', 'wipe', 'sections', 'props', 'places', 'couplings', 'moves'];
+
+/** Problems with each rule, by rule (RULE_KEYS). `sectionsBefore` is the record of the components the places draw and the sources of their props. */
+function problemsOf(q, before, list = TYPE_SCALE_LIST, scale = SCALE, moves = STRING_TABLE_MOVES, record = WALLET_WORDS_RECORD, language = LANGUAGE, sectionsBefore = SECTIONS_BEFORE) {
   let r;
   let moved;
   try {
@@ -431,16 +620,26 @@ function problemsOf(q, before, list = TYPE_SCALE_LIST, scale = SCALE, moves = ST
     r = readTree(moved.q, before, list, scale);
   } catch (e) {
     const all = `the tree could not be read: ${e && e.message}`;
-    return Object.fromEntries(['scroll', 'jsx', 'functions', 'statements', 'styles', 'strings', 'wipe', 'sections', 'couplings', 'moves'].map((k) => [k, [all]]));
+    return Object.fromEntries(RULE_KEYS.map((k) => [k, [all]]));
   }
-  const p = { scroll: [], jsx: [], functions: [], statements: [], styles: [], strings: [], wipe: [], sections: [], couplings: [], moves: moved.problems };
-  // 1. The scroll.
+  const p = Object.fromEntries(RULE_KEYS.map((k) => [k, []]));
+  p.moves.push(...moved.problems);
+  // 1. The one scroll, as it is today (wiring: an index of sub-screens draws the sections elsewhere).
   if (r.scrollChildren.length !== before.scroll.length) p.scroll.push(`the scroll draws ${r.scrollChildren.length} children, not ${before.scroll.length}`);
   for (let i = 0; i < Math.max(r.scrollChildren.length, before.scroll.length); i++) {
     if (r.scrollChildren[i] !== before.scroll[i]) {
       p.scroll.push(`child ${i + 1} differs: now ${String(r.scrollChildren[i]).slice(0, 120)}, before ${String(before.scroll[i]).slice(0, 120)}`);
       break;
     }
+  }
+  // 1'. Every child of the scroll from before is drawn exactly once by the places together, whichever place draws it.
+  const placesOf = (text) => r.drawn.filter((d) => d.text === text).map((d) => d.place);
+  for (const text of new Set(before.scroll)) {
+    const want = before.scroll.filter((x) => x === text).length;
+    const at = placesOf(text);
+    const title = /sectionTitle[^>]*>(?:<T>)?([^<{]+)/.exec(text)?.[1].trim();
+    const label = `child ${before.scroll.indexOf(text) + 1} of the scroll before (${title ? `"${title}"` : text.slice(0, 60)})`;
+    if (at.length !== want) p.drawn.push(`${at.length === 0 ? 'no place draws' : `${at.length} draws of`} ${label}${at.length > 0 ? ` (in ${at.join(', ')})` : ''}, not ${want}`);
   }
   // 2. Every other element.
   p.jsx.push(...listDiff('element', before.jsx, r.jsx));
@@ -464,9 +663,17 @@ function problemsOf(q, before, list = TYPE_SCALE_LIST, scale = SCALE, moves = ST
   p.strings.push(...listDiff('string', before.strings, r.strings));
   // 6. The wipe.
   if (r.wipeTakers !== before.wipeTakers || r.wipeTakers !== 1) p.wipe.push(`the wallet's wipe is taken ${r.wipeTakers} times in the parts (before: ${before.wipeTakers})`);
-  // 7. Sections.
+  // 7. Sections: each component the places drew before is drawn by exactly one element in all of the parts, a plain
+  // child of one place; each new section component also takes what it is handed as x={x} and only draws.
+  const recorded = Object.keys(sectionsBefore.components);
+  for (const name of recorded) {
+    const uses = r.components.filter((c) => c.tag === name);
+    const everywhere = r.parts.reduce((n, rel) => n + q.jsxElements(rel, name).length, 0);
+    if (uses.length !== 1) p.sections.push(`${name} is drawn by ${uses.length} places' children${uses.length > 0 ? ` (${uses.map((u) => u.place.name).join(', ')})` : ''}, not by one`);
+    if (everywhere !== uses.length) p.sections.push(`${name} has ${everywhere} elements in the parts, ${everywhere - uses.length} of them not a plain child of a place (under a condition, or inside another element)`);
+  }
   for (const [name, s] of r.sections) {
-    if (r.sectionUses.filter((x) => x === name).length !== 1) p.sections.push(`${name} is drawn ${r.sectionUses.filter((x) => x === name).length} times`);
+    if (!recorded.includes(name)) continue;
     const fn = functionNode(s.def.node);
     const params = fn.parameters;
     let propNames = [];
@@ -495,11 +702,29 @@ function problemsOf(q, before, list = TYPE_SCALE_LIST, scale = SCALE, moves = ST
     for (const st of statements) if (!SECTION_PREAMBLE.test(norm(st.getText()))) p.sections.push(`${name} does more before its return: ${norm(st.getText()).slice(0, 100)}`);
     if (!s.returned) p.sections.push(`${name} returns nothing at the end of its body`);
   }
-  // 8. Couplings.
-  const screenFn = functionIn(q, r.parts, COMPONENT).node;
-  const screenDeclares = (name) => {
+  // 7'. Props: each component is handed the props it was handed, each from the sources it came from, in its place.
+  const handed = componentProps(q, r);
+  p.props.push(...handed.problems);
+  for (const [name, props] of Object.entries(sectionsBefore.components)) {
+    const now = handed.props[name];
+    if (!now) {
+      p.props.push(`${name} is drawn by no place, so its props cannot be read`);
+      continue;
+    }
+    for (const prop of Object.keys(props)) if (!(prop in now)) p.props.push(`${name} is no longer handed ${prop}`);
+    for (const prop of Object.keys(now)) if (!(prop in props)) p.props.push(`${name} is handed ${prop}, which it was not handed before`);
+    for (const [prop, lines] of Object.entries(props)) {
+      if (!(prop in now) || same(now[prop], lines)) continue;
+      const diff = listDiff('source', lines, now[prop]);
+      p.props.push(`${name}.${prop} comes from other sources: ${diff.slice(0, 3).join('; ')}`);
+    }
+  }
+  // 7''. Places: every sub-screen that draws sections can be opened from the route.
+  for (const route of subScreensReached(q, SCREEN).unreached) p.places.push(`the sub-screen ${route} cannot be opened from ${SCREEN} (no navigate or push call names its route in a place that can be opened)`);
+  // 8. Couplings: each reader's state is declared once by the component of the place that draws the reader.
+  const declares = (fn, name) => {
     let found = 0;
-    walk(screenFn, (n) => {
+    walk(fn, (n) => {
       if (ts.isVariableDeclaration(n)) {
         const names = ts.isIdentifier(n.name) ? [n.name.text] : [];
         if (ts.isArrayBindingPattern(n.name) || ts.isObjectBindingPattern(n.name)) {
@@ -512,13 +737,14 @@ function problemsOf(q, before, list = TYPE_SCALE_LIST, scale = SCALE, moves = ST
     return found;
   };
   for (const [state, readers] of COUPLINGS) {
-    if (screenDeclares(state) !== 1) p.couplings.push(`${state} is declared ${screenDeclares(state)} times in ${COMPONENT} (once expected: the state stays the screen's)`);
     for (const reader of readers) {
       const s = r.sections.get(reader);
       if (!s) {
-        p.couplings.push(`${reader} is not a section drawn in the scroll`);
+        p.couplings.push(`${reader} is not a section drawn by a place`);
         continue;
       }
+      const n = declares(s.place.fn, state);
+      if (n !== 1) p.couplings.push(`${state} is declared ${n} times in ${s.place.name}, which draws ${reader} (once expected: the state stays the place's own)`);
       const opening = ts.isJsxSelfClosingElement(s.element) ? s.element : s.element.openingElement;
       const handed = opening.attributes.properties.some((a) => ts.isJsxAttribute(a) && a.name.getText() === state && a.initializer && a.initializer.expression && a.initializer.expression.getText() === state);
       if (!handed) p.couplings.push(`${reader} is not handed ${state}`);
@@ -548,21 +774,40 @@ if (recordAt >= 0) {
   process.exit(0);
 }
 
+const before = JSON.parse(readFileSync(FIXTURE_FILE, 'utf8'));
+
+// The record of the components the screen draws and where their props come from (rule 7'), taken from the tree of
+// one scroll before Settings has sub-screens, with
+//   node scripts/check-settings-split.mjs --record-sections <the app folder of that tree>
+// which refuses a tree whose Settings already has a sub-screen.
+const sectionsAt = process.argv.indexOf('--record-sections');
+if (sectionsAt >= 0) {
+  const q = createSourceQuery({ root: resolve(process.argv[sectionsAt + 1] ?? '') });
+  if (subScreens(q, SCREEN).length !== 0) throw new Error('recording: Settings already has sub-screens');
+  const handed = componentProps(q, readTree(q, before));
+  if (handed.problems.length > 0) throw new Error(`recording: ${handed.problems.join('; ')}`);
+  writeFileSync(SECTIONS_FILE, `${JSON.stringify({ components: handed.props }, null, 1)}\n`);
+  console.log(`recorded ${SECTIONS_FILE}: ${Object.keys(handed.props).length} components, ${Object.values(handed.props).reduce((n, x) => n + Object.keys(x).length, 0)} props`);
+  process.exit(0);
+}
+
 // ---------------------------------------------------------------------------
 // The checks
 // ---------------------------------------------------------------------------
 
-const before = JSON.parse(readFileSync(FIXTURE_FILE, 'utf8'));
 const RULES = {
-  scroll: 'the scroll draws the same children in the same order, each new section\'s JSX standing where its element is',
+  scroll: 'wiring: the one scroll draws the same children in the same order, each new section\'s JSX standing where its element is',
+  drawn: 'every child of the scroll from before is drawn exactly once by the places together (the route\'s scroll and each sub-screen), each new section\'s JSX read where its element is',
   jsx: 'every other JSX element exists once, in the function of the same name, with the same attributes and children',
   functions: 'every function and handler from before exists once with its text from before; nothing new but the section components',
   statements: 'the route component\'s statements before its return are the ones from before, in the same order',
   styles: 'one stylesheet; every style from before exists once with the same properties (a step of the type scale read as the size or weight the type-scale list records before it, a moved size only where the list records the move with a row), and no style is new',
   strings: 'every string written in the screen is still written, as often as before (import paths aside)',
   wipe: 'the wallet\'s wipe is taken from useWallet() once in the screen\'s parts, as before',
-  sections: 'each section is drawn once, as a plain element of the scroll, handed each value it reads as x={x}, and does nothing before its return but read the theme and the string accessor',
-  couplings: 'the shared state stays the screen\'s and is handed to every section that reads it (COUPLINGS)',
+  sections: 'each component the scroll drew before is drawn by exactly one element in all of the parts, a plain child of one place (never under a condition); each new section is handed each value it reads as x={x} and does nothing before its return but read the theme and the string accessor',
+  props: 'each component is handed the props it was handed before, each from the sources it came from (fixtures/settings-sections-before.json), in the place that draws it',
+  places: 'every sub-screen of Settings can be opened from it (a navigate or push call names its route in a place that can be opened)',
+  couplings: 'the shared state stays the own state of the place that draws each section that reads it, and is handed to it (COUPLINGS)',
   moves: 'each place listed in STRING_TABLE_MOVES is found once, its text before is in the record, and the entry it asks for shows what the removed constant showed in English and in Spanish',
 };
 
@@ -647,6 +892,75 @@ const MUTANTS = [
   }]],
 ];
 for (const [name, rule, edits] of MUTANTS) check(`mutant caught (${rule}): ${name}`, ...mutantCaught(appSource, edits, caughtBy(rule)));
+
+// The rules over places (drawn, sections, props): each mutant must make the named rule report the problem the
+// pattern describes. They are the mutations the scroll's wiring rule caught that an index of sub-screens must
+// still catch, and the props handed from another source, which no rule caught by name before.
+const ROUTE_FILE = 'src/screens/SettingsScreen.tsx';
+const element = (t, tag) => {
+  const e = scrollElement(t, tag);
+  return e ?? null;
+};
+const attribute = (t, tag, name) => {
+  const e = element(t, tag);
+  const opening = e && (ts.isJsxSelfClosingElement(e) ? e : e.openingElement);
+  return opening ? opening.attributes.properties.find((a) => ts.isJsxAttribute(a) && a.name.getText() === name) ?? null : null;
+};
+const PLACE_MUTANTS = [
+  ['a section dropped (Swaps)', 'drawn', /no place draws child 27 of the scroll before \("Swaps"\), not 1/,
+    [{ node: (t) => element(t, 'SwapsSection'), to: removed, what: 'the Swaps element' }]],
+  ['…the same, seen by the sections rule', 'sections', /SwapsSection is drawn by 0 places' children, not by one/,
+    [{ node: (t) => element(t, 'SwapsSection'), to: removed, what: 'the Swaps element' }]],
+  ['…the same, seen by the props rule', 'props', /SwapsSection is drawn by no place/,
+    [{ node: (t) => element(t, 'SwapsSection'), to: removed, what: 'the Swaps element' }]],
+  ['a section drawn twice (Swaps)', 'drawn', /2 draws of child 27 of the scroll before \("Swaps"\) \(in SettingsScreen, SettingsScreen\), not 1/,
+    [{ node: (t) => element(t, 'SwapsSection'), to: (old) => `${old}\n      ${old}`, what: 'the Swaps element' }]],
+  ['…the same, seen by the sections rule', 'sections', /SwapsSection is drawn by 2 places' children \(SettingsScreen, SettingsScreen\), not by one/,
+    [{ node: (t) => element(t, 'SwapsSection'), to: (old) => `${old}\n      ${old}`, what: 'the Swaps element' }]],
+  ['a component that is not a new section drawn twice (the app lock section)', 'sections', /AppPinSection is drawn by 2 places' children/,
+    [{ node: (t) => element(t, 'AppPinSection'), to: (old) => `${old}\n      ${old}`, what: 'the app lock element' }]],
+  ['the line under the sections drawn twice (the non-custodial line)', 'drawn', /2 draws of child 30 of the scroll before \(<Text style=\{\[styles\.about/,
+    [[ROUTE_FILE, '      <Text style={[styles.about, { color: theme.textMuted }]}>', '      <Text style={[styles.about, { color: theme.textMuted }]}>\n        <T>Shiba Wallet is non-custodial: keys are generated, stored and used\n        only on this device.</T>\n      </Text>\n      <Text style={[styles.about, { color: theme.textMuted }]}>']]],
+  ['a section drawn under a condition (Prices)', 'drawn', /no place draws child 9 of the scroll before \("Prices"\), not 1/,
+    [{ node: (t) => element(t, 'PricesSection'), to: (old) => `{showFiat ? ${old} : null}`, what: 'the Prices element' }]],
+  ['…the same, seen by the sections rule', 'sections', /PricesSection has 1 elements in the parts, 1 of them not a plain child of a place/,
+    [{ node: (t) => element(t, 'PricesSection'), to: (old) => `{showFiat ? ${old} : null}`, what: 'the Prices element' }]],
+  ['a section drawn inside another element of the scroll (Swaps in a View)', 'sections', /SwapsSection has 1 elements in the parts, 1 of them not a plain child of a place/,
+    [{ node: (t) => element(t, 'SwapsSection'), to: (old) => `<View>${old}</View>`, what: 'the Swaps element' }]],
+  ['an element dropped from a section (Backup\'s first element)', 'drawn', /no place draws child 2 of the scroll before \("Backup"\), not 1/,
+    [{ node: (t) => firstChildElement(returned(t, 'BackupSection'))[0], to: removed, what: "Backup's first element" }]],
+  ['an attribute of a section changed (the wipe button no longer drawn as destructive)', 'drawn', /no place draws child 29 of the scroll before \("Danger zone"\), not 1/,
+    [{
+      node: (t) => {
+        let found = null;
+        walk(returned(t, 'DangerZoneSection'), (n) => {
+          if (!found && ts.isJsxAttribute(n) && n.name.getText() === 'variant') found = n.initializer;
+          return !found;
+        });
+        return found;
+      },
+      to: '"primary"', what: 'the variant of the Danger zone button',
+    }]],
+  ['a prop renamed (Swaps handed reloadSwapConfig as reload)', 'props', /SwapsSection is handed reload, which it was not handed before/,
+    [{ node: (t) => attribute(t, 'SwapsSection', 'reloadSwapConfig')?.name ?? null, to: 'reload', what: 'the name of the reloadSwapConfig attribute of Swaps' }]],
+  ['a prop added (Swaps also handed hideAmounts)', 'props', /SwapsSection is handed hideAmounts, which it was not handed before/,
+    [{ node: (t) => attribute(t, 'SwapsSection', 'accounts'), to: (old) => `${old}\n        hideAmounts={hideAmounts}`, what: 'the accounts attribute of Swaps' }]],
+  ['a prop handed from another name (Readiness handed protectionView as phraseState)', 'props', /ReadinessSection\.phraseState comes from other sources/,
+    [{ node: (t) => attribute(t, 'ReadinessSection', 'phraseState')?.initializer ?? null, to: '{protectionView}', what: "Readiness's phraseState" }]],
+  ['a value handed from another source (the indexers given every endpoint, not the EVM ones)', 'props', /HistoryIndexerSection\.evmEndpoints comes from other sources: source missing: evmEndpoints = endpoints\.filter/,
+    [[ROUTE_FILE, "  const evmEndpoints = endpoints.filter((e) => e.network.kind === 'evm-jsonrpc');", '  const evmEndpoints = endpoints;']]],
+  ['the revealed phrase\'s state started from another value', 'props', /BackupSection\.revealed comes from other sources: source missing: revealed = useState<string \| null>\(null\)\[0\]/,
+    [[ROUTE_FILE, '  const [revealed, setRevealed] = useState<string | null>(null);', "  const [revealed, setRevealed] = useState<string | null>('');"]]],
+  ['a handler changed under the same name (the reveal without its device check)', 'props', /BackupSection\.onReveal comes from other sources/,
+    [[ROUTE_FILE, "            const auth = await requireLocalAuth('Reveal recovery phrase', { kind: 'phrase' });\n", "            const auth = { ok: true, message: '' };\n"]]],
+  ['the app lock section handed another scroll callback', 'props', /AppPinSection\.scrollTo comes from other sources/,
+    [{ node: (t) => attribute(t, 'AppPinSection', 'scrollTo')?.initializer ?? null, to: '{(y: number) => scrollRef.current?.scrollTo({ y })}', what: "the app lock section's scrollTo" }]],
+  ['the wipe button handed another step (the Danger zone given the records export only)', 'props', /DangerZoneSection\.onWipe comes from other sources/,
+    [{ node: (t) => attribute(t, 'DangerZoneSection', 'onWipe')?.initializer ?? null, to: '{() => void loadRecoveryRecords()}', what: "the Danger zone's onWipe" }]],
+  ['the import link opening another screen', 'props', /AccountsSection\.onImportKey comes from other sources/,
+    [{ node: (t) => attribute(t, 'AccountsSection', 'onImportKey')?.initializer ?? null, to: "{() => navigation.navigate('Receive')}", what: "the accounts section's onImportKey" }]],
+];
+for (const [name, rule, pattern, edits] of PLACE_MUTANTS) check(`mutant caught (${rule}): ${name}`, ...mutantCaught(appSource, edits, (t) => problemsOf(t, before)[rule].some((m) => pattern.test(m))));
 
 // The steps of the type scale in the stylesheet: each mutant must make the
 // named rule report the problem the pattern describes.
@@ -795,6 +1109,154 @@ for (const [state, readers] of COUPLINGS) {
     to: '', what: `the ${state} attribute of ${readers[0]}`,
   }], caughtBy('couplings')));
 }
+
+// ---------------------------------------------------------------------------
+// A made-up index: the rules over places on a tree in which two sections sit
+// in a sub-screen of their own
+// ---------------------------------------------------------------------------
+//
+// The tree is today's with three files changed in memory (nothing is written):
+// Prices and Swaps leave the route's scroll for a sub-screen in
+// src/screens/settings/, which App.tsx registers as a route and the scroll
+// opens with a row. The sub-screen declares what it hands the two sections
+// exactly as the route does. The rules over places must hold for it, and must
+// fail when a section is drawn in two sub-screens, a section is in none, a
+// sub-screen cannot be opened, a sub-screen is not a route, or a prop comes
+// from another source there. The rules that still read the one scroll are
+// printed with what they report, for the builder of the index.
+
+console.log('check-settings-split: a made-up index of sub-screens (in memory)');
+const PRICES_ELEMENT = '      <PricesSection\n        showFiat={showFiat}\n        setShowFiat={setShowFiat}\n        priceConfig={priceConfig}\n        reloadPriceConfig={reloadPriceConfig}\n      />\n';
+const SWAPS_ELEMENT = '      <SwapsSection\n        swapConfig={swapConfig}\n        accounts={accounts}\n        reloadSwapConfig={reloadSwapConfig}\n      />\n';
+const SUB_RANGE = { prices: PRICES_ELEMENT, swaps: SWAPS_ELEMENT };
+/** The text of a sub-screen of Settings that draws the given sections, declaring their state as the route does. */
+function subScreenText(component, route, { draw = ['prices', 'swaps'], accounts = '  const { accounts } = useWallet();\n' } = {}) {
+  return `import React, { useCallback, useEffect, useState } from 'react';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { ScrollView } from '../../components/ScrollView';
+import type { RootStackParamList } from '../../navigation';
+import { screenStyle } from '../../components';
+import { useTheme } from '../../theme';
+import { useWallet } from '../../wallet/WalletContext';
+import { usePrefs } from '../../wallet/PrefsContext';
+import { getSwapConfig, type SwapConfig } from '../../wallet/swap';
+import { getPriceConfig, type PriceConfig } from '../../wallet/prices';
+import { PricesSection } from './PricesSection';
+import { SwapsSection } from './SwapsSection';
+import { styles } from './styles';
+
+type Props = NativeStackScreenProps<RootStackParamList, '${route}'>;
+
+export function ${component}({ navigation }: Props) {
+  const theme = useTheme();
+${accounts}  const { showFiat, setShowFiat } = usePrefs();
+  const [swapConfig, setSwapConfigState] = useState<SwapConfig | null>(null);
+  const reloadSwapConfig = useCallback(() => {
+    getSwapConfig().then(setSwapConfigState, () => setSwapConfigState(null));
+  }, []);
+  useEffect(reloadSwapConfig, [reloadSwapConfig]);
+  const [priceConfig, setPriceConfigState] = useState<PriceConfig | null>(null);
+  const reloadPriceConfig = useCallback(() => {
+    getPriceConfig().then(setPriceConfigState, () => setPriceConfigState(null));
+  }, []);
+  useEffect(reloadPriceConfig, [reloadPriceConfig]);
+  void navigation;
+
+  return (
+    <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
+${draw.map((k) => SUB_RANGE[k]).join('')}    </ScrollView>
+  );
+}
+`;
+}
+const SUB_FILE = 'src/screens/settings/PricesSwapsScreen.tsx';
+const MORE_FILE = 'src/screens/settings/MoreScreen.tsx';
+const ROW = (route) => `      <ListRow title="${route}" onPress={() => navigation.navigate('${route}')} />\n`;
+const SETTINGS_ROUTE_LINE = '            <Stack.Screen name="Settings" component={SettingsScreen} />\n';
+/** The overlay of the made-up index; each option changes it in one way. */
+function madeUpIndex({ rows = [ROW('SettingsPricesSwaps')], registered = ['SettingsPricesSwaps'], sub = subScreenText('SettingsPricesSwapsScreen', 'SettingsPricesSwaps'), more = null } = {}) {
+  const route = appSource.text(ROUTE_FILE);
+  const app = appSource.text('App.tsx');
+  const once = (text, from, rel) => {
+    if (text.split(from).length !== 2) throw new Error(`the made-up index could not be built: ${JSON.stringify(from.slice(0, 60))} is not found once in ${rel}`);
+    return text;
+  };
+  once(route, PRICES_ELEMENT, ROUTE_FILE);
+  once(route, SWAPS_ELEMENT, ROUTE_FILE);
+  once(app, SETTINGS_ROUTE_LINE, 'App.tsx');
+  const overlay = {
+    [ROUTE_FILE]: route.replace(PRICES_ELEMENT, rows.join('')).replace(`\n${SWAPS_ELEMENT}`, ''),
+    'App.tsx': `import { SettingsPricesSwapsScreen } from './src/screens/settings/PricesSwapsScreen';\nimport { SettingsMoreScreen } from './src/screens/settings/MoreScreen';\n${app}`
+      .replace(SETTINGS_ROUTE_LINE, `${SETTINGS_ROUTE_LINE}${registered.map((r) => `            <Stack.Screen name="${r}" component={${r}Screen} />\n`).join('')}`),
+    [SUB_FILE]: sub,
+  };
+  if (more !== null) overlay[MORE_FILE] = more;
+  return appSource.withOverlay(overlay);
+}
+const PLACE_RULES = ['drawn', 'sections', 'props', 'places', 'couplings', 'wipe', 'moves'];
+const placeProblems = (t) => {
+  const all = problemsOf(t, before);
+  return Object.fromEntries(PLACE_RULES.map((k) => [k, all[k]]));
+};
+{
+  let index;
+  let found;
+  try {
+    index = madeUpIndex();
+    found = placeProblems(index);
+  } catch (e) {
+    found = { error: [String(e && e.message)] };
+  }
+  const bad = Object.entries(found).filter(([, list]) => list.length > 0);
+  check('the made-up index (Prices and Swaps in a sub-screen of their own, opened from the scroll) passes every rule over places: drawn, sections, props, places, couplings, wipe, moves',
+    bad.length === 0, JSON.stringify(bad).slice(0, 600));
+  let subs = [];
+  let reading = '';
+  try {
+    subs = subScreens(index, SCREEN);
+    reading = readScreen(index, SCREEN, ROOT);
+  } catch (e) {
+    reading = `threw: ${e && e.message}`;
+  }
+  check('…its sub-screen is seen as one (screen-parts.mjs subScreens), and readScreen reads the two sections where the sub-screen draws them',
+    subs.length === 1 && subs[0].route === 'SettingsPricesSwaps' && subs[0].rel === SUB_FILE &&
+      reading.indexOf('export function SettingsPricesSwapsScreen') >= 0 && reading.indexOf('<SwapsSection', reading.indexOf('export function SettingsPricesSwapsScreen')) > 0 &&
+      reading.indexOf('accessibilityRole="header"', reading.indexOf('<SwapsSection', reading.indexOf('export function SettingsPricesSwapsScreen'))) > 0,
+    `${JSON.stringify(subs)} ${reading.slice(0, 80)}`);
+  // What the rules that still read the one scroll report on it: the builder of the index converts or drops each.
+  if (index) {
+    const all = problemsOf(index, before);
+    const left = Object.keys(all).filter((k) => !PLACE_RULES.includes(k) && all[k].length > 0);
+    console.log(`  note: the rules not yet over places that the made-up index fails: ${left.map((k) => `${k} (${all[k].length}: ${all[k][0].slice(0, 90)})`).join('; ')}`);
+  }
+}
+/** A variant of the made-up index must make the named rule report the problem the pattern describes. */
+const indexVariant = (name, rule, pattern, options) => {
+  let found;
+  try {
+    found = placeProblems(madeUpIndex(options))[rule];
+  } catch (e) {
+    check(`made-up index, caught (${rule}): ${name}`, false, `the variant could not be built or the rule threw: ${e && e.message}`);
+    return;
+  }
+  check(`made-up index, caught (${rule}): ${name}`, found.some((m) => pattern.test(m)), `expected ${pattern}; found ${JSON.stringify(found.slice(0, 3))}`);
+};
+const twoSubs = {
+  rows: [ROW('SettingsPricesSwaps'), ROW('SettingsMore')],
+  registered: ['SettingsPricesSwaps', 'SettingsMore'],
+  more: subScreenText('SettingsMoreScreen', 'SettingsMore', { draw: ['prices'] }),
+};
+indexVariant('a section drawn in two sub-screens (Prices)', 'drawn', /2 draws of child 9 of the scroll before \("Prices"\) \(in SettingsPricesSwapsScreen, SettingsMoreScreen\), not 1/, twoSubs);
+indexVariant('…the same, seen by the sections rule', 'sections', /PricesSection is drawn by 2 places' children \(SettingsPricesSwapsScreen, SettingsMoreScreen\), not by one/, twoSubs);
+const noSwaps = { sub: subScreenText('SettingsPricesSwapsScreen', 'SettingsPricesSwaps', { draw: ['prices'] }) };
+indexVariant('a section in no place (Swaps left out of the sub-screen)', 'drawn', /no place draws child 27 of the scroll before \("Swaps"\), not 1/, noSwaps);
+indexVariant('…the same, seen by the sections rule', 'sections', /SwapsSection is drawn by 0 places' children, not by one/, noSwaps);
+indexVariant('a sub-screen that cannot be opened (no row opens it)', 'places', /the sub-screen SettingsPricesSwaps cannot be opened from Settings/, { rows: [] });
+indexVariant('a sub-screen opened only through a variable is not followed (the index names each route in a navigate call)', 'places', /the sub-screen SettingsPricesSwaps cannot be opened from Settings/,
+  { rows: ["      <ListRow title=\"Prices and swaps\" onPress={() => navigation.navigate(GROUPS[0].route as never)} />\n"] });
+indexVariant('a sub-screen that is no route (App.tsx does not register it), so its sections are in no place', 'drawn', /no place draws child 9 of the scroll before \("Prices"\), not 1/, { registered: [] });
+indexVariant('a prop from another source in the sub-screen (Swaps handed every account, not the wallet\'s accounts)', 'props', /SwapsSection\.accounts comes from other sources: source missing: accounts = useWallet\(\)\.accounts/,
+  { sub: subScreenText('SettingsPricesSwapsScreen', 'SettingsPricesSwaps', { accounts: '  const { accountList: accounts } = useWallet();\n' }) });
 
 console.log(`\ncheck-settings-split: ${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

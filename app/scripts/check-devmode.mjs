@@ -2256,6 +2256,10 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
         placeholderProblems(withFile('screens/ContactsScreen.tsx', "placeholder={tx('Paste or type the address')}", "placeholder={`${addNetwork?.network.label ?? ''} address`}")).length === 1);
       check('…mutant caught (phase 22): a caption held in a variable whose placeholder repeats it',
         placeholderProblems(withFile('screens/PriceAlertsScreen.tsx', "placeholder={tx('For example 3000')}", 'placeholder={`Alert price for ${asset.symbol} (US dollars)`}')).length === 1);
+// Not wiring pins (decided for an index of Settings), this mutant and the others of these scans written on text
+// of Settings (the AA field's placeholder, the https example, the Privacy switch row, the AA field label, the
+// named titles): they show that the app-wide scans read Settings. Their anchors are text of a section, which an
+// index moves unchanged, and a lost anchor fails the mutant.
       check('…mutant caught (phase 22): a Settings field() whose placeholder repeats its label',
         placeholderProblems(withFile('screens/SettingsScreen.tsx', "{field('rpcUrl', 'RPC endpoint (https)', 'https://…', 'url')}", "{field('rpcUrl', 'RPC endpoint (https)', 'RPC endpoint (https)', 'url')}")).length === 1);
       check('…mutant caught (phase 22): an AaField whose placeholder repeats its label',
@@ -2322,8 +2326,12 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
   const settingsHidden = '<Text importantForAccessibility="no" accessibilityElementsHidden style={[styles.toggleLabel, { color: theme.text, flexShrink: 1, marginRight: 12 }]}>';
   // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('wiring: …the Privacy switch row (the one the pass heard twice) is one of them (source)', files.find((x) => x.f === 'screens/SettingsScreen.tsx').src.includes(settingsHidden));
+  // The mutant edits the Privacy row by its label, not the first row of that look, so it holds whatever the order
+  // in which the screen's parts are read (an index of sub-screens reads them in another order).
+  const privacyRow = new RegExp(`${settingsHidden.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s*<T>\\{SCREEN_PROTECTION_SWITCH_LABEL\\}</T>)`);
   check('…mutant caught: the Privacy switch label spoken again',
-    switchRowProblems(files.map((x) => (x.f === 'screens/SettingsScreen.tsx' ? { ...x, src: x.src.replace(settingsHidden, '<Text style={[styles.toggleLabel, { color: theme.text, flexShrink: 1, marginRight: 12 }]}>') } : x))).length === 1);
+    switchRowProblems(files.map((x) => (x.f === 'screens/SettingsScreen.tsx' ? { ...x, src: x.src.replace(privacyRow, '<Text style={[styles.toggleLabel, { color: theme.text, flexShrink: 1, marginRight: 12 }]}>$1') } : x))).length === 1 &&
+      privacyRow.test(files.find((x) => x.f === 'screens/SettingsScreen.tsx').src));
 
   // Pass p20d finding 5: text drawn with textTransform 'uppercase' is spoken
   // from its own case ("0x API key", not "0X API KEY"): every Text using an
@@ -2731,6 +2739,8 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
     src.includes('accessibilityLabel={bitcoinSignetText.switchLabel()}') && src.includes('accessibilityState={{ checked: bitcoinSignet }}') &&
     src.includes('onValueChange={(v) => void setBitcoinSignet(v)}') && src.indexOf('setBitcoinSignet(v)') > src.indexOf('setSolanaDevnet(v)') &&
     src.includes('{bitcoinSignet ? bitcoinSignetText.onNote() : bitcoinSignetText.offNote()}');
+// Not a wiring pin (decided for an index of Settings): the switch must call its own setter, not the Solana one;
+// the order is inside DeveloperSection, which an index moves whole, and the reading covers every part of Settings.
   check('phase 28: the Bitcoin signet switch in Settings → Developer, after Solana devnet, with its notes (source)', ok(settingsSrc));
   check('mutant caught (phase 28): the switch wired to the Solana setter', !ok(settingsSrc.replace('onValueChange={(v) => void setBitcoinSignet(v)}', 'onValueChange={(v) => void setSolanaDevnet(v)}')));
 }

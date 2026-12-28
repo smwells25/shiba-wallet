@@ -26,8 +26,9 @@ import {
   describeNativeError,
   describeScreenProtectionStatus,
 } from '../src/wallet/screen-protection.ts';
+import ts from 'typescript';
 import { appSource } from './source-query.mjs';
-import { readScreen } from './screen-parts.mjs';
+import { mutantCaught, partHolding, readScreen, screenParts } from './screen-parts.mjs';
 
 let passed = 0;
 let failed = 0;
@@ -475,13 +476,47 @@ console.log('wiring:');
   const pricesAt = titleAt('Prices');
   // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('wiring: Settings → Privacy sits between "Privacy & security" and "Prices"', securityAt > 0 && privacyAt > securityAt && pricesAt > privacyAt);
-  const block = settings.slice(privacyAt, pricesAt);
-  check('the switch is bound to the preference and its setter',
+  // The block is the one function among the parts of Settings (screen-parts.mjs) that draws the
+  // screen-protection title, read wherever it is written, so that it holds whatever the place or the
+  // order of the sections (a sub-screen of an index included). Several or none is a failure.
+  const blockOf = (q) => {
+    const found = [];
+    for (const rel of screenParts(q, 'Settings')) {
+      const visit = (n) => {
+        const fn = ts.isFunctionDeclaration(n) || ts.isArrowFunction(n) || ts.isFunctionExpression(n);
+        // The innermost function whose text draws the title: a function holding another such one is passed over.
+        if (fn && n.getText().includes('{SCREEN_PROTECTION_TITLE}')) {
+          const before = found.length;
+          ts.forEachChild(n, visit);
+          if (found.length === before) found.push({ rel, text: n.getText() });
+          return;
+        }
+        ts.forEachChild(n, visit);
+      };
+      visit(q.parse(rel));
+    }
+    return found.length === 1 ? found[0].text : `(${found.length} functions draw the screen-protection title: ${found.map((f) => f.rel).join(', ')})`;
+  };
+  const switchBound = (block) =>
     /value=\{screenProtection\}/.test(block) && /onValueChange=\{\(v\) => void setScreenProtection\(v\)\}/.test(block) &&
-      /accessibilityLabel=\{(?:localize\()?SCREEN_PROTECTION_SWITCH_LABEL\)?\}/.test(block));
-  check('the block shows both notes and the status line',
+      /accessibilityLabel=\{(?:localize\()?SCREEN_PROTECTION_SWITCH_LABEL\)?\}/.test(block);
+  const notesShown = (block) =>
     /\{SCREEN_PROTECTION_PLATFORM_NOTE\}/.test(block) && /\{SCREEN_PROTECTION_ALWAYS_NOTE\}/.test(block) &&
-      /describeScreenProtectionStatus\(screenProtectionStatus\)/.test(block));
+      /describeScreenProtectionStatus\(screenProtectionStatus\)/.test(block);
+  const block = blockOf(appSource);
+  check('the switch is bound to the preference and its setter (in the one function of Settings that draws the block, wherever it is)', switchBound(block), block.slice(0, 200));
+  check('the block shows both notes and the status line (the same function)', notesShown(block), block.slice(0, 200));
+  // A literal edit placed in whichever part of Settings holds its anchor.
+  const SP = (from, to) => [[partHolding(appSource, screenParts(appSource, 'Settings'), from), from, to]];
+  for (const [name, edits, caught] of [
+    ['the switch bound to another setter', SP('onValueChange={(v) => void setScreenProtection(v)}', 'onValueChange={(v) => void setHideAmounts(v)}'), (q) => !switchBound(blockOf(q))],
+    ['the switch showing another value', SP('value={screenProtection}', 'value={hideAmounts}'), (q) => !switchBound(blockOf(q))],
+    ['the always-on note dropped', SP('<Text style={[styles.hint, { color: theme.textMuted }]}><T>{SCREEN_PROTECTION_ALWAYS_NOTE}</T></Text>', ''), (q) => !notesShown(blockOf(q))],
+    ['the status line dropped', SP('{localize(describeScreenProtectionStatus(screenProtectionStatus))}', ''), (q) => !notesShown(blockOf(q))],
+    ['the title drawn by a second function as well (the block is no longer one)', SP('export function ScreenProtectionSection({', 'export function Twin() {\n  return <Text>{SCREEN_PROTECTION_TITLE}</Text>;\n}\n\nexport function ScreenProtectionSection({'), (q) => !switchBound(blockOf(q)) && !notesShown(blockOf(q))],
+  ]) {
+    check(`…mutant caught: ${name}`, ...mutantCaught(appSource, edits, caught));
+  }
 
   // Every prevent / allow / hook call in app/src, with its key.
   const files = [];

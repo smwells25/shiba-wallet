@@ -1,0 +1,509 @@
+{
+ "components": {
+  "AccountsSection": {
+   "onImportKey": [
+    "handed () => navigation.navigate('ImportKey')",
+    "navigation = props.navigation"
+   ]
+  },
+  "BackupSection": {
+   "importedAccounts": [
+    "accountList = useWallet().accountList",
+    "handed importedAccounts",
+    "importedAccounts = accountList.filter((a) => a.imported)",
+    "useWallet = import src/wallet/WalletContext.tsx#useWallet"
+   ],
+   "keylessListed": [
+    "handed keylessListed",
+    "keylessListed = watchOnlyAccounts.length > 0 || multisigAccounts.length > 0",
+    "multisigAccounts = useWallet().multisigAccounts",
+    "useWallet = import src/wallet/WalletContext.tsx#useWallet",
+    "watchOnlyAccounts = useWallet().watchOnlyAccounts"
+   ],
+   "watchOnlyAccounts": [
+    "handed watchOnlyAccounts",
+    "useWallet = import src/wallet/WalletContext.tsx#useWallet",
+    "watchOnlyAccounts = useWallet().watchOnlyAccounts"
+   ],
+   "multisigAccounts": [
+    "handed multisigAccounts",
+    "multisigAccounts = useWallet().multisigAccounts",
+    "useWallet = import src/wallet/WalletContext.tsx#useWallet"
+   ],
+   "importedNames": [
+    "accountList = useWallet().accountList",
+    "handed importedNames",
+    "importedAccounts = accountList.filter((a) => a.imported)",
+    "importedNames = importedAccounts.map((a) => a.name).join(', ')",
+    "useWallet = import src/wallet/WalletContext.tsx#useWallet"
+   ],
+   "revealed": [
+    "handed revealed",
+    "revealed = useState<string | null>(null)[0]",
+    "useState = import react#useState"
+   ],
+   "setRevealed": [
+    "handed setRevealed",
+    "setRevealed = useState<string | null>(null)[1]",
+    "useState = import react#useState"
+   ],
+   "onReveal": [
+    "Alert = import react-native#Alert",
+    "describeRevealFailure = import src/wallet/phrase-protection-copy.ts#describeRevealFailure",
+    "handed onReveal",
+    "localize = useI18n().localize",
+    "onReveal = () => { Alert.alert( tx('Show recovery phrase?'), tx('Make sure no one can see your screen. Anyone who sees these words can steal the funds of every account in this wallet.'), [ { text: tx('Cancel'), style: 'cancel' }, { text: tx('Show it'), style: 'destructive', onPress: async () => { const auth = await requireLocalAuth('Reveal recovery phrase', { kind: 'phrase' }); if (!auth.ok) { Alert.alert(tx('Not revealed'), auth.message); return; } const mnemonic = await revealMnemonic(); if (mnemonic) { setRevealed(mnemonic); reloadProtection(); } else { const status = await storageProtection(); setProtection(status); const { title, message } = describeRevealFailure(status); Alert.alert(localize(title), localize(message)); } }, }, ], ); }",
+    "reloadProtection = useCallback(() => { storageProtection().then(setProtection, () => setProtection(null)); }, [])",
+    "requireLocalAuth = import src/wallet/biometric.ts#requireLocalAuth",
+    "revealMnemonic = useWallet().revealMnemonic",
+    "setProtection = useState<StorageProtection | null>(null)[1]",
+    "setRevealed = useState<string | null>(null)[1]",
+    "storageProtection = import src/wallet/storage.ts#storageProtection",
+    "tx = useI18n().tx",
+    "useCallback = import react#useCallback",
+    "useI18n = import src/i18n/useI18n.ts#useI18n",
+    "useState = import react#useState",
+    "useWallet = import src/wallet/WalletContext.tsx#useWallet"
+   ]
+  },
+  "RecordsBackupSection": {},
+  "PhraseProtectionSection": {
+   "protectionView": [
+    "describeProtectionStatus = import src/wallet/phrase-protection-copy.ts#describeProtectionStatus",
+    "handed protectionView",
+    "protection = useState<StorageProtection | null>(null)[0]",
+    "protectionView = protection ? describeProtectionStatus(protection) : null",
+    "useState = import react#useState"
+   ],
+   "protecting": [
+    "handed protecting",
+    "protecting = useState(false)[0]",
+    "useState = import react#useState"
+   ],
+   "onProtect": [
+    "Alert = import react-native#Alert",
+    "PROTECT_CONFIRM_TITLE = import src/wallet/phrase-protection-copy.ts#PROTECT_CONFIRM_TITLE",
+    "describeUpgradeOutcome = import src/wallet/phrase-protection-copy.ts#describeUpgradeOutcome",
+    "handed onProtect",
+    "localize = useI18n().localize",
+    "onProtect = () => { Alert.alert(localize(PROTECT_CONFIRM_TITLE), localize(protectConfirmMessage(protection)), [ { text: tx('Cancel'), style: 'cancel' }, { text: tx('Protect'), onPress: async () => { setProtecting(true); try { const result = await upgradePhraseProtection().catch((e: unknown) => ({ outcome: 'failed' as const, detail: e instanceof Error ? e.message : null, })); const { title, message } = describeUpgradeOutcome(result); Alert.alert(localize(title), localize(message)); } finally { setProtecting(false); reloadProtection(); } }, }, ]); }",
+    "protectConfirmMessage = import src/wallet/phrase-protection-copy.ts#protectConfirmMessage",
+    "protection = useState<StorageProtection | null>(null)[0]",
+    "reloadProtection = useCallback(() => { storageProtection().then(setProtection, () => setProtection(null)); }, [])",
+    "setProtecting = useState(false)[1]",
+    "setProtection = useState<StorageProtection | null>(null)[1]",
+    "storageProtection = import src/wallet/storage.ts#storageProtection",
+    "tx = useI18n().tx",
+    "upgradePhraseProtection = import src/wallet/storage.ts#upgradePhraseProtection",
+    "useCallback = import react#useCallback",
+    "useI18n = import src/i18n/useI18n.ts#useI18n",
+    "useState = import react#useState"
+   ]
+  },
+  "LanguageSection": {},
+  "PrivacySection": {
+   "hideAmounts": [
+    "handed hideAmounts",
+    "hideAmounts = usePrefs().hideAmounts",
+    "usePrefs = import src/wallet/PrefsContext.tsx#usePrefs"
+   ],
+   "setHideAmounts": [
+    "handed setHideAmounts",
+    "setHideAmounts = usePrefs().setHideAmounts",
+    "usePrefs = import src/wallet/PrefsContext.tsx#usePrefs"
+   ],
+   "authAvailable": [
+    "authAvailable = useState<boolean | null>(null)[0]",
+    "handed authAvailable",
+    "useState = import react#useState"
+   ],
+   "appPinOn": [
+    "appPinOn = usePrefs().appPinOn",
+    "handed appPinOn",
+    "usePrefs = import src/wallet/PrefsContext.tsx#usePrefs"
+   ],
+   "autoLockMs": [
+    "autoLockMs = usePrefs().autoLockMs",
+    "handed autoLockMs",
+    "usePrefs = import src/wallet/PrefsContext.tsx#usePrefs"
+   ],
+   "setAutoLockMs": [
+    "handed setAutoLockMs",
+    "setAutoLockMs = usePrefs().setAutoLockMs",
+    "usePrefs = import src/wallet/PrefsContext.tsx#usePrefs"
+   ],
+   "settingsLockKind": [
+    "React = import react#default",
+    "appLockKind = import src/wallet/duress.ts#appLockKind",
+    "handed settingsLockKind",
+    "settingsLockKind = React.useSyncExternalStore(appLockKind.subscribe, appLockKind.get)"
+   ]
+  },
+  "ScreenProtectionSection": {
+   "appPinOn": [
+    "appPinOn = usePrefs().appPinOn",
+    "handed appPinOn",
+    "usePrefs = import src/wallet/PrefsContext.tsx#usePrefs"
+   ],
+   "screenProtection": [
+    "handed screenProtection",
+    "screenProtection = usePrefs().screenProtection",
+    "usePrefs = import src/wallet/PrefsContext.tsx#usePrefs"
+   ],
+   "setScreenProtection": [
+    "handed setScreenProtection",
+    "setScreenProtection = usePrefs().setScreenProtection",
+    "usePrefs = import src/wallet/PrefsContext.tsx#usePrefs"
+   ],
+   "settingsLockKind": [
+    "React = import react#default",
+    "appLockKind = import src/wallet/duress.ts#appLockKind",
+    "handed settingsLockKind",
+    "settingsLockKind = React.useSyncExternalStore(appLockKind.subscribe, appLockKind.get)"
+   ],
+   "screenProtectionStatus": [
+    "React = import react#default",
+    "appScreenProtection = import src/wallet/screen-protection.ts#appScreenProtection",
+    "handed screenProtectionStatus",
+    "screenProtectionStatus = React.useSyncExternalStore( appScreenProtection().subscribe, appScreenProtection().status, )"
+   ],
+   "navigation": [
+    "handed navigation",
+    "navigation = props.navigation"
+   ]
+  },
+  "AppPinSection": {
+   "scrollTo": [
+    "handed scrollToSection",
+    "scrollRef = useRef<ScrollView>(null)",
+    "scrollToSection = useCallback((y: number) => { scrollRef.current?.scrollTo({ y: Math.max(0, y - 8), animated: true }); }, [])",
+    "useCallback = import react#useCallback",
+    "useRef = import react#useRef"
+   ]
+  },
+  "PricesSection": {
+   "showFiat": [
+    "handed showFiat",
+    "showFiat = usePrefs().showFiat",
+    "usePrefs = import src/wallet/PrefsContext.tsx#usePrefs"
+   ],
+   "setShowFiat": [
+    "handed setShowFiat",
+    "setShowFiat = usePrefs().setShowFiat",
+    "usePrefs = import src/wallet/PrefsContext.tsx#usePrefs"
+   ],
+   "priceConfig": [
+    "handed priceConfig",
+    "priceConfig = useState<PriceConfig | null>(null)[0]",
+    "useState = import react#useState"
+   ],
+   "reloadPriceConfig": [
+    "getPriceConfig = import src/wallet/prices.ts#getPriceConfig",
+    "handed reloadPriceConfig",
+    "reloadPriceConfig = useCallback(() => { getPriceConfig().then(setPriceConfigState, () => setPriceConfigState(null)); }, [])",
+    "setPriceConfigState = useState<PriceConfig | null>(null)[1]",
+    "useCallback = import react#useCallback",
+    "useState = import react#useState"
+   ]
+  },
+  "NetworkEndpointsSection": {
+   "onSectionLayout": [
+    "handed onSectionLayout",
+    "onSectionLayout = useCallback( (id: SettingsSectionId, y: number) => { sectionOffsets.current[id] = y; if (pendingSection.current === id) scrollToSection(y); }, [scrollToSection], )",
+    "pendingSection = useRef<SettingsSectionId | null>(route.params?.section ?? null)",
+    "route = props.route",
+    "scrollRef = useRef<ScrollView>(null)",
+    "scrollToSection = useCallback((y: number) => { scrollRef.current?.scrollTo({ y: Math.max(0, y - 8), animated: true }); }, [])",
+    "sectionOffsets = useRef<Partial<Record<SettingsSectionId, number>>>({})",
+    "useCallback = import react#useCallback",
+    "useRef = import react#useRef"
+   ],
+   "endpoints": [
+    "endpoints = useState<NetworkEndpoint[]>([])[0]",
+    "handed endpoints",
+    "useState = import react#useState"
+   ],
+   "accounts": [
+    "accounts = useWallet().accounts",
+    "handed accounts",
+    "useWallet = import src/wallet/WalletContext.tsx#useWallet"
+   ],
+   "reloadEndpoints": [
+    "getAllEndpoints = import src/config/networks.ts#getAllEndpoints",
+    "handed reloadEndpoints",
+    "reloadEndpoints = useCallback(() => { getAllEndpoints().then(setEndpoints, () => setEndpoints([])); }, [])",
+    "setEndpoints = useState<NetworkEndpoint[]>([])[1]",
+    "useCallback = import react#useCallback",
+    "useState = import react#useState"
+   ]
+  },
+  "HistoryIndexerSection": {
+   "onSectionLayout": [
+    "handed onSectionLayout",
+    "onSectionLayout = useCallback( (id: SettingsSectionId, y: number) => { sectionOffsets.current[id] = y; if (pendingSection.current === id) scrollToSection(y); }, [scrollToSection], )",
+    "pendingSection = useRef<SettingsSectionId | null>(route.params?.section ?? null)",
+    "route = props.route",
+    "scrollRef = useRef<ScrollView>(null)",
+    "scrollToSection = useCallback((y: number) => { scrollRef.current?.scrollTo({ y: Math.max(0, y - 8), animated: true }); }, [])",
+    "sectionOffsets = useRef<Partial<Record<SettingsSectionId, number>>>({})",
+    "useCallback = import react#useCallback",
+    "useRef = import react#useRef"
+   ],
+   "evmEndpoints": [
+    "endpoints = useState<NetworkEndpoint[]>([])[0]",
+    "evmEndpoints = endpoints.filter((e) => e.network.kind === 'evm-jsonrpc')",
+    "handed evmEndpoints",
+    "useState = import react#useState"
+   ],
+   "accounts": [
+    "accounts = useWallet().accounts",
+    "handed accounts",
+    "useWallet = import src/wallet/WalletContext.tsx#useWallet"
+   ]
+  },
+  "NftIndexerSection": {
+   "onSectionLayout": [
+    "handed onSectionLayout",
+    "onSectionLayout = useCallback( (id: SettingsSectionId, y: number) => { sectionOffsets.current[id] = y; if (pendingSection.current === id) scrollToSection(y); }, [scrollToSection], )",
+    "pendingSection = useRef<SettingsSectionId | null>(route.params?.section ?? null)",
+    "route = props.route",
+    "scrollRef = useRef<ScrollView>(null)",
+    "scrollToSection = useCallback((y: number) => { scrollRef.current?.scrollTo({ y: Math.max(0, y - 8), animated: true }); }, [])",
+    "sectionOffsets = useRef<Partial<Record<SettingsSectionId, number>>>({})",
+    "useCallback = import react#useCallback",
+    "useRef = import react#useRef"
+   ],
+   "evmEndpoints": [
+    "endpoints = useState<NetworkEndpoint[]>([])[0]",
+    "evmEndpoints = endpoints.filter((e) => e.network.kind === 'evm-jsonrpc')",
+    "handed evmEndpoints",
+    "useState = import react#useState"
+   ],
+   "accounts": [
+    "accounts = useWallet().accounts",
+    "handed accounts",
+    "useWallet = import src/wallet/WalletContext.tsx#useWallet"
+   ]
+  },
+  "ReadinessSection": {
+   "phraseState": [
+    "handed phraseState",
+    "phraseState = protection?.phrase === 'protected' ? 'protected' : protection?.phrase === 'standard' || protection?.phrase === 'unreadable' ? 'unprotected' : 'unknown'",
+    "protection = useState<StorageProtection | null>(null)[0]",
+    "useState = import react#useState"
+   ]
+  },
+  "AccountAbstractionSection": {
+   "evmEndpoints": [
+    "endpoints = useState<NetworkEndpoint[]>([])[0]",
+    "evmEndpoints = endpoints.filter((e) => e.network.kind === 'evm-jsonrpc')",
+    "handed evmEndpoints",
+    "useState = import react#useState"
+   ]
+  },
+  "UpgradeAccountSection": {
+   "navigation": [
+    "handed navigation",
+    "navigation = props.navigation"
+   ]
+  },
+  "SessionKeysSection": {
+   "navigation": [
+    "handed navigation",
+    "navigation = props.navigation"
+   ]
+  },
+  "GuardiansSection": {
+   "navigation": [
+    "handed navigation",
+    "navigation = props.navigation"
+   ]
+  },
+  "PasskeySection": {
+   "navigation": [
+    "handed navigation",
+    "navigation = props.navigation"
+   ]
+  },
+  "WalletConnectSection": {
+   "wcProject": [
+    "handed wcProject",
+    "useState = import react#useState",
+    "wcProject = useState<WcProjectIdSetting | null>(null)[0]"
+   ],
+   "reloadWcProjectId": [
+    "getWcProjectIdSetting = import src/wallet/walletconnect.ts#getWcProjectIdSetting",
+    "handed reloadWcProjectId",
+    "reloadWcProjectId = useCallback(() => { getWcProjectIdSetting().then(setWcProject, () => setWcProject(null)); }, [])",
+    "setWcProject = useState<WcProjectIdSetting | null>(null)[1]",
+    "useCallback = import react#useCallback",
+    "useState = import react#useState"
+   ],
+   "navigation": [
+    "handed navigation",
+    "navigation = props.navigation"
+   ]
+  },
+  "AppsSection": {
+   "navigation": [
+    "handed navigation",
+    "navigation = props.navigation"
+   ]
+  },
+  "MultisigSection": {
+   "navigation": [
+    "handed navigation",
+    "navigation = props.navigation"
+   ]
+  },
+  "ContactsSection": {
+   "navigation": [
+    "handed navigation",
+    "navigation = props.navigation"
+   ]
+  },
+  "ProveOwnershipSection": {
+   "navigation": [
+    "handed navigation",
+    "navigation = props.navigation"
+   ]
+  },
+  "TokensSection": {
+   "evmChain": [
+    "evmChain = usePrefs().evmChain",
+    "handed evmChain",
+    "usePrefs = import src/wallet/PrefsContext.tsx#usePrefs"
+   ],
+   "navigation": [
+    "handed navigation",
+    "navigation = props.navigation"
+   ]
+  },
+  "SpendingLimitsSection": {
+   "navigation": [
+    "handed navigation",
+    "navigation = props.navigation"
+   ]
+  },
+  "TokenApprovalsSection": {
+   "navigation": [
+    "handed navigation",
+    "navigation = props.navigation"
+   ]
+  },
+  "SwapsSection": {
+   "swapConfig": [
+    "handed swapConfig",
+    "swapConfig = useState<SwapConfig | null>(null)[0]",
+    "useState = import react#useState"
+   ],
+   "accounts": [
+    "accounts = useWallet().accounts",
+    "handed accounts",
+    "useWallet = import src/wallet/WalletContext.tsx#useWallet"
+   ],
+   "reloadSwapConfig": [
+    "getSwapConfig = import src/wallet/swap.ts#getSwapConfig",
+    "handed reloadSwapConfig",
+    "reloadSwapConfig = useCallback(() => { getSwapConfig().then(setSwapConfigState, () => setSwapConfigState(null)); }, [])",
+    "setSwapConfigState = useState<SwapConfig | null>(null)[1]",
+    "useCallback = import react#useCallback",
+    "useState = import react#useState"
+   ]
+  },
+  "DeveloperSection": {
+   "testNetwork": [
+    "handed testNetwork",
+    "testNetwork = usePrefs().testNetwork",
+    "usePrefs = import src/wallet/PrefsContext.tsx#usePrefs"
+   ],
+   "setTestNetwork": [
+    "handed setTestNetwork",
+    "setTestNetwork = usePrefs().setTestNetwork",
+    "usePrefs = import src/wallet/PrefsContext.tsx#usePrefs"
+   ],
+   "evmChain": [
+    "evmChain = usePrefs().evmChain",
+    "handed evmChain",
+    "usePrefs = import src/wallet/PrefsContext.tsx#usePrefs"
+   ],
+   "minimumFeeArmed": [
+    "React = import react#default",
+    "evmChain = usePrefs().evmChain",
+    "handed minimumFeeArmed",
+    "minimumFeeArmed = React.useSyncExternalStore(subscribeMinimumFeeRehearsal, () => minimumFeeRehearsalArmed(evmChain.caip2), )",
+    "minimumFeeRehearsalArmed = import src/wallet/send.ts#minimumFeeRehearsalArmed",
+    "subscribeMinimumFeeRehearsal = import src/wallet/send.ts#subscribeMinimumFeeRehearsal",
+    "usePrefs = import src/wallet/PrefsContext.tsx#usePrefs"
+   ],
+   "navigationBarLine": [
+    "React = import react#default",
+    "handed navigationBarLine",
+    "navigationBarLine = navigationBarOutcomeLine(navigationBarOutcome)",
+    "navigationBarOutcome = React.useSyncExternalStore(subscribeNavigationBarStyleOutcome, navigationBarStyleOutcome)",
+    "navigationBarOutcomeLine = import src/wallet/navigation-bar.ts#navigationBarOutcomeLine",
+    "navigationBarStyleOutcome = import src/wallet/navigation-bar.ts#navigationBarStyleOutcome",
+    "subscribeNavigationBarStyleOutcome = import src/wallet/navigation-bar.ts#subscribeNavigationBarStyleOutcome"
+   ],
+   "solanaDevnet": [
+    "handed solanaDevnet",
+    "solanaDevnet = usePrefs().solanaDevnet",
+    "usePrefs = import src/wallet/PrefsContext.tsx#usePrefs"
+   ],
+   "setSolanaDevnet": [
+    "handed setSolanaDevnet",
+    "setSolanaDevnet = usePrefs().setSolanaDevnet",
+    "usePrefs = import src/wallet/PrefsContext.tsx#usePrefs"
+   ],
+   "bitcoinSignet": [
+    "bitcoinSignet = usePrefs().bitcoinSignet",
+    "handed bitcoinSignet",
+    "usePrefs = import src/wallet/PrefsContext.tsx#usePrefs"
+   ],
+   "setBitcoinSignet": [
+    "handed setBitcoinSignet",
+    "setBitcoinSignet = usePrefs().setBitcoinSignet",
+    "usePrefs = import src/wallet/PrefsContext.tsx#usePrefs"
+   ],
+   "customNetworks": [
+    "customNetworks = usePrefs().customNetworks",
+    "handed customNetworks",
+    "usePrefs = import src/wallet/PrefsContext.tsx#usePrefs"
+   ]
+  },
+  "DangerZoneSection": {
+   "onWipe": [
+    "Alert = import react-native#Alert",
+    "React = import react#default",
+    "Share = import react-native#Share",
+    "WIPE_CHECK_TARGET = import src/screens/settings/wipe-flow.ts#WIPE_CHECK_TARGET",
+    "accountList = useWallet().accountList",
+    "appLockKind = import src/wallet/duress.ts#appLockKind",
+    "appPinOn = usePrefs().appPinOn",
+    "confirmWipe = () => { Alert.alert( tx('Wipe wallet?'), (importedAccounts.length > 0 ? `${t('settings.wipe.imported', { names: importedNames })} ` : '') + t('settings.wipe.body') + ` ${t('settings.wipe.records')}` + (appPinOn ? ` ${localize(wipeWithLockNote(settingsLockKind))}` : ''), [ { text: tx('Cancel'), style: 'cancel' }, { text: tx('Continue'), style: 'destructive', onPress: () => { Alert.alert( tx('Are you absolutely sure?'), tx('Without your written recovery phrase, the funds controlled by this wallet will be unrecoverable by anyone, forever.'), [ { text: tx('Keep my wallet'), style: 'cancel' }, { text: tx('Wipe wallet'), style: 'destructive', onPress: () => void wipeAfterDeviceCheck(t('settings.wipe.checkReason'), { requireAuth: wipeDeviceCheck, wipe: wipeNow, refused: onWipeRefused, }), }, ], ); }, }, ], ); }",
+    "exportAllRecordsText = import src/wallet/recovery.ts#exportAllRecordsText",
+    "handed onWipe",
+    "importedAccounts = accountList.filter((a) => a.imported)",
+    "importedNames = importedAccounts.map((a) => a.name).join(', ')",
+    "loadRecoveryRecords = import src/wallet/recovery.ts#loadRecoveryRecords",
+    "localize = useI18n().localize",
+    "onWipe = () => { loadRecoveryRecords().then( ({ entries }) => { const text = exportAllRecordsText(entries); if (!text) { confirmWipe(); return; } Alert.alert( tx('Export your recovery records first?'), t('settings.wipe.exportBody', { count: entries.length }), [ { text: tx('Cancel'), style: 'cancel' }, { text: tx('Export'), onPress: () => { Share.share({ message: text, title: 'Recovery records' }).then( () => confirmWipe(), () => confirmWipe(), ); }, }, { text: tx('Continue without exporting'), style: 'destructive', onPress: confirmWipe }, ], ); }, () => confirmWipe(), ); }",
+    "onWipeRefused = (message: string) => { Alert.alert(t('settings.wipe.notWiped.title'), t('settings.wipe.notWiped.body', { reason: message })); }",
+    "requireLocalAuth = import src/wallet/biometric.ts#requireLocalAuth",
+    "setRevealed = useState<string | null>(null)[1]",
+    "settingsLockKind = React.useSyncExternalStore(appLockKind.subscribe, appLockKind.get)",
+    "t = useI18n().t",
+    "tx = useI18n().tx",
+    "useI18n = import src/i18n/useI18n.ts#useI18n",
+    "usePrefs = import src/wallet/PrefsContext.tsx#usePrefs",
+    "useState = import react#useState",
+    "useWallet = import src/wallet/WalletContext.tsx#useWallet",
+    "wipe = useWallet().wipe",
+    "wipeAfterDeviceCheck = import src/screens/settings/wipe-flow.ts#wipeAfterDeviceCheck",
+    "wipeDeviceCheck = (reason: string) => requireLocalAuth(reason, WIPE_CHECK_TARGET)",
+    "wipeNow = async () => { setRevealed(null); await wipe(); }",
+    "wipeWithLockNote = import src/wallet/duress.ts#wipeWithLockNote"
+   ]
+  }
+ }
+}

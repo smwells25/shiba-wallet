@@ -13,7 +13,9 @@
 // different spacing, member and dotted calls, destructured declarations,
 // every form of condition guardsOf reads, and a second screen ("Shop") drawn
 // from section components, with gates written four ways, for composedText,
-// partHolding and gateBefore.
+// partHolding and gateBefore. A second tree holds a screen ("Desk") that is an
+// index of sub-screens, each a route of its own in App.tsx, for subScreens,
+// subScreensReached and composedText over sub-screens.
 //
 // Then the helper itself is mutated: each mutant is a copy of screen-parts.mjs
 // with one rule broken, imported from a scratch folder that is removed on
@@ -187,6 +189,103 @@ function ShopList() {
   function twiceInOne() {}
   function twiceInOne() {}
   return null;
+}
+`,
+};
+
+// A second tree: a screen ("Desk") that is an index of sub-screens, each a route of its own registered in App.tsx
+// and written in the screen's folder, for subScreens, subScreensReached and composedText over sub-screens. Beside
+// them: routes whose component is the route file itself, another screen's, one from outside the screens, one
+// imported as a type only, a sub-screen imported under another local name, a sub-screen reached only from another
+// sub-screen (by push), one named only through a variable, and a section drawn in two places.
+const DESK_FILES = {
+  'App.tsx': `import { DeskScreen } from './src/screens/DeskScreen';
+import { DeskToolsScreen } from './src/screens/desk/DeskToolsScreen';
+import { DeskDeepScreen as Deep } from './src/screens/desk/DeskDeepScreen';
+import { DeskLostScreen } from './src/screens/desk/DeskLostScreen';
+import type { DeskTypeScreen } from './src/screens/desk/DeskTypeScreen';
+import { OtherScreen } from './src/screens/other/OtherScreen';
+import { OutsideScreen } from './src/components/OutsideScreen';
+
+export function App() {
+  return (
+    <Stack.Navigator>
+      <Stack.Screen name="Desk" component={DeskScreen} />
+      <Stack.Screen name="DeskTools" component={DeskToolsScreen} />
+      <Stack.Screen name="Other" component={OtherScreen} />
+      <Stack.Screen name="DeskDeep" component={Deep} options={{ title: 'Deep' }} />
+      <Stack.Screen name="DeskType" component={DeskTypeScreen} />
+      <Stack.Screen name="Outside" component={OutsideScreen} />
+      <Stack.Screen name="DeskLost" component={DeskLostScreen} />
+    </Stack.Navigator>
+  );
+}
+`,
+  'src/screens/DeskScreen.tsx': `import { Shared } from './desk/sections';
+
+export function DeskScreen({ navigation }) {
+  const lost = 'DeskLost';
+  return (
+    <ScrollView>
+      <Front />
+      <Shared />
+      <Row onPress={() => navigation.navigate('DeskTools')} />
+      <Row onPress={() => navigation.navigate(lost)} />
+    </ScrollView>
+  );
+}
+
+function Front() {
+  return <Text>front</Text>;
+}
+`,
+  'src/screens/desk/DeskToolsScreen.tsx': `import { Shared, ToolA, ToolB } from './sections';
+
+export function DeskToolsScreen({ navigation }) {
+  return (
+    <View>
+      <ToolA />
+      <ToolB />
+      <Shared />
+      <Row onPress={() => navigation.push('DeskDeep')} />
+    </View>
+  );
+}
+`,
+  'src/screens/desk/sections.tsx': `export function ToolA() {
+  return <Text>tool a</Text>;
+}
+
+export function ToolB() {
+  return <Text>tool b</Text>;
+}
+
+export function Shared() {
+  return <Text>shared</Text>;
+}
+`,
+  'src/screens/desk/DeskDeepScreen.tsx': `export function DeskDeepScreen() {
+  return <View><Text>deep</Text></View>;
+}
+`,
+  'src/screens/desk/DeskLostScreen.tsx': `export function DeskLostScreen() {
+  return <View><Text>lost</Text></View>;
+}
+`,
+  'src/screens/desk/DeskTypeScreen.tsx': `export function DeskTypeScreen() {
+  return <View><Text>type</Text></View>;
+}
+`,
+  'src/screens/desk/helpers.ts': `export function notAScreen() {
+  return 1;
+}
+`,
+  'src/screens/other/OtherScreen.tsx': `export function OtherScreen() {
+  return <View />;
+}
+`,
+  'src/components/OutsideScreen.tsx': `export function OutsideScreen() {
+  return <View />;
 }
 `,
 };
@@ -455,6 +554,46 @@ async function runChecks(lib, report) {
   guard('composedText: a component from elsewhere is left as written', () => composed().includes('<External />\n    </ScrollView>'));
   guard('composedText: a missing root element throws', () => throwsWith(() => lib.readScreen(q, 'Shop', 'FlatList'), /no <FlatList> element in ShopScreen/));
 
+  // subScreens, subScreensReached, and composedText over sub-screens (a second tree: "Desk", an index with sub-screens)
+  const d = createSourceQuery({ files: DESK_FILES });
+  const deskRead = () => lib.readScreen(d, 'Desk', 'ScrollView');
+  guard('subScreens: the routes the routes file registers whose component is written in a part other than the route file, in their order', () =>
+    JSON.stringify(lib.subScreens(d, 'Desk')) === JSON.stringify([
+      { route: 'DeskTools', component: 'DeskToolsScreen', rel: 'src/screens/desk/DeskToolsScreen.tsx' },
+      { route: 'DeskDeep', component: 'DeskDeepScreen', rel: 'src/screens/desk/DeskDeepScreen.tsx' },
+      { route: 'DeskLost', component: 'DeskLostScreen', rel: 'src/screens/desk/DeskLostScreen.tsx' },
+    ]));
+  guard('subScreens: never the route file itself, a component written in another screen\'s folder or outside the screens, or one imported as a type only', () =>
+    lib.subScreens(d, 'Desk').every((s) => !['Desk', 'Other', 'Outside', 'DeskType'].includes(s.route)) && lib.subScreens(d, 'Other').length === 1 &&
+      lib.subScreens(d, 'Deskop').length === 0);
+  guard('subScreens: the component is named as the part defines it, also when the routes file imports it under another name', () =>
+    lib.subScreens(d, 'Desk').find((s) => s.route === 'DeskDeep')?.component === 'DeskDeepScreen');
+  guard('subScreens: a tree without the routes file has none', () => lib.subScreens(q, 'Shop').length === 0);
+  guard('subScreensReached: a sub-screen is reached through a navigate or push call of a reached place, the route component first', () => {
+    const r = lib.subScreensReached(d, 'Desk');
+    return JSON.stringify(r.reached) === JSON.stringify(['DeskTools', 'DeskDeep']);
+  });
+  guard('subScreensReached: a route named only through a variable, or opened by nobody, is unreached', () =>
+    JSON.stringify(lib.subScreensReached(d, 'Desk').unreached) === JSON.stringify(['DeskLost']));
+  guard('composedText: a sub-screen\'s sections are written out after their elements in the sub-screen\'s file, and taken out where they are written', () => {
+    const text = deskRead();
+    const tools = text.indexOf('export function DeskToolsScreen');
+    const at = ['<ToolA />', '<Text>tool a</Text>', '<ToolB />', '<Text>tool b</Text>'].map((x) => text.indexOf(x, tools));
+    return tools >= 0 && at.every((i) => i > tools) && at.every((i, k) => k === 0 || at[k - 1] < i) &&
+      text.split('<Text>tool a</Text>').length === 2 && text.split('<Text>tool b</Text>').length === 2;
+  });
+  guard('composedText: the route component\'s own sections are still written out after their elements', () => {
+    const text = deskRead();
+    return text.indexOf('<Text>front</Text>') > text.indexOf('<Front />') && text.indexOf('<Front />') >= 0 && text.split('<Text>front</Text>').length === 2;
+  });
+  guard('composedText: a section drawn in two places has its JSX after each element and is taken out where it is written once', () => {
+    const text = deskRead();
+    return text.split('<Text>shared</Text>').length === 3 && text.split(lib.DRAWN_IN_SCREEN).length - 1 === 4 &&
+      text.includes(`export function Shared() {\n  return ${lib.DRAWN_IN_SCREEN};\n}`);
+  });
+  guard('composedText: a sub-screen that returns no element throws', () =>
+    throwsWith(() => lib.composedText(d, lib.screenParts(d, 'Desk'), { component: 'DeskScreen', root: 'ScrollView', subScreens: ['notAScreen'] }), /the sub-screen notAScreen returns no element/));
+
   // gateBefore
   const buyIn = (fnName) => {
     const fn = lib.functionIn(q, shopParts(), fnName).node;
@@ -542,7 +681,19 @@ const MUTANTS = [
   ['a folder that only starts like the screen\'s counted', 'isScreenPart: never a folder', '  const folder = `${SCREENS_DIR}/${partsFolderName(name)}/`;', '  const folder = `${SCREENS_DIR}/${partsFolderName(name)}`;'],
   ['the first of several holders taken', 'partHolding: the route file when', '  return holders.length === 1 ? holders[0] : parts[0];', '  return holders[0] ?? parts[0];'],
   ['a section\'s JSX left where it is written as well', 'composedText: each section\'s JSX is in the reading once', '      edit(def.rel, body.node.getStart(defSf), body.node.end, DRAWN_IN_SCREEN);\n', ''],
-  ['a section\'s JSX put before its element', 'composedText: each section\'s JSX follows its element', '      edit(fn.rel, child.end, child.end, body.text);', '      edit(fn.rel, child.getStart(sf), child.getStart(sf), body.text);'],
+  ['a section\'s JSX put before its element', 'composedText: each section\'s JSX follows its element', '      edit(host, child.end, child.end, body.text);', '      edit(host, child.getStart(sf), child.getStart(sf), body.text);'],
+  ['the route file counted as a sub-screen', 'subScreens: the routes the routes file registers', '    if (rel === null || rel === route || !isScreenPart(name, rel)) continue;', '    if (rel === null || !isScreenPart(name, rel)) continue;'],
+  ['a component from outside the screen\'s parts counted as a sub-screen', 'subScreens: never the route file itself', '    if (rel === null || rel === route || !isScreenPart(name, rel)) continue;', '    if (rel === null || rel === route) continue;'],
+  ['a type-only import counted as a sub-screen', 'subScreens: never the route file itself', '    const imported = q.imports(ROUTES_FILE).find((i) => i.local === component.text && !i.typeOnly);', '    const imported = q.imports(ROUTES_FILE).find((i) => i.local === component.text);'],
+  ['the routes file\'s local name taken for the component', 'subScreens: the component is named as the part defines it', '    out.push({ route: routeName.text, component: imported.imported, rel });', '    out.push({ route: routeName.text, component: component.text, rel });'],
+  ['push not followed', 'subScreensReached: a sub-screen is reached', "  for (const callee of ['navigate', 'push']) {", "  for (const callee of ['navigate']) {"],
+  ['a sub-screen\'s own calls not followed', 'subScreensReached: a sub-screen is reached', '      queue.push(functionIn(q, [sub.rel], sub.component).node);\n', ''],
+  ['every registered sub-screen counted as reached', 'subScreensReached: a route named only through a variable', '  return { reached: subs.filter((s) => reached.has(s.route)).map((s) => s.route), unreached: subs.filter((s) => !reached.has(s.route))', '  return { reached: subs.map((s) => s.route), unreached: subs.filter(() => false)'],
+  ['a route named through a variable followed', 'subScreensReached: a route named only through a variable', '      if (first && ts.isStringLiteralLike(first)) out.push(first.text);', "      if (first) out.push(ts.isStringLiteralLike(first) ? first.text : 'DeskLost');"],
+  ['a sub-screen\'s sections not written out', 'composedText: a sub-screen\'s sections are written out', '    writeOut(sub.rel, body.node);\n', ''],
+  ['a section drawn in two places taken out twice', 'composedText: a section drawn in two places', '    if (start !== end && list.some((e) => e.start === start && e.end === end)) return;\n', ''],
+  ['a sub-screen that returns no element accepted', 'composedText: a sub-screen that returns no element throws', '    if (body === null || !(ts.isJsxElement(body.node) ||', '    if (false && !(ts.isJsxElement(body.node) ||'],
+  ['readScreen without the sub-screens', 'composedText: a sub-screen\'s sections are written out', '  return composedText(q, screenParts(q, name), { component: `${name}Screen`, root, subScreens: subScreens(q, name).map((s) => s.component) });', '  return composedText(q, screenParts(q, name), { component: `${name}Screen`, root });'],
   ['a refusal that goes on accepted', 'gateBefore: a refusal that does not leave', '  if (!exit || !(ts.isReturnStatement(exit) || ts.isThrowStatement(exit))) out.problems.push', '  if (false) out.problems.push'],
   ['a gate after the call accepted', 'gateBefore: a gate after the call', '  const before = callsUnder(q, fn, gate).filter((c) => c.node.end <= node.getStart());', '  const before = callsUnder(q, fn, gate);'],
   ['a gate in an inner function accepted', 'gateBefore: a gate in a function written inside', '  const own = before.filter((c) => functionAround(c.node) === fn);', '  const own = before;'],

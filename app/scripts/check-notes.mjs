@@ -30,7 +30,7 @@
 //   node scripts/check-notes.mjs
 
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve as resolvePath } from 'node:path';
+import { dirname, join, posix, resolve as resolvePath } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as notes from '../src/wallet/notes.ts';
 import { directionLabel } from '../src/wallet/history.ts';
@@ -636,6 +636,9 @@ console.log('One tap on Done saves the note and closes (emulator pass of 2026-10
     withInput.length >= 20 && swallowing.length === 0, { files: withInput.length, swallowing });
   const SETTINGS = readScreen(appSource, 'Settings', 'ScrollView');
   const settingsScroll = (src) => persistsTaps(openingTag(src, src.indexOf('<ScrollView\n      ref={scrollRef}')));
+// Not a wiring pin (decided for an index of Settings): a field of Settings must take one tap while the keyboard
+// is open. It reads the route's own scroll only, so an index that draws fields in a sub-screen must hold that
+// sub-screen's scroll to the same rule (check-settings-split names the places).
   check('Settings: the screen\'s scroll view passes taps through (its fields are inside child components)', settingsScroll(SETTINGS));
   const FORM_TAGS = [
     ['src/screens/LendScreen.tsx', '<Screen key="lend-form" style={screenStyle(theme)} layout={confirmContent} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>'],
@@ -1016,7 +1019,9 @@ console.log('The focused field stays visible when the Android keyboard opens (sl
     for (const m of src.matchAll(RN_IMPORT)) {
       if (/(^|[\s,])ScrollView(\s+as\s+\w+)?\s*(,|$)/.test(m[2])) problems.push(`${rel}: imports ScrollView from react-native`);
     }
-    const ownImport = /import \{ ScrollView \} from '(\.\/|\.\.\/)(components\/)?ScrollView';/.test(src);
+    // The app's ScrollView is src/components/ScrollView.tsx, imported by a relative path from any depth (a part of a
+    // screen in src/screens/<name>/ writes '../../components/ScrollView').
+    const ownImport = [...src.matchAll(/import \{ ScrollView \} from '(\.\.?\/[^']*)';/g)].some((m) => posix.join(posix.dirname(rel), m[1]) === 'src/components/ScrollView');
     if (src.includes('<ScrollView') && !ownImport) problems.push(`${rel}: renders <ScrollView without importing the app's ScrollView`);
     const pieceImport = /import \{ Screen \} from '(\.\/|(\.\.\/)+ui\/)Screen';/.test(src);
     if (scrollOpens(src).some((o) => o.name === 'Screen') && !pieceImport) problems.push(`${rel}: renders <Screen without importing the shared Screen piece`);
@@ -1036,6 +1041,12 @@ console.log('The focused field stays visible when the Android keyboard opens (sl
     directScrollViews([['src/screens/PriceAlertsScreen.tsx', PRICE_SRC.replace("RefreshControl, StyleSheet", "RefreshControl, ScrollView as RNScroll, StyleSheet")]]).length === 1);
   check('mutant (a new screen with a scroll view and no import of the app\'s one) is caught',
     directScrollViews([['src/screens/NewScreen.tsx', "import { Text } from 'react-native';\nexport const X = () => <ScrollView><Text>hi</Text></ScrollView>;\n"]]).length === 1);
+  const SUB_SCREEN = "import { ScrollView } from '../../components/ScrollView';\nexport const X = () => <ScrollView />;\n";
+  check('a part of a screen in a folder of its own (src/screens/settings/) importing the app\'s ScrollView by ../../components/ScrollView is accepted (synthetic)',
+    directScrollViews([['src/screens/settings/SubScreen.tsx', SUB_SCREEN]]).length === 0);
+  check('mutant (a scroll view imported from a file of that name in the screen\'s own folder, not the app\'s) is caught',
+    directScrollViews([['src/screens/settings/SubScreen.tsx', SUB_SCREEN.replace("'../../components/ScrollView'", "'./ScrollView'")]]).length === 1 &&
+      directScrollViews([['src/screens/SubScreen.tsx', SUB_SCREEN.replace("'../../components/ScrollView'", "'./ScrollView'")]]).length === 1);
   const TOKENS_SRC = readSrc('src/screens/TokensScreen.tsx');
   check('mutant (Tokens drawing a Screen of its own instead of the shared piece) is caught',
     directScrollViews([['src/screens/TokensScreen.tsx', TOKENS_SRC.replace("import { Screen } from '../ui/Screen';\n", "import { ScrollView as Screen } from 'react-native';\n")]]).length === 2);

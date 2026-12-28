@@ -27,7 +27,14 @@
 //      is given and the flow's target; and neither the refusal handler nor
 //      the flow can reach a function that writes or removes stored data;
 //      the wipe step hides the revealed recovery phrase, then calls the
-//      wallet's wipe, and does nothing else;
+//      wallet's wipe, and does nothing else; each import is read as the file
+//      it resolves to, so a part written anywhere in the screen's folder (a
+//      sub-screen of its own) is held to the same modules;
+//   3d. the dialogs, by structure over the same parts: every call of the flow
+//      is the onPress of the destructive "Wipe wallet" button of the "Are you
+//      absolutely sure?" dialog, which is opened only by the destructive
+//      "Continue" button of the "Wipe wallet?" dialog, each dialog with a
+//      cancel button that does nothing;
 //   3c. across the whole app (every file under src, App.tsx and index.ts):
 //      Settings is the only file that takes `wipe` from useWallet(), under
 //      any name; no file reads a wipe member of the context or the context
@@ -41,11 +48,14 @@
 // Each rule is shown to fail on a mutant: the wipe before the prompt, the
 // prompt's result not read, a second path to the wipe without the prompt,
 // the cancelled case removing a stored item, the device check faked, the
-// reason sentence swapped, and the target that opens the phrase.
+// reason sentence swapped, the target that opens the phrase, the flow or the
+// device check taken from another module, and each dialog skipped, renamed or
+// left without its cancel button.
 //
 //   export PATH="$HOME/.nvm/versions/node/v24.21.0/bin:$PATH"
 //   node scripts/check-wipe-check.mjs
 
+import { posix } from 'node:path';
 import ts from 'typescript';
 import { check, failed, mutantLoader, memoryStore, passed } from './harness.mjs';
 import { APP_ROOT, appSource, blindSpotKey, reachAudit } from './source-query.mjs';
@@ -57,6 +67,7 @@ import { addAccount } from '../src/wallet/accounts.ts';
 import { addContact } from '../src/wallet/contacts.ts';
 
 const FLOW = 'src/screens/settings/wipe-flow.ts';
+const BIOMETRIC = 'src/wallet/biometric.ts';
 const SETTINGS = 'src/screens/SettingsScreen.tsx';
 const REASON_ID = 'settings.wipe.checkReason';
 const loader = mutantLoader({ root: APP_ROOT, tag: 'wipe-check' });
@@ -319,6 +330,12 @@ function importedFrom(q, rel, name) {
   return q.imports(rel).find((i) => i.local === name && !i.typeOnly)?.module ?? null;
 }
 
+/** The file the import of `name` in a file resolves to (whichever file of the screen imports it, from wherever), or the module as written when it resolves to no file of the app. */
+function importedFile(q, rel, name) {
+  const module = importedFrom(q, rel, name);
+  return module === null ? null : q.resolveModule(rel, module) ?? module;
+}
+
 /** Problems with the wipe's path in Settings (empty when every rule holds). */
 function settingsWipeProblems(q) {
   const problems = [];
@@ -362,8 +379,8 @@ function settingsWipeProblems(q) {
     for (const call of plainCalls(sf, 'wipeAfterDeviceCheck')) {
       flowCalls += 1;
       const line = sf.getLineAndCharacterOfPosition(call.getStart(sf)).line + 1;
-      const from = importedFrom(q, rel, 'wipeAfterDeviceCheck');
-      if (!/^\.\/settings\/wipe-flow(\.ts)?$/.test(from ?? '')) problems.push(`${rel}:${line} wipeAfterDeviceCheck does not come from screens/settings/wipe-flow (${from})`);
+      const from = importedFile(q, rel, 'wipeAfterDeviceCheck');
+      if (from !== FLOW) problems.push(`${rel}:${line} wipeAfterDeviceCheck does not come from ${FLOW} (${from})`);
       const reason = call.arguments[0]?.getText(sf).replace(/\s+/g, ' ');
       if (reason !== `t('${REASON_ID}')`) problems.push(`${rel}:${line} the reason sentence is ${reason}, not t('${REASON_ID}')`);
       const obj = call.arguments[1];
@@ -386,8 +403,8 @@ function settingsWipeProblems(q) {
     const args = calls.map((c) => c.arguments.map((a) => a.getText(sf)));
     if (calls.length !== 1 || args[0][0] !== param || args[0][1] !== 'WIPE_CHECK_TARGET') problems.push(`wipeDeviceCheck calls requireLocalAuth as ${JSON.stringify(args)} (expected one call with (${param}, WIPE_CHECK_TARGET))`);
     const rel = def.rel;
-    if (importedFrom(q, rel, 'requireLocalAuth') !== '../wallet/biometric') problems.push(`requireLocalAuth comes from ${importedFrom(q, rel, 'requireLocalAuth')}`);
-    if (!/settings\/wipe-flow$/.test(importedFrom(q, rel, 'WIPE_CHECK_TARGET') ?? '')) problems.push(`WIPE_CHECK_TARGET comes from ${importedFrom(q, rel, 'WIPE_CHECK_TARGET')}`);
+    if (importedFile(q, rel, 'requireLocalAuth') !== BIOMETRIC) problems.push(`requireLocalAuth comes from ${importedFile(q, rel, 'requireLocalAuth')}`);
+    if (importedFile(q, rel, 'WIPE_CHECK_TARGET') !== FLOW) problems.push(`WIPE_CHECK_TARGET comes from ${importedFile(q, rel, 'WIPE_CHECK_TARGET')}`);
   } catch (e) {
     problems.push(`the device check wipeDeviceCheck: ${e && e.message}`);
   }
@@ -507,14 +524,44 @@ console.log('check-wipe-check: Settings reaches the wipe only through the device
   for (const [name, edits] of screenMutants) {
     check(`${name}: caught`, ...mutantCaught(q, edits, settingsCaught));
   }
-  // The cancelled case removing one stored item, in the screen: the refusal handler deletes a record.
+  // Each wipe import taken from another module: the rule reads the file the import resolves to, wherever the
+  // importing part is written (a part in src/screens/settings/ imports the flow as './wipe-flow'). The import
+  // edited is the one of the part that uses it: the part that calls the flow, and the part that defines the
+  // device check (another part may import the same name for another use, as the reveal does requireLocalAuth).
+  const flowCaller = (t) => screenParts(t, 'Settings').find((r) => plainCalls(t.parse(r), 'wipeAfterDeviceCheck').length > 0) ?? null;
+  const checkHolder = (t) => functionIn(t, screenParts(t, 'Settings'), 'wipeDeviceCheck').rel;
+  const importOf = (t, name, rel) => {
+    if (!rel) return null;
+    let found = null;
+    for (const st of t.parse(rel).statements) {
+      if (ts.isImportDeclaration(st) && st.importClause?.namedBindings && ts.isNamedImports(st.importClause.namedBindings) &&
+        st.importClause.namedBindings.elements.some((e) => e.name.text === name)) found = st.moduleSpecifier;
+    }
+    return found;
+  };
+  for (const [name, edits] of [
+    ['MS14 the flow taken from another module', [{ node: (t) => importOf(t, 'wipeAfterDeviceCheck', flowCaller(t)), to: (old) => `${old.slice(0, -1)}-copy${old.slice(-1)}`, what: 'the module the flow is imported from' }]],
+    ['MS15 the device check taken from another module', [{ node: (t) => importOf(t, 'requireLocalAuth', checkHolder(t)), to: "'../wallet/biometric-copy'", what: 'the module requireLocalAuth is imported from' }]],
+  ]) {
+    check(`${name}: caught`, ...mutantCaught(q, edits, settingsCaught));
+  }
+  // The cancelled case removing one stored item, in the screen: the refusal handler deletes a record. The import and
+  // the statement are placed in whichever part defines the handler, the import's path written from that part.
+  const refusalHandler = (t) => functionIn(t, screenParts(t, 'Settings'), 'onWipeRefused');
+  /** The import path of an app file (`target`, without its extension) written from the file `rel`. */
+  const pathFrom = (rel, target) => {
+    const spec = posix.relative(posix.dirname(rel), target);
+    return spec.startsWith('.') ? spec : `./${spec}`;
+  };
+  const addedToRefusal = (importText, statement) => [
+    { node: (t) => t.parse(refusalHandler(t).rel).statements[0], to: (old, n) => `${importText(n.getSourceFile().fileName)}\n${old}`, what: 'the first statement of the file that defines onWipeRefused' },
+    { node: (t) => refusalHandler(t).node.body.statements[0], to: (old) => `${statement}\n    ${old}`, what: 'the first statement of onWipeRefused' },
+  ];
   for (const [name, edits] of [
     ['MS9 the refusal handler removes one stored item (a reset function of the wallet)',
-      [S("import { WIPE_CHECK_TARGET, wipeAfterDeviceCheck } from './settings/wipe-flow';", "import { WIPE_CHECK_TARGET, wipeAfterDeviceCheck } from './settings/wipe-flow';\nimport { resetContacts } from '../wallet/contacts';"),
-        S("  const onWipeRefused = (message: string) => {\n", "  const onWipeRefused = (message: string) => {\n    void resetContacts();\n")]],
+      addedToRefusal((rel) => `import { resetContacts } from '${pathFrom(rel, 'src/wallet/contacts')}';`, 'void resetContacts();')],
     ['MS10 the refusal handler removes one stored item (the storage module directly)',
-      [S("import { WIPE_CHECK_TARGET, wipeAfterDeviceCheck } from './settings/wipe-flow';", "import { WIPE_CHECK_TARGET, wipeAfterDeviceCheck } from './settings/wipe-flow';\nimport AsyncStorage from '@react-native-async-storage/async-storage';"),
-        S("  const onWipeRefused = (message: string) => {\n", "  const onWipeRefused = (message: string) => {\n    void AsyncStorage.removeItem('shiba-wallet.contacts.v1');\n")]],
+      addedToRefusal(() => "import AsyncStorage from '@react-native-async-storage/async-storage';", "void AsyncStorage.removeItem('shiba-wallet.contacts.v1');")],
   ]) {
     check(`${name}: caught`, ...mutantCaught(q, edits, (t) => !refusedAudit(t).audit.ok));
   }
@@ -594,6 +641,149 @@ console.log('check-wipe-check: the wipe step hides the revealed recovery phrase,
     ['MW4 the wipe step does not wait for the wipe', '  const wipeNow = async () => {\n    setRevealed(null);\n    void wipe();\n  };'],
   ]) {
     check(`${name}: caught`, ...mutantCaught(q, [S(STEP, to)], stepCaught));
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 3d. The two dialogs before the device check
+// ---------------------------------------------------------------------------
+
+/** The button object a function sits in as its onPress, and the Alert.alert call whose button list holds it: { button, dialog } or null. */
+function buttonAround(fn) {
+  const prop = fn && fn.parent;
+  const button = prop && prop.parent;
+  const list = button && button.parent;
+  const dialog = list && list.parent;
+  if (!prop || !ts.isPropertyAssignment(prop) || prop.name.getText() !== 'onPress' || prop.initializer !== fn) return null;
+  if (!ts.isObjectLiteralExpression(button) || !ts.isArrayLiteralExpression(list) || !ts.isCallExpression(dialog)) return null;
+  if (dialog.expression.getText() !== 'Alert.alert' || dialog.arguments[2] !== list) return null;
+  return { button, dialog };
+}
+
+/** A property of a button object, as written (spacing read as one space), or null. */
+const buttonProperty = (button, name) => {
+  const p = button.properties.find((x) => ts.isPropertyAssignment(x) && x.name.getText() === name);
+  return p ? p.initializer.getText().replace(/\s+/g, ' ') : null;
+};
+
+/**
+ * Problems with the dialogs before the wipe's device check (empty when they hold): every call of
+ * wipeAfterDeviceCheck in the parts of Settings is the onPress of the destructive "Wipe wallet" button of the
+ * "Are you absolutely sure?" dialog, and that dialog is opened only as the onPress of the destructive "Continue"
+ * button of the "Wipe wallet?" dialog; each of the two dialogs also has a cancel button that does nothing.
+ */
+function wipeDialogProblems(q) {
+  const problems = [];
+  const DIALOGS = [
+    { title: "tx('Are you absolutely sure?')", button: "tx('Wipe wallet')", cancel: "tx('Keep my wallet')" },
+    { title: "tx('Wipe wallet?')", button: "tx('Continue')", cancel: "tx('Cancel')" },
+  ];
+  let calls = 0;
+  for (const rel of screenParts(q, 'Settings')) {
+    for (const call of plainCalls(q.parse(rel), 'wipeAfterDeviceCheck')) {
+      calls += 1;
+      const line = q.lineOf(call);
+      let fn = call.parent;
+      while (fn && !ts.isFunctionLike(fn)) fn = fn.parent;
+      for (const [k, want] of DIALOGS.entries()) {
+        const at = buttonAround(fn);
+        const step = k === 0 ? 'the flow' : 'the last dialog';
+        if (!at) {
+          problems.push(`${rel}:${line} ${step} is not opened as the onPress of a button of an Alert.alert dialog`);
+          break;
+        }
+        if (q.normalized(at.dialog.arguments[0]) !== want.title) problems.push(`${rel}:${line} ${step} is opened from the dialog ${q.normalized(at.dialog.arguments[0])}, not ${want.title}`);
+        if (buttonProperty(at.button, 'text') !== want.button || buttonProperty(at.button, 'style') !== "'destructive'") {
+          problems.push(`${rel}:${line} ${step} is opened by the button ${buttonProperty(at.button, 'text')} (style ${buttonProperty(at.button, 'style')}), not the destructive ${want.button}`);
+        }
+        const cancels = at.dialog.arguments[2].elements.filter((b) => ts.isObjectLiteralExpression(b) && buttonProperty(b, 'style') === "'cancel'");
+        if (cancels.length !== 1 || buttonProperty(cancels[0], 'text') !== want.cancel || buttonProperty(cancels[0], 'onPress') !== null) {
+          problems.push(`${rel}:${line} the dialog ${want.title} has no cancel button ${want.cancel} that does nothing`);
+        }
+        // The next step out: the function the dialog's own call is written in.
+        fn = at.dialog.parent;
+        while (fn && !ts.isFunctionLike(fn)) fn = fn.parent;
+        if (k === 1) {
+          // The "Are you absolutely sure?" dialog must be opened nowhere else: one call of Alert.alert with its title in the parts.
+          const sure = screenParts(q, 'Settings').flatMap((r) => plainCallsOf(q.parse(r), 'Alert.alert')).filter((c) => q.normalized(c.arguments[0] ?? c) === DIALOGS[0].title);
+          if (sure.length !== 1) problems.push(`the dialog ${DIALOGS[0].title} is opened ${sure.length} times in Settings (once expected)`);
+        }
+      }
+    }
+  }
+  if (calls === 0) problems.push('wipeAfterDeviceCheck is never called in Settings');
+  return problems;
+}
+
+/** The calls of a dotted callee ('Alert.alert') in a file. */
+function plainCallsOf(sf, callee) {
+  const out = [];
+  const visit = (n) => {
+    if (ts.isCallExpression(n) && n.expression.getText(sf) === callee) out.push(n);
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  return out;
+}
+
+console.log('check-wipe-check: the device check is reached only through the two dialogs (screen parts of Settings)');
+{
+  const q = appSource;
+  let problems;
+  try {
+    problems = wipeDialogProblems(q);
+  } catch (e) {
+    problems = [`the rule threw: ${e && e.message}`];
+  }
+  check('every call of the flow is the onPress of the destructive "Wipe wallet" button of the "Are you absolutely sure?" dialog, opened only by the destructive "Continue" button of the "Wipe wallet?" dialog; each dialog has a cancel button that does nothing',
+    problems.length === 0, problems.join('; '));
+  const dialogCaught = (t) => wipeDialogProblems(t).length > 0;
+  const S = (from, to) => [partHolding(q, screenParts(q, 'Settings'), from), from, to];
+  const flowCall = (t) => screenParts(t, 'Settings').flatMap((r) => plainCalls(t.parse(r), 'wipeAfterDeviceCheck'))[0] ?? null;
+  const fnAround = (n) => {
+    let fn = n && n.parent;
+    while (fn && !ts.isFunctionLike(fn)) fn = fn.parent;
+    return fn;
+  };
+  /** The button of the dialog `steps` levels out from the flow's call (0: "Wipe wallet", 1: "Continue"). */
+  const buttonOut = (t, steps) => {
+    let fn = fnAround(flowCall(t));
+    let at = null;
+    for (let k = 0; k <= steps; k++) {
+      at = buttonAround(fn);
+      if (!at) return null;
+      fn = fnAround(at.dialog);
+    }
+    return at;
+  };
+  const prop = (at, name) => at?.button.properties.find((x) => ts.isPropertyAssignment(x) && x.name.getText() === name)?.initializer ?? null;
+  for (const [name, edits] of [
+    ['MD1 the second dialog skipped (the first dialog\'s Continue starts the flow itself)', [{
+      node: (t) => prop(buttonOut(t, 1), 'onPress'),
+      // The Continue button's onPress becomes the Wipe wallet button's: the flow's call, without the dialog between.
+      to: (_old, n) => {
+        let inner = null;
+        const visit = (m) => {
+          if (!inner && ts.isCallExpression(m) && m.expression.getText() === 'wipeAfterDeviceCheck') inner = fnAround(m);
+          ts.forEachChild(m, visit);
+        };
+        visit(n);
+        return inner ? inner.getText() : 'null';
+      },
+      what: 'the onPress of the Continue button',
+    }]],
+    ['MD2 the flow started from the cancel button\'s words ("Keep my wallet")', [{ node: (t) => prop(buttonOut(t, 0), 'text'), to: "tx('Keep my wallet')", what: 'the text of the Wipe wallet button' }]],
+    ['MD3 the last button no longer destructive', [{ node: (t) => prop(buttonOut(t, 0), 'style'), to: "'default'", what: 'the style of the Wipe wallet button' }]],
+    ['MD4 the second dialog asked under another title', [{ node: (t) => buttonOut(t, 0)?.dialog.arguments[0] ?? null, to: "tx('Wipe now?')", what: 'the title of the last dialog' }]],
+    ['MD5 the last dialog without its cancel button', [{
+      node: (t) => buttonOut(t, 0)?.dialog.arguments[2].elements.find((b) => ts.isObjectLiteralExpression(b) && b.getText().includes("style: 'cancel'")) ?? null,
+      to: "{ text: tx('Keep my wallet'), style: 'default', onPress: () => undefined }", what: 'the cancel button of the last dialog',
+    }]],
+    ['MD6 the first dialog asked under another title', [{ node: (t) => buttonOut(t, 1)?.dialog.arguments[0] ?? null, to: "tx('Continue?')", what: 'the title of the first dialog' }]],
+    ['MD7 the last dialog opened a second time (by the records export, without the first dialog)', [S("                Share.share({ message: text, title: 'Recovery records' }).then(\n                  () => confirmWipe(),",
+      "                Share.share({ message: text, title: 'Recovery records' }).then(\n                  () => Alert.alert(tx('Are you absolutely sure?'), '', []),")]],
+  ]) {
+    check(`${name}: caught`, ...mutantCaught(q, edits, dialogCaught));
   }
 }
 
