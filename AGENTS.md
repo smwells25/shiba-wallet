@@ -339,14 +339,15 @@ change meant to leave behaviour as it is shows it by the runner before
 and after and by mutations; the key vault is not restructured (H-24: its
 prompt sentences may read the string table); no dependency upgrade;
 nothing cited as evidence is removed. DONE: slices 36-1 (1d3a53a), 36-2
-(e407297), 36-3 (6deda4a), 36-16 (45cb2da; an emulator pass is owed,
-C-106) and 36-26 (da83cd7; Settings' checks made ready for an index). IN
-WORK, nothing committed: 36-4, and 36-43, the repair of a gap in what a
-connected app may ask (C-107). THE PLAN IS AMENDED (p36-amend):
-seventeen slices are added. The plan of phase 37 is read. WAITING FOR
-THE CHAIRPERSON: the cut (Q-48; until answered, only work every cut
-contains is begun), Q-49 to Q-52, the repair's commit (Q-53), the two
-mock-ups (Q-54, Q-55), phase 37's Q-56 to Q-58, the five status words
-(Q-02). No agent uses `git stash`. For new code: docs/CONTRIBUTING.md.
-Counts: engine 1,636; app 17,759 across 95 suites; repo suites 3,693
-across 21. What is open: docs/OPEN_ITEMS.md.
+(e407297), 36-3 (6deda4a), 36-16 (45cb2da), 36-26 (da83cd7) and the
+first batch of 36-4 (bc84d71); an emulator pass is owed to 36-16 and
+36-4 (C-106). IN WORK, nothing committed: 36-4's next batch, 36-18, and
+36-43, the repair of a gap in what a connected app may ask (C-107). THE
+PLAN IS AMENDED (p36-amend): seventeen slices are added. The plan of
+phase 37 is read. WAITING FOR THE CHAIRPERSON: the cut (Q-48; until
+answered, only work every cut contains is begun), Q-49 to Q-52, the
+repair's commit (Q-53), the two mock-ups (Q-54, Q-55), phase 37's Q-56
+to Q-58, the five status words (Q-02). No agent uses `git stash`. For
+new code: docs/CONTRIBUTING.md. Counts: engine 1,636; app 17,777 across
+95 suites; repo suites 3,693 across 21. What is open:
+docs/OPEN_ITEMS.md.

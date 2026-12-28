@@ -3005,3 +3005,101 @@ docs/DEMO.md runs in the development build) is the CTO's reading of
 H-12, stricter than the hold and told to the Chairperson. Its sixth
 (pushing phase 37) is asked when the first slice of phase 37 is
 verified, since H-05 names no phase after 36.
+
+### p36-s4a (2026-12-28): 69 sentences read by key (stage 2, slice 36-4, first batch; commit bc84d71)
+
+What was built, by a builder on Opus in a worktree of its own, first on
+e407297 and then brought onto da83cd7 without a conflict (the lines the
+batch adds and removes are the same in both, file by file). 26 files: 16
+under app/src, 7 suites and 3 fixtures.
+
+1. Three modules of the wallet kept sentences as constants that repeated
+   an entry of the string table word for word: multisig.ts (34),
+   bridge.ts (18) and watch-only.ts (17). The 69 constants are removed
+   and each place reads the entry by its key. The string table does not
+   change: app/src/i18n/en.ts and es.ts are not in the patch.
+2. Where a constant was shown on a screen, the screen asks for the entry
+   in the app's language (`t(key)`). Where it left its module as English
+   (the message of a thrown error, a status detail kept in a stored
+   record, a value that a screen translates when it shows it, the bridge
+   adapter's note that a filter compares), the module asks for the
+   English entry (`translateIn('en', key)`), so that what is thrown,
+   stored and compared stays the same English. One new export:
+   `multisigStoreDamagedMessage()`, because the records backup reports
+   the same sentence.
+3. check-wallet-words holds the batch against a record of the tree
+   before (fixtures/wallet-words-before.json; 197 constants and 430
+   rows): for every constant the entry that replaces it, and for every
+   sentence that leaves a module or is shown, what it was in English and
+   in Spanish (81 to 94). check-bridge holds the bridge's copy of the
+   adapter's paymaster note to the adapter's words with the app in
+   Spanish too (463 to 465). check-i18n lists the entries kept though
+   nothing shows them (491 to 494). check-multisig, check-watch-only,
+   check-home and check-settings-split follow the moved names with their
+   counts unchanged; the records of check-ui-containers and
+   check-ui-pieces follow the changed lines.
+
+What the CTO verified:
+
+- The patch's identity, and the diff of the screens, the components and
+  the three modules, read in full; of the suites, check-wallet-words'
+  new rows and list.
+- An own comparison, by a script that loads the three modules of the
+  tree before and the string table of the tree after: each of the 69
+  removed constants has an entry with the same English, byte for byte,
+  and the Spanish a screen showed before (looked up by the English text)
+  equals the Spanish of the key now used. Nine of the constants were
+  used nowhere in app/src before (the code already read the key) and two
+  more only inside their own module.
+- That no screen changes the language of what it shows, by reading:
+  `Button` and `WarningBox` already translated a plain English string,
+  as did the scan button of the Multisig screen, so a constant handed to
+  them was shown in the app's language before as it is now.
+- Fourteen mutants of the CTO's own in the app's code: a wrong sentence
+  on Receive, on the route gate, in the switcher and in Settings; a
+  refusal that must stay English translated; a thrown message from
+  another entry; the damaged-list message translated; a wrong hint and a
+  wrong reason for the camera; a reverted bridge operation recorded as
+  waiting; two titles swapped; two placeholders swapped; a row's note
+  dropped; the records backup's failure with another sentence; the funds
+  line with another label. All fourteen are caught by named lines.
+- The staged secret scan was clean (26 files); the search for the
+  private matter of H-04 found nothing; the six values of 64 hexadecimal
+  digits the patch adds are the hashes of screen text in the record of
+  check-ui-containers.
+- The whole offline runner, alone, on the tree committed: ALL GREEN;
+  engine 1,636; app 17,777 across 95 suites (2 live-only skipped);
+  repository suites 3,693 across 21; engine types 0 errors across 5
+  packages; 130 steps passed, 2 skipped; 505.2 s. The tree committed on
+  main equals the one the runner ran on.
+
+Found, and left as it is (for the reviewers of the words, or for a later
+slice):
+
+- Places that stay English with the app in Spanish, as before, each
+  listed in check-wallet-words with the reason: the title of the alert
+  "You were watching this address" when it is raised from the account
+  switcher (Settings shows the same title translated); and three that
+  are English only until they are shown (the switcher's overflow
+  announcement, a bridge status kept in its record, the Multisig
+  screen's error text).
+- The entries bridge.logTooOld and bridge.logTooOldCctp are shown by
+  nothing; they are kept and listed. The bridge's "provider coming" note
+  cannot be reached, because no provider has that status.
+- `check-ui-pieces --update-record` rewrites about 33 `uses` fields that
+  the suite does not compare, so that part of the record had drifted.
+- check-i18n's allow-lists hold names that no longer exist.
+- One of the builder's 22 planted mutants of the pins is not caught
+  where a key occurs twice in one place; the builder is asked to close
+  it in the next batch.
+- The builder ran `npx --no-install tsc` once and wrote one file to
+  /tmp, during the first hand-over, and said so; neither happened again.
+
+Not verified by the CTO: the builder's own 22 mutants were not repeated;
+check-ui-containers was run only inside the whole run. On the emulator
+the batch is owed a look, with slice 36-16's (C-106): the account
+switcher, Settings' accounts, Receive for a watched and a
+multi-signature account, the Multisig and Bridge screens, in English and
+in Spanish.
+
+Next: the batch (b) of the slice, by the same builder, on bc84d71.
