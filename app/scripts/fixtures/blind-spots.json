@@ -1108,6 +1108,31 @@
     "spendingGateForQuote (unknown binding: variable .spendingGateForQuote)",
     "step (unknown binding: parameter)"
   ],
+  "staking: staking-flow.ts": [
+    "afterDeviceApproval (unknown binding: variable .afterDeviceApproval)",
+    "checkAaQuoteBeforeApproval (unknown binding: variable .checkAaQuoteBeforeApproval)",
+    "effects.bundle (member of an unknown object: parameter)",
+    "effects.bundleUrl (member of an unknown object: parameter)",
+    "effects.currentEndpoint (member of an unknown object: parameter)",
+    "effects.markPreparedFrom (member of an unknown object: parameter)",
+    "effects.planStakingAction (member of an unknown object: parameter)",
+    "effects.prepareStakingAa (member of an unknown object: parameter)",
+    "effects.prepareStakingSend (member of an unknown object: parameter)",
+    "effects.prepareVia (member of an unknown object: parameter)",
+    "effects.quoteEoa (member of an unknown object: parameter)",
+    "effects.resolveAaSender (member of an unknown object: parameter)",
+    "effects.transportFor (member of an unknown object: parameter)",
+    "effects.waitForAllowance (member of an unknown object: parameter)",
+    "endpointProblem (unknown binding: variable .endpointProblem)",
+    "input.preparedFrom (member of an unknown object: parameter)",
+    "progress (unknown binding: parameter)",
+    "requireLocalAuth (unknown binding: variable .requireLocalAuth)",
+    "sendAa (unknown binding: variable .sendAa)",
+    "sendEvm (unknown binding: variable .sendEvm)",
+    "signWith (unknown binding: variable .signWith)",
+    "spendingGateForQuote (unknown binding: variable .spendingGateForQuote)",
+    "step (unknown binding: parameter)"
+  ],
   "store-envelope: stored-envelope.ts": [
     "format.clean (member of an unknown object: parameter)",
     "read (unknown binding: parameter)"

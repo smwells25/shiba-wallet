@@ -77,6 +77,9 @@ import { featureReadiness, isFeatureAllowed, isTestNetwork } from '../src/config
 import { isBuiltInEvmChain, setCustomEvmProfiles } from '../src/config/evm-chain.ts';
 import { KERNEL_ACCOUNT_0, OWNER_0, TEST_MNEMONIC, decodeKernelExecute, fakeBundler, fakeKernelNode } from './fakes-kernel.mjs';
 import { check, failed, passed } from './harness.mjs';
+import { appSource } from './source-query.mjs';
+import { partHolding, partsText, screenParts } from './screen-parts.mjs';
+import { runScenario as runStakingScenario, scenarios as stakingScenarios } from './staking-trace.mjs';
 
 async function rejection(fn) {
   try {
@@ -904,7 +907,10 @@ console.log('check-staking: the unaffordable-stake title names the network\'s co
   // The emulator showed "Not enough ETH to cover this amount plus the network
   // fee." on Ethereum Sepolia: the screen passed a hard-coded 'ETH' to
   // describeSendError. It now passes evmChain.displaySymbol ("test ETH").
-  const screenSrc = readFileSync(join(APP_ROOT, 'src/screens/StakingScreen.tsx'), 'utf8');
+  // The screen's parts (StakingScreen.tsx, StakingViews.tsx and every file
+  // under src/screens/staking/) are read as one text, so the check holds
+  // wherever the screen's flow is written.
+  const screenSrc = partsText(appSource, screenParts(appSource, 'Staking'));
   const symbolOk = (src) =>
     src.includes('function describeStakingError(e: unknown, symbol: string): string {') &&
     src.includes('const { title, detail } = describeSendError(e, symbol, symbol);') &&
@@ -953,7 +959,9 @@ console.log('check-staking: success notes, the balances holder line and the smar
     stakingBalancesHolderLine(true, KERNEL_ACCOUNT_0) === `Balances of your smart account ${KERNEL_ACCOUNT_0}` &&
       stakingBalancesHolderLine(false, EOA) === `Balances of your regular account ${EOA}`);
 
-  const screen = readFileSync(join(APP_ROOT, 'src/screens/StakingScreen.tsx'), 'utf8');
+  // The screen's parts read as one text (the route file first), as above.
+  const stakingParts = screenParts(appSource, 'Staking');
+  const screen = partsText(appSource, stakingParts);
   const views = readFileSync(join(APP_ROOT, 'src/screens/StakingViews.tsx'), 'utf8');
   check('the old sentence naming Home unconditionally is gone',
     !screen.includes('The stETH balance on Home and here is read from the token itself'));
@@ -1001,9 +1009,9 @@ console.log('check-staking: success notes, the balances holder line and the smar
     need('smart-account view: the UserOperation hash first, the bundle hash when it arrives', success.includes('{sentNetwork && aaResult ? (') && success.includes(aaField));
     need('regular-account view: the transaction id', success.includes('{sentNetwork && !aaResult && result ? (') && success.includes(eoaField));
     need('both above Done', done > 0 && success.indexOf(aaField) > 0 && success.indexOf(aaField) < done && success.indexOf(eoaField) > 0 && success.indexOf(eoaField) < done);
-    need('the network captured when each path sent', (src.match(/setSentNetwork\(caip2\);/g) ?? []).length === 2 &&
-      /sendEvm\(sendUrl, signer, eoaQuote, evmChain\.explorerTxBase\),\s*\);\s*setSentNetwork\(caip2\);/.test(src) &&
-      /sendAa\(bundle, signer, aaQuote, \{ kind: 'staking' \}\)\);\s*setSentNetwork\(caip2\);/.test(src));
+    // That the network is captured right when each path sent is checked by
+    // behaviour below (sentNetworkProblems), wherever the send is written.
+    need('the network captured when each path sent', (src.match(/setSentNetwork\(caip2\);/g) ?? []).length === 2);
     need('Done clears it', success.includes('setSentNetwork(null);'));
     return p;
   };
@@ -1017,6 +1025,48 @@ console.log('check-staking: success notes, the balances holder line and the smar
     check(`mutant (${name}) is caught`, noteProblems(screen.replace(from, to)).length > 0);
   }
   check('the old screen (no note field) fails the check', noteProblems(screen.replaceAll(/\{sentNetwork && (?:!aaResult && result|aaResult) \? \([\s\S]*?\) : null\}/g, '')).length > 0);
+  // The network each path sent on is captured when it sent, by behaviour: the
+  // screen run under Node (staking-trace.mjs, the table check-staking-flow.mjs
+  // holds to its record), where the first thing after the transaction leaves
+  // (sendEvm on the regular account, sendAa on the smart account) is the
+  // screen setting sentNetwork to the active network (Ethereum Sepolia), and
+  // Done sets it back to null.
+  const SENT_ON = [
+    ['regular: success, stETH not tracked, then the explorer and Done', 'sendEvm'],
+    ['smart: success, the receipt found, then the explorer and Done', 'sendAa'],
+  ];
+  const sentNetworkProblems = async (overlay = null) => {
+    const p = [];
+    for (const [name, sendCall] of SENT_ON) {
+      const trace = await runStakingScenario(stakingScenarios()[name], { overlay });
+      const bad = trace.find((e) => e[0] === 'error');
+      if (bad) {
+        p.push(`${name}: the scenario did not run: ${JSON.stringify(bad)}`);
+        continue;
+      }
+      const at = trace.findIndex((e) => e[0] === 'call' && e[1] === sendCall);
+      const next = trace.slice(at + 1).find((e) => e[0] !== 'drawn');
+      if (at < 0 || JSON.stringify(next) !== JSON.stringify(['set', 'sentNetwork', 'eip155:11155111'])) p.push(`${name}: after ${sendCall}: ${JSON.stringify(next ?? null)}`);
+      const done = trace.findIndex((e) => e[0] === 'press' && e[1] === 'Done');
+      if (done < 0 || !trace.slice(done).some((e) => e[0] === 'set' && e[1] === 'sentNetwork' && e[2] === null)) p.push(`${name}: Done does not clear it`);
+    }
+    return p;
+  };
+  const sp = await sentNetworkProblems();
+  check('the network each path sent on is captured right after the transaction leaves, and Done clears it (behaviour, both paths)', sp.length === 0, sp.join('; '));
+  /** The `n`th (1-based) `setSentNetwork(caip2);` of the screen changed to `to`, as an overlay of the one part that holds them. */
+  const captureMutant = (n, to) => {
+    const rel = partHolding(appSource, stakingParts, 'setSentNetwork(caip2);');
+    const text = appSource.text(rel);
+    let at = -1;
+    for (let i = 0; i < n; i += 1) at = text.indexOf('setSentNetwork(caip2);', at + 1);
+    return at < 0 ? null : { [rel]: `${text.slice(0, at)}${to}${text.slice(at + 'setSentNetwork(caip2);'.length)}` };
+  };
+  for (const [n, what] of [[1, 'the regular account'], [2, 'the smart account']]) {
+    const overlay = captureMutant(n, 'setSentNetwork(null);');
+    const found = overlay === null ? ['mutant not built'] : await sentNetworkProblems(overlay);
+    check(`mutant (the network not captured when ${what} sent) is caught`, overlay !== null && found.length > 0 && !found.some((f) => f.includes('did not run')), found.join('; '));
+  }
   // The component itself moves a note saved under the UserOperation hash to
   // the bundle transaction once its hash is known.
   const field = readFileSync(join(APP_ROOT, 'src/components/TransactionNoteField.tsx'), 'utf8');
@@ -1215,9 +1265,41 @@ console.log('\ncheck-staking: pass p20c finding 6 (what TalkBack says on the Sta
     return h > 0 && c > h && f > c && g > f;
   };
   const guardScreen0 = readGuardSrc(new URL("../src/screens/StakingScreen.tsx", import.meta.url), 'utf8');
+  void guardOrder;
+  // The order under the guard is checked by behaviour, wherever the smart-account step is written: in the screen
+  // run under Node (staking-trace.mjs), the confirm's button runs the guard, and under it the bundler check comes
+  // before the guard's "final" stage, which comes before the device prompt.
+  const GUARDED_RUN = 'smart: success, the receipt found, then the explorer and Done';
+  const guardRunProblem = async (overlay = null) => {
+    const trace = await runStakingScenario(stakingScenarios()[GUARDED_RUN], { overlay });
+    const bad = trace.find((e) => e[0] === 'error');
+    if (bad) return `the scenario did not run: ${JSON.stringify(bad)}`;
+    const press = trace.findIndex((e) => e[0] === 'press' && /from smart account$/.test(e[1]));
+    const at = (pred) => trace.findIndex((e, i) => i > press && pred(e));
+    const run = at((e) => e[0] === 'call' && e[1] === 'guard.run');
+    const floor = at((e) => e[0] === 'call' && e[1] === 'checkAaQuoteBeforeApproval');
+    const final = at((e) => e[0] === 'call' && e[1] === 'step' && e[2][0] === 'final');
+    const prompt = at((e) => e[0] === 'call' && e[1] === 'requireLocalAuth');
+    return press >= 0 && run > press && floor > run && final > floor && prompt > final ? '' : JSON.stringify({ press, run, floor, final, prompt });
+  };
+  const guardProblem = await guardRunProblem();
   check("phase 27 item 2: Staking (smart account) \u2014 onAaSend runs under the guard: the bundler check, then \"final\", then the device prompt",
     guardScreen0.includes('const prePrompt = usePrePromptGuard();') && guardScreen0.includes("const onAaSendTap = () => void prePrompt.guard.run((step) => onAaSend(step));") &&
-      guardOrder(guardScreen0, "const onAaSend = async (step: PrePromptStep) => {", "await checkAaQuoteBeforeApproval(bundle.bundler, aaQuote);", "requireLocalAuth("));
+      guardProblem === '', guardProblem);
+  {
+    const stakingParts = screenParts(appSource, 'Staking');
+    for (const [what, anchor, to] of [
+      ['the confirm calling the handler outside the guard', 'const onAaSendTap = () => void prePrompt.guard.run((step) => onAaSend(step));', 'const onAaSendTap = () => void onAaSend(() => {});'],
+      ['the "final" stage never set', "step('final');", ''],
+      ['the bundler check dropped', 'await checkAaQuoteBeforeApproval(bundle.bundler, aaQuote);', 'void bundle;'],
+    ]) {
+      const rel = partHolding(appSource, stakingParts, anchor);
+      const text = appSource.text(rel);
+      const ok = text.split(anchor).length === 2;
+      const found = ok ? await guardRunProblem({ [rel]: text.replace(anchor, () => to) }) : 'mutant not built';
+      check(`mutant (${what}) is caught (behaviour)`, ok && found !== '' && !found.startsWith('the scenario did not run'), found);
+    }
+  }
   check("phase 27 item 2: Staking (smart account) \u2014 Approve and Back disabled while the guard runs, the busy line between them", guardScreen0.includes("onPress={onAaSendTap} disabled={prePrompt.stage !== 'idle'} />\n            <PrePromptCheckNote stage={prePrompt.stage} />\n            <Button title=\"Back\" variant=\"secondary\" onPress={() => backToForm('')} disabled={prePrompt.stage !== 'idle'} />"));
   check("phase 27 item 2: Staking (smart account) \u2014 no confirm button still calls the handler outside the guard",
     ["onPress={() => void onAaSend()}"].every((old) => !guardScreen0.includes(old)));

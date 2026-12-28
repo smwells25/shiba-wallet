@@ -297,12 +297,12 @@
    "prompt title"
   ],
   [
-   "src/screens/StakingScreen.tsx",
+   "src/screens/staking/useStakingFlow.ts",
    "Approve exactly ${exact18(approval.amount)} ${approval.symbol} for ${plan.contractLabel}",
    "prompt title"
   ],
   [
-   "src/screens/StakingScreen.tsx",
+   "src/screens/staking/useStakingFlow.ts",
    "${stakingActionTitle(plan.action, symbol)} from your smart account",
    "prompt title"
   ],

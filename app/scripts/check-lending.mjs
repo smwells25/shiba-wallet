@@ -41,6 +41,8 @@ import { KERNEL_ACCOUNT_0, OWNER_0, TEST_MNEMONIC, decodeKernelExecute, fakeBund
 import { check, failed, passed } from './harness.mjs';
 import ts from 'typescript';
 import { appSource, createSourceQuery } from './source-query.mjs';
+import { partHolding, screenParts } from './screen-parts.mjs';
+import { runScenario as runStakingScenario, scenarios as stakingScenarios } from './staking-trace.mjs';
 
 async function rejection(fn) {
   try {
@@ -920,7 +922,8 @@ console.log('check-lending: mutation checks (each mutant must be caught)');
       // The Swap screen's smart-account step: its 'signing' progress is what moves the screen to 'aa-sending'
       // (SWAP_PHASE_AFTER.smartSwap.signing; check-swap-flow.mjs checks that mapping by behaviour).
       ['src/screens/swap/swap-flow.ts', 'export async function swapFromSmartAccount(', 'await requireLocalAuth(', "progress({ kind: 'signing' });"],
-      ['src/screens/StakingScreen.tsx', 'const onAaSend = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('aa-sending');"],
+      // The Staking screen's smart-account confirm is checked by behaviour below (stakingApprovedProblem), wherever
+      // its step is written, and its call is counted over the screen's parts.
       ['src/screens/HandleScreen.tsx', 'const aaApproveGuarded = async (step: PrePromptStep) => {', 'if (!(await authorizeJob(job, aaQuote, url))) return;', "setPhase('aa-sending');"],
       // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
       ['src/screens/SendScreen.tsx', 'const onSend = async (step: PrePromptStep = () => {}) => {', 'const auth = await requireLocalAuth(', "setPhase('sending');"],
@@ -954,8 +957,33 @@ console.log('check-lending: mutation checks (each mutant must be caught)');
     };
     const readApp = (f) => read(f);
     const badSites = sitesOk(readApp);
-    check('phase 29 item 1 (b): every guarded device prompt (18 sites in 14 files) is followed by afterDeviceApproval right before the handler\'s next step',
+    check('phase 29 item 1 (b): every guarded device prompt (17 sites in 13 files, and the Staking screen\'s below) is followed by afterDeviceApproval right before the handler\'s next step',
       badSites.length === 0, badSites.join('; '));
+    // The Staking screen's smart-account confirm, by behaviour: the screen run under Node (staking-trace.mjs, the
+    // table check-staking-flow.mjs holds to its record). Right after the device prompt comes afterDeviceApproval
+    // with the guard's step, and right after it the phase change that hides the confirm ('aa-sending'); nothing
+    // the run records (a call or a state set) comes between.
+    const STAKING_PARTS = screenParts(appSource, 'Staking');
+    const STAKING_RUN = 'smart: success, the receipt found, then the explorer and Done';
+    const stakingApprovedProblem = async (overlay = null) => {
+      const trace = (await runStakingScenario(stakingScenarios()[STAKING_RUN], { overlay })).filter((e) => e[0] !== 'drawn');
+      const bad = trace.find((e) => e[0] === 'error');
+      if (bad) return `the scenario did not run: ${JSON.stringify(bad)}`;
+      const prompt = trace.findIndex((e) => e[0] === 'call' && e[1] === 'requireLocalAuth');
+      const next = trace.slice(prompt + 1, prompt + 3);
+      const ok = prompt >= 0 && JSON.stringify(next) === JSON.stringify([['call', 'afterDeviceApproval', ['ƒ']], ['set', 'phase', 'aa-sending']]) &&
+        trace.filter((e) => e[0] === 'call' && e[1] === 'afterDeviceApproval').length === 1;
+      return ok ? '' : `after the prompt: ${JSON.stringify(next)}`;
+    };
+    const stakingProblem = await stakingApprovedProblem();
+    check('phase 29 item 1 (b): the Staking smart-account confirm: the device prompt, then afterDeviceApproval, then the phase change (behaviour)', stakingProblem === '', stakingProblem);
+    {
+      const anchor = 'await afterDeviceApproval(step);';
+      const rel = partHolding(appSource, STAKING_PARTS, anchor);
+      const text = read(rel);
+      const found = text.split(anchor).length === 2 ? await stakingApprovedProblem({ [rel]: text.replace(anchor, () => 'void step;') }) : 'mutant not built';
+      check(`MUTANT (${'the "approved" stage removed from the Staking smart-account confirm'}) is caught (behaviour)`, found !== '' && !found.startsWith('the scenario did not run') && found !== 'mutant not built', found);
+    }
     {
       // Completeness: each screen under the guard (except the off-line signing screen, which has no device prompt)
       // carries as many afterDeviceApproval calls as the table lists for it, so a new guarded prompt is noticed.
@@ -964,11 +992,20 @@ console.log('check-lending: mutation checks (each mutant must be caught)');
       const screens = readdirSync(join(APP_ROOT, 'src/screens'), { recursive: true }).filter((n) => n.endsWith('.tsx')).sort().map((n) => `src/screens/${n}`);
       const flowFiles = readdirSync(join(APP_ROOT, 'src/screens'), { recursive: true }).filter((n) => n.endsWith('.ts')).sort().map((n) => `src/screens/${n}`);
       const guarded = screens.filter((f) => read(f).includes('usePrePromptGuard()') && !f.endsWith('ColdSignScreen.tsx'));
-      const files = [...guarded, ...flowFiles, 'src/wallet/WalletConnectContext.tsx'];
-      const mismatchedWith = (readFile) => files.filter((f) => (readFile(f).match(/await afterDeviceApproval\(/g) ?? []).length !== GUARDED_PROMPTS.filter(([file]) => file === f).length);
+      // The Staking screen's parts are counted together: one call in all of them (its one guarded prompt, checked by
+      // behaviour above), wherever it is written.
+      const stakingParts = screenParts(appSource, 'Staking');
+      const files = [...guarded, ...flowFiles, 'src/wallet/WalletConnectContext.tsx'].filter((f) => !stakingParts.includes(f));
+      const callsIn = (readFile, f) => (readFile(f).match(/await afterDeviceApproval\(/g) ?? []).length;
+      const mismatchedWith = (readFile) => [
+        ...files.filter((f) => callsIn(readFile, f) !== GUARDED_PROMPTS.filter(([file]) => file === f).length),
+        ...(stakingParts.reduce((n, f) => n + callsIn(readFile, f), 0) === 1 ? [] : ['the Staking screen\'s parts']),
+      ];
       const mismatched = mismatchedWith(read);
       check('phase 29 item 1 (b): the table covers every screen under the guard (and the WalletConnect provider), call for call',
-        guarded.length === 13 && flowFiles.includes('src/screens/swap/swap-flow.ts') && mismatched.length === 0, mismatched.join(', '));
+        guarded.length === 13 && guarded.includes('src/screens/StakingScreen.tsx') && flowFiles.includes('src/screens/swap/swap-flow.ts') && mismatched.length === 0, mismatched.join(', '));
+      check('MUTANT (a second guarded prompt in the Staking screen, not counted) is caught (source)',
+        mismatchedWith((f) => (f === 'src/screens/StakingScreen.tsx' ? `${read(f)}\nawait afterDeviceApproval(step);\n` : read(f))).join() === 'the Staking screen\'s parts');
       check('MUTANT (a second guarded prompt in the Swap flow, not in the table) is caught (source)',
         mismatchedWith((f) => (f === 'src/screens/swap/swap-flow.ts' ? `${read(f)}\nawait afterDeviceApproval(step);\n` : read(f))).join() === 'src/screens/swap/swap-flow.ts');
     }

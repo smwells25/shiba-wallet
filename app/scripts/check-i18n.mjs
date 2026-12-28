@@ -156,7 +156,7 @@ import { appSource } from './source-query.mjs';
 // The English of a string-table entry (src/i18n/en.ts read by structure), with its placeholders filled:
 // the sentences of wallet/broadcast-outcome.ts live only in the table.
 const catalogEnglish = (key, params) => appSource.catalogText(key, 'en', params);
-import { readScreen } from './screen-parts.mjs';
+import { partsText, readScreen, screenParts } from './screen-parts.mjs';
 
 // Some calls below format dates through config/dates.ts localDateLabel, which
 // labels a timestamp in the LOCAL calendar by design, so their text depends on
@@ -2515,7 +2515,8 @@ console.log('check-i18n: the second localisation pass (phase 23 item 8)');
       P31_10_NEW.every((id) => !/within \{seconds\}|60 seconds|not sent|nothing was sent/i.test(en[id]) && typeof es[id] === 'string' && es[id] !== en[id]));
   // Call sites: the shared receipt lines and the Row sinks.
   const sendSrc = read('src/screens/SendScreen.tsx');
-  const stakingSrc = read('src/screens/StakingScreen.tsx');
+  // The Staking screen's parts read as one text, wherever its prompts are written.
+  const stakingSrc = partsText(appSource, screenParts(appSource, 'Staking'));
   const receipt = "{aaResult.success === true ? tx('Included on-chain — succeeded.') : tx('Included on-chain.')}";
   check('the smart-account receipt line goes through the table in Send, Staking and Swap alike', [sendSrc, stakingSrc, read('src/screens/SwapScreen.tsx')].every((s) => s.includes(receipt)));
   const rowSinks = ['src/screens/SessionsScreen.tsx', 'src/screens/SwapScreen.tsx', 'src/screens/StakingViews.tsx'].filter((f) => !/\{localized?\(label\)\}/.test(read(f)));
@@ -2725,7 +2726,7 @@ const FOURTH_MODULES = Object.fromEntries(await Promise.all(FOURTH_MODULE_FILES.
     spanish[0].startsWith('Comisión de red pagada en USDC') && spanish[1].startsWith('Tiempo de bloque') && spanish[2].startsWith('¿Eliminar «Linea Sepolia»') &&
       spanish[6] === 'Envolver 0.001 stETH en wstETH' && spanish.every((x) => typeof x === 'string' && !/\{[A-Za-z]+\}/.test(x)), spanish.find((x) => /\{[A-Za-z]+\}/.test(x)) ?? '');
   // Prompt titles stay English; what is stored or shared stays English.
-  const stakingSrc4 = read('src/screens/StakingScreen.tsx');
+  const stakingSrc4 = partsText(appSource, screenParts(appSource, 'Staking'));
   const promptsEnglish = (src) =>
     src.includes('requireLocalAuth(stakingActionTitle(plan.action, symbol))') && src.includes('requireLocalAuth(`${stakingActionTitle(plan.action, symbol)} from your smart account`)') &&
     src.includes('requireLocalAuth(`Approve exactly ${exact18(approval.amount)} ${approval.symbol} for ${plan.contractLabel}`)') && !/requireLocalAuth\([^)]*stakingActionLabel/.test(src);

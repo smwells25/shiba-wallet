@@ -1,13 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Switch, Text, View } from 'react-native';
-import { addToken, knownStakingTokensForChain, listTokens } from '../wallet/tokens';
-import { formatAssetId } from '@shiba-wallet/core';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { httpTransport as evmHttpTransport } from '@shiba-wallet/chains-evm';
 import type { RootStackParamList } from '../navigation';
 import { spokenShortAddress } from '../a11y';
 import { Button, ImportedKeyNotice, TestNetworksOnlyCard, WarningBox, screenStyle, switchColors, useFieldLabels } from '../components';
-import { callWithFailover, getEndpoint, reportEndpointFailure, withEndpoint, type NetworkEndpoint, type UsableEndpoint } from '../config/networks';
+import { getEndpoint, withEndpoint, type NetworkEndpoint } from '../config/networks';
 import { readinessGate } from '../config/readiness';
 import { sanitizeEndpointMessage } from '../config/endpoint-probe';
 import { useTheme } from '../theme';
@@ -15,62 +13,39 @@ import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
 import { BalanceChangePreview } from '../components/BalanceChangePreview';
 import { RiskWarnings } from '../components/RiskWarnings';
-import { SpendingPolicyNotice, spendingGateForQuote } from '../components/SpendingPolicyViews';
+import { SpendingPolicyNotice } from '../components/SpendingPolicyViews';
 import { AaDepositNote } from '../components/AaDepositNote';
 import { NOTE_VIEW_SCROLL_PROPS, TransactionNoteField, dismissKeyboardThenClose } from '../components/TransactionNoteField';
 import { GasStandInNote, PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
-import { afterDeviceApproval, type PrePromptStep } from '../wallet/pre-prompt-guard';
 import { useWallet } from '../wallet/WalletContext';
 import { usePrefs } from '../wallet/PrefsContext';
-import { requireLocalAuth } from '../wallet/biometric';
-import { formatUnits, parseUnits } from '../wallet/balances';
-import {
-  EVM_CHAIN_ID,
-  QUOTE_ENDPOINT_CHANGED_TITLE,
-  describeSendError,
-  quoteEndpointChange,
-  sendEvm,
-  type EvmSendQuote,
-  type SendResult,
-} from '../wallet/send';
-import { waitForAllowance } from '../wallet/swap';
+import { formatUnits } from '../wallet/balances';
+import { EVM_CHAIN_ID } from '../wallet/send';
 import {
   aaAccountTypeLabel,
   aaSenderLabel,
-  checkAaQuoteBeforeApproval,
   createAaClientFromConfig,
-  describeAaError,
   effectiveAaAccountType,
   getAaConfig,
   isAaConfigured,
   resolveAaSender,
-  sendAa,
-  waitForAaReceipt,
   type AaChainConfig,
   type AaClientBundle,
-  type AaSendQuote,
 } from '../wallet/aa';
 import {
   LIDO_RISK_STATEMENT,
   ROCKET_POOL_RISK_STATEMENT,
-  StakingRefusal,
-  planStakingAction,
-  prepareStakingAa,
-  prepareStakingSend,
   readLidoAvailability,
   readRocketPoolAvailability,
   readStakingBalances,
   stakingActionLabel,
-  stakingActionTitle,
   stakingBalancesHolderLine,
   stakingOfferFor,
   stakingSuccessBalanceNote,
   type LidoAvailability,
   type RocketPoolAvailability,
-  type StakingAction,
   type StakingBalances,
   type StakingOffer,
-  type StakingPlan,
 } from '../wallet/staking';
 import {
   NetworkBadge,
@@ -80,6 +55,8 @@ import {
   StakingBalancesCard,
   exact18,
 } from './StakingViews';
+import type { Choice } from './staking/staking-flow';
+import { bindStakingActions, useStakingFlow } from './staking/useStakingFlow';
 import { confirmStyles as styles, confirmContent } from '../ui/confirm-styles';
 import { Screen } from '../ui/Screen';
 import { TextField } from '../ui/TextField';
@@ -91,11 +68,6 @@ import { confirmFieldLook } from '../ui/text-field-looks';
  * after that line lands.
  */
 type Props = NativeStackScreenProps<RootStackParamList & { Staking: undefined }, 'Staking'>;
-
-type Phase = 'form' | 'preparing' | 'approve' | 'approving' | 'confirm' | 'sending' | 'aa-confirm' | 'aa-sending' | 'success';
-
-/** The form's choices; each maps to one StakingAction. */
-type Choice = 'lido-steth' | 'lido-wsteth' | 'rocket' | 'wrap' | 'unwrap' | 'unstake' | 'claim' | 'burn';
 
 const CHOICE_LABEL: Record<Choice, string> = {
   'lido-steth': 'Stake → stETH',
@@ -127,41 +99,7 @@ function amountUnit(choice: Choice, nativeSymbol: string): string {
   }
 }
 
-function actionFor(choice: Choice, amount: bigint): StakingAction {
-  switch (choice) {
-    case 'lido-steth':
-      return { kind: 'stake', protocol: 'lido', receive: 'stETH', amount };
-    case 'lido-wsteth':
-      return { kind: 'stake', protocol: 'lido', receive: 'wstETH', amount };
-    case 'rocket':
-      return { kind: 'stake', protocol: 'rocket-pool', amount };
-    case 'wrap':
-      return { kind: 'wrap', amount };
-    case 'unwrap':
-      return { kind: 'unwrap', amount };
-    case 'unstake':
-      return { kind: 'unstake', amount };
-    case 'claim':
-      return { kind: 'claim' };
-    case 'burn':
-      return { kind: 'burn', amount };
-  }
-}
-
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
-/**
- * A refusal is shown as its own sentence; anything else in the send screens'
- * wording, with the network's own coin name (`symbol`: evmChain.displaySymbol,
- * "test ETH" on a test network — the 2026-10-11 re-check found "Not enough
- * ETH to cover this amount plus the network fee." on Sepolia).
- */
-function describeStakingError(e: unknown, symbol: string): string {
-  if (e instanceof StakingRefusal || (e as { name?: unknown } | null)?.name === 'FeatureNotAllowedError') return errorText(e);
-  const { title, detail } = describeSendError(e, symbol, symbol);
-  const clean = sanitizeEndpointMessage(detail);
-  return clean === '' ? title : `${title}\n${clean}`;
-}
 
 /**
  * Staking (features 57 and 58, phase 18 item 2; docs/STAKING.md): Lido
@@ -180,47 +118,11 @@ function describeStakingError(e: unknown, symbol: string): string {
  * the fee, the staking outcome ("You send … / You receive ≈ …" with the
  * rebasing note), the balance-change preview, the risk card, the spending
  * limits, the eth_call (or bundler) gate, then the device check.
+ *
+ * The flow (the phase, the plan and quotes under review, and each step that
+ * has an effect) is in staking/staking-flow.ts and staking/useStakingFlow.ts;
+ * this file loads the screen's data and lays the views out.
  */
-/**
- * After a successful stake, wrap or unwrap, make sure the token the user now
- * holds is on the tracked list for this chain, so Home shows it. Known
- * staking tokens are deliberately not default-tracked (tokens.ts); tracking
- * one here is the cheap path the notes slice suggested. Duplicates and any
- * store error are ignored: the stake itself has already succeeded.
- */
-async function trackReceivedStakingToken(chainCaip2: string, action: StakingAction): Promise<void> {
-  const symbol =
-    action.kind === 'stake' && action.protocol === 'lido' ? action.receive
-    : action.kind === 'stake' && action.protocol === 'rocket-pool' ? 'rETH'
-    : action.kind === 'wrap' ? 'wstETH'
-    : action.kind === 'unwrap' ? 'stETH'
-    : null;
-  if (!symbol) return;
-  const known = knownStakingTokensForChain(chainCaip2).find((t) => t.symbol === symbol);
-  if (!known) return;
-  try {
-    // Only the asset fields: the stored list has a strict parser.
-    await addToken({ kind: 'fungible', assetId: known.assetId, symbol: known.symbol, name: known.name, decimals: known.decimals });
-  } catch {
-    // already tracked, or the store refused: nothing to do
-  }
-}
-
-/**
- * Whether stETH is on this chain's tracked token list now (Home lists only
- * tracked tokens), for the success note; null when the list cannot be read.
- */
-async function isStethTracked(chainCaip2: string): Promise<boolean | null> {
-  const steth = knownStakingTokensForChain(chainCaip2).find((t) => t.symbol === 'stETH');
-  if (!steth) return false;
-  try {
-    const id = formatAssetId(steth.assetId).toLowerCase();
-    return (await listTokens(chainCaip2)).some((t) => formatAssetId(t.assetId).toLowerCase() === id);
-  } catch {
-    return null;
-  }
-}
-
 export function StakingScreen({ navigation }: Props) {
   const theme = useTheme();
   const { t, tx, localize } = useI18n();
@@ -235,38 +137,34 @@ export function StakingScreen({ navigation }: Props) {
   const [endpoint, setEndpoint] = useState<NetworkEndpoint | null | undefined>(undefined);
   const [reloadTick, setReloadTick] = useState(0);
 
-  const [phase, setPhase] = useState<Phase>('form');
+  const flow = useStakingFlow();
+  const {
+    phase,
+    setPhase,
+    formError,
+    setFormError,
+    setPlan,
+    result,
+    setResult,
+    sentNetwork,
+    setSentNetwork,
+    approveTxid,
+    setApproveTxid,
+    stethTracked,
+    setStethTracked,
+    aaResult,
+    setAaResult,
+  } = flow;
+  // What a review shows, handed over by the flow as one object.
+  const { plan, eoaQuote, aaQuote, quotedUrl, notice } = flow.review;
   // Phase 27 item 2: the smart-account confirm's busy state while the checks before the device prompt run.
   const prePrompt = usePrePromptGuard();
   const [choice, setChoice] = useState<Choice>('lido-steth');
   const [amountText, setAmountText] = useState('');
-  const [formError, setFormError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [plan, setPlan] = useState<StakingPlan | null>(null);
-  const [eoaQuote, setEoaQuote] = useState<EvmSendQuote | null>(null);
-  const [quotedUrl, setQuotedUrl] = useState<string | null>(null);
-  const [result, setResult] = useState<SendResult | null>(null);
-  // The network the transaction went out on, captured when it was sent, so
-  // the private note is filed under that network even if the mode changes
-  // while the success view is open (as on the Send and Swap screens).
-  const [sentNetwork, setSentNetwork] = useState<string | null>(null);
-  const [approveTxid, setApproveTxid] = useState<string | null>(null);
-  // After a send whose plan involves stETH: is stETH tracked now (so Home
-  // lists it)? null until known or when the list could not be read.
-  const [stethTracked, setStethTracked] = useState<boolean | null>(null);
-  // The EOA the quote was prepared for; signWith signs only for exactly it.
-  const preparedFrom = useRef<string | null>(null);
 
   // Smart account (Sepolia only, where the Kernel contracts exist).
   const [aaConfig, setAaConfig] = useState<AaChainConfig | null>(null);
   const [aaEnabled, setAaEnabled] = useState(false);
-  const [aaQuote, setAaQuote] = useState<AaSendQuote | null>(null);
-  const [aaResult, setAaResult] = useState<{
-    userOpHash: string;
-    receiptState: 'pending' | 'found' | 'timeout';
-    success: boolean | null;
-    txHash: string | null;
-  } | null>(null);
 
   useEffect(() => {
     navigation.setOptions({ title: tx('Staking') });
@@ -420,194 +318,27 @@ export function StakingScreen({ navigation }: Props) {
     );
   }
 
-  // ------------------------------------------------------------ helpers
-  const currentEndpoint = async (): Promise<UsableEndpoint> => {
-    const fresh = await getEndpoint(EVM_CHAIN_ID);
-    if (!fresh || fresh.url === null) {
-      setEndpoint(fresh ?? null);
-      throw new Error('No Ethereum endpoint is configured. Set one in Settings → Network endpoints.');
-    }
-    if (fresh.network.chainId !== caip2) throw new Error('The network changed while this screen was open. Start again.');
-    if (fresh.url !== url) setEndpoint(fresh);
-    return { ...fresh, url: fresh.url };
-  };
-
-  const pinnedEndpointProblem = async (pinned: string): Promise<string | null> => {
-    let current: string | null = null;
-    try {
-      current = (await getEndpoint(EVM_CHAIN_ID))?.url ?? null;
-    } catch {
-      current = null;
-    }
-    return quoteEndpointChange(pinned, current);
-  };
-
-  const allowancePollUrl = async (): Promise<string> => {
-    const ep = await getEndpoint(EVM_CHAIN_ID);
-    if (!ep || ep.url === null || ep.network.chainId !== caip2) throw new Error('No usable endpoint for this network right now.');
-    return ep.url;
-  };
-
-  const backToForm = (message: string) => {
-    setFormError(message);
-    setPlan(null);
-    setEoaQuote(null);
-    setAaQuote(null);
-    setPhase('form');
-  };
-
-  /** Plans and quotes the main call (or its approval) on the regular account. */
-  const quoteEoa = async (action: StakingAction): Promise<'approve' | 'main'> => {
-    const start = await currentEndpoint();
-    const outcome = await callWithFailover(start, async (ep) => {
-      const p = await planStakingAction(evmHttpTransport(ep.url), caip2, account.address, action, symbol);
-      const q = await prepareStakingSend(ep.url, account.address, p);
-      return { p, q };
-    });
-    if (outcome.switched) setEndpoint(outcome.endpoint);
-    preparedFrom.current = account.address;
-    setQuotedUrl(outcome.endpoint.url);
-    setPlan(outcome.value.p);
-    setEoaQuote(outcome.value.q.quote);
-    return outcome.value.q.step;
-  };
-
-  const onReview = async () => {
-    setFormError(null);
-    setNotice(null);
-    let amount = 0n;
-    if (choice !== 'claim') {
-      try {
-        amount = parseUnits(amountText, 18);
-        if (amount <= 0n) throw new Error('Enter an amount greater than zero.');
-      } catch (e) {
-        setFormError(errorText(e));
-        return;
-      }
-    }
-    const action = actionFor(choice, amount);
-    setPhase('preparing');
-    if (aaActive) {
-      try {
-        const bundle = aa.bundle;
-        if (!bundle) throw new Error('The smart-account session expired; go back and try again.');
-        const sender = await resolveAaSender(bundle, account.address);
-        const p = await planStakingAction(bundle.node, caip2, sender, action, symbol);
-        preparedFrom.current = account.address;
-        const q = await prepareStakingAa(bundle, account.address, p);
-        setPlan(p);
-        setAaQuote(q);
-        setPhase('aa-confirm');
-      } catch (e) {
-        const described = e instanceof StakingRefusal || !aaType ? null : describeAaError(e, { accountType: aaType, deployed: null });
-        backToForm(described ? `${described.title}\n${described.detail}` : describeStakingError(e, symbol));
-      }
-      return;
-    }
-    try {
-      const step = await quoteEoa(action);
-      setPhase(step === 'approve' ? 'approve' : 'confirm');
-    } catch (e) {
-      backToForm(describeStakingError(e, symbol));
-    }
-  };
-
-  /** Step 1 of 2 on the regular account: the exact approval. */
-  const onApprove = async () => {
-    if (!quotedUrl || !eoaQuote || !plan?.approval) return;
-    const approval = plan.approval;
-    const approveUrl = quotedUrl;
-    const changed = await pinnedEndpointProblem(approveUrl);
-    if (changed) {
-      Alert.alert(QUOTE_ENDPOINT_CHANGED_TITLE, changed);
-      backToForm('Please review again.');
-      return;
-    }
-    if (!eoaQuote.simulation.ok) {
-      Alert.alert(tx('Not sent'), t('staking.preflightFailed', { reason: eoaQuote.simulation.reason }));
-      return;
-    }
-    const auth = await requireLocalAuth(`Approve exactly ${exact18(approval.amount)} ${approval.symbol} for ${plan.contractLabel}`);
-    if (!auth.ok) {
-      Alert.alert(tx('Not approved'), auth.message);
-      return;
-    }
-    setPhase('approving');
-    try {
-      const sent = await signWith(EVM_CHAIN_ID, preparedFrom.current ?? '', (signer) =>
-        sendEvm(approveUrl, signer, eoaQuote, evmChain.explorerTxBase),
-      );
-      setApproveTxid(sent.txid);
-      const confirmed = await waitForAllowance(allowancePollUrl, approval.token, account.address, approval.spender, approval.amount, {
-        onPollError: (_error, pollUrl) => {
-          if (pollUrl) reportEndpointFailure(caip2, pollUrl);
-        },
-      });
-      if (!confirmed) {
-        backToForm(
-          `The approval was broadcast (transaction ${sent.txid}) but has not taken effect yet. Nothing further was sent. ` +
-            'Wait for it to confirm, then start again: the approval will already be in place.',
-        );
-        return;
-      }
-      const step = await quoteEoa(plan.action);
-      if (step !== 'main') throw new Error('The approval is not in place yet. Nothing further was sent.');
-      setNotice(tx('Approval confirmed. The action was quoted again after the approval; these are the final numbers.'));
-      setPhase('confirm');
-    } catch (e) {
-      const { title, detail } = describeSendError(e, symbol, symbol);
-      Alert.alert(title, detail);
-      setPhase('approve');
-    }
-  };
-
-  /** The main call on the regular account. */
-  const onSend = async () => {
-    if (!quotedUrl || !eoaQuote || !plan) return;
-    const sendUrl = quotedUrl;
-    const changed = await pinnedEndpointProblem(sendUrl);
-    if (changed) {
-      Alert.alert(QUOTE_ENDPOINT_CHANGED_TITLE, changed);
-      backToForm('Please review again.');
-      return;
-    }
-    if (!eoaQuote.simulation.ok) {
-      Alert.alert(tx('Not sent'), t('staking.preflightFailed', { reason: eoaQuote.simulation.reason }));
-      return;
-    }
-    const withinLimits = await spendingGateForQuote({
-      chain: caip2,
-      owner: account.address,
-      from: preparedFrom.current ?? account.address,
-      quote: eoaQuote,
-      url: sendUrl,
-      ...(plan.tokenOutflow ? { quoteOutflows: [plan.tokenOutflow] } : {}),
-    });
-    if (!withinLimits) return;
-    const auth = await requireLocalAuth(stakingActionTitle(plan.action, symbol));
-    if (!auth.ok) {
-      Alert.alert(tx('Not sent'), auth.message);
-      return;
-    }
-    setPhase('sending');
-    try {
-      const sent = await signWith(EVM_CHAIN_ID, preparedFrom.current ?? '', (signer) =>
-        sendEvm(sendUrl, signer, eoaQuote, evmChain.explorerTxBase),
-      );
-      setSentNetwork(caip2);
-      setResult(sent);
-      setStethTracked(null);
-      setPhase('success');
-      const chainAtSend = evmChain.caip2;
-      void trackReceivedStakingToken(chainAtSend, plan.action)
-        .then(() => (plan.rebasing ? isStethTracked(chainAtSend) : null))
-        .then(setStethTracked);
-    } catch (e) {
-      const { title, detail } = describeSendError(e, symbol, symbol);
-      Alert.alert(title, detail);
-      setPhase('confirm');
-    }
-  };
+  // ------------------------------------------------------------ the flow
+  // The handlers of this render: each runs a step of the flow with the real
+  // effects (staking/useStakingFlow.ts). Every message the flow presents goes
+  // through `present`, the one presenter: an alert on the device.
+  const { onReview, onApprove, onSend, onAaSend, backToForm } = bindStakingActions(flow, {
+    account,
+    evmChain,
+    symbol,
+    url,
+    source: aaActive ? 'smart' : 'regular',
+    aa,
+    // A copy the React Compiler can see is a string: it cannot tell what
+    // effectiveAaAccountType returns, and a value handed on here that might be
+    // an object would keep it from preserving the memo of the session above.
+    aaType: aaType === null ? null : (`${aaType}` as NonNullable<typeof aaType>),
+    choice,
+    amountText,
+    setEndpoint,
+    signWith,
+    present: (title, detail) => Alert.alert(title, detail),
+  });
 
   /**
    * The whole plan as one smart-account operation, under the pre-prompt guard (phase 27 item 2, as on the Lend
@@ -617,62 +348,6 @@ export function StakingScreen({ navigation }: Props) {
    * device prompt.
    */
   const onAaSendTap = () => void prePrompt.guard.run((step) => onAaSend(step));
-  const onAaSend = async (step: PrePromptStep) => {
-    const bundle = aa.bundle;
-    if (!aaQuote || !plan || !bundle) return;
-    const bundleUrl = aa.url;
-    const changed = bundleUrl ? await pinnedEndpointProblem(bundleUrl) : null;
-    if (changed) {
-      Alert.alert(QUOTE_ENDPOINT_CHANGED_TITLE, changed);
-      backToForm('Please review again.');
-      return;
-    }
-    try {
-      await checkAaQuoteBeforeApproval(bundle.bundler, aaQuote);
-    } catch (e) {
-      const d = describeAaError(e, { accountType: aaQuote.accountType, deployed: aaQuote.deployed }) ?? describeSendError(e, symbol, symbol);
-      Alert.alert(d.title, d.detail);
-      backToForm('Please review again.');
-      return;
-    }
-    step('final');
-    const withinLimits = await spendingGateForQuote({
-      chain: caip2,
-      owner: account.address,
-      from: account.address,
-      quote: aaQuote,
-      url: bundleUrl ?? url,
-      ...(plan.tokenOutflow ? { quoteOutflows: [plan.tokenOutflow] } : {}),
-    });
-    if (!withinLimits) return;
-    const auth = await requireLocalAuth(`${stakingActionTitle(plan.action, symbol)} from your smart account`);
-    if (!auth.ok) {
-      Alert.alert(tx('Not sent'), auth.message);
-      return;
-    }
-    await afterDeviceApproval(step);
-    setPhase('aa-sending');
-    try {
-      const { userOpHash } = await signWith(EVM_CHAIN_ID, preparedFrom.current ?? '', (signer) => sendAa(bundle, signer, aaQuote, { kind: 'staking' }));
-      setSentNetwork(caip2);
-      setAaResult({ userOpHash, receiptState: 'pending', success: null, txHash: null });
-      setStethTracked(null);
-      setPhase('success');
-      void trackReceivedStakingToken(evmChain.caip2, plan.action);
-      void waitForAaReceipt(bundle, userOpHash, { timeoutMs: 120_000, pollMs: 3_000 }).then(
-        ({ summary }) =>
-          setAaResult((prev) =>
-            prev && prev.userOpHash === userOpHash ? { ...prev, receiptState: 'found', success: summary.success, txHash: summary.txHash } : prev,
-          ),
-        () => setAaResult((prev) => (prev && prev.userOpHash === userOpHash ? { ...prev, receiptState: 'timeout' } : prev)),
-      );
-    } catch (e) {
-      const d = describeAaError(e, { accountType: aaQuote.accountType, deployed: aaQuote.deployed }) ?? describeSendError(e, symbol, symbol);
-      Alert.alert(d.title, d.detail);
-      // A smart-account quote is used once (aa.ts claimQuoteForSubmission).
-      backToForm('Please review again.');
-    }
-  };
 
   const sendingView = (text: string) => (
     <View style={styles.center}>
