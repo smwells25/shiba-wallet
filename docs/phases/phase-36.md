@@ -889,6 +889,1112 @@ Order to build: 7 with 8 and 9 (36-1), then 4 and 6 (36-2); 10 with
 - The real calendar time of phase 36: no measured hours exist to
   calibrate the estimates.
 
+## The plan amended for the answers of 2026-12-28, as the architect wrote it
+
+The text below is the architect's, unchanged but for its headings, which
+are one level lower here and begin with "Amendment" so that they are not
+taken for the plan's. Where it says "section 3" or "2.3" it means its
+own sections. What the CTO checked of it, the CTO's decisions on it and
+the questions it leaves are in the entry p36-amend below.
+
+Written on 2026-12-28 by the architect of phase 36, reading only, on
+main at 1d3a53a (slice 36-1 done; slices 36-2, 36-3 and 36-16 being
+built elsewhere and assumed to land as the plan describes them).
+Nothing in the repository was changed, no suite, runner, build or
+emulator was run, no network was used, and nothing under .dev-wallet/
+or docs/private/ was opened. Inputs: docs/phases/phase-36.md (the plan
+and the opening), docs/phases/phase-35.md (p35-0b and the closing
+status), .local/p36/entry-answers-1228.md (the answers and the CTO's
+reading, which this amendment plans under), .local/p35/
+architect-part2.md, the four reviews in .local/p35/uxd/,
+docs/OPEN_ITEMS.md, docs/AGENT_MANDATE_FEATURE.md and the code named
+where it is used. A command starting with `grep` was run as
+`/usr/bin/grep -E` (or `-c`, `-l`, `-n`) from the folder named beside
+it. The register ids H-23 to H-26 are cited as the CTO's reading names
+them; they are not yet in docs/OPEN_ITEMS.md at 1d3a53a. Every hour
+figure below is an estimate by judgement, not a measurement. One
+private finding is referred to only as "the finding of H-04"; nothing
+here concerns it.
+
+---
+
+### Amendment 1. The first page, for the Chairperson
+
+**What your answers change.** Phase 36 stays the cleanup, and its
+slices go on. The vault's prompts in your language (36-7) and a warning
+before a send to a known burn address (no priority) now go ahead;
+pushing is approved after the usual checks. New is the work of the
+decisions you approved: Settings as an index (4), one side margin (9),
+one test mode for every chain (the later half of 2), one layout for
+every confirm of a payment (5), Home rebuilt (3), the smart account on
+Home and one "Pay from" choice (6), the first run and backup (7). The
+five status words stay as they are (not answered).
+
+**The new order.** Stages 1 and 2 of the cleanup, unchanged, with the
+two mock-ups made beside them by the reviewers. Then, in your order:
+Settings as an index, the one margin; the test mode on the new
+"Networks" screen (its place is mine; your order does not name it);
+the payment flows and Send separated from their layout (cleanup), then
+given the one confirm layout; Home after you have seen its mock-up;
+"Pay from" after Home and the confirm layout; the backup after its
+mock-up.
+
+**The size** (estimates, not measurements). The plan was 304 to 440
+builder hours; its twenty-five slices, amended, are 298 to 435. The
+decisions add seventeen slices of 278 to 408 hours: 576 to 843 in
+all, about twice the phase you were shown. The mandate feature is
+estimated at 126 to 176 hours (its design, section 14).
+
+**What a user will see.** Settings as a list of groups, "Networks"
+for "Developer"; one margin; one test-mode switch; every payment's
+confirm in one order (summary, fee and total, warnings, details
+folded, button), a failure kept on screen; Home with Send, Receive,
+Activity, Swap buttons and the smart account's balance; "Pay from" on
+every payment; the backup's words shown on a tap, more of them checked.
+
+**The mock-ups.** Home (with the smart account's row) and the backup:
+static pages in the app's sizes and colours, light and dark, English
+and Spanish, small phone and large text, by the reviewers, no app code
+and no device. Each screen is built after you have seen its mock-up.
+
+**Proposed out of phase 36**, as new functions, with decisions 8 and
+10: the search for already-used accounts after an import (in decision
+7), and listing the smart account's NFTs and approvals (in the
+reviewers' proposal behind 6, not in your decision as worded).
+
+**The cut.** Phase 37 stays the mandate feature in each:
+- (A) all approved work in phase 36: 576 to 843 hours; nothing built
+  twice.
+- (B) the cleanup plus Settings, the margin, the test mode, the
+  warning and the mock-ups: 370 to 543 hours; the confirm layout,
+  Home, "Pay from" and the backup in a phase 38 after the mandate, its
+  review and step confirms built twice (about 8 to 14 hours).
+- (C) B plus Send's split and the confirm layout: 476 to 699 hours;
+  Home, "Pay from" and the backup in phase 38; only the mandate's one
+  "comes from" line built twice (about 2 to 4 hours).
+I recommend (C): the mandate's review, where a user hands an agent
+money, is built once on the confirm layout, while the work that waits
+on your look at the mock-ups touches the mandate in one line. It moves
+decisions 3, 6 and 7 out of phase 36, where the register's
+recommendation put them: a change you asked to be told of.
+
+---
+
+### Amendment 2. Each approved decision, made concrete
+
+For each: what changes for a user, the files, the shared pieces, what
+the approval does not settle (marked R where the reviewers may settle
+it under the standing answer of 2026-12-26, H-14, and V where it is
+very significant by the CTO's working meaning: a flow that moves
+funds or handles keys, the removal or renaming of something users
+rely on, the product's look as a whole, or anything against a recorded
+decision), the checks to convert first, the risk, and the emulator.
+
+Facts used by several decisions, all counted in this session:
+
+- The checks of Home, Send and Settings read their screens through
+  app/scripts/screen-parts.mjs (`screenParts`, line 96), which treats
+  as one screen's parts only the route file
+  `src/screens/<Name>Screen.tsx`, `src/screens/<Name>Views.tsx` and
+  the files under `src/screens/<name>/`. 41 check suites import it
+  (`grep -l "screen-parts.mjs" app/scripts/check-*.mjs | wc -l`). A
+  rebuild that puts a screen's code elsewhere is not seen by them
+  (docs/CONTRIBUTING.md, the paragraphs after "The checks that read
+  the Home, Send and Settings screens").
+- Checks marked "wiring" may be dropped by a rebuild; the others are
+  safety checks to rewrite over the new parts (CONTRIBUTING.md, same
+  place). Counted by `grep -ohE "wiring pin \([A-Za-z]+\.tsx\)"
+  app/scripts/check-*.mjs | sort | uniq -c`: HomeScreen 74 (in 13
+  suites), SendScreen 66 (in 23), SettingsScreen 52 (in 15).
+- Suites naming each file (`grep -l "<name>" app/scripts/check-*.mjs
+  | wc -l`): HomeScreen 19, SendScreen 32, SettingsScreen 19,
+  `screens/settings/` 6, WelcomeScreen 2, BackupScreen 2,
+  ConfirmBackupScreen 0, ImportScreen 3, SwapScreen 16, StakingViews
+  8, LendViews 3, BridgeViews 3, HandleViews 2, WcApprovalSheet 19,
+  AccountSwitcher 7, theme-tokens 7, confirm-styles 3. There are 95
+  files check-*.mjs now (`ls app/scripts/check-*.mjs | wc -l`); the
+  plan counted 94 before 36-1 added check-flow-trace.mjs.
+- Records of today's look that a visible change must update, each by
+  its own command and named flags where it has them:
+  fixtures/ui-containers-before.json (check-ui-containers,
+  `--update-record`), ui-pieces-before.json (check-ui-pieces),
+  ui-fields-before.json (check-ui-fields), type-scale.json
+  (check-type-scale), ui-home-before.json (check-ui-home),
+  settings-split-before.json (check-settings-split, `--record` from a
+  tree before; no update command), and the English snapshot
+  i18n-english-snapshot.json (check-i18n's update command, p35-s1).
+  `grep -lE "\-\-update-record|\-\-accept" app/scripts/check-*.mjs`
+  finds the flags in check-ui-containers, check-ui-fields,
+  check-ui-pieces and check-wc-host.
+- The shared pieces in app/src/ui (`ls`): Button, Card,
+  ConsentSwitchRow, DetailRow, FundsMark, NetworkBadge, Screen,
+  SimulationOverride, Text, TextField, WarningBox, and the style
+  modules card-style, confirm-styles, consent-switch-looks,
+  detail-row-looks, field-labels, network-badge-looks, screen-style,
+  switch-colors, text-field-looks. Not there: Notice tones,
+  ConfirmSummary, a details disclosure, ResultView, BusyState,
+  EmptyState, ChoiceChips, ListRow, ActionBar, TextLink, Tag,
+  CoinBadge, Icon, a "Pay from" picker.
+
+#### Amendment 2.1 Decision 4: Settings as an index of sub-screens
+
+**For a user.** Settings opens on a list of groups instead of one
+scroll. Today the route draws 29 section components in one ScrollView
+(app/src/screens/SettingsScreen.tsx lines 422 to 546, counted by
+reading; the look review counted 27 sections before slice 17). The
+flows review proposes the groups: Accounts and backup; Security and
+privacy; Networks; Smart account; Connections; Prices and swaps;
+Mainnet readiness; Developer; Danger zone (review-flows.md, FLOW-4).
+Each group is its own screen. "Developer" becomes "Networks" for the
+network choice, Solana devnet, Bitcoin signet, endpoints, indexers and
+custom networks; what is truly for developers (the minimum-fee
+rehearsal, the navigation-bar line, both in DeveloperSection today)
+stays under a Developer entry. Sessions have one name. The links that
+today open Settings at its top open the sub-screen they need (FLOW-12,
+moved here from 36-24). The Danger zone is its own screen.
+
+**Files.** SettingsScreen.tsx (554 lines) becomes the index; the
+sub-screens' files go under app/src/screens/settings/ so that
+`screenParts(q, 'Settings')` still reads them; app/src/navigation.ts
+(`SettingsSectionId` has three values, line 8; the route list); App.tsx
+(the routes, lines 344 to 420); the sections themselves move unchanged
+(settings/*Section.tsx); i18n/en.ts and es.ts. The words: en.ts has 73
+lines containing "Settings →", 20 of them "Settings → Developer"
+(`grep -c` on app/src/i18n/en.ts), and es.ts 20 lines with "→
+Desarrollador" or "→ Developer"; "Session keys" occurs on 5 lines of
+en.ts.
+
+**Pieces.** Exists: the section components, Screen, Card. Missing:
+`ListRow` (title, one-line value, chevron, 48 dp minimum; the look
+review's section 7) for the index. Made here and reused by decision 3.
+
+**Not settled by the approval.**
+- R: which section goes in which group, and the groups' names; the
+  word chosen as the one name for sessions (the words review's
+  glossary proposes "session"); whether Mainnet readiness is a group
+  of its own.
+- R, with the CTO's check: the network choice reachable from Home's
+  card or header (FLOW-4's last sentence) is part of decision 3, not
+  of this slice.
+- V, and I would ask: whether the reveal of the recovery phrase and
+  the wipe keep exactly today's steps when they move to their
+  sub-screens. I plan them to move unchanged (same dialogs, same
+  device check through settings/wipe-flow.ts, same screen-capture
+  block, SettingsScreen.tsx lines 168 to 176); a move that keeps the
+  steps is not a change to the flow, and the CTO reports it. Any
+  change to those steps is asked first.
+- Where the mandate's entry will sit: its design puts it "below
+  'Session keys'" in Settings (docs/AGENT_MANDATE_FEATURE.md, section
+  5). The index should leave a row for it in the Smart account group;
+  nothing of it is drawn in phase 36.
+
+**Checks first.** check-settings-split (800 lines) holds the one
+scroll: its rule 1 compares the ScrollView's children with the record
+and its rule 7 requires every section to be drawn once "as a plain
+element of the scroll" (the header of the file, lines 1 to 80). Both
+contradict an index and must be replaced, in the tree before, by rules
+over the index (every section drawn exactly once, in exactly one
+sub-screen; each sub-screen reachable from the index; each handed the
+same props as today). The 52 wiring pins in 15 suites may be dropped
+or rewritten; C-93's unmarked checks are decided here, one by one.
+`composedText` (screen-parts.mjs line 162) reads the sections where
+the root element draws them; with sub-screens it needs a reading per
+sub-screen. check-wipe-check (757 lines) and check-settings-protection
+(289 lines) hold the wipe and the phrase's protection; they are safety
+checks and are rewritten over the new parts.
+
+**Risk.** A section lost or drawn twice; a device check or the
+capture block left behind when the reveal moves; a link that opens
+the wrong sub-screen. The 29 sections' own code does not change.
+
+**Emulator.** The real wallet in Expo Go: the index and every
+sub-screen, in English and Spanish and in the dark theme; every link
+into Settings; the wipe's dialogs and its device prompt seen and
+cancelled. The reveal of the phrase only on a new throwaway wallet in
+the development build.
+
+#### Amendment 2.2 Decision 9: one side margin of 16 dp
+
+**For a user.** Form screens become 8 dp wider on each side, to match
+Home, the confirm family, Approvals and Cold sign.
+
+**Correction to the earlier plans.** The look review and phase 35's
+architect called this "a one-line token change once the container
+exists" (review-look.md, LOOK-7; architect-part2.md, decision 9). The
+container was built without a default: `Screen` passes each screen's
+own layout and "adds nothing else: no background, no colour, no
+default padding or gap" (app/src/ui/Screen.tsx, its comment), and
+`ScreenLayout` has `padding`, `paddingTop` and `paddingBottom` but no
+horizontal padding (app/src/ui/screen-style.ts). The token
+`layout.gutterForm` (24, app/src/theme-tokens.ts) is used as `padding`,
+on all four sides, by 25 files (`grep -rln "gutterForm" app/src`, less
+theme-tokens.ts). Changing the token alone would also move the top and
+bottom of those 25 screens from 24 to 16. Settings writes 24 as a
+number (app/src/screens/settings/styles.ts line 7), as do Welcome
+(WelcomeScreen.tsx line 49) and the states `padded` of NftsScreen.tsx
+(line 426) and NftDetailScreen.tsx (line 227). Home, Activity and NFTs
+use `layout.gutterList` (16); the confirm family (`confirmContent`,
+app/src/ui/confirm-styles.ts line 23), Approvals and Cold sign use
+`space.lg` (16).
+
+**Files.** screen-style.ts (a horizontal padding in `ScreenLayout`),
+theme-tokens.ts (one `gutter` of 16), the 25 files above, Settings'
+stylesheet, WelcomeScreen.tsx and the two `padded` styles.
+
+**Pieces.** Screen exists; it gains a horizontal padding property.
+
+**Not settled.** R: whether the top and bottom stay 24 (I would keep
+them, so only the side margin moves, which is what was approved);
+whether the sheets (WcApprovalSheet.tsx line 2432, AccountSwitcher.tsx
+line 410) count as screens; the content gaps (C-96: 14, 20, 28, 10),
+which the approval does not cover and which the reviewers of the look
+may set by their table (H-14), the CTO judging whether a gap change on
+every screen is the look as a whole.
+
+**Checks first.** check-ui-containers' record, updated with the flag
+that names a style change; check-settings-split's rule 4 holds
+Settings' stylesheet value by value, so Settings is done after 2.1
+replaces that suite (or excluded until then).
+
+**Risk.** Low; layout only. A screen that sets its own padding after
+the Screen's style (a `contentContainerStyle`, which "comes after the
+layout's style, so it wins", Screen.tsx) would keep 24 unnoticed; the
+slice lists every such screen.
+
+**Emulator.** Every screen that uses Screen (130 `<Screen` elements in
+37 files, `grep -rn "<Screen\b" app/src`), before and after by script,
+real wallet; the backup screens excepted (throwaway wallet only).
+
+#### Amendment 2.3 The later half of decision 2: one test mode for every chain
+
+**For a user.** One switch, "Test mode", moves every chain to its test
+network together: an EVM test network, Bitcoin signet, Solana devnet;
+Dogecoin has no test network in the app (no Dogecoin test profile is
+found by `grep -rnE "dogecoin.*(test|signet)|doge.*testnet"
+app/src/config app/src/wallet`), so its card says it has none. A
+wallet in test mode never shows a main-network address. The banner's
+second sentence, Send's note for Bitcoin (C-05, C-91), the headers'
+"(test networks)" suffix (FLOW-18, App.tsx lines 408 to 417) and the
+Apps title in Spanish (C-97) follow.
+
+**Files.** app/src/wallet/PrefsContext.tsx (`testNetwork` line 43,
+`solanaDevnet` 69, `bitcoinSignet` 74, the setters around 158 to 175);
+app/src/screens/settings/DeveloperSection.tsx (the three switches;
+after 2.1, the Networks sub-screen); App.tsx (`TestnetBanner`, lines
+152 to 161) and app/src/i18n/banner.ts; app/src/ui/FundsMark.tsx (the
+main-network mark of slice 12); the 33 files that name `solanaDevnet`
+or `bitcoinSignet` (`grep -rlE "solanaDevnet|bitcoinSignet" app/src |
+wc -l`).
+
+**Pieces.** FundsMark and NetworkBadge exist.
+
+**Not settled by the approval, all V, to the Chairperson before the
+slice:**
+- What a wallet whose stored choices are mixed today (an EVM test
+  network on, Solana and Bitcoin on their main networks, the real
+  wallet's state as the flows review saw it) shows after the update:
+  test mode on for all, off for all, or the user asked. It decides
+  which network funds move on at the first launch.
+- Whether the three separate switches remain anywhere (under
+  Developer, say) or are removed; removing them removes something
+  users rely on.
+- Whether Dogecoin is hidden or shown with "No test network" in test
+  mode.
+- Which EVM test network "Test mode" picks; there are five profiles
+  (Ethereum Sepolia, Base Sepolia, Arbitrum Sepolia, Hoodi, OP
+  Sepolia, review-flows.md FLOW-4), so a choice of EVM network stays.
+- R: the words of the banner and the mode.
+
+**A constraint from the code.** scripts/testnet/doge-mainnet-demo.mjs
+imports `prepareUtxoSend` and `sendUtxo` from app/src/wallet/send.ts
+(its line 101). The test mode must be decided in the preferences and
+the screens, not inside those two functions, or the recorded Dogecoin
+main-network demonstration (docs/THREAT_MODEL.md, 7.5) stops working.
+
+**Checks first.** The suites that read the three preferences (check-
+network-scope, check-btc-signet, check-spl-tokens and check-doge use
+screen-parts; their marks were not counted one by one here); the
+banner's checks of slice 12.
+
+**Risk.** High for a preference migration: a wrong reading of a stored
+choice sends on the wrong network. Each mixed stored state gets a
+fixture and a check.
+
+**Emulator.** The switch and its marks on the real wallet only if
+docs/DEVICE_STATE.md allows changing its networks (I did not read it);
+the first launch after the update with each mixed stored state only
+on a throwaway wallet in the development build. No send on a main
+network.
+
+#### Amendment 2.4 Decision 5: one layout for every confirm of a payment
+
+**For a user.** Every confirm screen shows, in this order: a summary
+("You send 0.0001 test ETH to … on Ethereum Sepolia, from your smart
+account"; "You receive …" where something comes back), the fee and
+total, the warnings that ask for an answer, a closed "Details" section
+(gas, gwei, EntryPoint deposit, simulation method names, provider
+trust texts), then the button. A payment that fails says "Not sent" on
+the screen, in place, and stays there (review-flows.md FLOW-5;
+review-look.md LOOK-4 and LOOK-8's error rule).
+
+**Where the confirms are.** Send (one file of 3,206 lines for every
+chain's send, regular and smart account; its confirm is drawn inline);
+Swap (views still in SwapScreen.tsx, 1,338 lines, C-102); Staking,
+Lend, Bridge and Handle (their Views files and the shared
+`confirmStyles`, app/src/ui/confirm-styles.ts); Cold sign
+(ColdSignViews.tsx, 331 lines); Multisig's co-sign review
+(MultisigViews.tsx, 321 lines); the connected-app sheet's transaction
+requests (WcApprovalSheet.tsx, 2,505 lines). Also money-moving and not
+named by any earlier plan: SolanaTokenSendScreen.tsx (369 lines), the
+session grant, the account upgrade and the revoke in Approvals.
+
+**Pieces.** Exist: DetailRow with its two looks (detail-row-looks.ts),
+NetworkBadge, SimulationOverride, ConsentSwitchRow, WarningBox (one
+tone; it takes only `announce`, WarningBox.tsx line 43), Screen, Card,
+confirmStyles. Missing, to be made first (36-31): `Notice` with danger
+and info tones beside today's warning tone (LOOK-2; WarningBox stays
+as the warning tone, 253 `<WarningBox` elements in 55 files of
+app/src/screens and app/src/components by `grep -rhoE "<WarningBox\b"`
+and `grep -rlE`); `ConfirmSummary`; a details disclosure (the only one
+in the app is local to settings/ReadinessSection.tsx, lines 40 to 75);
+`ResultView` (LOOK-8); and an amount display rule for the fee and the
+total. No such rule exists: `grep -rlnE
+"significant|toPrecision|maxSignificant" app/src` finds nothing. It is
+the ENG-6 the plan put below its cut, needed here for the confirm only.
+
+**Not settled by the approval.**
+- V: which lines may go behind "Details". My rule: nothing that asks
+  for an action or names a risk to funds, keys or privacy is ever
+  folded; the reviewers propose a list per screen and anything they
+  propose to fold that is a warning today is asked first.
+- V: rounding. The amount that leaves is never rounded; the fee and
+  total may be shortened to six significant digits only rounded up,
+  with the exact figure on tap. Rounding a total down is asked first.
+- R: the summary sentence of each flow, in English and Spanish (an
+  unreviewed draft, H-02).
+- R, the CTO deciding: whether Handle, Multisig's co-sign, the session
+  grant, the account upgrade, Approvals' revoke and Solana token send
+  join. I would include Solana token send and Handle (each sends
+  money), and leave the session grant to decision 8.
+- Questions already with the Chairperson meet this layout: Q-43 (the
+  first-time note on a smart-account review) and the line about a
+  replaced operation (architect-part2.md, decision 5). Each keeps its
+  present answer.
+
+**Checks first.** The flow records of 36-8 to 36-13 (and of Swap,
+check-swap-flow's 65 scenarios) hold the steps while the views
+change. Send's flow must first be separated from its layout (new slice
+36-30; the plan has none, though phase 35's architect placed it "phase
+36, after decision 5", architect-part2.md section 4). Send's 66 wiring
+pins and its safety checks in 32 suites are converted over the new
+parts. The sheet is split first (36-14).
+
+**Risk.** Highest of the decisions: every flow that moves funds. A
+warning lost in the move, a wrong source or amount in the summary, a
+failure that no longer stops a second press of the button.
+
+**Emulator.** Forms and reviews of every flow on the real wallet in
+Expo Go, in English, Spanish, the dark theme and at large text; sends
+of the smallest test amounts only where the CTO wants them and
+docs/DEVICE_STATE.md says the coins are there; the in-place failure on
+a throwaway wallet in the development build (a payment it cannot pay).
+
+#### Amendment 2.5 Decision 3: Home rebuilt (after a mock-up)
+
+**For a user.** Each chain card has a row of buttons, Send, Receive,
+Activity and Swap where offered (LOOK-1, FLOW-3); the card tap still
+opens Receive; the fifteen text links (34 `navigation.navigate(` calls
+in HomeScreen.tsx, `grep -c`) move to a grouped list, on Home or on a
+"More" screen (the mock-up decides); an Inbox bell with its count
+beside the Settings gear in the header (App.tsx lines 349 to 357; the
+gear is a "⚙︎" character with `hitSlop={8}`); icons drawn instead of
+characters (LOOK-9); notes no longer styled as links (LOOK-12); a
+"Waiting" card when something is pending; "Needs setup" on an entry
+that cannot run yet. ACC-9 (the tools row's reserved height,
+`TOOLS_ROW_HEIGHT`, HomeScreen.tsx line 102) disappears with the row,
+so it moves here from 36-22.
+
+**Files.** HomeScreen.tsx (1,446 lines); its parts under
+app/src/screens/home/ so that screenParts sees them; App.tsx (the
+header); a new route if "More" is chosen; navigation.ts.
+
+**Pieces.** Exist: Card, Screen, FundsMark, NetworkBadge. Missing:
+`ActionBar`, `ListRow` (from 2.1), `Icon` (react-native-svg 15.15.4 is
+already a dependency, app/package.json line 48; used today only by
+ReceiveScreen.tsx), `TextLink`, `Tag`, `CoinBadge`.
+
+**Not settled.** V, by the mock-up: list on Home or a "More" screen;
+the four actions; the bell. R: icon set, sizes, wording. Each link's
+visibility rule (the swap, handle, upgrade, watch-only and multisig
+gates) moves unchanged: a safety rule, not a choice.
+
+**Checks first.** check-home (941 lines) and the 74 Home wiring pins
+in 13 suites; the safety checks among the 19 suites that name
+HomeScreen are rewritten over app/src/screens/home/.
+
+**Risk.** Medium: Home moves no money, but its gates decide which
+account can reach a signing route; the route gate behind them stays
+(CONTRIBUTING.md's example).
+
+**Emulator.** The real wallet: every account kind it holds (the
+accounts of H-21 included), light and dark, Spanish, font scale at the
+largest, TalkBack's order.
+
+#### Amendment 2.6 Decision 6: the smart account on Home, and one "Pay from" choice
+
+**For a user.** Under each EVM account on Home, a second row for its
+smart account with its short address and balance (and "Not deployed
+yet" before its first operation); every money form starts with one
+"Pay from" choice showing both accounts and their balances (FLOW-1
+items 1 and 2), and the form shows what is available (FLOW-6, moved
+here from 36-24). The account switcher shows the smart account as a
+sub-line (FLOW-13's last part).
+
+**Where the choice is today: six switches with four names**, read in
+the code: Send ("Send from smart account", SendScreen.tsx line 2737),
+Swap ("Swap from smart account", SwapScreen.tsx line 1013), Staking and
+Lend ("Use the smart account", StakingScreen.tsx line 989,
+LendScreen.tsx line 801), Bridge ("Send from the smart account",
+BridgeScreen.tsx line 1129) and Cold sign (`coldAa.switch`,
+ColdSignScreen.tsx lines 1250 to 1260). FLOW-1 names Handle; Handle
+has no switch: its path is decided by which account owns the name
+(HandleScreen.tsx line 137, `path: 'eoa' | 'aa'`). Cold sign is not in
+FLOW-1's list.
+
+**Pieces.** Exist: `loadSmartAccountAddress` (used in ReceiveScreen,
+NftsScreen and SendScreen) and `getSmartAccountAddress`; NetworkBadge.
+Missing: a `PayFrom` picker; a balance read of the smart account on
+Home (Home makes none today).
+
+**Not settled.** V: the default source when a form opens (today every
+switch starts off, that is, the regular account; I would keep that,
+and never remember a last choice silently); whether a smart account
+that is not deployed is offered as a source. R: the wording.
+Outside the decision as worded, and I propose them for later: the NFT
+gallery and Approvals listing the smart account too (FLOW-1 item 3:
+new reads for a second address) and the glossary line shown once
+(item 4, R if wanted).
+
+**Checks first.** The six flows' records must hold the source as a
+distinct input (36-8 to 36-13 below); a mutation that hands the step
+the other source must fail. Home's checks after 2.5.
+
+**Risk.** High: it decides which account money leaves from in every
+flow. Privacy: Home would read the smart account's balance at every
+load; docs/PRIVACY.md line 178 already says the history indexer
+receives "your smart account's address"; whether its node-endpoint
+row covers this read was not checked.
+
+**Emulator.** Home's row and each form's choice on the real wallet;
+one smallest test send from each source where the CTO wants it.
+
+#### Amendment 2.7 Decision 7: the first run and the backup (after a mock-up)
+
+**For a user.** One term, "recovery phrase" (Welcome's
+`welcome.intro` is the one line of en.ts with "seed phrase", line
+2706; 109 lines say "recovery phrase", `grep -c`); a step that reveals
+the words on a tap; a stronger check than today's two positions with
+three choices each (ConfirmBackupScreen.tsx, `makeQuiz`, lines 23 to
+35); the chosen word marked by more than colour (ACC-3, moved here
+from 36-22 because the quiz is rebuilt); one screen after the backup
+showing the regular account and the smart account side by side.
+ACC-2 (the word grid, `WordGrid`, app/src/components.tsx lines 90 to
+143) stays in 36-22: the piece survives the rebuild.
+
+**Files.** WelcomeScreen.tsx (75 lines), BackupScreen.tsx (77),
+ConfirmBackupScreen.tsx (168), ImportScreen.tsx (143),
+components.tsx's WordGrid, i18n/en.ts and es.ts.
+
+**Pieces.** Exist: Button (with `selected`), WordGrid, WarningBox,
+Screen. Missing: none required beyond 36-31's Notice.
+
+**Not settled.** V, by the mock-up: the form of the check (three
+positions of six choices, or three typed words); the reveal step; the
+screen after the backup. The search for used accounts after an import
+(FLOW-11's fourth part) is a new function (section 5) and I propose it
+out of phase 36.
+
+**Checks first.** Few suites read these screens (Welcome 2, Backup 2,
+ConfirmBackup 0, Import 3): the rebuild must add checks of its own,
+not only convert: the capture block stays on each screen; the quiz's
+positions are distinct and its decoys never equal the answer; the
+phrase is never written to a log or a store by the new steps.
+
+**Risk.** Handles keys. The quiz uses `Math.random` today
+(ConfirmBackupScreen.tsx line 31); a stronger quiz should keep the
+choice local and draw nothing from the network.
+
+**Emulator.** Only a new throwaway wallet in the development build.
+BackupScreen.tsx (line 26), ConfirmBackupScreen.tsx (line 55) and
+ImportScreen.tsx (line 31) call `usePreventScreenCapture`, so a
+screenshot of them is blank. How the pass sees them is not settled
+(section 7); whatever it reads of the screen contains the phrase, so
+the wallet is treated as exposed from the start, as the plan's rule
+3.3 already says.
+
+#### Amendment 2.8 Decisions 8 and 10, which stay out
+
+Decision 8, templates for session grants (FLOW-10): the session and
+recurring-payment forms would offer ready-made grants ("let this app
+spend up to N of a token per day until a date") instead of a raw
+target, selector and limit. The templates are grants the wallet
+proposes that no screen offers today, so it is a new function, and it
+changes how a grant over the account is made by default. It rebuilds
+SessionsScreen.tsx (3,623 lines, 17 suites), which the cleanup leaves
+alone for that reason. It is planned later as new work, as answered.
+
+Decision 10, a native Android module so that a hardware keyboard
+cannot reach the screen behind a request sheet (ACC-8): a Kotlin
+module on the pattern of app/modules/shiba-navigation-bar that sets
+`FOCUS_BLOCK_DESCENDANTS` while a sheet shows. It works only in
+development and release builds, so every check of it needs a
+development build on the emulator, and it changes nothing visible. It
+is native code added, not debt removed, and is planned later.
+
+---
+
+### Amendment 3. The mock-ups for decisions 3 and 7
+
+**What a mock-up must show for the Chairperson to decide.** Every
+state a user meets, not only the happy one; light and dark (the
+palette, app/src/theme-palette.ts, has both); English and the Spanish
+drafts, since Spanish is the longer; a small phone (320 dp wide) and a
+common one (about 412 dp); the system font at its largest; and, as
+text, the order in which TalkBack reads it. It shows no address,
+balance or name of the emulator's real wallet, and no recovery phrase:
+the word grid uses placeholders ("word 1"…), because the secret scan
+refuses a line of twelve BIP-39 words and the page may later be
+public.
+
+**The forms weighed.**
+- A static HTML page drawn with the values of app/src/theme-tokens.ts
+  and theme-palette.ts, the strings of en.ts and es.ts where they
+  exist and new drafts marked as drafts. Cheapest; shows every state,
+  both themes, both languages and both widths side by side; makes no
+  code of the app and needs no device. It does not show Android's own
+  font rendering or the real keyboard, and must say so.
+- The real screen built behind a development-only route in a worktree
+  and captured on the emulator. The most faithful, but it builds the
+  screen before the Chairperson has seen it (the approval says the
+  mock-up comes first), takes the one emulator from the builders, and
+  cannot capture the backup screens at all (their capture block).
+- Drawings in text. Cheapest of all, but the look as a whole, which
+  is what decision 3 is about, cannot be judged from them.
+
+**Proposal.** The static page, one per decision, made by the
+reviewers of the user experience on Opus as in phase 35 (reviewer A
+for the flows, C for the look, B for the words, D for access, the
+same split as the reviews), reading only, kept under .local/p36/
+mockups/. How it is shown to the Chairperson is the CTO's choice. It
+can be made beside stage 2. Estimate 6 to 10 reviewer hours each.
+
+**Mock-up of Home (decision 3, with decision 6's row), from FLOW-1,
+FLOW-3, FLOW-13 (its smart-account sub-line), LOOK-1, LOOK-6, LOOK-9,
+LOOK-10, LOOK-12, ACC-9 and ACC-10. Frames:**
+1. Home, Account 1 on Ethereum Sepolia: header with the account
+   switcher, the Inbox bell with a count, the gear at 48 dp; the
+   Ethereum card with balance and fiat, the action bar (Send,
+   Receive, Activity, Swap), the regular account row and the smart
+   account row (decision 6), token rows.
+2. The same, scrolled: Bitcoin, Dogecoin and Solana cards with their
+   action bars and the main-network marks of slice 12.
+3. The tools, alternative A: a grouped list on Home ("Smart account
+   and tools": Account, Assets, Apps, Demonstrations, then Portfolio,
+   Price alerts, Inbox, Risk overview).
+4. The tools, alternative B: a "More" screen with the same groups, and
+   Home with one "More" entry per EVM account.
+5. States: balances loading; a balance that could not be read; no
+   tokens; Hide amounts on; a "Waiting" card for a pending send; an
+   entry marked "Needs setup" (Swap without a key).
+6. Other accounts: a watch-only account, a multi-signature account, an
+   imported key; Base Sepolia, where Swap is not offered.
+7. The smart account not deployed yet ("Not deployed yet; it deploys
+   with its first send").
+8. The account switcher with the smart account as a sub-line.
+9. Frames 1 and 3 or 4 in the dark theme.
+10. Frames 1 and 3 or 4 in Spanish.
+11. Frame 1 at 320 dp wide and at the largest font, showing how the
+    action bar wraps.
+12. The TalkBack order of frame 1, as a numbered list.
+13. The test-network banner at the bottom, in its present form and in
+    test mode (2.3), so the two are judged together.
+
+**Mock-up of the first run and backup (decision 7), from FLOW-11,
+WORD-2 (the term), ACC-2, ACC-3 and LOOK-8's states. Frames:**
+1. Welcome: create or import, with "recovery phrase".
+2. Backup before the reveal: what the words are for, who must not see
+   them, a "Show the words" button.
+3. Backup revealed: twelve placeholder words in the grid, each "Word
+   n: …" as one spoken element; at the largest font in one column
+   (ACC-2).
+4. The check, alternative A: three positions, six choices each, the
+   chosen one marked with a check mark and a spoken "selected".
+5. The check, alternative B: three typed words.
+6. The check failed, and passed; "Confirm" disabled with its reason.
+7. After the backup: the regular account and the smart account side
+   by side, one sentence each.
+8. Import: the phrase field; a wrong word; a wrong count; done.
+9. If the Chairperson wants it later (a new function, section 5): the
+   offer to add accounts found in use after an import, drawn only as
+   a marked alternative.
+10. The Settings reveal of 24 words, which shares the grid.
+11. Frames 3 and 4 in the dark theme, in Spanish, at 320 dp and at
+    the largest font.
+12. The TalkBack order of frames 3 and 4, as numbered lists.
+
+---
+
+### Amendment 4. The amended order
+
+#### Amendment 4.1 The twenty-five slices
+
+| Slice | Mark | How, and why |
+|---|---|---|
+| 36-1 flow trace | Unchanged | Done (1d3a53a) |
+| 36-2 reach checks | Unchanged | In work |
+| 36-3 engine tests type-checked | Unchanged | In work |
+| 36-4 constants, 222 | Unchanged | |
+| 36-5 app lock's 65 | Unchanged | |
+| 36-6 prompts outside the vault | Unchanged | |
+| 36-7 the vault's prompt tables | Unchanged; now approved (Q-45, H-24) | The check the answer names |
+| 36-8 to 36-13 the six flows | Changed (below) | 6 to 12 hours added in all |
+| 36-14 the connected-app sheet | Changed: its shared frame is the place 36-35 gives the confirm layout | Prerequisite of 36-35 |
+| 36-15 the wallet provider | Unchanged | |
+| 36-16 the envelope reader | Unchanged | In work |
+| 36-17 to 36-21 | Unchanged | Touch no view |
+| 36-22 access | Changed: ACC-3 to 36-41, ACC-9 to 36-39 | 10 to 15 hours (was 12 to 18) |
+| 36-23 words | Unchanged; WORD-9 and the one name for sessions are 36-27's | |
+| 36-24 flows | Changed: FLOW-12 to 36-27, FLOW-6 and FLOW-13's sub-line to 36-40, FLOW-18 to 36-29, FLOW-15 to 36-42; FLOW-8 also covers Send after 36-30; FLOW-14 after 36-29 | 18 to 26 hours (was 22 to 32) |
+| 36-25 look | Changed: Notice tones and ResultView to 36-31; TextLink, CoinBadge and LOOK-12 to 36-38 and 36-39; C-96's gutters to 36-28 | 10 to 16 hours (was 16 to 24) |
+
+**What changes in 36-8 to 36-13 now that the views will be rebuilt.**
+Each flow is still separated from its layout first. The flow module
+and its record of scenarios are what make the rebuild of the views by
+36-32 and 36-33, and the source choice by 36-40, safe: the views
+change, the record of the steps does not. In each:
+- The Views file is still not restructured, and no cosmetic change is
+  made to it (C-90 and C-96's values for these views wait for the
+  rebuild).
+- The paying account enters the flow as one input with two distinct
+  values (regular, smart), so that 36-40 replaces the switch without
+  touching a step; the record has scenarios for both sources, and a
+  mutation that hands a step the other source must fail.
+- Every message the hook presents goes through one injected presenter,
+  not `Alert.alert` directly; Swap's hook calls `Alert.alert` itself
+  (twelve lines in app/src/screens/swap/useSwapFlow.ts, `grep -c`), so
+  36-33 does the same for Swap. 36-34 then changes only the presenter
+  to show a failure in place.
+- The values a review shows (what leaves, what arrives, the fee, the
+  warnings) are handed to the views as one object from the hook, so
+  that ConfirmSummary reads them.
+- Handle (36-10) and Multisig (36-13): if the CTO leaves them out of
+  decision 5, their views are not rebuilt; their split is still worth
+  it for FLOW-8 (Back) and for the record.
+Estimate: 1 to 2 hours more per slice.
+
+#### Amendment 4.2 The new slices
+
+Each: files; prerequisites; estimate (builder hours, an estimate);
+what shows sameness or that only the intended thing changed; what a
+user sees; the emulator; the risk.
+
+**36-26. Settings' checks made ready for an index.** check-settings-
+split's rules 1 and 7 replaced by rules over sections (each drawn once,
+each handed the same props); `composedText` able to read a sub-screen;
+C-93's unmarked checks decided; the safety checks of check-wipe-check
+and check-settings-protection asked over parts that may live in
+several sub-screens. No code of the app changes.
+- Files: app/scripts/check-settings-split.mjs, screen-parts.mjs, the
+  15 suites with Settings wiring pins.
+- Prerequisites: none; beside stage 2.
+- Estimate: 10 to 14.
+- Sameness: every suite passes on the tree before; each new rule shown
+  by a mutant (a section drawn twice, a section dropped, a prop
+  renamed).
+- User: nothing. Emulator: nothing.
+- Risk: a rule weakened in the conversion; each replaced rule names
+  the mutant it catches.
+
+**36-27. Decision 4: Settings as an index.** The index, the sub-screens
+under app/src/screens/settings/, the routes, `SettingsSectionId`
+extended to the sub-screens (FLOW-12), "Networks", one name for
+sessions, the Danger zone's screen, a row reserved for the mandate's
+entry (nothing drawn).
+- Files: SettingsScreen.tsx, settings/*, navigation.ts, App.tsx, the
+  callers of `navigate('Settings'…)`, en.ts and es.ts.
+- Prerequisites: 36-26; 36-6 (SettingsScreen.tsx line 294 holds a
+  prompt call 36-6 changes); the reviewers' grouping.
+- Estimate: 20 to 28.
+- Only the intended change: every section's own code unchanged (a
+  record per section, as slice 17's); the reveal and the wipe hold
+  their safety checks; the English snapshot changes only by the named
+  entries (the renames).
+- User: the index, the renames, links that land.
+- Emulator: 2.1.
+- Risk: 2.1.
+
+**36-28. Decision 9: one side margin.** A horizontal padding in
+`ScreenLayout`; one gutter token of 16; the 25 files of
+`gutterForm`, Settings' stylesheet, Welcome and the two `padded`
+styles.
+- Prerequisites: 36-27 (Settings' stylesheet), the reviewers' answer
+  on the top and bottom.
+- Estimate: 6 to 10.
+- Only the intended change: check-ui-containers' record updated with
+  the flag that names a style change, every changed site listed, and
+  no site changed but the horizontal padding.
+- User: wider forms. Emulator: 2.2. Risk: low.
+
+**36-29. The later half of decision 2: one test mode.**
+- Files: 2.3.
+- Prerequisites: 36-27 (the Networks screen); the Chairperson's
+  answers to 2.3's four V questions; 36-16 if the preferences' store
+  is one of its stores (not checked).
+- Estimate: 20 to 30.
+- Only the intended change: a fixture per stored state before and the
+  state read after; the sends' network unchanged for every state the
+  answer says is kept; send.ts's UTXO functions unchanged (the
+  demonstration's import); the banner's checks updated by name.
+- User: one switch; Dogecoin's card in test mode; the banner and the
+  headers' suffix.
+- Emulator: 2.3. Risk: high (2.3).
+
+**36-30. Send's flow apart from its layout.** As slice 19 did for
+Swap and 36-8 for Staking: app/src/screens/send/send-flow.ts and
+useSendFlow.ts, a record of scenarios on flow-trace (every chain
+family, both sources, the token and NFT modes, the payment request
+pre-fill, every refusal, a cancelled prompt).
+- Prerequisites: 36-1, 36-6.
+- Estimate: 24 to 34 (3,206 lines; `type Phase` of five values at
+  SendScreen.tsx line 245; 24 `setPhase(` lines, 33 `useState` lines;
+  32 suites; 66 wiring pins).
+- Sameness: the record unchanged; the 32 suites pass; mutations of
+  each gate's order and each passed argument.
+- User: nothing. Emulator: forms and reviews, real wallet.
+- Risk: the most-checked screen; its pins are converted first.
+
+**36-31. The pieces of the confirm layout.** `Notice` (danger, info,
+and warning as today's look exactly), `ConfirmSummary`, a details
+disclosure, `ResultView`, the amount display rule for fee and total.
+- Files: app/src/ui, theme-palette.ts if a pair is added to
+  check-devmode's contrast table.
+- Prerequisites: the reviewers' lines (which boxes become danger or
+  info; the summary sentences); no screen uses the pieces yet.
+- Estimate: 16 to 24.
+- Checks: check-ui-pieces' record of the new pieces; the rule that
+  WarningBox draws exactly as before; the rounding rule's table
+  (never rounds down; the exact figure kept).
+- User: nothing yet. Emulator: nothing. Risk: low.
+
+**36-32. Decision 5 on Staking, Lend, Bridge and Handle.**
+- Prerequisites: 36-8 to 36-11, 36-31.
+- Estimate: 20 to 28.
+- Only the intended change: each flow's record of steps unchanged;
+  the review's lines, as a list of facts per scenario, the same set
+  before and after (only order, grouping and folding differ, each fold
+  named); the English snapshot by named entries.
+- User: the one layout. Emulator: 2.4. Risk: 2.4.
+
+**36-33. Decision 5 on Swap, Cold sign and Multisig.** Swap's views
+leave SwapScreen.tsx (C-102); Swap's hook presents through one
+presenter.
+- Prerequisites: 36-12, 36-13, 36-31.
+- Estimate: 16 to 24. Checks, user, emulator, risk: as 36-32.
+
+**36-34. Decision 5 on Send and Solana token send, and the failure in
+place.**
+- Prerequisites: 36-30, 36-31.
+- Estimate: 20 to 30.
+- Only the intended change: as 36-32; plus the in-place failure stops
+  a second press as the dialog did (a scenario per failure kind).
+- User: the one layout; "Not sent" in place. Emulator: 2.4. Risk: 2.4.
+
+**36-35. Decision 5 on the connected-app sheet's transaction
+requests.**
+- Prerequisites: 36-14, 36-31.
+- Estimate: 10 to 16.
+- Only the intended change: as 36-32; the identity acknowledgement and
+  the consent switches unchanged (36-14's caution).
+- Emulator: a request of each kind seen and rejected, real wallet.
+
+**36-36. The mock-up of Home.** Section 3. Reviewers; no code.
+- Prerequisites: none; beside stage 2.
+- Estimate: 6 to 10 reviewer hours. Ends with the Chairperson's look.
+
+**36-37. The mock-up of the first run and backup.** Section 3.
+- Prerequisites: none. Estimate: 6 to 10 reviewer hours.
+
+**36-38. The pieces of Home.** `ActionBar`, `ListRow` (if 36-27 has
+not made it), `Icon` on react-native-svg, `TextLink`, `Tag`,
+`CoinBadge`.
+- Prerequisites: 36-36 answered.
+- Estimate: 14 to 20.
+- Checks: check-ui-pieces' record; no screen uses them yet.
+
+**36-39. Decision 3: Home rebuilt.** With ACC-9 gone, LOOK-12, the
+bell, the grouped tools, the "More" screen if chosen.
+- Prerequisites: 36-38; 36-27 (links into Networks).
+- Estimate: 30 to 44.
+- Only the intended change: every link's visibility rule held by a
+  safety check per gate; Home's reload and refresh checks (check-
+  home's findings 2 to 7) rewritten over the new parts; the English
+  snapshot by named entries.
+- User: the new Home. Emulator: 2.5. Risk: 2.5.
+
+**36-40. Decision 6: the smart account on Home and "Pay from".** The
+`PayFrom` piece; Home's smart-account row; the six switches replaced;
+the form's available amount (FLOW-6); the switcher's sub-line.
+- Prerequisites: 36-39, 36-32 to 36-34, the six flow slices, 36-30.
+- Estimate: 36 to 50.
+- Only the intended change: each flow's record with the source as
+  input, unchanged in its steps; a mutation that swaps the sources
+  fails; the default source as answered.
+- User: 2.6. Emulator: 2.6. Risk: high.
+
+**36-41. Decision 7: the first run and backup.** With ACC-3.
+- Prerequisites: 36-37 answered; 36-31 (Notice).
+- Estimate: 20 to 30 (without the account search).
+- Checks: section 2.7's new checks; the capture block on every screen
+  that shows a phrase.
+- User: 2.7. Emulator: throwaway wallet in the development build only.
+- Risk: handles keys.
+
+**36-42. A warning before a send to a known burn address (FLOW-15,
+Q-46, H-25).** A short fixed list (the zero address, 0x…dEaD) in the
+risk checks (app/src/wallet/risk.ts); a warning that asks for a
+deliberate confirmation through the existing consent row; it stops
+nobody who confirms.
+- Prerequisites: 36-34, so that it is drawn once, in the confirm
+  layout's warnings; without priority (the answer).
+- Estimate: 4 to 6.
+- Checks: a send to each listed address shows it and cannot proceed
+  without the confirmation; any other address does not show it;
+  Spanish.
+- Emulator: the review of a send to the burn contact, cancelled, real
+  wallet.
+- Risk: low; nothing is sent in the check.
+
+#### Amendment 4.3 The dependency order
+
+Read top to bottom; a line can start when everything it names is done.
+
+1. Stage 1: 36-1 (done), 36-2, 36-3, 36-16 (in work).
+2. Beside stage 1 and 2, needing nothing: 36-26 (Settings' checks),
+   36-36 and 36-37 (the mock-ups, by reviewers), 36-20 (suites onto
+   the harness).
+3. Stage 2: 36-4 (after 36-2), 36-5, 36-6, 36-7.
+4. 36-27 (after 36-26 and 36-6), then 36-28 (after 36-27), then 36-29
+   (after 36-27 and the Chairperson's answers).
+5. Stage 3, cleanup: 36-8 (after 36-1), 36-9 (after 36-8), 36-10,
+   36-11 (after 36-8), 36-12, 36-13, 36-14 (after 36-2), 36-15 (after
+   36-6), 36-17 (after 36-16), 36-18 and 36-19 (after 36-3), 36-21;
+   and 36-30 (after 36-1 and 36-6).
+6. 36-31 (after the reviewers' lines).
+7. Decision 5: 36-32 (after 36-8 to 36-11 and 36-31), 36-33 (after
+   36-12, 36-13, 36-31), 36-34 (after 36-30, 36-31), 36-35 (after
+   36-14, 36-31).
+8. 36-42 (after 36-34).
+9. Decision 3: 36-38 (after 36-36 is answered), 36-39 (after 36-38
+   and 36-27).
+10. Decision 6: 36-40 (after 36-39 and 36-32 to 36-34).
+11. Decision 7: 36-41 (after 36-37 is answered and 36-31).
+12. Stage 4's remainder: 36-22, 36-23, 36-25 at any time after stage
+    2; 36-24 after the flow slices and 36-29.
+
+**Side by side.** No two slices that edit the same file run together.
+Can run together: the mock-ups with anything; 36-26 with stage 2;
+36-17 to 36-21 with any slice on a screen; 36-30 with 36-8 to 36-13
+(different screens), but each flow slice touches its own screen only;
+36-32 to 36-35 with each other once their prerequisites are done
+(different screens; 36-31's pieces are shared and frozen first);
+36-41 with 36-39 (different screens). Must not run together: 36-27
+with 36-28 or 36-29 (Settings), 36-39 with 36-40 (Home), 36-30 with
+36-34 (Send), and any two slices that change the English snapshot,
+which are merged one after the other. One agent drives the emulator at
+a time, so the emulator passes are serial whatever the builders do.
+
+#### Amendment 4.4 The totals
+
+| Group | Slices | Estimate (hours) |
+|---|---|---|
+| Stage 1, as planned | 36-1 to 36-3 | 24 to 36 |
+| Stage 2, as planned | 36-4 to 36-7 | 38 to 56 |
+| Stage 3, amended | 36-8 to 36-21 | 190 to 274 |
+| Stage 4, amended | 36-22 to 36-25 | 46 to 69 |
+| The cleanup, amended | 25 | 298 to 435 |
+| Decision 4 | 36-26, 36-27 | 30 to 42 |
+| Decision 9 | 36-28 | 6 to 10 |
+| Decision 2, later half | 36-29 | 20 to 30 |
+| Send's flow (cleanup for decision 5) | 36-30 | 24 to 34 |
+| Decision 5 | 36-31 to 36-35 | 82 to 122 |
+| Mock-ups | 36-36, 36-37 | 12 to 20 |
+| Decision 3 | 36-38, 36-39 | 44 to 64 |
+| Decision 6 | 36-40 | 36 to 50 |
+| Decision 7 | 36-41 | 20 to 30 |
+| FLOW-15 | 36-42 | 4 to 6 |
+| The new slices | 17 | 278 to 408 |
+| Everything | 42 | 576 to 843 |
+
+Emulator passes are not in these figures, as in the plan: about one
+per stage and one per flow slice, plus one per decision.
+
+---
+
+### Amendment 5. The rule "no new feature" and these decisions
+
+**The rule.** Phase 36 keeps phase 35's rule: a change meant to leave
+behaviour as it is shows it by the whole offline runner before and
+after and by the CTO's mutations. The decisions are meant to change
+what a user sees, so the rule is applied to what each decision is NOT
+meant to change, and new checks hold what it is meant to change.
+
+**How such a slice is verified.**
+1. Held by records and mutations (must not change): the steps of every
+   flow (the flow records of 36-8 to 36-13, 36-30 and Swap's), which
+   prompt is asked before which signature with which words, which
+   arguments reach each effect, which account and network a payment
+   leaves from, every refusal and gate; the vault's calls; every
+   section's own code when Settings becomes an index. The safety
+   checks of the screens rebuilt are rewritten over the new parts and
+   must still fail for the mutation each was written against; only
+   wiring checks may be dropped, and the commit names each.
+2. New, with checks of their own (meant to change): the order of a
+   confirm (one structural rule over every confirm screen: summary,
+   fee and total, warnings, details, button); the rule that nothing
+   naming a risk is folded; the rounding rule; the index reaching each
+   section once; the test mode moving every family together and each
+   stored state read as answered; the "Pay from" choice reaching the
+   step unchanged; the backup's quiz and capture block. The records of
+   the look (ui-containers, ui-pieces, type-scale, the English
+   snapshot) are updated only through their accept commands, each
+   changed place named in the report.
+3. Only the emulator can show: the look as a whole, the dark theme,
+   Spanish lengths, large text, TalkBack's order and words, the
+   hardware Back key, the keyboard, and the device prompt's sheet.
+
+**Does any decision add a function the wallet does not have?**
+- Decision 7, the search for already-used accounts after an import:
+  yes. Nothing in app/src/wallet or app/src/screens looks for used
+  account indexes today (`grep -rniE "discover|scanAccounts|gap
+  limit|usedAccounts"` finds only passkey, approval and token
+  discovery). It makes new network reads of addresses the user has not
+  added, which also concerns docs/PRIVACY.md. It is a feature; I
+  propose it out, to be put to the Chairperson with 8 and 10.
+- Decision 6, FLOW-1's items 3 and 4 (the NFT gallery and Approvals
+  for the smart account; the glossary line): outside the decision as
+  worded; items 3 are new reads for a second address and I would put
+  them with the feature work. Home's balance read of the smart account
+  surfaces what exists (Send's review reads it today) and is not a
+  feature, but it is a new request at every load (2.6).
+- Decision 2's later half removes function in test mode (Dogecoin has
+  no test network) rather than adding it.
+- Decisions 3, 4, 5 and 9 add no function: they move, group and order
+  what exists. Decision 3's "Needs setup" marks and "Waiting" card
+  show states the wallet already knows.
+
+---
+
+### Amendment 6. The cut, and the start of phase 37
+
+Phase 37 is the mandate feature in every cut below; none changes the
+order of phases 36 and 37. What changes is how much of the approved
+user-experience work lands before the mandate, and therefore when
+phase 37 starts. The Chairperson asked to be told if the order
+changes; cuts B and C add a phase 38 after the mandate for the
+decisions they move.
+
+The mandate meets the decisions here (docs/AGENT_MANDATE_FEATURE.md):
+its entry in Settings, "below 'Session keys'" (section 5; the design
+cites SettingsScreen.tsx lines 2690 to 2706, which no longer exist:
+the file has 554 lines since slice 17, and the section is
+app/src/screens/settings/SessionKeysSection.tsx, drawn at
+SettingsScreen.tsx line 498); its review of 18 lines (5.2) and four
+step confirms (5.4), screens that move money; its line 15, "8 USDC will
+come from: Account 1 / Account 1's smart account", a "Pay from"
+choice; and nothing on Home (the design never names Home: `grep -nE
+"\bHome\b"` on the file finds nothing). Its screens are estimated at
+20 to 28 hours of its 126 to 176 (section 14, row 8).
+
+**Cut A: everything approved in phase 36.** 576 to 843 hours. The
+mandate is built on decision 4's Settings, decision 5's confirm
+layout and decision 6's "Pay from"; nothing is built twice. Phase 37
+starts after all of it, 272 to 403 hours later than under the plan of
+304 to 440. Phase 36 may also stall at the stop rule's first
+condition (a slice waiting for a decision) while the mock-ups and
+2.3's questions are with the Chairperson.
+
+**Cut B: a smaller phase 36.** The amended cleanup, decisions 4, 9 and
+the later half of 2, FLOW-15 drawn on today's confirms, and the two
+mock-ups: 298 to 435 plus 36-26 to 36-29 (56 to 82), 36-36 and 36-37
+(12 to 20) and FLOW-15 (4 to 6): 370 to 543 hours. Decisions 5, 3, 6
+and 7 and Send's flow split go to a phase 38 after the mandate. The
+mandate's review and four step confirms are built on today's look
+(DetailRow, confirmStyles, WarningBox) and rebuilt in phase 38, and
+its source line becomes "Pay from" then: about 8 to 14 hours built
+twice (my estimate). FLOW-15 would be drawn twice as well (2 to 3
+hours).
+
+**Cut C: B plus decision 5.** B with 36-30 to 36-35: 476 to 699
+hours. Decisions 3, 6 and 7 go to phase 38 (36-38 to 36-41, 100 to 144
+hours), their mock-ups having been seen during phase 36. The mandate is
+built on the index and on the confirm layout; only its source line is
+rebuilt by decision 6 (2 to 4 hours). Phase 37 starts 172 to 259 hours
+later than under the plan.
+
+**My recommendation: C.** The mandate's review is where a user gives
+an agent money, and its four step confirms each move money; building
+them once on the confirm layout is worth more than any other saving
+here, and decision 5 rests on cleanup that phase 36 does anyway (the
+flow splits). Home, "Pay from" and the backup each wait on a mock-up
+and an answer, touch the mandate in one line at most, and would hold
+phase 36 open while they wait. The cost of C is that decisions 3, 6
+and 7, which the register's recommendation placed in phase 36 and the
+Chairperson agreed to, move to a phase after the mandate; the CTO
+tells the Chairperson so before it is done. If the Chairperson prefers
+the decisions before the mandate, A is the plan and nothing is built
+twice.
+
+---
+
+### Amendment 7. What I could not settle
+
+- How an emulator pass sees the backup, confirm-backup and import
+  screens, whose `usePreventScreenCapture` makes screenshots blank: I
+  do not know from this repository whether Android's secure flag also
+  hides them from the accessibility tree that a pass could read; if it
+  does not, what the pass reads includes the phrase.
+- Whether 36-2, 36-3 and 36-16, not in main, landed as the plan
+  describes; I planned as if they did.
+- Whether the preferences of PrefsContext.tsx are one of the 20 stores
+  36-16 converts (36-29's prerequisite).
+- The suites that pin the three network preferences, mark by mark:
+  named, not counted.
+- What docs/DEVICE_STATE.md allows for switching the real wallet's
+  networks (not read; the pass's brief reads it).
+- Whether docs/PRIVACY.md's node-endpoint row covers a balance read of
+  the smart account on Home (line 178 covers the history indexer).
+- Which confirms decision 5 covers beyond those phase 35's architect
+  named (Handle, Multisig's co-sign, Solana token send, the session
+  grant, the upgrade, Approvals' revoke): the CTO's decision; my
+  estimates include Handle, Cold sign, Multisig and Solana token send.
+- Where 2.3 sits in the order: the Chairperson's order names 4, 9, 5,
+  3, 6 and 7 and not the later half of 2; the place after 36-27 is
+  mine.
+- The four questions of 2.3 and the V items of 2.1, 2.4 and 2.6: not
+  settled by the approval as I read it.
+- Whether the Chairperson's approval of decision 7 was meant to include
+  the search for used accounts; I read it as a new function.
+- The count of app suites: AGENTS.md gives 93 app suites; there are 95
+  files check-*.mjs; I did not read scripts/ci/suites.mjs to
+  reconcile them.
+- WarningBox's spread: I count 253 elements in 55 files of
+  app/src/screens and app/src/components; the plan (2.5) says 56 files
+  and the look review 251 uses, at older commits; the difference was
+  not traced.
+- The hours: every figure is an estimate; no measured builder hours
+  exist to calibrate them, and the decisions' slices change what is
+  seen, which phase 35 did not measure either.
+
 ## The opening (2026-12-28)
 
 Phase 35 closed on 2026-12-28 and its last commits were pushed (below).
@@ -1122,3 +2228,227 @@ the later half of 2 go among the twenty-five slices, what of stage 3
 changes, when the two mock-ups are made, and what of it is too large for
 this phase. Stage 1, the words of stage 2 and the slices that touch no
 view (36-16 to 36-21) are not affected and go on.
+
+### p36-s2 (2026-12-28): two blind spots of the reach checks, and the styles without a font size (stage 1, slice 36-2; commit e407297)
+
+What was built, by a builder on Opus in a worktree of its own, in two
+patches (the second after the CTO's review of the first): three
+additions to the checks, and no change to any file under app/src.
+
+1. A value a function makes. The helper that follows calls across the
+   app's files (app/scripts/source-query.mjs) took a name read from the
+   value of a call for a leaf. `contextValueOfHook` now also resolves a
+   function called with no arguments whose single return is an object
+   literal written in it, with no spread, to the function that literal
+   names. `useI18n` and `createDefaultEndpointResolver` are such
+   functions. The reach checks therefore follow the endpoint resolver's
+   closures now. The list of the places the checks cannot see into
+   (app/scripts/fixtures/blind-spots.json) loses fifteen entries and
+   gains sixty-three, all of them in src/config/endpoint-probe.ts (the
+   members of its cache and in-flight maps, the fetch function it is
+   handed, `response.text`, `resolve`, `now`), each read by the builder;
+   the CTO read the resolver's closures.
+2. An element inside a component of its own file. `parentElement(el, {
+   throughLocal: true })` looks through a component of the same file
+   that takes its children by name and places them exactly once, up to
+   eight wrappers deep, and otherwise answers the wrapper marked opaque
+   with the reason (children placed twice or not at all, used in another
+   way, props handed on whole, no props, a rest element, a component
+   that wraps itself). `localWrapper(rel, tag)` is exported. The check
+   that each main-network mark is said in its card's accessible label
+   (check-network-scope's `labelledAround`) uses it, and takes an opaque
+   parent for not labelled.
+3. The styles that set no font size. check-type-scale gains a sixth
+   rule: every entry of a StyleSheet.create without a font size, in the
+   75 files the type scale is finished in, is held as source text to a
+   record (app/scripts/fixtures/type-scale-styles.json: 255 styles in 58
+   files).
+
+What the CTO verified, on the first patch and again on the second
+applied to main at 1d3a53a:
+
+- The staged secret scan was clean and the search for the private matter
+  of H-04 found nothing, in the patches and in the message.
+- A probe of the CTO's own with eleven shapes of a made value: each was
+  resolved or listed, except a member assigned after the value was made
+  (`thing.go = other`), which is not seen. The same holds, and held
+  before, for an object literal kept in a const, and no file of app/src
+  assigns a function in that way; the helper's header and the list's
+  header now say so.
+- Seven mutants of the CTO's own in the app's code (a device-prompt name
+  and a signing name called inside two of the resolver's closures; a
+  mark moved into three kinds of local wrapper on Send, Receive and
+  Home; two styles without a font size changed by one value): each is
+  caught on the tree after by the named line of its rule, and none by
+  the checks of the tree before, which showed only lines saying that a
+  builder's mutant could no longer be planted.
+- A reading of the styles of the CTO's own, by text and brace matching
+  with no TypeScript parser: 75 files, 255 styles without a font size,
+  identical to the record's 255.
+- Seven mutants of the CTO's own in the helper's new code. On the first
+  patch three were caught by named rows, two changed nothing a row could
+  see or collided with an anchor of the builder's, and two passed: the
+  order in which the uses of nested wrappers are kept, and a rest
+  element named `children` taken for the children. The second patch adds
+  a row and a mutant for each. On the second patch six of the seven are
+  caught by named rows; the seventh moves an anchor of the builder's
+  mutants and fails only for that, which shows nothing either way.
+- The whole offline runner, alone, on main at 1d3a53a with the second
+  patch: ALL GREEN; engine 1,636; app 17,243 across 94 suites (2
+  live-only skipped); repo suites 3,656 across 21; 124 steps passed, 2
+  skipped; 412.8 s. Three suites changed their counts against the run
+  before: check-network-scope 50 to 51, check-source-query 334 to 369,
+  check-type-scale 161 to 170. The trees of app/ and scripts/ committed
+  on main equal the ones the runner ran on.
+
+What it answers in the register: the two sentences slice 4 of phase 35
+left in C-83 (`useI18n` not followed; an element wrapped by a local
+component not resolved), and the sentence of C-79 on the styles without
+a font size.
+
+What it leaves, as limits and not as work planned: a member assigned
+after a value was made is not seen; `useFieldLabels` stays a leaf (four
+entries of the list); rule 6 does not hold inline styles, styles a
+function builds, or the values of the tokens a style names; the
+sixty-three new entries of the list were read, not followed. The
+builder's statement that the runner's lint step does not lint
+app/scripts is the builder's inference and was not checked.
+
+### The plan amended for the answers of 2026-12-28 (p36-amend)
+
+On 2026-12-28 an architect (a subagent on Opus, reading only, on main at
+1d3a53a) amended the plan of the phase for the Chairperson's answers of
+that day. Its text is the section "The plan amended for the answers of
+2026-12-28, as the architect wrote it" above, whose headings begin with
+"Amendment". It changed no tracked file, ran no suite, runner, build or
+emulator, used no network and opened nothing under .dev-wallet/ or
+docs/private/, by its own report. Its brief is kept outside the
+repository (.local/p36/BRIEF-architect-amend.md).
+
+What it finds. The answers leave the twenty-five slices of the cleanup
+standing, with changes to ten of them: the six flow slices 36-8 to 36-13
+hand the paying account to the flow as one input, present every message
+through one injected presenter and hand the review's values to the views
+as one object, at one to two hours more each; 36-14 becomes the place
+where the connected-app sheet takes the one confirm layout; and 36-22,
+36-24 and 36-25 give items to the slices of the decisions. The approved
+decisions add seventeen slices, 36-26 to 36-42: Settings' checks made
+ready and Settings as an index (36-26, 36-27), the one side margin
+(36-28), the one test mode (36-29), Send's flow apart from its layout
+(36-30, cleanup that decision 5 needs and that the plan did not have),
+the pieces of the confirm layout and that layout on every flow (36-31 to
+36-35), the two mock-ups (36-36, 36-37), the pieces of Home and Home
+rebuilt (36-38, 36-39), the smart account on Home and one "Pay from"
+choice (36-40), the first run and backup (36-41), and the warning before
+a send to a known burn address (36-42).
+
+The size, in the architect's estimates of builder hours, which are
+judgements and not measurements: the plan was 304 to 440; its
+twenty-five slices as amended are 298 to 435; the seventeen new slices
+are 278 to 408; everything is 576 to 843, about twice the phase the
+Chairperson was shown. No measured builder hours exist to calibrate
+these figures.
+
+The cut. In every cut phase 37 stays the mandate feature. (A) Everything
+approved is done in phase 36: 576 to 843 hours, nothing is built twice,
+and phase 37 starts after all of it. (B) Phase 36 is the amended cleanup
+with decisions 4 and 9, the later half of decision 2, the burn-address
+warning and the two mock-ups: 370 to 543 hours; decisions 5, 3, 6 and 7
+go to a phase 38 after the mandate, and the mandate's review and step
+confirms are built on today's look and rebuilt then. (C) B with Send's
+flow split and decision 5: 476 to 699 hours; decisions 3, 6 and 7 go to
+phase 38, and only the line of the mandate's review that says where the
+money comes from is rebuilt. The architect recommends C. The CTO's
+recommendation is also C, for the architect's reason: the mandate's
+review is the screen on which a user hands an agent money, and it should
+be built once, on the layout every other confirm has. C moves decisions
+3, 6 and 7 out of phase 36, where the Chairperson's answer of 2026-12-28
+placed them, so it is the Chairperson's to decide (Q-48). Until it is
+answered the plan is A, as approved, and only work that all three cuts
+contain is begun.
+
+What the CTO checked of the architect's corrections, by the CTO's own
+commands on main at 60f9953, whose app/src is that of 1d3a53a:
+
+- `layout.gutterForm` is named in 25 files of app/src besides
+  theme-tokens.ts, on 25 lines, each `padding: layout.gutterForm`, that
+  is, on all four sides. Decision 9 is therefore not a change of one
+  token.
+- scripts/testnet/doge-mainnet-demo.mjs imports `prepareUtxoSend` and
+  `sendUtxo` from app/src/wallet/send.ts at its line 101, so the one
+  test mode must not be decided inside those functions.
+- SettingsScreen.tsx has 554 lines and SendScreen.tsx 3,206; no file of
+  app/src contains "significant", "toPrecision" or "maxSignificant", so
+  no rule for showing an amount to a number of significant digits
+  exists.
+- BackupScreen.tsx (line 26), ConfirmBackupScreen.tsx (line 55) and
+  ImportScreen.tsx (line 31) call `usePreventScreenCapture`.
+- The preferences (the key `shiba-wallet.prefs.v1`) are not among the
+  twelve stores slice 36-16 moves, so slice 36-29 does not wait for it.
+
+Not checked by the CTO: the six places of the smart-account switch line
+by line (a search of the six cited neighbourhoods found a switch or the
+smart account named in each, and no more was done), the counts of
+sections, WarningBox elements, wiring pins and suites, and every hour
+figure.
+
+The CTO's decisions on what the amendment leaves to the CTO:
+
+1. The confirms that decision 5 covers are those of Send, Swap, Staking,
+   Lend, Bridge, Handle, Cold sign, the co-sign review of Multisig,
+   Solana token send and the transaction requests of the connected-app
+   sheet. The session grant waits for decision 8. The account upgrade
+   and the revoke in Approvals are looked at when the pieces of 36-31
+   exist; they are in no estimate.
+2. The mock-ups of decisions 3 and 7 are static pages made by reviewers,
+   with placeholder words in place of a recovery phrase and no address,
+   balance or name of the emulator's real wallet. They are kept outside
+   the repository (.local/p36/mockups/) and shown to the Chairperson
+   before either screen is built.
+3. The reveal of the recovery phrase and the wipe move to their
+   sub-screens of Settings with exactly today's steps, dialogs, device
+   check and capture block. That is a move and not a change to those
+   flows, and it is reported after it is made; any change to a step is
+   asked first.
+4. The search for accounts already in use after an import (part of the
+   reviewers' proposal behind decision 7) and the listing of the smart
+   account's NFTs and approvals (part of the proposal behind decision 6)
+   are new functions with new network reads. They are proposed out of
+   phase 36, to be planned with decisions 8 and 10 (Q-52).
+
+What goes to the Chairperson, each with the CTO's recommendation, in
+docs/OPEN_ITEMS.md: the cut (Q-48); the four points the approval of one
+test mode does not settle (Q-49); what may be folded behind "Details" on
+a confirm and how a fee and a total are shortened (Q-50); which account
+a payment form starts on (Q-51); and the two new functions (Q-52). None
+blocks stage 1, stage 2, slice 36-26 or the mock-ups.
+
+Not settled by anyone yet: how an emulator pass sees the three screens
+that block capture, since it is not known from this repository whether
+Android's secure flag also hides them from the accessibility tree; the
+brief of slice 36-41 has to settle it before that pass, and whatever a
+pass reads of those screens contains the phrase, so only a throwaway
+wallet is used there.
+
+### The first push of phase 36 (2026-12-28)
+
+Under the Chairperson's answer of 2026-12-28 ("approved for phase 36
+assuming all pre-push checks are complete"; H-05), the CTO pushed
+`96e8419..e407297` at 05:44 UTC on 2026-12-28: four commits, dadb4ea
+(the phase opened), 1d3a53a (slice 36-1), 60f9953 (the record of slice
+36-1 and of the answers) and e407297 (slice 36-2). The checks before the
+push, all on e407297: the whole offline runner in the main checkout, ALL
+GREEN (engine 1,636; app 17,243 across 94 suites, 2 live-only skipped;
+repository suites 3,656 across 21; 124 steps passed, 2 skipped; 364.3
+s); the secret scan of each of the four commits' whole trees, clean
+(866, 869, 869 and 870 files); the CTO's own search of the 4,738 added
+lines and the 113 lines of the four messages for pairing links, session
+keys, API keys, uuid-shaped strings, runs of 64 hex characters, long URL
+paths, paths under the secrets folder, the user's name and address and
+the private matter of H-04: nothing; no commit from before the rebuild
+of 2026-12-26 reachable from main; the stash list unchanged at its one
+entry. The push was a fast-forward of origin. CI on the pushed commit
+completed with success (Linux), seen at 05:54 UTC.
+
+Not pushed, because not committed: slices 36-3 and 36-16, which their
+builders handed back and the CTO is verifying.

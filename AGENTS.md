@@ -273,9 +273,9 @@ sources, are in docs/OPEN_ITEMS.md, part 3. These must not be missed:
 - PUSHING: the verified commits of phases 32 to 36 may be pushed after
   the pre-push checks recorded with every push (phase 36: "approved for
   phase 36 assuming all pre-push checks are complete", 2026-12-28;
-  pushed up to 96e8419 when this was written). No answer names a later
-  phase: a later phase's commits stay local until the Chairperson says
-  they may be pushed.
+  pushed up to e407297). No answer names a later phase: a later
+  phase's commits stay local until the Chairperson says they may be
+  pushed.
 - The mandate feature is APPROVED FOR ETHEREUM SEPOLIA, a test
   network, as docs/AGENT_MANDATE_FEATURE.md designs it (2026-12-27);
   no main network. It is PHASE 37, which begins when phase 36 closes
@@ -333,19 +333,20 @@ sources, are in docs/OPEN_ITEMS.md, part 3. These must not be missed:
 ## Current phase
 
 PHASE 36, the second iteration of the cleanup of the technical debt, IS
-OPEN since 2026-12-28 (plan, opening, answers and entries:
-docs/phases/phase-36.md): twenty-five slices in four stages (the checks,
-the words, the structure, the reviewers' small proposals). Its rules are
-phase 35's: no new feature; a change meant to leave behaviour as it is
-shows it by the runner before and after and by mutations; the key vault
-is not restructured (H-24: its prompt sentences may read the string
-table); no dependency upgrade; nothing cited as evidence is removed.
-DONE: slice 36-1 (1d3a53a), a general flow trace. IN WORK: 36-2, 36-3
-and 36-16, nothing of them committed (C-105). THE PLAN IS BEING AMENDED
-for the Chairperson's answers of 2026-12-28: the decisions on the user
-experience are approved (H-26; Home and the first run after a mock-up
-shown to the Chairperson), so the views they rebuild are not split
-first. NOT ANSWERED: the five status words (Q-02). No agent uses `git
-stash`. For new code: docs/CONTRIBUTING.md. Counts: engine 1,636; app
-17,198 across 94 suites; repo suites 3,656 across 21. What is open:
-docs/OPEN_ITEMS.md.
+OPEN since 2026-12-28 (plan, amendment, answers and entries:
+docs/phases/phase-36.md). Its rules are phase 35's: no new feature; a
+change meant to leave behaviour as it is shows it by the runner before
+and after and by mutations; the key vault is not restructured (H-24: its
+prompt sentences may read the string table); no dependency upgrade;
+nothing cited as evidence is removed. DONE AND PUSHED: slices 36-1
+(1d3a53a), a general flow trace, and 36-2 (e407297), two blind spots of
+the reach checks. HANDED BACK AND BEING VERIFIED, nothing committed:
+36-3 and 36-16 (C-105). THE PLAN IS AMENDED (p36-amend) for the
+decisions on the user experience approved on 2026-12-28 (H-26):
+seventeen slices are added, 36-26 to 36-42, and the phase about doubles.
+WAITING FOR THE CHAIRPERSON: the cut of the phase (Q-48; until answered,
+only work every cut contains is begun), the test mode (Q-49), the
+confirm layout's rules (Q-50), "Pay from" (Q-51), two new functions
+(Q-52), the five status words (Q-02). No agent uses `git stash`. For new
+code: docs/CONTRIBUTING.md. Counts: engine 1,636; app 17,243 across 94
+suites; repo suites 3,656 across 21. What is open: docs/OPEN_ITEMS.md.

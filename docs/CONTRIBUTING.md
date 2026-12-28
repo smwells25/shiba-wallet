@@ -294,6 +294,14 @@ them to it:
 - A new place in a finished file is added to the list by hand, with
   its step, the size and weight before and now, and the style's other
   properties; the suite names the place until the list has it.
+- A stylesheet style of a finished file that sets no font size (a card,
+  a row, a gap) is held, as source text, to
+  `app/scripts/fixtures/type-scale-styles.json`. A change to such a
+  style is made in the record too, in the same commit, so that the
+  commit shows it; until then the suite names the style and prints its
+  properties as the record would hold them. Inline styles, styles a
+  function builds and the values of the tokens a style names are not
+  held by it.
 - A size may differ from what it was only by a row of the look
   review's table, kept as `TABLE_ROWS` in the suite: the place names
   its row, starts from a size the row moves, lands on the row's step
