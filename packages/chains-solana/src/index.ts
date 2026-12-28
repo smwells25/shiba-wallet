@@ -33,7 +33,7 @@ export {
 export type { SplTransferParams, SplTransferPlan } from './splToken.js';
 export { signTransaction } from './transaction.js';
 export type { SignedTransaction, TransactionSigner } from './transaction.js';
-export { httpTransport, SolanaRpcClient } from './rpc.js';
+export { httpTransport, isSolanaRpcRequestError, SolanaRpcClient, SolanaRpcRequestError } from './rpc.js';
 export type {
   Commitment,
   ConfirmOptions,
@@ -41,6 +41,7 @@ export type {
   LatestBlockhash,
   RawAccount,
   SignatureStatus,
+  SolanaRpcErrorObject,
 } from './rpc.js';
 export {
   SOLANA_HISTORY_MAX_FOLLOWED_MINTS,

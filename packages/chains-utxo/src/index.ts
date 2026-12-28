@@ -55,8 +55,8 @@ export type {
   TransactionOutput,
   UnsignedTransaction,
 } from './tx.js';
-export { esploraTransport } from './transport.js';
-export type { UtxoTransport } from './transport.js';
+export { UtxoRequestError, esploraTransport, isUtxoRequestError } from './transport.js';
+export type { UtxoApiError, UtxoOperation, UtxoTransport } from './transport.js';
 export { buildTransfer, signAndBroadcast } from './transfer.js';
 export type { BuiltTransfer, TransferParams } from './transfer.js';
 export { esploraHistoryProvider } from './history.js';

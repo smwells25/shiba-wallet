@@ -17,7 +17,122 @@ import { base64 } from '@scure/base';
 
 export type JsonRpcTransport = (method: string, params: unknown[]) => Promise<unknown>;
 
-/** Builds a fetch-based transport. Kept tiny so tests can inject fakes. */
+/**
+ * The error object of a JSON-RPC answer, as SolanaRpcRequestError carries it:
+ *  - `code`: the error's code when the node sent an integer (a safe integer,
+ *    as JSON-RPC 2.0 requires), else null;
+ *  - `message`: the node's own text, verbatim: the error's `message` when it
+ *    is a string, or the error itself when the node sent a bare string as
+ *    the error; else null;
+ *  - `data`: the error's `data` member exactly as the node sent it (for a
+ *    sendTransaction refused in its pre-flight simulation, an object with
+ *    the simulation's `err` and `logs`); undefined when the node sent none.
+ */
+export interface SolanaRpcErrorObject {
+  readonly code: number | null;
+  readonly message: string | null;
+  readonly data: unknown;
+}
+
+const SOLANA_RPC_REQUEST_ERROR_BRAND = Symbol.for('@shiba-wallet/chains-solana/SolanaRpcRequestError');
+
+/**
+ * The error httpTransport throws when the endpoint answered a request with
+ * a failure it could read: an HTTP status outside 2xx (`jsonRpcError` is
+ * null; the body is not read), or a JSON-RPC error object (`jsonRpcError`
+ * holds its code, message and data; `httpStatus` is the status the error
+ * came with, normally 200). Failures before an answer (a rejected fetch, a
+ * body that is not JSON) are not this error: they pass through as the
+ * platform threw them.
+ *
+ * It is a plain Error to every existing reader: the message is the one
+ * httpTransport has always thrown, byte for byte ("RPC HTTP error <status>
+ * for <method>", "RPC error <code>: <message> (<method>)"), because the
+ * app's endpoint-failover rule, its rule for whether a token send was
+ * refused and its error describers read that text; `name` stays 'Error', so
+ * String(error) and the stack's first line are unchanged; and the typed
+ * fields are non-enumerable and use names no existing reader looks for. In
+ * particular the error has no own `code`, `data`, `status` or `reason`
+ * property: the app's describers read those names on any error and would
+ * change what they decide if this error started to carry them. A reader
+ * that wants the typed fields asks for them by these names
+ * (isSolanaRpcRequestError first).
+ *
+ * No field holds any part of the endpoint's URL: `method` is the JSON-RPC
+ * method the client asked for, `httpStatus` the answer's status and
+ * `jsonRpcError` what the node itself sent.
+ */
+export class SolanaRpcRequestError extends Error {
+  /** The JSON-RPC method of the request that failed. */
+  declare readonly method: string;
+  /** The answer's HTTP status; null only when the platform's response carried none. */
+  declare readonly httpStatus: number | null;
+  /** The JSON-RPC error object the endpoint answered with; null for an HTTP status failure. */
+  declare readonly jsonRpcError: SolanaRpcErrorObject | null;
+  // No TypeScript parameter properties and no initialised class fields: the
+  // fields are defined below as non-enumerable properties, and Node's type
+  // stripping (used by the app's check scripts) rejects parameter properties.
+  constructor(message: string, method: string, httpStatus: number | null, jsonRpcError: SolanaRpcErrorObject | null) {
+    super(message);
+    Object.defineProperties(this, {
+      method: { value: method, enumerable: false, writable: false, configurable: true },
+      httpStatus: { value: httpStatus, enumerable: false, writable: false, configurable: true },
+      jsonRpcError: {
+        value: jsonRpcError === null ? null : Object.freeze({ ...jsonRpcError }),
+        enumerable: false,
+        writable: false,
+        configurable: true,
+      },
+      [SOLANA_RPC_REQUEST_ERROR_BRAND]: { value: true, enumerable: false, writable: false, configurable: true },
+    });
+  }
+}
+
+/**
+ * True for a SolanaRpcRequestError, also one made by another copy of this
+ * module (the class's name cannot be used for that, since `name` stays
+ * 'Error'; a registered symbol marks it instead).
+ */
+export function isSolanaRpcRequestError(error: unknown): error is SolanaRpcRequestError {
+  if (error instanceof SolanaRpcRequestError) return true;
+  return (
+    error !== null &&
+    typeof error === 'object' &&
+    (error as { [SOLANA_RPC_REQUEST_ERROR_BRAND]?: unknown })[SOLANA_RPC_REQUEST_ERROR_BRAND] === true
+  );
+}
+
+/** The status of a platform response, or null when it carries none (a test's stand-in, for example). */
+function statusOf(response: Response): number | null {
+  return typeof response.status === 'number' ? response.status : null;
+}
+
+/**
+ * The error for a JSON-RPC error answer. `error` is the answer's `error`
+ * member, whatever its type (the caller has checked only that it is
+ * truthy); the message is built from it exactly as it always was, so a
+ * member that is not an object still reads "RPC error undefined: undefined
+ * (<method>)".
+ */
+function jsonRpcAnswerError(method: string, response: Response, error: unknown): SolanaRpcRequestError {
+  const member = error as { code?: unknown; message?: unknown; data?: unknown };
+  const message = `RPC error ${member.code}: ${member.message} (${method})`;
+  const isObject = typeof error === 'object' && error !== null;
+  const code = isObject && typeof member.code === 'number' && Number.isSafeInteger(member.code) ? member.code : null;
+  const text = isObject ? (typeof member.message === 'string' ? member.message : null) : typeof error === 'string' ? error : null;
+  const data = isObject ? member.data : undefined;
+  return new SolanaRpcRequestError(message, method, statusOf(response), { code, message: text, data });
+}
+
+/**
+ * Builds a fetch-based transport. Kept tiny so tests can inject fakes.
+ *
+ * Every answer the endpoint gave that is a failure (an HTTP status outside
+ * 2xx, a JSON-RPC error object) is thrown as a SolanaRpcRequestError, which
+ * keeps the method, the status and the error's code, message and data
+ * beside the message it has always had. Everything else (a rejected fetch,
+ * a body that is not JSON) is thrown as the platform threw it.
+ */
 export function httpTransport(
   url: string,
   fetchFn: typeof fetch = fetch,
@@ -30,14 +145,14 @@ export function httpTransport(
       body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }),
     });
     if (!response.ok) {
-      throw new Error(`RPC HTTP error ${response.status} for ${method}`);
+      throw new SolanaRpcRequestError(`RPC HTTP error ${response.status} for ${method}`, method, statusOf(response), null);
     }
     const body = (await response.json()) as {
       result?: unknown;
-      error?: { code: number; message: string };
+      error?: unknown;
     };
     if (body.error) {
-      throw new Error(`RPC error ${body.error.code}: ${body.error.message} (${method})`);
+      throw jsonRpcAnswerError(method, response, body.error);
     }
     return body.result;
   };
