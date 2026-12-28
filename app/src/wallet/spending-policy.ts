@@ -1,4 +1,5 @@
 import { AsyncStorage, readStoreItem, removeStoreItem, writeStoreItem, STORE_KEYS } from './store-keys.ts';
+import { encodeEnvelope, readEnvelope, type EnvelopeFormat } from './stored-envelope.ts';
 import type { RemovableKeyValueStore } from './store-keys.ts';
 import { base58 } from '@scure/base';
 import { toChecksumAddress as checksumBytes } from '@shiba-wallet/core';
@@ -280,7 +281,16 @@ export interface SpendingTokenOption {
 
 const POLICIES_KEY = STORE_KEYS.spendingPolicies.name;
 const HISTORY_KEY = STORE_KEYS.spendingHistory.name;
-const STORE_VERSION = 1;
+/**
+ * Both stores (the policies and the history) keep { version: 1, entries: {
+ * <scope key>: [entry, …] } }. The body is the entries object (an array is let
+ * through here, as it always was; each of its keys must then name a scope).
+ */
+const BLOB_FORMAT: EnvelopeFormat<object> = {
+  versionField: 'version',
+  version: 1,
+  clean: (envelope) => (typeof envelope.entries === 'object' && envelope.entries !== null ? envelope.entries : null),
+};
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 
 /** EIP-55 form of a 0x-prefixed 20-byte hex address (core's toChecksumAddress over its bytes). */
@@ -487,26 +497,13 @@ async function readBlob<T>(
   isEntry: (v: unknown, scope: SpendingScope) => boolean,
   revive: (v: Record<string, unknown>, scope: SpendingScope) => T,
 ): Promise<ReadOutcome<T>> {
-  let raw: string | null;
-  try {
-    raw = await readStoreItem(store, key);
-  } catch {
-    return { ok: false, reason: 'unreadable' };
-  }
-  if (raw === null) return { ok: true, data: {} };
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    return { ok: false, reason: 'damaged' };
-  }
-  if (typeof parsed !== 'object' || parsed === null) return { ok: false, reason: 'damaged' };
-  const top = parsed as { version?: unknown; entries?: unknown };
-  if (top.version !== STORE_VERSION || typeof top.entries !== 'object' || top.entries === null) {
-    return { ok: false, reason: 'damaged' };
-  }
+  // A failed read is 'unreadable'; text that is not JSON, another version and
+  // a body of the wrong shape are 'damaged'.
+  const read = await readEnvelope(() => readStoreItem(store, key), BLOB_FORMAT);
+  if (read.state === 'absent') return { ok: true, data: {} };
+  if (read.state === 'unreadable') return { ok: false, reason: read.reason === 'storage' ? 'unreadable' : 'damaged' };
   const data: Record<string, T[]> = {};
-  for (const [k, list] of Object.entries(top.entries as Record<string, unknown>)) {
+  for (const [k, list] of Object.entries(read.body as Record<string, unknown>)) {
     const scope = parseScopeKey(k);
     if (!scope || !Array.isArray(list)) return { ok: false, reason: 'damaged' };
     // Strict: one malformed entry marks the whole store damaged, because a
@@ -550,7 +547,7 @@ async function writePolicyBlob(store: KeyValueStore, data: Record<string, Spendi
     if (list.length === 0) continue;
     entries[k] = list.map((p) => ({ ...p, cap: p.cap.toString() }));
   }
-  await writeStoreItem(store, POLICIES_KEY, JSON.stringify({ version: STORE_VERSION, entries }));
+  await writeStoreItem(store, POLICIES_KEY, encodeEnvelope(BLOB_FORMAT, { entries }));
 }
 
 async function writeHistoryBlob(store: KeyValueStore, data: Record<string, SpendRecord[]>): Promise<void> {
@@ -559,7 +556,7 @@ async function writeHistoryBlob(store: KeyValueStore, data: Record<string, Spend
     if (list.length === 0) continue;
     entries[k] = list.map((r) => ({ ...r, amount: r.amount.toString() }));
   }
-  await writeStoreItem(store, HISTORY_KEY, JSON.stringify({ version: STORE_VERSION, entries }));
+  await writeStoreItem(store, HISTORY_KEY, encodeEnvelope(BLOB_FORMAT, { entries }));
 }
 
 // Every write goes through one queue: two sends accepted back to back must
@@ -778,8 +775,8 @@ export async function resetSpendingLimits(store: RemovableKeyValueStore = AsyncS
       await removeStoreItem(store, POLICIES_KEY);
       await removeStoreItem(store, HISTORY_KEY);
     } else {
-      await writeStoreItem(store, POLICIES_KEY, JSON.stringify({ version: STORE_VERSION, entries: {} }));
-      await writeStoreItem(store, HISTORY_KEY, JSON.stringify({ version: STORE_VERSION, entries: {} }));
+      await writeStoreItem(store, POLICIES_KEY, encodeEnvelope(BLOB_FORMAT, { entries: {} }));
+      await writeStoreItem(store, HISTORY_KEY, encodeEnvelope(BLOB_FORMAT, { entries: {} }));
     }
   });
 }

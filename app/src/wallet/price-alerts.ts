@@ -1,4 +1,5 @@
 import { AsyncStorage, readStoreItem, writeStoreItem, removeStoreItem, STORE_KEYS } from './store-keys.ts';
+import { encodeEnvelope, parseEnvelope, type EnvelopeFormat } from './stored-envelope.ts';
 import { parseDecimal, type PriceQuote } from '@shiba-wallet/prices';
 // Explicit .ts extensions: scripts/check-price-alerts.mjs loads this module
 // under Node's type stripping, which resolves relative specifiers literally.
@@ -305,15 +306,21 @@ function exactKeys(o: Record<string, unknown>, required: readonly string[], opti
  * in the watchlist, or more than the caps → null (damaged).
  */
 export function parsePriceAlertBook(text: string): PriceAlertBook | null {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(text);
-  } catch {
-    return null;
-  }
-  if (!isPlainObject(raw) || !exactKeys(raw, ['version', 'watchlist', 'alerts', 'nextId']) || raw.version !== 1) return null;
+  const read = parseEnvelope(text, PRICE_ALERTS_FORMAT);
+  return read.state === 'read' ? read.body : null;
+}
+
+/** The stored book: { version: 1, watchlist, alerts, nextId }, and no other field. */
+const PRICE_ALERTS_FORMAT: EnvelopeFormat<PriceAlertBook> = {
+  versionField: 'version',
+  version: 1,
+  clean: cleanPriceAlertBook,
+};
+
+/** The book a stored envelope holds (its version already checked), or null for any flaw. */
+function cleanPriceAlertBook(raw: Record<string, unknown>): PriceAlertBook | null {
   const { watchlist, alerts, nextId } = raw;
-  if (!Array.isArray(watchlist) || !Array.isArray(alerts)) return null;
+  if (!exactKeys(raw, ['version', 'watchlist', 'alerts', 'nextId']) || !Array.isArray(watchlist) || !Array.isArray(alerts)) return null;
   if (typeof nextId !== 'number' || !Number.isSafeInteger(nextId) || nextId < 1 || nextId > 9_999_999) return null;
   if (watchlist.length > WATCHABLE_ASSETS.length || alerts.length > MAX_PRICE_ALERTS) return null;
   const list: string[] = [];
@@ -361,7 +368,7 @@ export function parsePriceAlertBook(text: string): PriceAlertBook | null {
 }
 
 export function serializePriceAlertBook(book: PriceAlertBook): string {
-  return JSON.stringify({ version: 1, watchlist: book.watchlist, alerts: book.alerts, nextId: book.nextId });
+  return encodeEnvelope(PRICE_ALERTS_FORMAT, { watchlist: book.watchlist, alerts: book.alerts, nextId: book.nextId });
 }
 
 export async function loadPriceAlerts(store: KeyValueStore = AsyncStorage): Promise<PriceAlertBook> {

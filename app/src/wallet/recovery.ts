@@ -1,5 +1,6 @@
 import { AsyncStorage, readStoreItem, removeStoreItem, writeStoreItem, STORE_KEYS } from './store-keys.ts';
 import type { RemovableKeyValueStore } from './store-keys.ts';
+import { encodeEnvelope, readEnvelope, type EnvelopeFormat } from './stored-envelope.ts';
 import {
   BundlerClient,
   ECDSA_OWNER_REGISTERED_TOPIC,
@@ -204,7 +205,19 @@ export type { GuardianExposureText } from './recovery-text.ts';
 
 export const RECOVERY_RECORDS_KEY = STORE_KEYS.recoveryRecords.name;
 export const RECOVERY_PROGRESS_KEY = STORE_KEYS.recoveryProgress.name;
-const STORE_VERSION = 1;
+
+/**
+ * Both stores (the records and the recoveries in progress) keep
+ * { version: 1, entries: { <key>: entry } }.
+ */
+const ENTRIES_FORMAT: EnvelopeFormat<Record<string, unknown>> = {
+  versionField: 'version',
+  version: 1,
+  clean: (envelope) => {
+    const entries = envelope.entries;
+    return typeof entries === 'object' && entries !== null && !Array.isArray(entries) ? (entries as Record<string, unknown>) : null;
+  },
+};
 
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const HASH32 = /^0x[0-9a-fA-F]{64}$/;
@@ -396,29 +409,12 @@ export function recordKey(chain: string, account: string): string {
 type RawRead = { state: 'empty' } | { state: 'ok'; entries: Record<string, unknown> } | { state: 'unreadable' };
 
 async function readRawMap(store: KeyValueStore, key: string): Promise<RawRead> {
-  let text: string | null;
-  try {
-    text = await readStoreItem(store, key);
-  } catch {
-    return { state: 'unreadable' };
-  }
-  if (text === null) return { state: 'empty' };
-  try {
-    const parsed = JSON.parse(text) as { version?: unknown; entries?: unknown } | null;
-    if (
-      !parsed ||
-      typeof parsed !== 'object' ||
-      parsed.version !== STORE_VERSION ||
-      typeof parsed.entries !== 'object' ||
-      parsed.entries === null ||
-      Array.isArray(parsed.entries)
-    ) {
-      return { state: 'unreadable' };
-    }
-    return { state: 'ok', entries: parsed.entries as Record<string, unknown> };
-  } catch {
-    return { state: 'unreadable' };
-  }
+  // A failed read, text that is not JSON, another version and a body of the
+  // wrong shape are all unreadable.
+  const read = await readEnvelope(() => readStoreItem(store, key), ENTRIES_FORMAT);
+  if (read.state === 'absent') return { state: 'empty' };
+  if (read.state === 'unreadable') return { state: 'unreadable' };
+  return { state: 'ok', entries: read.body };
 }
 
 function reviveWatched(value: unknown): WatchedProposal[] {
@@ -499,7 +495,7 @@ async function writeRecordEntry(entry: RecoveryRecordEntry | null, key: string, 
   } else {
     delete entries[key];
   }
-  await writeStoreItem(store, RECOVERY_RECORDS_KEY, JSON.stringify({ version: STORE_VERSION, entries }));
+  await writeStoreItem(store, RECOVERY_RECORDS_KEY, encodeEnvelope(ENTRIES_FORMAT, { entries }));
 }
 
 /**
@@ -551,7 +547,7 @@ export async function markRecordExported(
  */
 export async function resetRecoveryRecords(store: RemovableKeyValueStore = AsyncStorage): Promise<void> {
   if (store.removeItem) await removeStoreItem(store, RECOVERY_RECORDS_KEY);
-  else await writeStoreItem(store, RECOVERY_RECORDS_KEY, JSON.stringify({ version: STORE_VERSION, entries: {} }));
+  else await writeStoreItem(store, RECOVERY_RECORDS_KEY, encodeEnvelope(ENTRIES_FORMAT, { entries: {} }));
 }
 
 /**
@@ -570,7 +566,7 @@ export async function wipeRecoveryData(
   // Removed rather than emptied when the store can delete keys (the
   // progress reader, readRawMap, returns { state: 'empty' } for a null read).
   if (store.removeItem) await removeStoreItem(store, RECOVERY_PROGRESS_KEY);
-  else await writeStoreItem(store, RECOVERY_PROGRESS_KEY, JSON.stringify({ version: STORE_VERSION, entries: {} }));
+  else await writeStoreItem(store, RECOVERY_PROGRESS_KEY, encodeEnvelope(ENTRIES_FORMAT, { entries: {} }));
   await clearAllRecoveredAccounts(aaStore);
   return { recordsRemoved: entries.length };
 }
@@ -1994,7 +1990,7 @@ export async function saveRecoveryProgress(progress: RecoveryProgress, store: Ke
     ...next,
     metadata: next.metadata ? serializeRecoveryMetadata(next.metadata) : null,
   };
-  await writeStoreItem(store, RECOVERY_PROGRESS_KEY, JSON.stringify({ version: STORE_VERSION, entries }));
+  await writeStoreItem(store, RECOVERY_PROGRESS_KEY, encodeEnvelope(ENTRIES_FORMAT, { entries }));
   return next;
 }
 
@@ -2004,7 +2000,7 @@ export async function removeRecoveryProgress(chain: string, newOwner: string, st
   if (read.state !== 'ok') return;
   const entries = { ...read.entries };
   delete entries[progressKey(chain, newOwner)];
-  await writeStoreItem(store, RECOVERY_PROGRESS_KEY, JSON.stringify({ version: STORE_VERSION, entries }));
+  await writeStoreItem(store, RECOVERY_PROGRESS_KEY, encodeEnvelope(ENTRIES_FORMAT, { entries }));
 }
 
 /** A draft: the fresh account that will become the new owner, nothing checked yet. */

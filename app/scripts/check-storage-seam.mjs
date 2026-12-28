@@ -755,9 +755,9 @@ export function wipeCoverageProblems(walletIds, files, resets = WIPE_RESETS, not
   const mStale = wipeCoverageProblems(walletIds.filter((id) => id !== 'inbox'), tree);
   check('mutant caught: a stale entry (a key no longer declared per wallet)', mStale.some((p) => p.startsWith('inbox: listed here but not')), mStale.join('; '));
   const contactsSrc = tree['src/wallet/contacts.ts'];
-  const removeAnchor = 'if (store.removeItem) await removeStoreItem(store, CONTACTS_KEY);\n  else await writeStoreItem(store, CONTACTS_KEY, JSON.stringify({ version: STORE_VERSION, networks: {} }));';
+  const removeAnchor = 'if (store.removeItem) await removeStoreItem(store, CONTACTS_KEY);\n  else await writeStoreItem(store, CONTACTS_KEY, encodeEnvelope(CONTACTS_FORMAT, { networks: {} }));';
   check('mutant anchor present (resetContacts removes its key)', contactsSrc.includes(removeAnchor));
-  const mBody = wipeCoverageProblems(walletIds, { ...tree, 'src/wallet/contacts.ts': contactsSrc.replace(removeAnchor, 'await writeStoreItem(store, CONTACTS_KEY, JSON.stringify({ version: STORE_VERSION, networks: {} }));') });
+  const mBody = wipeCoverageProblems(walletIds, { ...tree, 'src/wallet/contacts.ts': contactsSrc.replace(removeAnchor, 'await writeStoreItem(store, CONTACTS_KEY, encodeEnvelope(CONTACTS_FORMAT, { networks: {} }));') });
   check('mutant caught: resetContacts writing the empty document again instead of removing its key', mBody.some((p) => p.startsWith('contacts: resetContacts does not remove its key')), mBody.join('; '));
   const mChain = wipeCoverageProblems(walletIds, tree, { ...WIPE_RESETS, sessions: { module: 'src/wallet/sessions.ts', chain: ['forgetAllSessions', 'resetPasskeys'] } });
   check('mutant caught: a chain link that is not called', mChain.some((p) => p.startsWith('sessions: forgetAllSessions does not call resetPasskeys')), mChain.join('; '));

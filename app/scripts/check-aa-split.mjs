@@ -1094,12 +1094,30 @@ console.log('check-aa-split: the order of evaluation under Node, and the bundle\
 {
   const expected = [...BEFORE.evaluationOrder];
   expected.splice(expected.indexOf(AA), 0, ...NEW_FILES);
+  // The stores' envelope reader (stored-envelope.ts) was added after the record.
+  // It imports nothing and only defines functions, so evaluating it changes
+  // nothing for any other file; pending-transactions.ts loads it, and Node
+  // evaluates it just before inclusion.ts.
+  const ENVELOPE = 'src/wallet/stored-envelope.ts';
+  expected.splice(expected.indexOf('src/wallet/inclusion.ts'), 0, ENVELOPE);
   const orderProblems = (overrides) => {
     const now = evaluationOrder(APP_ROOT, AA, overrides);
     return same(now, expected) ? [] : [`order now: ${now.join(', ')}`];
   };
   const o = guarded(() => orderProblems(null));
-  check(`Node evaluates the same ${BEFORE.evaluationOrder.length} app files in the same order as before when it loads aa.ts, with ${NEW_FILES.map(base).join(', ')} added just before aa.ts in that order`, o.length === 0, o.join('; '));
+  check(`Node evaluates the same ${BEFORE.evaluationOrder.length} app files in the same order as before when it loads aa.ts, with ${NEW_FILES.map(base).join(', ')} added just before aa.ts in that order, and ${base(ENVELOPE)} just before inclusion.ts`, o.length === 0, o.join('; '));
+  {
+    const PENDING = 'src/wallet/pending-transactions.ts';
+    const text = appSource.text(PENDING);
+    const line = /\nimport \{[^}]*\} from '\.\/stored-envelope\.ts';\n/.exec(text)?.[0];
+    const anchor = "\nimport { readOperationInclusion } from './operation-inclusion.ts';\n";
+    if (!line || !text.includes(anchor)) check(`…mutant could be built: pending-transactions.ts loading ${base(ENVELOPE)} later`, false, 'the import of stored-envelope.ts or of operation-inclusion.ts was not found');
+    else {
+      const later = text.replace(line, '\n').replace(anchor, `${anchor}${line.slice(1)}`);
+      const r = guarded(() => orderProblems({ [PENDING]: later }));
+      check(`…mutant caught: pending-transactions.ts importing ${base(ENVELOPE)} after operation-inclusion.ts (${base(ENVELOPE)} evaluated later)`, r.length > 0, 'the order did not change');
+    }
+  }
   for (const f of NEW_FILES) {
     const alone = guarded(() => {
       const files = evaluationOrder(APP_ROOT, f);

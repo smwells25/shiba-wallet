@@ -1,5 +1,6 @@
 import { AsyncStorage, readStoreItem, removeStoreItem, writeStoreItem, STORE_KEYS } from './store-keys.ts';
 import type { RemovableKeyValueStore } from './store-keys.ts';
+import { encodeEnvelope, readEnvelope, type EnvelopeFormat } from './stored-envelope.ts';
 import {
   ENTRYPOINT_V07,
   KERNEL_PERMISSION_MODULES,
@@ -155,7 +156,16 @@ import { suggestFeesRetryingOnce } from './fee-read.ts';
  */
 
 export const SESSIONS_KEY = STORE_KEYS.sessions.name;
-const STORE_VERSION = 1;
+
+/** The stored list: { version: 1, records: { <sessionRecordKey>: record } }. */
+const SESSIONS_FORMAT: EnvelopeFormat<Record<string, unknown>> = {
+  versionField: 'version',
+  version: 1,
+  clean: (envelope) => {
+    const records = envelope.records;
+    return typeof records === 'object' && records !== null && !Array.isArray(records) ? (records as Record<string, unknown>) : null;
+  },
+};
 
 /** Secure storage for session private keys (storage.ts provides the app's). */
 export interface SessionKeyVault {
@@ -621,29 +631,12 @@ type RawRead =
   | { state: 'unreadable' };
 
 async function readRaw(store: KeyValueStore): Promise<RawRead> {
-  let text: string | null;
-  try {
-    text = await readStoreItem(store, SESSIONS_KEY);
-  } catch {
-    return { state: 'unreadable' };
-  }
-  if (text === null) return { state: 'empty' };
-  try {
-    const parsed = JSON.parse(text) as unknown;
-    if (
-      typeof parsed !== 'object' ||
-      parsed === null ||
-      (parsed as { version?: unknown }).version !== STORE_VERSION ||
-      typeof (parsed as { records?: unknown }).records !== 'object' ||
-      (parsed as { records?: unknown }).records === null ||
-      Array.isArray((parsed as { records?: unknown }).records)
-    ) {
-      return { state: 'unreadable' };
-    }
-    return { state: 'ok', records: (parsed as { records: Record<string, unknown> }).records };
-  } catch {
-    return { state: 'unreadable' };
-  }
+  // A failed read, text that is not JSON, another version and a body of the
+  // wrong shape are all unreadable: nothing is written over such a record.
+  const read = await readEnvelope(() => readStoreItem(store, SESSIONS_KEY), SESSIONS_FORMAT);
+  if (read.state === 'absent') return { state: 'empty' };
+  if (read.state === 'unreadable') return { state: 'unreadable' };
+  return { state: 'ok', records: read.body };
 }
 
 /** Every stored session (oldest first). Never throws. */
@@ -685,7 +678,7 @@ async function writeRecord(record: SessionRecord | null, key: string, store: Key
   const records = read.state === 'ok' ? { ...read.records } : {};
   if (record) records[key] = record;
   else delete records[key];
-  await writeStoreItem(store, SESSIONS_KEY, JSON.stringify({ version: STORE_VERSION, records }));
+  await writeStoreItem(store, SESSIONS_KEY, encodeEnvelope(SESSIONS_FORMAT, { records }));
 }
 
 export async function saveSessionRecord(record: SessionRecord, store: KeyValueStore = AsyncStorage): Promise<void> {
@@ -713,7 +706,7 @@ async function updateRecord(
  */
 export async function resetSessions(store: RemovableKeyValueStore = AsyncStorage): Promise<void> {
   if (store.removeItem) await removeStoreItem(store, SESSIONS_KEY);
-  else await writeStoreItem(store, SESSIONS_KEY, JSON.stringify({ version: STORE_VERSION, records: {} }));
+  else await writeStoreItem(store, SESSIONS_KEY, encodeEnvelope(SESSIONS_FORMAT, { records: {} }));
 }
 
 /**

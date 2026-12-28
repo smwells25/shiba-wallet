@@ -1,4 +1,5 @@
 import { AsyncStorage, readStoreItem, removeStoreItem, writeStoreItem, STORE_KEYS } from './store-keys.ts';
+import { encodeEnvelope, readEnvelope, type EnvelopeFormat } from './stored-envelope.ts';
 import type { RemovableKeyValueStore } from './store-keys.ts';
 import { BITCOIN, DOGECOIN, addressToScriptPubKey } from '@shiba-wallet/chains-utxo';
 // Explicit .ts extensions: this module is imported by scripts/check-contacts.mjs
@@ -54,7 +55,6 @@ import { EVM_TEST_PROFILES, isCustomNetworkId } from '../config/evm-chain.ts';
  */
 
 const CONTACTS_KEY = STORE_KEYS.contacts.name;
-const STORE_VERSION = 1;
 
 /** Maximum contact-name length, in Unicode code points. */
 export const MAX_CONTACT_NAME_LENGTH = 40;
@@ -289,10 +289,21 @@ export interface ContactBookLoad {
   unreadable: boolean;
 }
 
+/** The stored book: { version: 1, networks: { <network id>: [contact, …] } }. */
 interface RawStore {
-  version: number;
   networks: Record<string, unknown>;
 }
+
+const CONTACTS_FORMAT: EnvelopeFormat<RawStore> = {
+  versionField: 'version',
+  version: 1,
+  clean: (envelope) => {
+    const networks = envelope.networks;
+    return typeof networks === 'object' && networks !== null && !Array.isArray(networks)
+      ? { networks: networks as Record<string, unknown> }
+      : null;
+  },
+};
 
 type ReadResult =
   | { state: 'empty' }
@@ -300,32 +311,13 @@ type ReadResult =
   | { state: 'unreadable' };
 
 async function readRaw(store: KeyValueStore): Promise<ReadResult> {
-  let text: string | null;
-  try {
-    text = await readStoreItem(store, CONTACTS_KEY);
-  } catch {
-    // Storage itself failed: behave as unreadable so nothing is written
-    // over data that may well still be there.
-    return { state: 'unreadable' };
-  }
-  if (text === null) return { state: 'empty' };
-  try {
-    const parsed = JSON.parse(text) as unknown;
-    if (
-      parsed &&
-      typeof parsed === 'object' &&
-      !Array.isArray(parsed) &&
-      (parsed as RawStore).version === STORE_VERSION &&
-      (parsed as RawStore).networks &&
-      typeof (parsed as RawStore).networks === 'object' &&
-      !Array.isArray((parsed as RawStore).networks)
-    ) {
-      return { state: 'ok', raw: parsed as RawStore };
-    }
-    return { state: 'unreadable' };
-  } catch {
-    return { state: 'unreadable' };
-  }
+  // A failed read (storage itself failed), text that is not JSON, another
+  // version and a body of the wrong shape are all unreadable, so nothing is
+  // written over data that may well still be there.
+  const read = await readEnvelope(() => readStoreItem(store, CONTACTS_KEY), CONTACTS_FORMAT);
+  if (read.state === 'absent') return { state: 'empty' };
+  if (read.state === 'unreadable') return { state: 'unreadable' };
+  return { state: 'ok', raw: read.body };
 }
 
 /**
@@ -411,8 +403,8 @@ async function loadForWrite(
   if (read.state === 'unreadable') throw new Error(UNREADABLE_MESSAGE);
   const raw: RawStore =
     read.state === 'ok'
-      ? { version: STORE_VERSION, networks: { ...read.raw.networks } }
-      : { version: STORE_VERSION, networks: {} };
+      ? { networks: { ...read.raw.networks } }
+      : { networks: {} };
   return { raw, contacts: reviveNetwork(networkId, raw.networks[networkId]).contacts };
 }
 
@@ -427,7 +419,7 @@ async function writeNetwork(
     address: c.address,
     createdAt: c.createdAt,
   }));
-  await writeStoreItem(store, CONTACTS_KEY, JSON.stringify(raw));
+  await writeStoreItem(store, CONTACTS_KEY, encodeEnvelope(CONTACTS_FORMAT, { networks: raw.networks }));
 }
 
 function sameName(a: string, b: string): boolean {
@@ -565,7 +557,7 @@ export async function forgetContactsForNetwork(
   const count = Array.isArray(stored) ? stored.length : 1;
   const networks = { ...read.raw.networks };
   delete networks[networkId];
-  await writeStoreItem(store, CONTACTS_KEY, JSON.stringify({ version: STORE_VERSION, networks }));
+  await writeStoreItem(store, CONTACTS_KEY, encodeEnvelope(CONTACTS_FORMAT, { networks }));
   return count;
 }
 
@@ -581,5 +573,5 @@ export async function forgetContactsForNetwork(
  */
 export async function resetContacts(store: RemovableKeyValueStore = AsyncStorage): Promise<void> {
   if (store.removeItem) await removeStoreItem(store, CONTACTS_KEY);
-  else await writeStoreItem(store, CONTACTS_KEY, JSON.stringify({ version: STORE_VERSION, networks: {} }));
+  else await writeStoreItem(store, CONTACTS_KEY, encodeEnvelope(CONTACTS_FORMAT, { networks: {} }));
 }

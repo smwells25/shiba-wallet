@@ -1,4 +1,5 @@
 import { AsyncStorage, readStoreItem, removeStoreItem, writeStoreItem, STORE_KEYS } from './store-keys.ts';
+import { encodeEnvelope, readEnvelope, type EnvelopeFormat } from './stored-envelope.ts';
 import type { RemovableKeyValueStore } from './store-keys.ts';
 import type { ChainKeyProvider, DerivedAccount } from '@shiba-wallet/core';
 import { toChecksumAddress } from '@shiba-wallet/core';
@@ -111,7 +112,6 @@ export {
  */
 
 const ACCOUNTS_KEY = STORE_KEYS.accounts.name;
-const STORE_VERSION = 1;
 
 /** Maximum account-name length, in Unicode code points. */
 export const MAX_ACCOUNT_NAME_LENGTH = 32;
@@ -207,20 +207,19 @@ function isValidIndex(value: unknown): value is number {
  * the default name (the account itself is kept — dropping it would hide
  * funds); account 0 is re-inserted if missing and forced visible; an
  * invalid or hidden active index falls back to 0; nextIndex never goes
- * below max(index) + 1. Returns null when the record as a whole cannot be
- * read by this version (not an object, an unknown version, or no array of
- * accounts), so that the caller never writes over it.
+ * below max(index) + 1. It is handed only a stored record of this version
+ * (the envelope reader checks that it is an object and its version first),
+ * and returns null when the record holds no array of accounts, so that the
+ * caller never writes over it.
  */
-function reviveState(raw: unknown): AccountsState | null {
-  if (typeof raw !== 'object' || raw === null) return null;
+function reviveState(raw: Record<string, unknown>): AccountsState | null {
   const r = raw as {
-    version?: unknown;
     accounts?: unknown;
     activeIndex?: unknown;
     nextIndex?: unknown;
     nextWatchSlot?: unknown;
   };
-  if (r.version !== STORE_VERSION || !Array.isArray(r.accounts)) return null;
+  if (!Array.isArray(r.accounts)) return null;
 
   const byIndex = new Map<number, WalletAccount>();
   for (const entry of r.accounts) {
@@ -338,24 +337,18 @@ function reviveState(raw: unknown): AccountsState | null {
  */
 type AccountsRead = { state: 'empty' } | { state: 'ok'; accounts: AccountsState } | { state: 'unreadable'; readFailed?: true };
 
+/** The stored list: { version: 1, accounts, activeIndex, nextIndex[, nextWatchSlot] }. */
+const ACCOUNTS_FORMAT: EnvelopeFormat<AccountsState> = { versionField: 'version', version: 1, clean: reviveState };
+
 async function readAccounts(store: KeyValueStore): Promise<AccountsRead> {
-  let raw: string | null;
-  try {
-    raw = await readStoreItem(store, ACCOUNTS_KEY);
-  } catch {
+  const read = await readEnvelope(() => readStoreItem(store, ACCOUNTS_KEY), ACCOUNTS_FORMAT);
+  if (read.state === 'absent') return { state: 'empty' };
+  if (read.state === 'unreadable') {
     // Storage itself failed: behave as unreadable, so nothing is written
-    // over a record that may well still be there.
-    return { state: 'unreadable', readFailed: true };
+    // over a record that may well still be there, and say so.
+    return read.reason === 'storage' ? { state: 'unreadable', readFailed: true } : { state: 'unreadable' };
   }
-  if (raw === null) return { state: 'empty' };
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    return { state: 'unreadable' };
-  }
-  const accounts = reviveState(parsed);
-  return accounts === null ? { state: 'unreadable' } : { state: 'ok', accounts };
+  return { state: 'ok', accounts: read.body };
 }
 
 /** The sentence of a change refused because the stored account list cannot be read. */
@@ -394,8 +387,7 @@ async function saveAccounts(state: AccountsState, store: KeyValueStore): Promise
   await writeStoreItem(
     store,
     ACCOUNTS_KEY,
-    JSON.stringify({
-      version: STORE_VERSION,
+    encodeEnvelope(ACCOUNTS_FORMAT, {
       accounts: state.accounts,
       activeIndex: state.activeIndex,
       nextIndex: state.nextIndex,

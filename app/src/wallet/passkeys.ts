@@ -1,5 +1,6 @@
 import { AsyncStorage, readStoreItem, removeStoreItem, writeStoreItem, STORE_KEYS } from './store-keys.ts';
 import type { RemovableKeyValueStore } from './store-keys.ts';
+import { encodeEnvelope, readEnvelope, type EnvelopeFormat } from './stored-envelope.ts';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { toChecksumAddress } from '@shiba-wallet/core';
 import {
@@ -141,7 +142,16 @@ import { t } from '../i18n/index.ts';
  */
 
 export const PASSKEYS_KEY = STORE_KEYS.passkeys.name;
-const STORE_VERSION = 1;
+
+/** The stored list: { version: 1, records: { <passkeyRecordKey>: record } }. */
+const PASSKEYS_FORMAT: EnvelopeFormat<Record<string, unknown>> = {
+  versionField: 'version',
+  version: 1,
+  clean: (envelope) => {
+    const records = envelope.records;
+    return typeof records === 'object' && records !== null && !Array.isArray(records) ? (records as Record<string, unknown>) : null;
+  },
+};
 
 // ---------------------------------------------------------------------------
 // User-facing text (one constant per statement, so every surface agrees)
@@ -922,29 +932,12 @@ function reviveRecord(value: unknown): PasskeyRecord | null {
 type RawRead = { state: 'empty' } | { state: 'ok'; records: Record<string, unknown> } | { state: 'unreadable' };
 
 async function readRaw(store: KeyValueStore): Promise<RawRead> {
-  let text: string | null;
-  try {
-    text = await readStoreItem(store, PASSKEYS_KEY);
-  } catch {
-    return { state: 'unreadable' };
-  }
-  if (text === null) return { state: 'empty' };
-  try {
-    const parsed = JSON.parse(text) as { version?: unknown; records?: unknown };
-    if (
-      typeof parsed !== 'object' ||
-      parsed === null ||
-      parsed.version !== STORE_VERSION ||
-      typeof parsed.records !== 'object' ||
-      parsed.records === null ||
-      Array.isArray(parsed.records)
-    ) {
-      return { state: 'unreadable' };
-    }
-    return { state: 'ok', records: parsed.records as Record<string, unknown> };
-  } catch {
-    return { state: 'unreadable' };
-  }
+  // A failed read, text that is not JSON, another version and a body of the
+  // wrong shape are all unreadable: nothing is written over such a record.
+  const read = await readEnvelope(() => readStoreItem(store, PASSKEYS_KEY), PASSKEYS_FORMAT);
+  if (read.state === 'absent') return { state: 'empty' };
+  if (read.state === 'unreadable') return { state: 'unreadable' };
+  return { state: 'ok', records: read.body };
 }
 
 /** Every stored passkey record. Never throws. */
@@ -995,7 +988,7 @@ async function writeRecord(record: PasskeyRecord | null, key: string, store: Key
   const records = read.state === 'ok' ? { ...read.records } : {};
   if (record) records[key] = record;
   else delete records[key];
-  await writeStoreItem(store, PASSKEYS_KEY, JSON.stringify({ version: STORE_VERSION, records }));
+  await writeStoreItem(store, PASSKEYS_KEY, encodeEnvelope(PASSKEYS_FORMAT, { records }));
 }
 
 export async function savePasskeyRecord(record: PasskeyRecord, store: KeyValueStore = AsyncStorage): Promise<void> {
@@ -1019,7 +1012,7 @@ async function updateRecord(record: PasskeyRecord, patch: Partial<PasskeyRecord>
  */
 export async function resetPasskeys(store: RemovableKeyValueStore = AsyncStorage): Promise<void> {
   if (store.removeItem) await removeStoreItem(store, PASSKEYS_KEY);
-  else await writeStoreItem(store, PASSKEYS_KEY, JSON.stringify({ version: STORE_VERSION, records: {} }));
+  else await writeStoreItem(store, PASSKEYS_KEY, encodeEnvelope(PASSKEYS_FORMAT, { records: {} }));
 }
 
 // ---------------------------------------------------------------------------

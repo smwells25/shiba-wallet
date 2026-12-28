@@ -52,6 +52,7 @@ import {
 import { formatUnits } from './balances.ts';
 import { readInclusionOnce, waitForInclusion, type Inclusion } from './inclusion.ts';
 import { STORE_KEYS, readStoreItem, removeStoreItem, writeStoreItem, type KeyValueStore, type RemovableKeyValueStore } from './store-keys.ts';
+import { encodeEnvelope, parseEnvelope, type EnvelopeFormat } from './stored-envelope.ts';
 import { isFeatureAllowed, readinessRefusal } from '../config/readiness.ts';
 import { evmProfileByCaip2 } from '../config/evm-chain.ts';
 import { t } from '../i18n/index.ts';
@@ -413,23 +414,26 @@ export interface PendingHandles {
   damaged: boolean;
 }
 
+/**
+ * The stored document: { v: 1, pending: [record, …] } (the version field is
+ * spelled `v` on disk), no other field and at most MAX_PENDING_HANDLES records.
+ */
+const HANDLE_PENDING_FORMAT: EnvelopeFormat<unknown[]> = {
+  versionField: 'v',
+  version: 1,
+  clean: (envelope) => {
+    const list = envelope.pending;
+    return Array.isArray(list) && Object.keys(envelope).length === 2 && list.length <= MAX_PENDING_HANDLES ? list : null;
+  },
+};
+
 /** Reads the wallet's prepared registrations (through the storage seam). */
 export async function loadPendingHandles(store: KeyValueStore): Promise<PendingHandles> {
-  const raw = await readStoreItem(store, HANDLE_PENDING_KEY);
-  if (raw === null) return { records: [], damaged: false };
-  let doc: unknown;
-  try {
-    doc = JSON.parse(raw);
-  } catch {
-    return { records: [], damaged: true };
-  }
-  if (typeof doc !== 'object' || doc === null || (doc as { v?: unknown }).v !== 1 || !Array.isArray((doc as { pending?: unknown }).pending)) {
-    return { records: [], damaged: true };
-  }
-  const list = (doc as { pending: unknown[] }).pending;
-  if (Object.keys(doc).length !== 2 || list.length > MAX_PENDING_HANDLES) return { records: [], damaged: true };
+  const read = parseEnvelope(await readStoreItem(store, HANDLE_PENDING_KEY), HANDLE_PENDING_FORMAT);
+  if (read.state === 'absent') return { records: [], damaged: false };
+  if (read.state === 'unreadable') return { records: [], damaged: true };
   const records: PendingHandle[] = [];
-  for (const item of list) {
+  for (const item of read.body) {
     const parsed = parsePendingHandle(item);
     if (!parsed) return { records, damaged: true };
     records.push(parsed);
@@ -443,7 +447,7 @@ export function pendingFor(list: PendingHandles, signer: string): PendingHandle 
 }
 
 async function writeAll(store: KeyValueStore, records: PendingHandle[]): Promise<void> {
-  await writeStoreItem(store, HANDLE_PENDING_KEY, JSON.stringify({ v: 1, pending: records }));
+  await writeStoreItem(store, HANDLE_PENDING_KEY, encodeEnvelope(HANDLE_PENDING_FORMAT, { pending: records }));
 }
 
 /** Adds or replaces the record of `record.signer` (one per account). Refuses on a damaged store. */
@@ -466,7 +470,7 @@ export async function forgetPendingHandle(store: KeyValueStore, signer: string):
 /** Removes the whole document (a damaged store's reset, and the wallet wipe). */
 export async function resetPendingHandles(store: RemovableKeyValueStore): Promise<void> {
   if (store.removeItem) await removeStoreItem(store, HANDLE_PENDING_KEY);
-  else await writeStoreItem(store, HANDLE_PENDING_KEY, JSON.stringify({ v: 1, pending: [] }));
+  else await writeStoreItem(store, HANDLE_PENDING_KEY, encodeEnvelope(HANDLE_PENDING_FORMAT, { pending: [] }));
 }
 
 // ---------------------------------------------------------------------------

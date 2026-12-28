@@ -152,6 +152,12 @@ export const APP_SCRIPTS = {
   // it with an exact allow-list, the key registry, the identity scope
   // function, wrapper behaviour, mutants (fakes only).
   'check-storage-seam.mjs': { kind: 'offline', summary: 'counts' },
+  // The one reader and writer of the stores' versioned envelopes
+  // (src/wallet/stored-envelope.ts): every store that uses it against a record
+  // of what it did before (fixtures/store-envelope-before.json, made by
+  // store-envelope-trace.mjs), the helper's rules, mutants, what it loads.
+  'check-store-envelope.mjs': { kind: 'offline', summary: 'counts' },
+  'store-envelope-trace.mjs': { kind: 'helper' },
   // Phase 21 item 2, duress wallet Stage 2: the opt-in app PIN record and its
   // wait schedule, both hashes on every attempt, the decoy wallet (BIP-85
   // index 0) in its own storage profile, "Remove wallet" removing both, the

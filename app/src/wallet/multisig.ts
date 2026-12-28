@@ -1,4 +1,5 @@
 import { AsyncStorage, readStoreItem, removeStoreItem, writeStoreItem, STORE_KEYS } from './store-keys.ts';
+import { encodeEnvelope, readEnvelope, type EnvelopeFormat } from './stored-envelope.ts';
 import type { RemovableKeyValueStore } from './store-keys.ts';
 // keccak256 for approval ids: @noble/hashes, an audited dependency the app
 // already uses directly in delegation.ts and walletconnect.ts.
@@ -553,7 +554,6 @@ export function chooseMultisigIndex(config: MultisigConfig, chain: string, recor
 // ---------------------------------------------------------------------------
 
 const MULTISIG_STORE_KEY = STORE_KEYS.multisig.name;
-const STORE_VERSION = 1;
 /** Upper bound on multisig accounts listed at once. */
 export const MAX_MULTISIG_ACCOUNTS = 20;
 /** Operations kept per account (oldest finished ones are dropped first). */
@@ -819,19 +819,19 @@ export const MULTISIG_STORE_DAMAGED =
   'The list of multi-signature accounts on this phone could not be read, so nothing was changed. The accounts ' +
   'themselves are on-chain; import their records again if the list stays unreadable.';
 
-async function readStore(store: KeyValueStore): Promise<{ state: StoreState; damaged: boolean }> {
-  let raw: string | null;
+/**
+ * The stored list: { version: 1, nextSlot, records: [record, …], cosigned:
+ * [entry, …] }. A record that cannot be read is dropped; a list whose shape
+ * is wrong, or whose reading throws anywhere, cannot be read at all.
+ */
+const MULTISIG_FORMAT: EnvelopeFormat<StoreState> = { versionField: 'version', version: 1, clean: cleanStore };
+
+function cleanStore(envelope: Record<string, unknown>): StoreState | null {
   try {
-    raw = await readStoreItem(store, MULTISIG_STORE_KEY);
-  } catch {
-    return { state: { records: [], nextSlot: 0, cosigned: [] }, damaged: true };
-  }
-  if (raw === null) return { state: { records: [], nextSlot: 0, cosigned: [] }, damaged: false };
-  try {
-    const parsed = JSON.parse(raw) as { version?: unknown; records?: unknown; nextSlot?: unknown; cosigned?: unknown };
-    if (parsed.version !== STORE_VERSION || !Array.isArray(parsed.records)) throw new Error('shape');
+    const parsed = envelope as { records?: unknown; nextSlot?: unknown; cosigned?: unknown };
+    if (!Array.isArray(parsed.records)) return null;
     // Absent in stores written before phase 20; when present it must be a list.
-    if (parsed.cosigned !== undefined && !Array.isArray(parsed.cosigned)) throw new Error('shape');
+    if (parsed.cosigned !== undefined && !Array.isArray(parsed.cosigned)) return null;
     const cosigned = ((parsed.cosigned as unknown[] | undefined) ?? [])
       .map(reviveCosignedEntry)
       .filter((e): e is MultisigCosignedEntry => e !== null)
@@ -849,17 +849,25 @@ async function readStore(store: KeyValueStore): Promise<{ state: StoreState; dam
       typeof parsed.nextSlot === 'number' && Number.isSafeInteger(parsed.nextSlot) && parsed.nextSlot >= 0
         ? Math.min(parsed.nextSlot, MAX_MULTISIG_SLOT + 1)
         : 0;
-    return { state: { records, nextSlot: Math.max(storedNext, maxSlot), cosigned }, damaged: false };
+    return { records, nextSlot: Math.max(storedNext, maxSlot), cosigned };
   } catch {
-    return { state: { records: [], nextSlot: 0, cosigned: [] }, damaged: true };
+    return null;
   }
+}
+
+async function readStore(store: KeyValueStore): Promise<{ state: StoreState; damaged: boolean }> {
+  // A failed read, text that is not JSON, another version and a list of the
+  // wrong shape are all damaged: nothing is written over such a list.
+  const read = await readEnvelope(() => readStoreItem(store, MULTISIG_STORE_KEY), MULTISIG_FORMAT);
+  if (read.state === 'read') return { state: read.body, damaged: false };
+  return { state: { records: [], nextSlot: 0, cosigned: [] }, damaged: read.state === 'unreadable' };
 }
 
 async function writeStore(state: StoreState, store: KeyValueStore): Promise<void> {
   await writeStoreItem(
     store,
     MULTISIG_STORE_KEY,
-    JSON.stringify({ version: STORE_VERSION, nextSlot: state.nextSlot, records: state.records, cosigned: state.cosigned }),
+    encodeEnvelope(MULTISIG_FORMAT, { nextSlot: state.nextSlot, records: state.records, cosigned: state.cosigned }),
   );
   notifyMultisigStoreChanged();
 }
@@ -1019,7 +1027,7 @@ export async function multisigListEntries(store: KeyValueStore = AsyncStorage): 
  */
 export async function resetMultisigRecords(store: RemovableKeyValueStore = AsyncStorage): Promise<void> {
   if (store.removeItem) await removeStoreItem(store, MULTISIG_STORE_KEY);
-  else await writeStoreItem(store, MULTISIG_STORE_KEY, JSON.stringify({ version: STORE_VERSION, nextSlot: 0, records: [] }));
+  else await writeStoreItem(store, MULTISIG_STORE_KEY, encodeEnvelope(MULTISIG_FORMAT, { nextSlot: 0, records: [] }));
 }
 
 function duplicateRecordError(existing: MultisigRecord): string {

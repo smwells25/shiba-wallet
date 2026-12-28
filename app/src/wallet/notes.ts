@@ -1,4 +1,5 @@
 import { AsyncStorage, readStoreItem, writeStoreItem, removeStoreItem, STORE_KEYS } from './store-keys.ts';
+import { encodeEnvelope, readEnvelope, type EnvelopeFormat } from './stored-envelope.ts';
 import type { HistoryEntry } from '@shiba-wallet/core';
 // Explicit .ts extensions: scripts/check-notes.mjs loads this module under
 // Node's type stripping, which resolves relative specifiers literally.
@@ -72,7 +73,6 @@ import { t } from '../i18n/index.ts';
  */
 
 export const TX_NOTES_KEY = STORE_KEYS.txNotes.name;
-const STORE_VERSION = 1;
 
 /** Maximum note length, in Unicode code points. */
 export const MAX_NOTE_LENGTH = 280;
@@ -211,8 +211,8 @@ interface RawRecord {
   userOpHash?: string;
 }
 
+/** The stored notes: { version: 1, networks: { <network>: { <tx:id or op:hash>: record } } }. */
 interface RawStore {
-  version: number;
   networks: Record<string, Record<string, unknown>>;
 }
 
@@ -224,6 +224,13 @@ type ReadResult =
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
+
+/** The envelope's body is the networks object; each network is checked by readRaw. */
+const NOTES_FORMAT: EnvelopeFormat<Record<string, unknown>> = {
+  versionField: 'version',
+  version: 1,
+  clean: (envelope) => (isPlainObject(envelope.networks) ? envelope.networks : null),
+};
 
 const RECORD_FIELDS = new Set(['text', 'updatedAt', 'userOpHash']);
 
@@ -252,28 +259,16 @@ function reviveRecord(network: string, key: string, value: unknown): Transaction
 }
 
 async function readRaw(store: NotesStore): Promise<ReadResult> {
-  let text: string | null;
-  try {
-    text = await readStoreItem(store, TX_NOTES_KEY);
-  } catch {
-    // Storage itself failed: treat as unreadable so nothing is written over
-    // data that may well still be there.
-    return { state: 'unreadable' };
-  }
-  if (text === null) return { state: 'empty' };
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    return { state: 'unreadable' };
-  }
-  if (!isPlainObject(parsed) || parsed.version !== STORE_VERSION || !isPlainObject(parsed.networks)) {
-    return { state: 'unreadable' };
-  }
+  // A failed read (storage itself failed), text that is not JSON, another
+  // version and a body of the wrong shape are all unreadable, so nothing is
+  // written over data that may well still be there.
+  const read = await readEnvelope(() => readStoreItem(store, TX_NOTES_KEY), NOTES_FORMAT);
+  if (read.state === 'absent') return { state: 'empty' };
+  if (read.state === 'unreadable') return { state: 'unreadable' };
   const networks: Record<string, Record<string, unknown>> = {};
   const notes: TransactionNote[] = [];
   let dropped = 0;
-  for (const [network, records] of Object.entries(parsed.networks)) {
+  for (const [network, records] of Object.entries(read.body)) {
     if (!normalizeNoteNetwork(network) || !isPlainObject(records)) {
       dropped += 1;
       continue;
@@ -285,7 +280,7 @@ async function readRaw(store: NotesStore): Promise<ReadResult> {
       else dropped += 1;
     }
   }
-  return { state: 'ok', raw: { version: STORE_VERSION, networks }, notes, dropped };
+  return { state: 'ok', raw: { networks }, notes, dropped };
 }
 
 /** Loads every note. Never throws. */
@@ -315,7 +310,7 @@ async function loadForWrite(store: NotesStore): Promise<{ raw: RawStore; count: 
   if (read.state === 'unreadable' || (read.state === 'ok' && read.dropped > 0)) {
     throw new Error(NOTES_READ_ONLY_MESSAGE);
   }
-  if (read.state === 'empty') return { raw: { version: STORE_VERSION, networks: {} }, count: 0 };
+  if (read.state === 'empty') return { raw: { networks: {} }, count: 0 };
   return { raw: read.raw, count: read.notes.length };
 }
 
@@ -324,7 +319,7 @@ async function writeRaw(raw: RawStore, store: NotesStore): Promise<void> {
   for (const [network, records] of Object.entries(raw.networks)) {
     if (Object.keys(records).length === 0) delete raw.networks[network];
   }
-  await writeStoreItem(store, TX_NOTES_KEY, JSON.stringify(raw));
+  await writeStoreItem(store, TX_NOTES_KEY, encodeEnvelope(NOTES_FORMAT, { networks: raw.networks }));
 }
 
 /** Which transaction a note belongs to. At least one id is required. */
@@ -451,7 +446,7 @@ export function linkUserOperation(
 /** Replaces the store with an empty one (the explicit way out of a read-only store). */
 export function resetNotes(store: NotesStore = AsyncStorage): Promise<void> {
   return serialized(store, () =>
-    writeStoreItem(store, TX_NOTES_KEY, JSON.stringify({ version: STORE_VERSION, networks: {} })),
+    writeStoreItem(store, TX_NOTES_KEY, encodeEnvelope(NOTES_FORMAT, { networks: {} })),
   );
 }
 
@@ -459,7 +454,7 @@ export function resetNotes(store: NotesStore = AsyncStorage): Promise<void> {
 export function wipeTransactionNotes(store: NotesStore = AsyncStorage): Promise<void> {
   return serialized(store, async () => {
     if (store.removeItem) await removeStoreItem(store, TX_NOTES_KEY);
-    else await writeStoreItem(store, TX_NOTES_KEY, JSON.stringify({ version: STORE_VERSION, networks: {} }));
+    else await writeStoreItem(store, TX_NOTES_KEY, encodeEnvelope(NOTES_FORMAT, { networks: {} }));
   });
 }
 

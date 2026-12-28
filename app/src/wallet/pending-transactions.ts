@@ -1,4 +1,5 @@
 import { AsyncStorage, readStoreItem, writeStoreItem, removeStoreItem, STORE_KEYS } from './store-keys.ts';
+import { encodeEnvelope, parseEnvelope, type EnvelopeFormat } from './stored-envelope.ts';
 // Explicit .ts extensions: scripts/check-pending.mjs and the live scratch
 // script load this module under Node's type stripping, which resolves
 // relative specifiers literally. Type-only imports are erased, so this module
@@ -72,7 +73,12 @@ import { readOperationInclusion } from './operation-inclusion.ts';
 
 /** AsyncStorage key of the registry. */
 export const PENDING_TX_KEY = STORE_KEYS.pendingTx.name;
-const STORE_VERSION = 1;
+/** The stored registry: { version: 1, records: [record, …] }, and no other field. */
+const PENDING_FORMAT: EnvelopeFormat<unknown[]> = {
+  versionField: 'version',
+  version: 1,
+  clean: (envelope) => (Array.isArray(envelope.records) && Object.keys(envelope).length === 2 ? envelope.records : null),
+};
 
 /**
  * At most this many records are kept (judgement). go-ethereum guarantees an
@@ -772,22 +778,13 @@ export function validateRecord(value: unknown): PendingRecord | null {
 
 /** Parses the stored document: the valid records and whether anything was unreadable. */
 export function parseRegistry(raw: string | null): PendingRegistry {
-  if (raw === null) return { records: [], readOnly: false };
-  let doc: unknown;
-  try {
-    doc = JSON.parse(raw);
-  } catch {
-    return { records: [], readOnly: true };
-  }
-  if (typeof doc !== 'object' || doc === null || Array.isArray(doc)) return { records: [], readOnly: true };
-  const d = doc as Record<string, unknown>;
-  if (d.version !== STORE_VERSION || !Array.isArray(d.records) || Object.keys(d).length !== 2) {
-    return { records: [], readOnly: true };
-  }
+  const read = parseEnvelope(raw, PENDING_FORMAT);
+  if (read.state === 'absent') return { records: [], readOnly: false };
+  if (read.state === 'unreadable') return { records: [], readOnly: true };
   const records: PendingRecord[] = [];
   let dropped = 0;
   const seen = new Set<string>();
-  for (const item of d.records) {
+  for (const item of read.body) {
     const record = validateRecord(item);
     const id = record ? recordId(record) : null;
     if (!record || id === null || seen.has(id)) {
@@ -889,7 +886,7 @@ async function update(
     const current = await readRegistry(store);
     if (current.readOnly) throw new Error(pendingReadOnlyMessage());
     const next = pruneRecords(change(current.records), nowMs);
-    await writeStoreItem(store, PENDING_TX_KEY, JSON.stringify({ version: STORE_VERSION, records: next }));
+    await writeStoreItem(store, PENDING_TX_KEY, encodeEnvelope(PENDING_FORMAT, { records: next }));
     return next;
   });
 }
@@ -1371,7 +1368,7 @@ export async function forgetPendingRecordsOfSender(
       const kept = current.records.filter((r) => except.has(r.chain) || !pendingRecordOfAddress(r, address));
       const removed = current.records.length - kept.length;
       if (removed === 0) return { state: 'none' };
-      await writeStoreItem(store, PENDING_TX_KEY, JSON.stringify({ version: STORE_VERSION, records: kept }));
+      await writeStoreItem(store, PENDING_TX_KEY, encodeEnvelope(PENDING_FORMAT, { records: kept }));
       return { state: 'forgotten', removed };
     });
   } catch (e) {
@@ -1404,7 +1401,7 @@ export function removalPendingFailure(outcome: ForgetSenderOutcome): { title: st
 export async function resetPendingRegistry(store: PendingStore = AsyncStorage): Promise<void> {
   await serialized(store, async () => {
     if (store.removeItem) await removeStoreItem(store, PENDING_TX_KEY);
-    else await writeStoreItem(store, PENDING_TX_KEY, JSON.stringify({ version: STORE_VERSION, records: [] }));
+    else await writeStoreItem(store, PENDING_TX_KEY, encodeEnvelope(PENDING_FORMAT, { records: [] }));
   });
 }
 

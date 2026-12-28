@@ -1,4 +1,5 @@
 import { AsyncStorage, readStoreItem, removeStoreItem, writeStoreItem, STORE_KEYS } from './store-keys.ts';
+import { encodeEnvelope, parseEnvelope, type EnvelopeFormat } from './stored-envelope.ts';
 import type { RemovableKeyValueStore } from './store-keys.ts';
 import {
   MAX_GUARDIAN_APPROVAL_SCAN_BLOCKS,
@@ -344,7 +345,16 @@ export async function prepareHeirRemoveQuote(
 // ---------------------------------------------------------------------------
 
 export const INHERITANCE_STORE_KEY = STORE_KEYS.inheritance.name;
-const STORE_VERSION = 1;
+
+/** The scan bookkeeping: { version: 1, entries: { <chain>|<account>: state } }. */
+const SCAN_FORMAT: EnvelopeFormat<Record<string, unknown>> = {
+  versionField: 'version',
+  version: 1,
+  clean: (envelope) => {
+    const entries = envelope.entries;
+    return entries && typeof entries === 'object' && !Array.isArray(entries) ? (entries as Record<string, unknown>) : null;
+  },
+};
 
 /**
  * Blocks one check reads (each is a full block with every transaction).
@@ -421,17 +431,11 @@ function reviveScanState(value: unknown): TakeoverScanState | null {
 }
 
 async function readScanMap(store: KeyValueStore): Promise<Record<string, unknown>> {
-  const text = await readStoreItem(store, INHERITANCE_STORE_KEY);
-  if (text === null) return {};
-  try {
-    const parsed = JSON.parse(text) as { version?: unknown; entries?: unknown };
-    if (parsed?.version === STORE_VERSION && parsed.entries && typeof parsed.entries === 'object' && !Array.isArray(parsed.entries)) {
-      return parsed.entries as Record<string, unknown>;
-    }
-  } catch {
-    // An unreadable scan state only loses coverage bookkeeping; the next check starts again.
-  }
-  return {};
+  // A failed read rejects. Nothing stored and a record that cannot be read
+  // both read as no bookkeeping: an unreadable scan state only loses coverage
+  // bookkeeping, and the next check starts again.
+  const read = parseEnvelope(await readStoreItem(store, INHERITANCE_STORE_KEY), SCAN_FORMAT);
+  return read.state === 'read' ? read.body : {};
 }
 
 export async function getTakeoverScanState(
@@ -446,7 +450,7 @@ async function writeScanState(chain: string, account: string, state: TakeoverSca
   const entries = await readScanMap(store);
   if (state) entries[scanKey(chain, account)] = state;
   else delete entries[scanKey(chain, account)];
-  await writeStoreItem(store, INHERITANCE_STORE_KEY, JSON.stringify({ version: STORE_VERSION, entries }));
+  await writeStoreItem(store, INHERITANCE_STORE_KEY, encodeEnvelope(SCAN_FORMAT, { entries }));
 }
 
 /**
@@ -489,7 +493,7 @@ export async function clearTakeoverScanState(chain: string, account: string, sto
  */
 export async function resetTakeoverScanStates(store: RemovableKeyValueStore = AsyncStorage): Promise<void> {
   if (store.removeItem) await removeStoreItem(store, INHERITANCE_STORE_KEY);
-  else await writeStoreItem(store, INHERITANCE_STORE_KEY, JSON.stringify({ version: STORE_VERSION, entries: {} }));
+  else await writeStoreItem(store, INHERITANCE_STORE_KEY, encodeEnvelope(SCAN_FORMAT, { entries: {} }));
 }
 
 /**
