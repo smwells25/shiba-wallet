@@ -3103,3 +3103,165 @@ multi-signature account, the Multisig and Bridge screens, in English and
 in Spanish.
 
 Next: the batch (b) of the slice, by the same builder, on bc84d71.
+
+### The third push of phase 36 (2026-12-28)
+
+Under the same answer (H-05), the CTO pushed `bf21e00..d6da7af` at 08:56
+UTC on 2026-12-28: four commits, da83cd7 (slice 36-26), 1cb5125 (the
+records of slice 36-26, of the second push and of the reading of phase
+37's plan), bc84d71 (the first batch of slice 36-4) and d6da7af (that
+batch's record). The checks before the push, all on d6da7af: the whole
+offline runner in the main checkout, read before the push, ALL GREEN
+(engine 1,636; app 17,777 across 95 suites, 2 live-only skipped;
+repository suites 3,693 across 21; engine types 0 errors across 5
+packages; 130 steps passed, 2 skipped; 540.3 s, while builders ran
+suites of their own); the secret scan of each of the four trees, clean
+(880 files each, 7 binary files skipped); the CTO's own search of the
+3,560 added lines and the 109 message lines, with nothing found but six
+values of 64 hexadecimal digits, each the SHA-256 of a screen's text in
+app/scripts/fixtures/ui-containers-before.json; the search for the
+private matter of H-04, nothing; no commit from before the history of
+2026-12-26 was rebuilt reachable from main. CI on d6da7af: completed,
+success, at 09:05 UTC.
+
+Not pushed, because not committed at the time: the repair 36-43
+(accepted by the CTO's review after its second round; its commit waits
+for Q-53), the engine's part of slice 36-18 (handed back; one round of
+added tests asked) and the second batch of slice 36-4 (in work).
+
+### p36-gap2 (2026-12-28): the requests of a connection the user ended stay waiting; and the repair of the first gap after its second review (found by the CTO by reading, confirmed by a probe; not repaired)
+
+**The repair of the first gap (slice 36-43), second round of review.**
+The CTO's review of the first round had found a fault that no check
+caught: the provider's list of the smart accounts an owner controls
+could be made to answer for account 0 whatever the account, and every
+suite stayed green, because the only row on the provider read its text
+for three calls. The builder moved the list into a function that the
+checks run (`ownedSmartAccountsOfOwner` in
+app/src/wallet/activity-sentences.ts: the account's index from the
+wallet's lookup by address, the configuration from `getAaConfigOrThrow`,
+a rejection when the owner is not one of the wallet's accounts or the
+configuration cannot be read), with rows for the first account, an
+account at another index, an imported key, a foreign owner, an
+unreadable configuration, two networks and a recovered account, and a
+source rule that holds the provider's one call word for word. What the
+CTO verified on the patch of the second round (patch id e19a8b2a…, on
+d6da7af): the new function, the provider's callback and the new rows
+were read; nineteen mutants of the CTO's own in the app's code
+(.local/p36/slices/own-mut-36-43-r2.mjs), among them the one that had
+passed and five that open the rule (an empty list for a foreign owner; a
+rejection turned into an empty list in the provider and in the
+controller; a missing callback read as an empty list; the owner's
+smart-account bindings left out), are all caught by named rows; the
+staged secret scan is clean and the search for the private matter of
+H-04 found nothing. The whole offline runner on d6da7af plus the patch:
+129 steps passed and ONE TIMED OUT, check-settings-split at its limit of
+300 s, in a run of 738.4 s while four builders, the CTO's own mutants
+and an emulator pass loaded the machine (engine 1,636; app 17,792 across
+the suites that finished; repository suites 3,693 across 21; check-wc
+522, check-wc-5792 161, check-browser 336, check-key-import 413,
+check-wc-host 133). Run alone through the runner on the same tree, that
+suite passed (98 passed, 0 failed; 252.7 s under the same load, where it
+takes 129 to 148 s in a quiet run), so the time-out was the load and not
+the tree. The runner is run again, alone, on the tip of that day before
+the repair is committed. Nothing of the slice is committed: its commit
+waits for Q-53.
+
+**A second gap, found while reading that controller.** When the USER
+ends a connection (Connected apps → Disconnect), the provider calls the
+WalletConnect client's `disconnectSession` and then the controller's
+`refreshSessions`. For a connection of the in-app browser the wallet's
+own bridge answers the page's waiting requests and reports the end, and
+the controller removes them (`onSessionDelete`). For a connection
+through WalletConnect's relay, the installed client
+(@walletconnect/sign-client 2.25.0, read in app/node_modules:
+`disconnect` calls `deleteSession({ topic, emitEvent: false })`) reports
+nothing, `refreshSessions` only lists the sessions again, and nothing
+removes that connection's requests.
+
+What was run (the builder of slice 36-43, asked for a probe only;
+.local/p36/slices/p36-s43-probe-disconnect.mjs and .txt; the controller
+as it is on main and with the repair of the first gap; a stand-in client
+that behaves as the installed one was read to behave; nothing signed,
+nothing sent, no network):
+
+- A waiting `eth_sendTransaction` and a waiting `personal_sign` of the
+  ended connection stay in the queue and stay its head. The sheet is
+  handed the name "A dApp" (the fallback for an unknown connection) and
+  an empty address, where it had the app's name and address before. No
+  notice is shown.
+- A request that is still arriving when the user disconnects is queued
+  afterwards, on main and with the repair of the first gap alike (the
+  repair lengthens the time a request can be arriving by the read of the
+  list; it adds no new kind).
+- On approval the controller's re-checks (`staleChainError`,
+  `staleAccountError`) pass, since they look at the network and the
+  account only; the answer to the ended connection fails and the item
+  leaves the queue.
+- The in-app browser's connections are not affected: the page is
+  answered 4100 "User disconnected." and the queue is emptied.
+
+What was only read: the provider's approve path. After the device prompt
+nothing looks at whether the connection still exists. For a signature
+the signature is made and the answer fails (an alert). For
+`eth_sendTransaction` THE TRANSACTION IS BROADCAST, and the user is told
+that the app was not notified.
+
+What limits it. The user sees the whole request on the sheet and
+approves it with the device prompt: nothing is signed without that. The
+sheet covers every screen while a request waits, so Connected apps
+cannot be reached then; and the client hands the wallet one request of a
+connection at a time. The gap therefore needs a request that arrives
+while the confirmation of the disconnect is open, or while the
+disconnect is on its way to the relay. What is wrong when it happens: a
+request is shown and can be approved after the user ended its
+connection, under a name that has lost where it came from.
+
+What is not established: how wide those moments are on a device and a
+real relay; whether a request's sheet is drawn at all while the
+confirmation dialog is open, and in which order; the installed client's
+behaviour end to end (it was read, and the stand-in was written from
+that reading).
+
+What the CTO does: the repair is slice 36-44, on top of 36-43, being
+built in a worktree by the same builder, in two layers. The requests of
+a connection that ended without a report leave the queue, with a notice
+that names the app by the name known before; and nothing is signed for a
+connection that is not among the wallet's connections (a third re-check
+at approval, before any signature, which also refuses when the list of
+connections cannot be read). It changes what happens on a flow that
+signs and sends, so its commit waits for the Chairperson (Q-59).
+Register: C-108. It is the app's own code and has nothing to do with the
+finding of H-04.
+
+### The weighing asked by the mandate design's first condition (2026-12-28)
+
+docs/AGENT_MANDATE_FEATURE.md makes its go conditional on four things,
+the first being that the CTO's weighing of the finding kept in the
+private findings file (docs/THREAT_MODEL.md, row F-118) is recorded
+there and does not stop the go. The plan of phase 37 left to the CTO to
+confirm that this was done. It had not been: the private file held the
+finding and a line on its severity. The CTO wrote the weighing into the
+private findings file on 2026-12-28. Its judgement: the finding does not
+stop the go for the feature as approved (Ethereum Sepolia only,
+throwaway wallets only, no module on any account of the emulator's real
+wallet), and it does stop a main network, beside the audit condition. It
+names what the build must keep and that the CTO, not a builder, sees to
+each point. No new trial was run for it. Nothing else of it is written
+here.
+
+### What is in work at this record (2026-12-28)
+
+Slice 36-18, the engine's part (one read helper in packages/chains-evm;
+the app's hand-cast reads are left for a slice of their own, as its
+brief allowed): handed back, reviewed by the CTO (the diff read; an own
+comparison of the package built without and with the patch over 38 calls
+of its public readers and the same stand-in node, 22,800 runs, no
+difference, and seven planted faults all noticed; twelve own mutants
+against the engine's tests, of which four passed through gaps of the
+tests that are older than the slice), and sent back once for tests that
+pin those four call sites and the gaps the builder had listed itself.
+Slice 36-19 (the typed errors of the Bitcoin, Dogecoin and Solana
+transports) and the second batch of slice 36-4 are being built. The
+emulator pass owed under C-106 (p36-emu1) is running on the real wallet:
+it signs nothing, moves no coin and stores nothing.
