@@ -263,7 +263,7 @@ Full records: docs/HISTORY.md (1 to 12), docs/HISTORY-phases-13-27.md
 (13 to 27; grep it, never read it whole) and docs/phases/phase-28.md
 to docs/phases/phase-35.md (grep them for the item or pass; in each
 the closing status and the plan or running status are the last two
-sections).
+sections). Phase 36 is open: docs/phases/phase-36.md.
 
 ## Holds that constrain action
 
@@ -272,7 +272,7 @@ sources, are in docs/OPEN_ITEMS.md, part 3. These must not be missed:
 
 - PUSHING: the verified commits of phases 32 to 35 may be pushed after
   the pre-push checks recorded with every push (phase 35: "approved to
-  push phase 35", 2026-12-27; pushed up to 7040fd0). No answer names a
+  push phase 35", 2026-12-27; pushed up to 96e8419). No answer names a
   later phase: a later phase's commits stay local until the
   Chairperson says they may be pushed.
 - The mandate feature is APPROVED FOR ETHEREUM SEPOLIA, a test
@@ -330,20 +330,21 @@ sources, are in docs/OPEN_ITEMS.md, part 3. These must not be missed:
 
 ## Current phase
 
-PHASE 35, the first iteration of the cleanup of the technical debt, IS
-CLOSED since 2026-12-28 (closing status: docs/phases/phase-35.md). NO
-PHASE IS OPEN in this commit. PHASE 36, the second iteration of the
-cleanup, is prepared and opens next, under the Chairperson's messages of
-2026-12-26 and 2026-12-27: twenty-five slices in four stages (the
-checks, the words, the structure, the reviewers' small proposals); the
-plan is with the CTO until its record opens as docs/phases/phase-36.md.
-Its rules are phase 35's: no new feature; a change meant to leave
-behaviour as it is shows it by the runner before and after and by
-mutations; the key vault is not restructured; no dependency upgrade;
-nothing cited as evidence is removed. ITS COMMITS ARE NOT APPROVED FOR
-PUSHING (H-05). Waiting for the Chairperson: where the mandate feature
-goes (Q-44), the vault's prompt sentences (Q-45), a confirmation before
-a send to a burn address (Q-46), the decisions on the user experience
-(Q-02). No agent uses `git stash`. For new code: docs/CONTRIBUTING.md.
-Counts: engine 1,636; app 17,021 across 93 suites; repo suites 3,656
-across 21. What is open: docs/OPEN_ITEMS.md.
+PHASE 36, the second iteration of the cleanup of the technical debt, IS
+OPEN since 2026-12-28 (plan, opening and entries:
+docs/phases/phase-36.md), under the Chairperson's messages of 2026-12-26
+and 2026-12-27: twenty-five slices in four stages (the checks, the
+words, the structure, the reviewers' small proposals). Its rules are
+phase 35's: no new feature; a change meant to leave behaviour as it is
+shows it by the runner before and after and by mutations; the key vault
+is not restructured; no dependency upgrade; nothing cited as evidence is
+removed. ITS COMMITS ARE NOT APPROVED FOR PUSHING (H-05, Q-47): they
+stay local. It is the cleanup alone until Q-44 is answered. IN WORK:
+stage 1, slices 36-1 (a general flow trace), 36-2 (two blind spots of
+the reach checks) and 36-3 (the engine's tests type-checked); NOTHING OF
+THEM IS COMMITTED YET (C-105). Waiting for the Chairperson: where the
+mandate feature goes (Q-44), the vault's prompt sentences (Q-45), a
+confirmation before a send to a burn address (Q-46), the decisions on
+the user experience (Q-02). No agent uses `git stash`. For new code:
+docs/CONTRIBUTING.md. Counts: engine 1,636; app 17,021 across 93 suites;
+repo suites 3,656 across 21. What is open: docs/OPEN_ITEMS.md.
