@@ -4777,3 +4777,296 @@ from that of 12ec0b9 only in the four files of the records batch before
 this one; the tree of each commit is therefore the tree that was run
 plus those four files, and the runner on the whole of it is the one of
 this records batch.
+
+### The eleventh push of phase 35 (2026-12-27)
+
+Under the Chairperson's answer of 2026-12-27 ("approved to push phase
+35"), the CTO pushed `7e0c834..7040fd0` at 21:38 UTC (three commits:
+ea86e5f, 17f8844, 7040fd0). The checks before the push, all on 7040fd0:
+the whole offline runner in the main checkout, ALL GREEN (engine 1,636;
+app 17,021 across 93 suites; repository suites 3,656 across 21; 123
+steps, 2 skipped; 414 s); the secret scan of each of the three commits'
+whole trees, clean (865 files each); the CTO's own search of the 7,736
+added lines and the 117 lines of the three messages for pairing links,
+session keys, API keys, uuid-shaped strings, runs of 64 hex characters,
+long URL paths, paths under the secrets folder, the user's name and
+address and the private matter of H-04: nothing but 22 lines with 64 hex
+characters (transaction hashes of one repeated byte in the record of
+check-swap-flow and its suite, and three hashes of children in the
+record of check-ui-containers) and one URL of an example host that ends
+in such a hash; no commit from before the rebuild of 2026-12-26
+reachable from main. CI on the pushed commit completed with success
+(Linux), seen at 21:50 UTC.
+
+### p35-emu5 (2026-12-27 and 28): the emulator pass on 07d8888, before and after by script; nothing signed
+
+One agent on Opus, under .local/p35/BRIEF-emu5.md, on Expo Go with the
+emulator's real wallet, from about 18:50 UTC on 2026-12-27 to 03:00 UTC
+on 2026-12-28. The old code was 8657107 (the Metro that pass p35-emu4
+left), the new code 07d8888, which adds the second and third parts of
+slice 10, slice 15 and slice 16. It does not hold slices 19 and 20. The
+pass signed nothing, sent nothing, stored nothing and made no
+WalletConnect connection. The evidence is in .local/p35/emu5/ (mode 700;
+630 captures, masked after the comparisons, with the route, the
+keyboards and the spoken text beside them).
+
+**The app loads.** Metro bundled 2,549 modules (2,540 before) with the
+package-exports warnings seen before and no error. The intent that
+reopens the project did not reload a running Expo Go onto the new Metro,
+so the agent force-stopped Expo Go and opened it again, as docs/DEMO.md
+allows; the app started locked and was unlocked with the emulated
+finger. No red screen, no yellow box. Home shows the same balances, and
+Settings → Accounts the same accounts in the same order with Account 1
+active.
+
+**Before and after: 313 pairs, no difference a user would see.** The
+same screens were captured under both codes at the same positions and
+compared by pixels from 136 px down. 150 pairs are identical. The others
+differ by the text cursor and its handle, the keyboard's row of
+suggestions, live data (fees, gas prices, a bridge quote, the price of
+ETH, the ages of Activity's rows), a scroll that came to rest 21 px
+elsewhere (compared again at that offset; the whole scroll range is
+equal), or, in five captures, the one-pixel edge of a badge or a chip
+(below).
+
+- Text fields (slice 16), 207 pairs over 61 fields: the forms of
+  Sessions (grant, subscription, recurring, DCA), Multisig (create and
+  the record's paste box), Tokens, Solana tokens, Price alerts,
+  Guardians, Inheritance, Recover, the Bitcoin payment request of
+  Receive, Bridge, Staking, Handle, Contacts and the rename field,
+  Spending limits, Settings → Accounts (the new account's name and the
+  watch form), Activity's note sheet and Cold sign. Each field at rest,
+  focused, typed into and cleared. For all 61 the input type, the
+  keyboard's options and the placeholder are the same before and after;
+  three fields hold a fee the app fills in from the network, which
+  differs by nature.
+- Rows, badges and switches (slice 15), 46 pairs: the review of a send
+  from the regular and from the smart account and with "Hide amounts"
+  on, the reviews of Staking and Bridge, the Handle check, Cold sign for
+  the smart account, Approvals, the NFT detail, Passkey, Upgrade at
+  rest, the recovery overviews and Prove ownership. 29 identical, 17
+  different by a fee, a gas price or a quote only.
+- Sentences (slice 10), 26 pairs in English and 34 in Spanish: the
+  Inbox, Notifications, Price alerts, the records backup section, Custom
+  networks, Activity, Find my tokens, and in Spanish also Upgrade and
+  Cold sign. 22 and 27 identical; the others live data or an edge. No
+  sentence differs in either language; the words that stay English with
+  the app in Spanish are the same words before and after.
+
+**With TalkBack, on the new code.** Read from what TalkBack spoke, by
+the method of p35-emu1. A field's label is one stop and the field the
+next, and the field is spoken with its label: "Ethereum address", then
+"… Edit box for Ethereum address"; "Amount (test ETH)", then "Amount,
+for example 0.0002. Edit box for Amount (test ETH)"; "Paste the multisig
+record", then "Record text. Edit box for Paste the multisig record". On
+the review of a send every label and every value is a stop of its own,
+the badge is spoken "Ethereum Sepolia TESTNET — test funds only", and
+with "Hide amounts" on the preview is spoken "You send (amount hidden)
+USDC". The dumps of the accessibility tree of the three fields and of
+the review, taken under both codes, agree node for node in class, text,
+description, state and bounds but for the fee; the old code was
+therefore not served again to be heard.
+
+**Findings, none caused by the new code.**
+
+1. With "Hide amounts" on, a send's review hides the amount only in its
+   preview line: the Amount row ("0.000001 USDC") and both balance rows
+   are shown and spoken as they are, under the old code and the new
+   alike. For the reviewers (C-103).
+2. One-pixel edges again: the lower outline of the "smart account"
+   badges in one capture of Activity, and the lower edge of the asset
+   chips in four captures of Cold sign in Spanish, whose bounds differ
+   by one pixel between the two dumps. A second capture of that Spanish
+   screen under the new code is identical to the old one, pixel for
+   pixel. The same kind as C-99, still unexplained.
+3. Once, the review's note on the recipient said "Token transfers could
+   not be searched: the endpoint refused the search."; two reviews
+   minutes later searched as usual. The endpoint's answer of the moment.
+
+**What the agent did beyond the brief, as it reported.** It answered the
+app's own lock with the emulated finger twice (after a reopening of Expo
+Go under the old code, when its script lost its way in Spanish and
+pressed Back out of the project; and after the reload), each time after
+reading that the keyguard was not showing; the brief's "no device prompt
+answered with the finger" was meant for approvals, and the rules for the
+emulator allow this unlock. For Cold sign it made the watched address
+the active account and Account 1 again afterwards, in both languages. It
+began the captures of the fields three times, because the emulator was
+slow with its window behind another and because the Escape key did not
+close the number keyboard; the first two sets were deleted. Two captures
+written to the repository's root by mistake were moved into the evidence
+folder.
+
+**Checked by the CTO.** At the device at 03:01 UTC: the emulator up, the
+keyguard not showing, Expo Go in front, TalkBack off, the input method
+Google's, only port 8081 reversed, Metro's two processes running from
+wt-app48 at 07d8888 and the two of wt-app47 gone, nothing on port 8082,
+the busy file removed, the main checkout clean. On two public nodes at
+block 12427256: the smart account's nonce 71, its deposit and its test
+USDC, and the development account's test USDC, all as before the pass.
+By a script of the CTO's own over the kept captures: 313 pairs, 150
+identical from 136 px down, and the differences of the fields that are
+smallest are a column five pixels wide and 54 high, the cursor. The kept
+text files hold no run of 32 hex characters, no uuid, no pairing link
+and one URL, whose path is masked. Not checked by the CTO: each of the
+163 differing pairs one by one; the spoken text beyond the file of the
+review with amounts hidden.
+
+**Not reached, and why.** Lend (on Arbitrum Sepolia only; the network
+was not changed); the stale-price note (no prices on a test network);
+the confirm of Upgrade and a revocation in Approvals (they build on the
+network and no earlier pass recorded the step; no approval exists); a
+row of Activity opened (it opens the block explorer in the browser); the
+Solana token send; Swap beyond its "Open Settings" view (no key for
+quotes); the manual symbol fields of Tokens; the approval and
+signing-request boxes of a multisig; the Handle's second field; the
+fields of the endpoint, indexer and API-key sections of Settings (never
+focused, by the rules); TalkBack in Spanish and on the smart account's
+review.
+
+### p35-emu6 (2026-12-28): the closing emulator pass on 7040fd0: a connected app, one payment, and Swap's first view (slices 19 and 20)
+
+One agent on Opus, under .local/p35/BRIEF-emu6.md, on Expo Go with the
+emulator's real wallet, from 03:04 to 03:35 UTC, on the model of pass
+p32-7h and with its helper scripts. The old code was 07d8888 (the Metro
+that pass p35-emu5 left), the new code 7040fd0, whose app and packages
+folders are those of 17f8844: it adds slice 20 and slice 19. The
+connected app was the demonstration's agent Scout
+(demo/agent-purchase/run.mjs, the scripted brain, Path 1, no settlement,
+no model, no key of the project, a public node). The emulator was fast
+throughout (a capture with its dump took about four seconds). The
+evidence is in .local/p35/emu6/ (mode 700; the consoles, the captures
+and dumps of both codes, the chain readings, the spoken text, the helper
+scripts); the raw consoles, the files that held a pairing link,
+WalletConnect's state folder and the node file were deleted with their
+folder at the end.
+
+**What was approved, signed, rejected and paid.** The finger answered:
+the app's own lock once, after the reload; two connections to Scout as
+the smart account (one under each code); one purchase approval ("Sign
+typed data"); one payment. Rejected: the purchase card under the old
+code (Run A) and under the new (Run B), and the second payment of the
+trial. The keyguard was read as not showing before each.
+
+**The one payment.** Run C (`--wallet-trial payment-again`, on the
+connection Run B had kept) paid 0.25 test USDC from Account 1's smart
+account to the development account: transaction
+0x371229c431589e421339de7f57c2572ca43625c5906fc01ff7e36ae4fccf8c04,
+block 12427366, status success, a bundle transaction to the EntryPoint
+with one Transfer of 250000 base units of the test USDC. The fee,
+0.000000048879065136 test ETH, came from the account's EntryPoint
+deposit. Afterwards the smart account holds 16.884804 test USDC, its
+deposit is 0.000470469279622900 test ETH and its nonce for key 0 is 72;
+the development account holds 23.372600 test USDC. The run ended with
+"The wallet trial payment-again went as it should: the wallet answered
+the altered request with the app's answer to "Reject" ("User
+rejected."). The altered payment was not sent. The purchase itself was
+paid once, as usual." and exit code 0, and the connection was ended.
+
+**Slice 20, seen, with no difference from the old code but live data.**
+
+- The "Connection request" sheet, at its top and at its end after "Smart
+  account" was chosen ("Will connect: Smart account 0xD31c… (owner:
+  Account 1 (0x772e…F44F))"): identical under both codes, by pixels and
+  by the whole dumps.
+- The "Sign typed data" sheet with the purchase card, seven pages under
+  both codes, with the rows "Signing smart account" and "Owner (signs)":
+  the dumps agree node for node but for the line that holds the expiry
+  and the digest; the pixels differ besides only where the scroll
+  indicator was caught at another moment of its fade.
+- The payment's sheet, "Batch request (1 call)", with the line "This
+  payment matches the purchase you approved on this connection: 0.25
+  USDC to 0x16DA2CAeaDa26516F919C6872F6C38AB378CaC5C. Item, as the
+  request names it: Squeaky Bone" under the account rows, and after it
+  the sent view: "Batch sent to the bundler", "Sent for Scout (personal
+  agent, demonstration).", then "Included on-chain — succeeded."
+- The sent view before the next request's sheet: the trial's second
+  request was sent at 03:25:14, while the sent view showed; the sent
+  view stayed alone until "Done" was tapped at 03:25:31, and the second
+  sheet showed at 03:25:37.
+- The second sheet, with its warning in the amber box, "A payment with
+  these terms was already sent on this connection for the purchase you
+  approved (0.25 USDC to 0x16DA2CAeaDa26516F919C6872F6C38AB378CaC5C).
+  Approving this one pays a second time. Item, as the request names it:
+  Squeaky Bone": the approving button disabled under "Scroll to the end
+  of this request to approve it." on pages one to five and enabled on
+  the sixth, the end. Rejected.
+- A form on the screen behind: the amount and the label typed into the
+  payment request of Receive (Bitcoin; Ethereum's has no label) before
+  Run C were still there after three sheets and the sent view had come
+  and gone over them.
+- The notice "Scout (personal agent, demonstration) disconnected.":
+  floating over Connected apps, Home, the list of Apps and the form, and
+  inside the layout below the bar when a listed site is open, where it
+  was dismissed. On the list of Apps identical under both codes by
+  pixels and dump; in the site's view the dumps are identical and the
+  pixels differ only inside the web page.
+- With TalkBack, by the method of p35-emu1, on the purchase card's sheet
+  under the new code: the first stop is "New request: Sign typed data.
+  Warning: UNVERIFIED — the dApp's origin could not be confirmed. Its
+  name and URL are what the dApp says about itself.", each row of the
+  card is a stop with its label ("Company (as the request names it):
+  Shiba Supply Co."), each warning begins "Warning: ", and the footer
+  speaks "Sign. Button" and "Reject. Button". Forward through every stop
+  and past the footer, and backward from the first, focus stayed in the
+  sheet (55 steps forward, 40 back); it never landed on anything of the
+  Connected apps screen behind. The one stop outside the sheet is Expo
+  Go's own floating "Tools" button.
+
+**Slice 19, as far as the device shows it.** Swap opens from Home on its
+"Open Settings" view, because the real wallet stores no key for quotes;
+that view is identical under both codes (pixels and dump). Nothing else
+of Swap was reached.
+
+**The app loads.** Metro bundled 2,553 modules (2,549 under the old
+code) with the five package-exports warnings seen before. No red screen,
+no yellow box; Home pixel for pixel as at the start; the same accounts
+in the same order with Account 1 active; no connection listed.
+
+**Observations, none a difference between the codes (C-103).**
+
+1. After the sheets had come and gone the form's label field kept its
+   text but no longer held the focus it had before. Not compared with
+   the old code.
+2. At the end Home was 136 px short again, after the keyboard had been
+   used on Receive's form: another path to C-17.
+3. The dump of the accessibility tree taken while a sheet shows lists
+   the nodes of the screen behind it, under the old code and the new
+   alike, although TalkBack reaches none of them. A dump therefore
+   cannot show that the screen behind is hidden; only the spoken stops
+   can.
+4. The first capture of Connected apps after the cold start showed
+   "Connecting to the WalletConnect relay…" for a moment. Not compared
+   with the old code.
+5. Seen by the CTO in the capture: the floating notice lies over the top
+   of the screen behind it and covered part of a button of the Receive
+   form. It floats at the same place under the old code.
+6. The demonstration's `--dry-run` names the account given with
+   `--account` only together with `--payer regular`; otherwise it says
+   "from the smart account".
+
+**Not seen, and the agent's own mistakes.** With TalkBack the approving
+button was heard only enabled: the agent had scrolled the card to its
+end before turning TalkBack on, so the disabled state was not heard. The
+pages of the connection sheet were not counted. The agent listed
+WalletConnect's state folder once (the command showed only the folder's
+own entry and its parent's, no file name). The notice arrived before the
+capture of the form, so one capture holds both. Beyond the brief it made
+a dry run of Run C and compiled the masking helper.
+
+**Checked by the CTO.** At the device at 03:35 UTC: the emulator up, the
+keyguard not showing, Expo Go in front, TalkBack off, the input method
+Google's, only port 8081 reversed, one Metro process running from
+wt-app49 at 7040fd0 and those of wt-app48 gone, nothing on port 8082, no
+run still going, the busy file and the pass's scratch folder removed,
+the main checkout clean. On two public nodes: the receipt (block,
+status, the one Transfer of the token with its sender, payee and amount;
+its other log is the fee paid by the EntryPoint), and at block 12427413
+the nonce 72, the deposit and both balances as reported. In the kept
+files: no pairing link (the pattern is found only in the source of four
+helper scripts), no uuid, no URL path, and no run of 32 or more hex
+characters but public addresses, the Transfer event's topic and the
+transaction hash. The CTO looked at the captures of the second sheet and
+of the form with the notice, and read the closing lines of Run C's
+console. Not checked by the CTO: the other captures and dumps one by
+one; the spoken text beyond what the report quotes.
