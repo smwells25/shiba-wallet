@@ -285,6 +285,51 @@ export function isBroadcastAlreadyHandedOver(error: unknown): boolean {
 }
 
 /**
+ * Whether a Solana sendTransaction failure is a definite refusal (nothing was
+ * accepted). The engine's Solana transport (packages/chains-solana/src/rpc.ts
+ * httpTransport) throws "RPC error <code>: <message> (sendTransaction)" for a
+ * JSON-RPC error answer — the node refused it, for example a failed
+ * pre-flight — and "RPC HTTP error <status> for sendTransaction" for a
+ * non-2xx status. As for the EVM broadcasts since phase 23 item 8, a parsed
+ * error and an HTTP 4xx are definite; an HTTP 5xx, a rejected fetch and a
+ * body that is not JSON-RPC are open outcomes, because the request may have
+ * reached the node.
+ *
+ * The one test for both Solana sends: the token send (spl-tokens.ts
+ * runSplSend, which re-exports it) and, since slice 36-46, the send of SOL
+ * (send.ts sendSol). It moved here from spl-tokens.ts unchanged, because
+ * send.ts cannot import spl-tokens.ts without a cycle.
+ */
+export function isDefiniteSendRefusal(e: unknown): boolean {
+  const message = e instanceof Error ? e.message : String(e);
+  return /^RPC error -?\d+: /.test(message) || /^RPC HTTP error 4\d\d for /.test(message);
+}
+
+/**
+ * A Bitcoin or Dogecoin broadcast that got no usable answer (slice 36-46,
+ * C-110 (2)): the indexer answered HTTP 5xx, or the connection failed or the
+ * body could not be read before an answer was. The transaction may have been
+ * accepted, so it is never worded as "could not reach" or "could not be
+ * sent"; describeBroadcastOutcome gives it the sentence of an open outcome
+ * that names no list (broadcast.open).
+ *
+ * Unlike BroadcastOutcomeUnknownError it is NOT an open outcome for
+ * isBroadcastOutcomeUnknown, so the Send screen keeps its confirmation and
+ * quote, as before: a second approval signs the same inputs into the same
+ * bytes (the engine's signatures are deterministic), so it cannot pay twice.
+ * `message` is the original error's message, kept as the technical line;
+ * `original` is the error itself.
+ */
+export class UtxoBroadcastOpenError extends Error {
+  readonly original: unknown;
+  constructor(original: unknown) {
+    super(original instanceof Error ? original.message : String(original));
+    this.name = 'UtxoBroadcastOpenError';
+    this.original = original;
+  }
+}
+
+/**
  * The title and sentence for an unknown outcome or for the second-attempt
  * refusal; null for every other error. Used first by describeSendError,
  * describeAaError and the recurring-payment and recurring-swap describers.
@@ -317,7 +362,7 @@ export function describeBroadcastOutcome(error: unknown): { title: string; detai
       technical,
     };
   }
-  if (isBroadcastUnansweredError(error)) {
+  if (isBroadcastUnansweredError(error) || nameOf(error) === 'UtxoBroadcastOpenError') {
     const technical = (error as Error).message;
     return {
       title: t('broadcast.open.title'),

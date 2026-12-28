@@ -29,6 +29,7 @@ import {
   esploraTransport,
   estimateVsize,
   feeForVsize,
+  isUtxoRequestError,
   signAndBroadcast,
   type BuiltTransfer,
   type UtxoNetwork,
@@ -39,6 +40,7 @@ import {
   SolanaRpcClient,
   compileMessage,
   httpTransport as solanaHttpTransport,
+  isSolanaRpcRequestError,
   serializeMessage,
   signTransaction as signSolanaTransaction,
   systemTransfer,
@@ -84,8 +86,10 @@ import {
 import {
   BroadcastAlreadyHandedOverError,
   BroadcastOutcomeUnknownError,
+  UtxoBroadcastOpenError,
   describeBroadcastOutcome,
   isBroadcastOutcomeUnknown,
+  isDefiniteSendRefusal,
   broadcastOutcomeReasonOf,
   lookUpOnceAfterError,
 } from './broadcast-outcome.ts';
@@ -2073,12 +2077,35 @@ export async function sendEvmWithSignature(
 }
 
 /**
+ * Whether a failure of the UTXO broadcast call is an answer that did not
+ * come (slice 36-46, C-110 (2)): the indexer answered with an HTTP 5xx,
+ * whatever its body (the status is the transport's typed field, slice 36-19),
+ * or the call failed before an answer was read (a dropped connection, a body
+ * that could not be read), which the transports throw as the platform threw
+ * it, not as a UtxoRequestError. A UtxoRequestError of any other status (a
+ * 4xx, Blockbook's error in a 200 answer, an answer with no status) is the
+ * indexer's or the node's own answer and stays as it was.
+ */
+function isUtxoBroadcastUnanswered(error: unknown): boolean {
+  if (!isUtxoRequestError(error)) return true;
+  const status = error.httpStatus;
+  return status !== null && status >= 500 && status <= 599;
+}
+
+/**
  * Signs the quoted BuiltTransfer and broadcasts it via the endpoint's
  * transport (Esplora by default, Blockbook for Dogecoin — same backend
  * `options` as the quote). chains-utxo cross-checks the backend's txid
  * against the locally computed one. Explorer link only for Bitcoin: no
  * Dogecoin explorer has been verified for this wallet yet, so the txid is
  * shown without a link there.
+ *
+ * A broadcast with no usable answer (isUtxoBroadcastUnanswered; slice 36-46)
+ * is thrown as UtxoBroadcastOpenError, which the describer words as an
+ * outcome that is not known; only the words change. The Send screen keeps
+ * its confirmation as before, and a second approval signs the same inputs
+ * into the same bytes, so it cannot pay twice. Every other failure, the
+ * cross-check of the txid included, is thrown unchanged.
  */
 export async function sendUtxo(
   url: string,
@@ -2087,7 +2114,25 @@ export async function sendUtxo(
   quote: UtxoSendQuote,
   options: UtxoBackendOptions = {},
 ): Promise<SendResult> {
-  const txid = await signAndBroadcast(quote.built, signer, utxoTransportFor(url, options));
+  const transport = utxoTransportFor(url, options);
+  // The failures of the broadcast call itself, told apart from the signing's
+  // and from the txid's cross-check, which signAndBroadcast throws too.
+  const broadcastFailures = new Set<unknown>();
+  const watched: UtxoTransport = {
+    getUtxos: (address) => transport.getUtxos(address),
+    broadcastTx: (rawTxHex) =>
+      transport.broadcastTx(rawTxHex).catch((error: unknown) => {
+        broadcastFailures.add(error);
+        throw error;
+      }),
+  };
+  let txid: string;
+  try {
+    txid = await signAndBroadcast(quote.built, signer, watched);
+  } catch (error) {
+    if (broadcastFailures.has(error) && isUtxoBroadcastUnanswered(error)) throw new UtxoBroadcastOpenError(error);
+    throw error;
+  }
   notifySendAccepted();
   const explorerUrl =
     chainId === BITCOIN_CHAIN_ID ? `https://blockstream.info/tx/${txid}` : null;
@@ -2095,10 +2140,26 @@ export async function sendUtxo(
 }
 
 /**
+ * The quotes of the send of SOL whose broadcast got no usable answer, with
+ * the signature that was handed over (slice 36-46).
+ */
+const solHandedOver = new WeakMap<SolSendQuote, string>();
+
+/**
  * Compiles a fresh message (new blockhash — the one quoted may have aged
  * past its validity window while the user read the confirm screen), signs
  * it, and broadcasts. The fee is per-signature and does not depend on the
  * blockhash, so the quoted fee stays accurate.
+ *
+ * A broadcast with no usable answer (slice 36-46: anything but a definite
+ * refusal, by the Solana token send's own test, isDefiniteSendRefusal) is an
+ * outcome that is not known: the transaction may have reached the node. It
+ * is thrown as BroadcastOutcomeUnknownError with the transaction's signature
+ * and `recorded` false (no list on this phone holds a SOL send), which sends
+ * the Send screen back to the form with the quote dropped; and the quote is
+ * marked, so a later hand-over of it is refused (BroadcastAlreadyHandedOverError)
+ * before a blockhash is asked for or anything is signed. Nothing is resent.
+ * A definite refusal is rethrown unchanged.
  */
 export async function sendSol(
   url: string,
@@ -2106,13 +2167,30 @@ export async function sendSol(
   quote: SolSendQuote,
   networkChainId: string = SOLANA_CHAIN_ID,
 ): Promise<SendResult> {
+  const handedOver = solHandedOver.get(quote);
+  if (handedOver !== undefined) throw new BroadcastAlreadyHandedOverError(handedOver, { listed: false });
   const client = new SolanaRpcClient(solanaHttpTransport(url));
   const { blockhash } = await client.getLatestBlockhash('confirmed');
   const message = solanaMessageFor(signer.publicKey, quote.to, quote.amount, blockhash);
   const signed = signSolanaTransaction(message, [
     { publicKey: signer.publicKey, sign: (bytes) => signer.sign(bytes) },
   ]);
-  const signature = await client.sendTransaction(signed.wireBytes);
+  let signature: string;
+  try {
+    signature = await client.sendTransaction(signed.wireBytes);
+  } catch (error) {
+    if (isDefiniteSendRefusal(error)) throw error;
+    solHandedOver.set(quote, signed.signature);
+    const status = isSolanaRpcRequestError(error) ? error.httpStatus : null;
+    throw new BroadcastOutcomeUnknownError({
+      kind: 'tx',
+      hash: signed.signature,
+      chain: networkChainId,
+      recorded: false,
+      technical: error instanceof Error ? error.message : String(error),
+      reason: status !== null && status >= 500 && status <= 599 ? 'server-error' : 'connection',
+    });
+  }
   notifySendAccepted();
   // Solscan's page is for mainnet; on Solana devnet (phase 24 item 1) no
   // devnet explorer link has been verified, so none is shown.

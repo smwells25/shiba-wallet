@@ -42,6 +42,7 @@ import { formatBalanceDisplay, formatUnits, parseUnits } from './balances.ts';
 import { maskAmount } from '../config/prefs.ts';
 import type { BroadcastRecordState, PendingSolanaRecord, SolanaTransferLike } from './pending-transactions.ts';
 import type { BroadcastSpendState } from './broadcast-spend.ts';
+import { isDefiniteSendRefusal } from './broadcast-outcome.ts';
 import { t } from '../i18n/index.ts';
 
 /**
@@ -841,21 +842,11 @@ export class SplSendStillPendingError extends Error {
   }
 }
 
-/**
- * Whether a sendTransaction failure is a definite refusal (nothing was
- * accepted, so a record this attempt created is removed). The engine's
- * Solana transport (packages/chains-solana/src/rpc.ts httpTransport) throws
- * "RPC error <code>: <message> (sendTransaction)" for a JSON-RPC error
- * answer — the node refused it, for example a failed pre-flight — and
- * "RPC HTTP error <status> for sendTransaction" for a non-2xx status. As for
- * the EVM broadcasts since phase 23 item 8, a parsed error and an HTTP 4xx
- * are definite; an HTTP 5xx, a rejected fetch and a body that is not
- * JSON-RPC are open outcomes, because the request may have reached the node.
- */
-export function isDefiniteSendRefusal(e: unknown): boolean {
-  const message = e instanceof Error ? e.message : String(e);
-  return /^RPC error -?\d+: /.test(message) || /^RPC HTTP error 4\d\d for /.test(message);
-}
+// Whether a sendTransaction failure is a definite refusal (nothing was
+// accepted, so a record this attempt created is removed): the test lives in
+// broadcast-outcome.ts since slice 36-46, unchanged, because the send of SOL
+// (send.ts) uses it too; it is re-exported here for this module's callers.
+export { isDefiniteSendRefusal };
 
 const handedOverQuotes = new WeakSet<SplSendQuote>();
 
