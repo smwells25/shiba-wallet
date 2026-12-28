@@ -196,6 +196,22 @@ export const APP_SCRIPTS = {
   // its scenarios (used by check-staking-flow.mjs, and by check-staking.mjs
   // and check-lending.mjs for the checks they make by behaviour).
   'staking-trace.mjs': { kind: 'helper' },
+  // The Lend screen's flow separated from its layout (src/screens/lend/):
+  // every scenario of the screen against a record of what the screen did
+  // before the separation (fixtures/lend-trace-before.json), each step of
+  // lend-flow.ts with recording fakes and planted mutants, the one presenter
+  // and the one review object of the hook, and what lend-flow.ts loads and
+  // reaches; first, the rules of the stand-in React that the record rests on
+  // (flow-trace-probe.mjs).
+  'check-lend-flow.mjs': { kind: 'offline', summary: 'counts' },
+  // The Lend screen's table on flow-trace.mjs: its stand-ins, its world and
+  // its scenarios (used by check-lend-flow.mjs, and by check-lending.mjs and
+  // check-aa.mjs for the checks they make by behaviour).
+  'lend-trace.mjs': { kind: 'helper' },
+  // The stand-ins the Staking and Lend tables share (the views' pieces, the
+  // pre-prompt guard, the wallet's and the preferences' contexts and the
+  // signature, the digest of what a view draws).
+  'evm-screen-stand-ins.mjs': { kind: 'helper' },
   // A screen run under Node with a stand-in React and stand-ins chosen by a
   // table, scenario by scenario, as a trace; the recorder of the arguments a
   // step passes to its effects; the rule that a world keeps confusable values
@@ -203,7 +219,7 @@ export const APP_SCRIPTS = {
   'flow-trace.mjs': { kind: 'helper' },
   // A small made-up screen run through flow-trace.mjs, and the checks of its
   // stand-in React and loader as rows (used by check-flow-trace.mjs,
-  // check-swap-flow.mjs and check-staking-flow.mjs).
+  // check-swap-flow.mjs, check-staking-flow.mjs and check-lend-flow.mjs).
   'flow-trace-probe.mjs': { kind: 'helper' },
   // The suite of flow-trace.mjs: the made-up screen's checks, the recorder of
   // arguments, the rule on confusable values and the worlds of the tables

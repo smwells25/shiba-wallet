@@ -1133,6 +1133,30 @@
     "spendingGateForQuote (unknown binding: variable .spendingGateForQuote)",
     "step (unknown binding: parameter)"
   ],
+  "lend: lend-flow.ts": [
+    "afterDeviceApproval (unknown binding: variable .afterDeviceApproval)",
+    "checkAaQuoteBeforeApproval (unknown binding: variable .checkAaQuoteBeforeApproval)",
+    "effects.bundle (member of an unknown object: parameter)",
+    "effects.currentEndpoint (member of an unknown object: parameter)",
+    "effects.markPreparedFrom (member of an unknown object: parameter)",
+    "effects.planLending (member of an unknown object: parameter)",
+    "effects.prepareLendingAa (member of an unknown object: parameter)",
+    "effects.prepareLendingSend (member of an unknown object: parameter)",
+    "effects.prepareVia (member of an unknown object: parameter)",
+    "effects.quoteEoa (member of an unknown object: parameter)",
+    "effects.resolveAaSender (member of an unknown object: parameter)",
+    "effects.transportFor (member of an unknown object: parameter)",
+    "effects.waitForAllowance (member of an unknown object: parameter)",
+    "endpointProblem (unknown binding: variable .endpointProblem)",
+    "input.preparedFrom (member of an unknown object: parameter)",
+    "progress (unknown binding: parameter)",
+    "requireLocalAuth (unknown binding: variable .requireLocalAuth)",
+    "sendAa (unknown binding: variable .sendAa)",
+    "sendEvm (unknown binding: variable .sendEvm)",
+    "signWith (unknown binding: variable .signWith)",
+    "spendingGateForQuote (unknown binding: variable .spendingGateForQuote)",
+    "step (unknown binding: parameter)"
+  ],
   "store-envelope: stored-envelope.ts": [
     "format.clean (member of an unknown object: parameter)",
     "read (unknown binding: parameter)"

@@ -41,8 +41,9 @@ import { KERNEL_ACCOUNT_0, OWNER_0, TEST_MNEMONIC, decodeKernelExecute, fakeBund
 import { check, failed, passed } from './harness.mjs';
 import ts from 'typescript';
 import { appSource, createSourceQuery } from './source-query.mjs';
-import { partHolding, screenParts } from './screen-parts.mjs';
+import { partHolding, partsText, screenParts } from './screen-parts.mjs';
 import { runScenario as runStakingScenario, scenarios as stakingScenarios } from './staking-trace.mjs';
+import { WORLD_CONSTANTS as LEND_WORLD, runScenario as runLendScenario, scenarios as lendScenarios } from './lend-trace.mjs';
 
 async function rejection(fn) {
   try {
@@ -589,15 +590,80 @@ console.log('check-lending: the screen, the route and the Home link (source pins
   const screen = read('src/screens/LendScreen.tsx');
   const views = read('src/screens/LendViews.tsx');
   const home = read('src/screens/HomeScreen.tsx');
+  // The screen's parts (the route file, its views and the files under src/screens/lend/), read as one text where a
+  // check asks only whether something is written somewhere in the screen.
+  const LEND_PARTS = screenParts(appSource, 'Lend');
+  const lendText = partsText(appSource, LEND_PARTS);
   check('the readiness gate card where refused', screen.includes("const gate = readinessGate('lending', caip2);") && screen.includes('<TestNetworksOnlyCard feature={gate.feature} hint={gate.hint} />'));
-  check('the regular account: planLending then prepareLendingSend through callWithFailover; the approval waited for, then quoted again',
-    screen.includes('const p = await planLending(evmHttpTransport(ep.url), caip2, account.address, action);') && screen.includes('const q = await prepareLendingSend(ep.url, account.address, p);') &&
-      screen.includes('await waitForAllowance(') && screen.includes("if (step !== 'main') throw new LendingRefusal(t('lend.approve.notInPlace'));"));
-  check('the smart account: prepareLendingAa, then sendAa with kind "lending"', screen.includes('await prepareLendingAa(bundle, account.address, p, aaType, aaConfigured)') &&
-    screen.includes("sendAa(bundle, signer, aaQuote, { kind: 'lending' })"));
+  // The regular account's and the smart account's calls, by behaviour, wherever the steps are written: the screen run
+  // under Node (lend-trace.mjs, the table check-lend-flow.mjs holds to its record), its calls in order with their
+  // arguments.
+  const lendCalls = async (name, overlay = null) => {
+    const trace = await runLendScenario(lendScenarios()[name], { overlay });
+    const bad = trace.find((e) => e[0] === 'error');
+    if (bad) throw new Error(`the scenario "${name}" did not run: ${JSON.stringify(bad)}`);
+    return trace;
+  };
+  const callsNamed = (trace, names) => trace.filter((e) => e[0] === 'call' && names.includes(e[1])).map((e) => [e[1], ...e[2]]);
+  const { OWNER: LEND_OWNER, SMART: LEND_SMART, USDC: LEND_USDC, POOL: LEND_POOL, NODE_URL: LEND_NODE, ARBITRUM_SEPOLIA: LEND_CHAIN } = LEND_WORLD;
+  const regularProblem = async (overlay = null) => {
+    const approved = await lendCalls('approve then supply: success, then Done', overlay);
+    const steps = callsNamed(approved, ['callWithFailover', 'planLending', 'prepareLendingSend', 'waitForAllowance']);
+    const planned = (trace, i) => trace[i]?.[0] === 'planLending' && trace[i][1] === `#node(${LEND_NODE})` && trace[i][2] === LEND_CHAIN && trace[i][3] === LEND_OWNER;
+    const prepared = (trace, i) => trace[i]?.[0] === 'prepareLendingSend' && trace[i][1] === LEND_NODE && trace[i][2] === LEND_OWNER;
+    const ok = steps.length === 7 && steps[0][0] === 'callWithFailover' && planned(steps, 1) && prepared(steps, 2) &&
+      steps[3][0] === 'waitForAllowance' && steps[3][1] === LEND_USDC && steps[3][2] === LEND_OWNER && steps[3][3] === LEND_POOL &&
+      steps[4][0] === 'callWithFailover' && planned(steps, 5) && prepared(steps, 6);
+    if (!ok) return `the approval's run: ${JSON.stringify(steps).slice(0, 400)}`;
+    const short = await lendCalls('approve: the allowance still short when quoted again', overlay);
+    const refused = callsNamed(short, ['describeLendingError']);
+    const phases = short.filter((e) => e[0] === 'set' && e[1] === 'phase').map((e) => e[2]);
+    return refused.length === 1 && JSON.stringify(refused[0][1]) === JSON.stringify({ error: en['lend.approve.notInPlace'] }) && phases.at(-1) === 'approve' &&
+      !callsNamed(short, ['spendingGateForQuote']).length
+      ? '' : `still short: ${JSON.stringify(refused)} ${JSON.stringify(phases)}`;
+  };
+  const regular = await regularProblem();
+  check('the regular account: planLending then prepareLendingSend for the account through callWithFailover; the approval waited for (USDC, the account, the Pool), then quoted again; an allowance still short is refused with its sentence (behaviour)',
+    regular === '', regular);
+  const smartProblem = async (overlay = null) => {
+    const trace = await lendCalls('smart: success, sponsored', overlay);
+    const steps = callsNamed(trace, ['planLending', 'prepareLendingAa', 'sendAa']);
+    const plan = trace.filter((e) => e[0] === 'set' && e[1] === 'plan').at(-1)?.[2];
+    const aaQuote = trace.filter((e) => e[0] === 'set' && e[1] === 'aaQuote').at(-1)?.[2];
+    const good = steps.length === 3 && steps[0][0] === 'planLending' && steps[0][1] === '#bundleNode' && steps[0][2] === LEND_CHAIN && steps[0][3] === LEND_SMART &&
+      steps[1][0] === 'prepareLendingAa' && /^#bundle\d+$/.test(steps[1][1]) && steps[1][2] === LEND_OWNER && steps[1][3] === plan && steps[1][4] === 'kernel-v3.3' && steps[1][5] === true &&
+      steps[2][0] === 'sendAa' && steps[2][1] === steps[1][1] && steps[2][3] === aaQuote && JSON.stringify(steps[2][4]) === JSON.stringify({ kind: 'lending' });
+    return good ? '' : JSON.stringify(steps).slice(0, 400);
+  };
+  const smart = await smartProblem();
+  check('the smart account: the plan for the smart account, prepareLendingAa for the owner with the account kind and set-up, then sendAa of that session with kind "lending" (behaviour)',
+    smart === '', smart);
   check('the device prompts: the English action title (the smart account\'s with "from your smart account")',
-    screen.includes('requireLocalAuth(lendingActionTitle(plan))') && screen.includes('requireLocalAuth(`${lendingActionTitle(plan)} from your smart account`)') &&
-      screen.includes("translateIn('en', 'lend.prompt.approve'"));
+    lendText.includes('requireLocalAuth(lendingActionTitle(plan))') && lendText.includes('requireLocalAuth(`${lendingActionTitle(plan)} from your smart account`)') &&
+      lendText.includes("translateIn('en', 'lend.prompt.approve'"));
+  {
+    // Mutants of the two behaviour checks above, in whichever part of the screen holds the code they change. A mutant
+    // names the code as each way of writing the screen has it (the handlers in the route file, or the steps in
+    // src/screens/lend/lend-flow.ts); the one way found exactly once in the screen's parts is changed.
+    const mutantOf = (...ways) => {
+      for (const [anchor, to] of ways) {
+        const holding = LEND_PARTS.filter((f) => read(f).includes(anchor));
+        if (holding.length !== 1) continue;
+        const text = read(holding[0]);
+        if (text.split(anchor).length === 2) return { [holding[0]]: text.replace(anchor, () => to) };
+      }
+      return null;
+    };
+    const m1 = mutantOf(
+      ["if (step !== 'main') throw new LendingRefusal(t('lend.approve.notInPlace'));", "if (step !== 'main' && false) throw new LendingRefusal(t('lend.approve.notInPlace'));"],
+      ["if (step !== 'main') return { kind: 'not-in-place' };", "if (step !== 'main' && false) return { kind: 'not-in-place' };"],
+    );
+    const f1 = m1 === null ? 'mutant not built' : await regularProblem(m1).catch((e) => `threw: ${e.message}`);
+    check('MUTANT (an allowance still short after the approval accepted on the Lend screen) is caught (behaviour)', m1 !== null && f1 !== '' && !f1.startsWith('threw'), f1);
+    const m2 = mutantOf(["sendAa(bundle, signer, aaQuote, { kind: 'lending' })", "sendAa(bundle, signer, aaQuote, { kind: 'other' } as never)"]);
+    const f2 = m2 === null ? 'mutant not built' : await smartProblem(m2).catch((e) => `threw: ${e.message}`);
+    check('MUTANT (the Lend smart-account operation submitted without the kind "lending") is caught (behaviour)', m2 !== null && f2 !== '' && !f2.startsWith('threw'), f2);
+  }
   // Since pass p26-emu2 finding 7 the approve step has its own preview too: three previews (approve, confirm, smart-account confirm).
   check('the confirm: the preview, the risk card, the spending limits and the pre-flight gate on every confirm',
     (screen.match(/<BalanceChangePreview/g) ?? []).length === 3 && (screen.match(/<RiskWarnings/g) ?? []).length === 3 && (screen.match(/<SpendingPolicyNotice/g) ?? []).length === 2 &&
@@ -612,10 +678,11 @@ console.log('check-lending: the screen, the route and the Home link (source pins
   check('…mutant caught: the approve step without its preview', !approveOk(screen.replace(/\s*\{\/\* Pass p26-emu2 finding 7[^\n]*\n\s*<BalanceChangePreview\s+url=\{quotedUrl\}[\s\S]*?\/>/, '')));
   check('the success view: the explorer button gated on explorerTxBase, the note field for both paths',
     screen.includes("result?.explorerUrl && evmChain.explorerTxBase ?") && (screen.match(/<TransactionNoteField/g) ?? []).length === 2);
-  // The receipt read of the success view, run from the screen's own source (Node cannot render the screen): onSend
-  // hands readOutcome a reader that waits for the receipt of the transaction just sent, on the endpoint it was sent
-  // through; readOutcome shows "no receipt yet" for a null answer and otherwise the lines of the receipt's logs.
-  const SCREEN = 'src/screens/LendScreen.tsx';
+  // The receipt read of the success view, run from the screen's own source: onSend hands readOutcome a reader that
+  // waits for the receipt of the transaction just sent, on the endpoint it was sent through; readOutcome shows "no
+  // receipt yet" for a null answer and otherwise the lines of the receipt's logs. Both are read from the part of the
+  // screen that defines readOutcome (the route file, or the hook under src/screens/lend/ that binds the steps).
+  const SCREEN = partHolding(appSource, LEND_PARTS, 'const readOutcome = async (');
   const successView = async (q) => {
     const onSend = q.findFunction(SCREEN, 'onSend');
     const call = q.calls(onSend).find((c) => c.name === 'readOutcome');
@@ -655,7 +722,7 @@ console.log('check-lending: the screen, the route and the Home link (source pins
   check('…mutant caught: the success view not describing the receipt\'s logs',
     await mutatedView('lendingOutcomeLines(receiptLogsOf(receipt), p, after)', 'lendingOutcomeLines([], p, after)'));
   check('Max fills the USDC held (exact), "Withdraw all" is a switch for a withdrawal', screen.includes('setAmountText(formatLending(position.walletBalance, deployment))') &&
-    screen.includes("action = { kind: 'withdraw', amount: 'all' };"));
+    lendText.includes("action = { kind: 'withdraw', amount: 'all' };"));
   check('the intro and the honesty lines come first on the form (LendIntro) and name the single key, freeze, liquidity, interest, no borrowing, own account, audits',
     screen.includes('<LendIntro deployment={deployment} theme={theme} />') &&
       ['lend.intro', 'lend.honesty.market', 'lend.honesty.frozen', 'lend.honesty.liquidity', 'lend.honesty.interest', 'lend.honesty.noBorrow', 'lend.honesty.ownAccount', 'lend.honesty.audit'].every((id) => views.includes(`t('${id}'`)));
@@ -675,7 +742,7 @@ console.log('check-lending: every sentence of the screen\'s block, in both table
 {
   const ids = Object.keys(en).filter((id) => id.startsWith('lend.') || id === 'readiness.lending.title' || id === 'readiness.lending.reason');
   check(`the Lend block: ${ids.length} ids, each with a Spanish draft that differs from the English`, ids.length >= 80 && ids.every((id) => typeof es[id] === 'string' && es[id] !== en[id]));
-  const sources = ['src/wallet/lending.ts', 'src/screens/LendScreen.tsx', 'src/screens/LendViews.tsx'].map(read).join('\n');
+  const sources = [read('src/wallet/lending.ts'), partsText(appSource, screenParts(appSource, 'Lend'))].join('\n');
   const unnamed = ids.filter((id) => !id.startsWith('readiness.') && !id.startsWith('lend.home.') && id !== 'lend.screenTitle' && !sources.includes(`'${id}'`));
   check('every lend.* id is used by the module or the screen (the Home link\'s two by their English, the title by App.tsx)', unnamed.length === 0, unnamed.join(', '));
   check('the Home link\'s English entries equal the literals Home passes', en['lend.home.link'] === 'Lend (Aave)' && en['lend.home.hint'] === 'Supplies test USDC to Aave on Arbitrum Sepolia, and withdraws it' && en['lend.screenTitle'] === 'Lend (test networks)');
@@ -796,14 +863,39 @@ console.log('check-lending: mutation checks (each mutant must be caught)');
         G.prePromptStageText('final') === 'Running the last checks, then waiting for your approval on this device; nothing has been signed.');
 
     const screen = read('src/screens/LendScreen.tsx');
-    const aaStart = screen.indexOf('const aaSendGuarded = async');
-    const checkAt = screen.indexOf('await checkAaQuoteBeforeApproval(bundle.bundler, aaQuote);', aaStart);
-    const finalAt = screen.indexOf("step('final');", aaStart);
-    const authAt = screen.indexOf('await requireLocalAuth(', aaStart);
-    check('phase 27 item 2: Lend\'s smart-account approval runs under the guard, the bundler check first, then "final", then the device prompt',
+    // The order by behaviour, wherever the smart-account step is written: the screen run under Node (lend-trace.mjs,
+    // the table check-lend-flow.mjs holds to its record). After the press: the guard runs the handler, the bundler's
+    // check, the guard's "final" stage, then the device prompt.
+    const LEND_GUARDED_RUN = 'smart: success, sponsored';
+    const lendGuardOrder = async (overlay = null) => {
+      const trace = await runLendScenario(lendScenarios()[LEND_GUARDED_RUN], { overlay });
+      if (trace.some((e) => e[0] === 'error')) return 'the scenario did not run';
+      const pressed = trace.findIndex((e) => e[0] === 'press' && String(e[1]).endsWith('from smart account'));
+      const events = trace.slice(pressed).filter((e) => e[0] === 'call').map((e) => (e[1] === 'step' ? `step:${e[2][0]}` : e[1]));
+      const order = ['guard.run', 'checkAaQuoteBeforeApproval', 'step:final', 'requireLocalAuth'].map((n) => events.indexOf(n));
+      return pressed > 0 && order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1])) ? '' : JSON.stringify(events.slice(0, 12));
+    };
+    const lendOrder = await lendGuardOrder();
+    check('phase 27 item 2: Lend\'s smart-account approval runs under the guard, the bundler check first, then "final", then the device prompt (the order by behaviour)',
       screen.includes('const prePrompt = usePrePromptGuard();') &&
-        screen.includes('const onAaSend = () => void prePrompt.guard.run((step) => aaSendGuarded(step));') &&
-        aaStart > 0 && checkAt > aaStart && finalAt > checkAt && authAt > finalAt);
+        screen.includes('const onAaSend = () => void prePrompt.guard.run((step) => aaSendGuarded(step));') && lendOrder === '', lendOrder);
+    {
+      // Mutants of that order, in whichever part of the screen holds the code they change.
+      const lendParts = screenParts(appSource, 'Lend');
+      const mutated = async (anchor, to) => {
+        const rel = partHolding(appSource, lendParts, anchor);
+        const text = read(rel);
+        return text.split(anchor).length === 2 ? lendGuardOrder({ [rel]: text.replace(anchor, () => to) }) : 'mutant not built';
+      };
+      for (const [what, anchor, to] of [
+        ['the confirm calling the handler outside the guard', 'const onAaSend = () => void prePrompt.guard.run((step) => aaSendGuarded(step));', 'const onAaSend = () => void aaSendGuarded(() => {});'],
+        ['"final" never set', "step('final');", 'void step;'],
+        ['the bundler check dropped', 'await checkAaQuoteBeforeApproval(bundle.bundler, aaQuote);', 'await Promise.resolve();'],
+      ]) {
+        const found = await mutated(anchor, to);
+        check(`MUTANT (${what}, on the Lend screen) is caught (behaviour)`, found !== '' && found !== 'mutant not built' && found !== 'the scenario did not run', found);
+      }
+    }
     check('phase 27 item 2: Lend\'s smart-account confirm disables Approve (and Back) while the guard runs and shows the busy line under it',
       screen.includes("onPress={onAaSend} disabled={prePrompt.stage !== 'idle'} />\n            <PrePromptCheckNote stage={prePrompt.stage} />") &&
         screen.includes("onPress={() => backToForm('')} disabled={prePrompt.stage !== 'idle'} />") &&
@@ -917,7 +1009,7 @@ console.log('check-lending: mutation checks (each mutant must be caught)');
     // Every guarded device prompt: right after the approval check, afterDeviceApproval and nothing else before the
     // handler's own next step (the phase change that hides the confirm, or the WalletConnect hand-over).
     const GUARDED_PROMPTS = [
-      ['src/screens/LendScreen.tsx', 'const aaSendGuarded = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('aa-sending');"],
+      // The Lend screen's smart-account confirm is checked by behaviour below, as the Staking screen's is.
       ['src/screens/BridgeScreen.tsx', 'const onAaSend = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('aa-sending');"],
       // The Swap screen's smart-account step: its 'signing' progress is what moves the screen to 'aa-sending'
       // (SWAP_PHASE_AFTER.smartSwap.signing; check-swap-flow.mjs checks that mapping by behaviour).
@@ -957,16 +1049,18 @@ console.log('check-lending: mutation checks (each mutant must be caught)');
     };
     const readApp = (f) => read(f);
     const badSites = sitesOk(readApp);
-    check('phase 29 item 1 (b): every guarded device prompt (17 sites in 13 files, and the Staking screen\'s below) is followed by afterDeviceApproval right before the handler\'s next step',
+    check('phase 29 item 1 (b): every guarded device prompt (16 sites in 12 files, and the Staking and Lend screens\' below) is followed by afterDeviceApproval right before the handler\'s next step',
       badSites.length === 0, badSites.join('; '));
-    // The Staking screen's smart-account confirm, by behaviour: the screen run under Node (staking-trace.mjs, the
-    // table check-staking-flow.mjs holds to its record). Right after the device prompt comes afterDeviceApproval
-    // with the guard's step, and right after it the phase change that hides the confirm ('aa-sending'); nothing
-    // the run records (a call or a state set) comes between.
-    const STAKING_PARTS = screenParts(appSource, 'Staking');
-    const STAKING_RUN = 'smart: success, the receipt found, then the explorer and Done';
-    const stakingApprovedProblem = async (overlay = null) => {
-      const trace = (await runStakingScenario(stakingScenarios()[STAKING_RUN], { overlay })).filter((e) => e[0] !== 'drawn');
+    // The Staking and Lend screens' smart-account confirms, by behaviour: each screen run under Node (staking-trace.mjs
+    // and lend-trace.mjs, the tables check-staking-flow.mjs and check-lend-flow.mjs hold to their records). Right after
+    // the device prompt comes afterDeviceApproval with the guard's step, and right after it the phase change that
+    // hides the confirm ('aa-sending'); nothing the run records (a call or a state set) comes between.
+    const BY_BEHAVIOUR = [
+      { screen: 'Staking', run: runStakingScenario, scenario: () => stakingScenarios()['smart: success, the receipt found, then the explorer and Done'] },
+      { screen: 'Lend', run: runLendScenario, scenario: () => lendScenarios()['smart: success, the receipt found, then the explorer and Done'] },
+    ];
+    const approvedProblem = async ({ run, scenario }, overlay = null) => {
+      const trace = (await run(scenario(), { overlay })).filter((e) => e[0] !== 'drawn');
       const bad = trace.find((e) => e[0] === 'error');
       if (bad) return `the scenario did not run: ${JSON.stringify(bad)}`;
       const prompt = trace.findIndex((e) => e[0] === 'call' && e[1] === 'requireLocalAuth');
@@ -975,14 +1069,14 @@ console.log('check-lending: mutation checks (each mutant must be caught)');
         trace.filter((e) => e[0] === 'call' && e[1] === 'afterDeviceApproval').length === 1;
       return ok ? '' : `after the prompt: ${JSON.stringify(next)}`;
     };
-    const stakingProblem = await stakingApprovedProblem();
-    check('phase 29 item 1 (b): the Staking smart-account confirm: the device prompt, then afterDeviceApproval, then the phase change (behaviour)', stakingProblem === '', stakingProblem);
-    {
+    for (const entry of BY_BEHAVIOUR) {
+      const problem = await approvedProblem(entry);
+      check(`phase 29 item 1 (b): the ${entry.screen} smart-account confirm: the device prompt, then afterDeviceApproval, then the phase change (behaviour)`, problem === '', problem);
       const anchor = 'await afterDeviceApproval(step);';
-      const rel = partHolding(appSource, STAKING_PARTS, anchor);
+      const rel = partHolding(appSource, screenParts(appSource, entry.screen), anchor);
       const text = read(rel);
-      const found = text.split(anchor).length === 2 ? await stakingApprovedProblem({ [rel]: text.replace(anchor, () => 'void step;') }) : 'mutant not built';
-      check(`MUTANT (${'the "approved" stage removed from the Staking smart-account confirm'}) is caught (behaviour)`, found !== '' && !found.startsWith('the scenario did not run') && found !== 'mutant not built', found);
+      const found = text.split(anchor).length === 2 ? await approvedProblem(entry, { [rel]: text.replace(anchor, () => 'void step;') }) : 'mutant not built';
+      check(`MUTANT (the "approved" stage removed from the ${entry.screen} smart-account confirm) is caught (behaviour)`, found !== '' && !found.startsWith('the scenario did not run') && found !== 'mutant not built', found);
     }
     {
       // Completeness: each screen under the guard (except the off-line signing screen, which has no device prompt)
@@ -992,20 +1086,23 @@ console.log('check-lending: mutation checks (each mutant must be caught)');
       const screens = readdirSync(join(APP_ROOT, 'src/screens'), { recursive: true }).filter((n) => n.endsWith('.tsx')).sort().map((n) => `src/screens/${n}`);
       const flowFiles = readdirSync(join(APP_ROOT, 'src/screens'), { recursive: true }).filter((n) => n.endsWith('.ts')).sort().map((n) => `src/screens/${n}`);
       const guarded = screens.filter((f) => read(f).includes('usePrePromptGuard()') && !f.endsWith('ColdSignScreen.tsx'));
-      // The Staking screen's parts are counted together: one call in all of them (its one guarded prompt, checked by
-      // behaviour above), wherever it is written.
-      const stakingParts = screenParts(appSource, 'Staking');
-      const files = [...guarded, ...flowFiles, 'src/wallet/WalletConnectContext.tsx'].filter((f) => !stakingParts.includes(f));
+      // The Staking and Lend screens' parts are counted together, screen by screen: one call in all of a screen's parts
+      // (its one guarded prompt, checked by behaviour above), wherever it is written.
+      const byBehaviour = BY_BEHAVIOUR.map((e) => ({ screen: e.screen, parts: screenParts(appSource, e.screen) }));
+      const files = [...guarded, ...flowFiles, 'src/wallet/WalletConnectContext.tsx'].filter((f) => !byBehaviour.some((b) => b.parts.includes(f)));
       const callsIn = (readFile, f) => (readFile(f).match(/await afterDeviceApproval\(/g) ?? []).length;
       const mismatchedWith = (readFile) => [
         ...files.filter((f) => callsIn(readFile, f) !== GUARDED_PROMPTS.filter(([file]) => file === f).length),
-        ...(stakingParts.reduce((n, f) => n + callsIn(readFile, f), 0) === 1 ? [] : ['the Staking screen\'s parts']),
+        ...byBehaviour.filter((b) => b.parts.reduce((n, f) => n + callsIn(readFile, f), 0) !== 1).map((b) => `the ${b.screen} screen's parts`),
       ];
       const mismatched = mismatchedWith(read);
       check('phase 29 item 1 (b): the table covers every screen under the guard (and the WalletConnect provider), call for call',
-        guarded.length === 13 && guarded.includes('src/screens/StakingScreen.tsx') && flowFiles.includes('src/screens/swap/swap-flow.ts') && mismatched.length === 0, mismatched.join(', '));
+        guarded.length === 13 && guarded.includes('src/screens/StakingScreen.tsx') && guarded.includes('src/screens/LendScreen.tsx') && flowFiles.includes('src/screens/swap/swap-flow.ts') &&
+          mismatched.length === 0, mismatched.join(', '));
       check('MUTANT (a second guarded prompt in the Staking screen, not counted) is caught (source)',
         mismatchedWith((f) => (f === 'src/screens/StakingScreen.tsx' ? `${read(f)}\nawait afterDeviceApproval(step);\n` : read(f))).join() === 'the Staking screen\'s parts');
+      check('MUTANT (a second guarded prompt in the Lend screen, not counted) is caught (source)',
+        mismatchedWith((f) => (f === 'src/screens/LendScreen.tsx' ? `${read(f)}\nawait afterDeviceApproval(step);\n` : read(f))).join() === 'the Lend screen\'s parts');
       check('MUTANT (a second guarded prompt in the Swap flow, not in the table) is caught (source)',
         mismatchedWith((f) => (f === 'src/screens/swap/swap-flow.ts' ? `${read(f)}\nawait afterDeviceApproval(step);\n` : read(f))).join() === 'src/screens/swap/swap-flow.ts');
     }
@@ -1023,8 +1120,9 @@ console.log('check-lending: mutation checks (each mutant must be caught)');
     }
     // Source mutants of the sweep (text replaced in memory, not counted with the module mutants above): the call
     // removed from one site, moved after the phase change at another, and removed from the WalletConnect provider.
-    const lendSrc = read('src/screens/LendScreen.tsx');
-    check(`MUTANT (${'the "approved" stage removed from the Lend confirm'}) is caught (source)`, sitesOk((f) => f === 'src/screens/LendScreen.tsx' ? lendSrc.replace("    await afterDeviceApproval(step);\n    setPhase('aa-sending');", "    setPhase('aa-sending');") : read(f)).length === 1);
+    // (The Lend confirm's "approved" stage removed is caught by behaviour above.)
+    const bridgeSrc = read('src/screens/BridgeScreen.tsx');
+    check(`MUTANT (${'the "approved" stage removed from the Bridge confirm'}) is caught (source)`, sitesOk((f) => f === 'src/screens/BridgeScreen.tsx' ? bridgeSrc.replace("    await afterDeviceApproval(step);\n    setPhase('aa-sending');", "    setPhase('aa-sending');") : read(f)).length === 1);
     // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
     const sendSrc = read('src/screens/SendScreen.tsx');
     check(`MUTANT (${'the Send confirm\'s phase set before the "approved" line is drawn'}) is caught (source)`, sitesOk((f) => f === 'src/screens/SendScreen.tsx' ? sendSrc.replace("    if (quote.kind === 'aa') await afterDeviceApproval(step);\n    setPhase('sending');", "    setPhase('sending');\n    if (quote.kind === 'aa') await afterDeviceApproval(step);") : read(f)).length === 1);

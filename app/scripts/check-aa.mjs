@@ -135,7 +135,8 @@ import { appSource } from './source-query.mjs';
 // The English of a string-table entry (src/i18n/en.ts read by structure), with its placeholders filled:
 // the sentences of wallet/broadcast-outcome.ts live only in the table.
 const catalogEnglish = (key, params) => appSource.catalogText(key, 'en', params);
-import { branchesIn, callSites, callsUnder, catchAround, elementsIn, functionIn, inOrder, mutantCaught, readScreen, removed, screenParts } from './screen-parts.mjs';
+import { branchesIn, callSites, callsUnder, catchAround, elementsIn, functionIn, inOrder, mutantCaught, partHolding, readScreen, removed, screenParts } from './screen-parts.mjs';
+import { runScenario as runLendScenario, scenarios as lendScenarios } from './lend-trace.mjs';
 
 // Pins on the Send screen come in two kinds. A SAFETY pin (the device check and
 // its title, the order of the gates before it, what the confirm shows as signed)
@@ -3430,13 +3431,38 @@ await (async () => {
     const oneDefaultGone = sources.map((src) => src.replace('options.estimateRetries ?? aaEstimateRetriesFor(', 'options.estimateRetries ?? AA_ESTIMATE_RETRIES_BURSTY ?? aaEstimateRetriesFor('));
     check('…mutant caught: a bundle constructor that no longer defaults to aaEstimateRetriesFor is refused', constructorDefaults(oneDefaultGone) !== 3);
     // The screens run the pre-prompt check before the device prompt (Lend and the wallet handle, the pass's two screens).
-    const lend = readFileSync(new URL('../src/screens/LendScreen.tsx', import.meta.url), 'utf8');
     const handle = readFileSync(new URL('../src/screens/HandleScreen.tsx', import.meta.url), 'utf8');
-    check('the Lend and Handle screens call checkAaQuoteBeforeApproval with the quote from prepareAaCalls before their device prompt',
-      lend.indexOf('await checkAaQuoteBeforeApproval(bundle.bundler, aaQuote);') > 0 &&
-        lend.indexOf('await checkAaQuoteBeforeApproval(bundle.bundler, aaQuote);') < lend.indexOf('requireLocalAuth(`${lendingActionTitle(plan)} from your smart account`)') &&
-        handle.indexOf('await checkAaQuoteBeforeApproval(bundle.bundler, aaQuote);') > 0 &&
+    check('the Handle screen calls checkAaQuoteBeforeApproval with the quote from prepareAaCalls before its device prompt',
+      handle.indexOf('await checkAaQuoteBeforeApproval(bundle.bundler, aaQuote);') > 0 &&
         handle.indexOf('await checkAaQuoteBeforeApproval(bundle.bundler, aaQuote);') < handle.indexOf('if (!(await authorizeJob(job, aaQuote, url))) return;'));
+    // The Lend screen's, by behaviour, wherever its smart-account step is written: the screen run under Node
+    // (lend-trace.mjs, the table check-lend-flow.mjs holds to its record). After the confirm is pressed, the check is
+    // asked once, with the session's bundler and the quote the review was prepared with (the last one set), and the
+    // device prompt comes after it.
+    const LEND_RUN = 'smart: success, sponsored';
+    const lendCheckProblem = async (overlay = null) => {
+      const trace = await runLendScenario(lendScenarios()[LEND_RUN], { overlay });
+      const bad = trace.find((e) => e[0] === 'error');
+      if (bad) return `the scenario did not run: ${JSON.stringify(bad)}`;
+      const pressed = trace.findIndex((e) => e[0] === 'press' && String(e[1]).endsWith('from smart account'));
+      const quote = trace.slice(0, pressed).filter((e) => e[0] === 'set' && e[1] === 'aaQuote').at(-1)?.[2];
+      const after = trace.slice(pressed);
+      const checks = after.filter((e) => e[0] === 'call' && e[1] === 'checkAaQuoteBeforeApproval');
+      const checkAt = after.findIndex((e) => e[0] === 'call' && e[1] === 'checkAaQuoteBeforeApproval');
+      const promptAt = after.findIndex((e) => e[0] === 'call' && e[1] === 'requireLocalAuth');
+      const ok = pressed > 0 && typeof quote === 'string' && checks.length === 1 && JSON.stringify(checks[0][2]) === JSON.stringify(['#bundler', quote]) &&
+        checkAt >= 0 && promptAt > checkAt;
+      return ok ? '' : `the check ${JSON.stringify(checks)}, at ${checkAt}; the prompt at ${promptAt}; the quote of the review ${quote}`;
+    };
+    const lendProblem = await lendCheckProblem();
+    check('the Lend screen calls checkAaQuoteBeforeApproval with the session\'s bundler and the quote of the review, once, before its device prompt (behaviour)', lendProblem === '', lendProblem);
+    {
+      const anchor = 'await checkAaQuoteBeforeApproval(bundle.bundler, aaQuote);';
+      const rel = partHolding(appSource, screenParts(appSource, 'Lend'), anchor);
+      const text = readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
+      const found = text.split(anchor).length === 2 ? await lendCheckProblem({ [rel]: text.replace(anchor, () => 'await Promise.resolve();') }) : 'mutant not built';
+      check('MUTANT (the Lend smart-account confirm without the bundler\'s check) is caught (behaviour)', found !== '' && !found.startsWith('the scenario did not run') && found !== 'mutant not built', found);
+    }
   }
   {
     // M-P1: the pre-prompt estimate not run.

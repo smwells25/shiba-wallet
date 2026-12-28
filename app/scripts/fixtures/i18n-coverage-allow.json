@@ -217,7 +217,7 @@
    "prompt title"
   ],
   [
-   "src/screens/LendScreen.tsx",
+   "src/screens/lend/useLendFlow.ts",
    "${lendingActionTitle(plan)} from your smart account",
    "prompt title"
   ],

@@ -1,69 +1,52 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Switch, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { httpTransport as evmHttpTransport, readLendingPosition, type JsonRpcTransport, type LendingPosition, type ReserveState } from '@shiba-wallet/chains-evm';
+import { httpTransport as evmHttpTransport, type LendingPosition, type ReserveState } from '@shiba-wallet/chains-evm';
 import type { RootStackParamList } from '../navigation';
 import { spokenShortAddress } from '../a11y';
 import { Button, ImportedKeyNotice, TestNetworksOnlyCard, WarningBox, screenStyle, switchColors, useFieldLabels } from '../components';
-import { callWithFailover, getEndpoint, reportEndpointFailure, withEndpoint, type NetworkEndpoint, type UsableEndpoint } from '../config/networks';
+import { getEndpoint, withEndpoint, type NetworkEndpoint } from '../config/networks';
 import { readinessGate } from '../config/readiness';
 import { sanitizeEndpointMessage } from '../config/endpoint-probe';
 import { useTheme } from '../theme';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
-import { translateIn } from '../i18n/index';
 import { BalanceChangePreview } from '../components/BalanceChangePreview';
 import { RiskWarnings } from '../components/RiskWarnings';
-import { SpendingPolicyNotice, spendingGateForQuote } from '../components/SpendingPolicyViews';
+import { SpendingPolicyNotice } from '../components/SpendingPolicyViews';
 import { AaDepositNote } from '../components/AaDepositNote';
 import { NOTE_VIEW_SCROLL_PROPS, TransactionNoteField, dismissKeyboardThenClose } from '../components/TransactionNoteField';
 import { GasStandInNote, PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
-import { afterDeviceApproval, type PrePromptStep } from '../wallet/pre-prompt-guard';
 import { useWallet } from '../wallet/WalletContext';
 import { usePrefs } from '../wallet/PrefsContext';
-import { requireLocalAuth } from '../wallet/biometric';
-import { formatUnits, parseUnits } from '../wallet/balances';
-import { EVM_CHAIN_ID, QUOTE_ENDPOINT_CHANGED_TITLE, quoteEndpointChange, sendEvm, type EvmSendQuote, type SendResult } from '../wallet/send';
-import { waitForAllowance } from '../wallet/swap';
+import { formatUnits } from '../wallet/balances';
+import { EVM_CHAIN_ID } from '../wallet/send';
 import {
   aaAccountTypeLabel,
   aaSenderLabel,
-  checkAaQuoteBeforeApproval,
   createAaClientFromConfig,
-  describeAaError,
   effectiveAaAccountType,
   getAaConfig,
   isAaConfigured,
   resolveAaSender,
-  sendAa,
-  waitForAaReceipt,
   type AaChainConfig,
   type AaClientBundle,
-  type AaSendQuote,
 } from '../wallet/aa';
 import {
   LendingRefusal,
-  describeLendingError,
   formatLending,
   lendingAccountRefusal,
   lendingActionLabel,
-  lendingActionTitle,
   lendingCallLines,
   lendingOfferFor,
-  lendingOutcomeLines,
   lendingSimulationText,
   lendingSmartAccountRefusal,
-  planLending,
-  prepareLendingAa,
-  prepareLendingSend,
   readLendingView,
-  receiptLogsOf,
-  waitForTransactionReceipt,
-  type LendingAction,
-  type LendingPlan,
 } from '../wallet/lending';
 import { LendIntro, LendPositionCard, LendReserveCard } from './LendViews';
 import { NetworkBadge, Row } from './StakingViews';
+import { bindLendActions, useLendFlow } from './lend/useLendFlow';
+import type { Choice } from './lend/lend-flow';
 import { confirmStyles as styles, confirmContent } from '../ui/confirm-styles';
 import { Screen } from '../ui/Screen';
 import { TextField } from '../ui/TextField';
@@ -75,8 +58,6 @@ import { confirmFieldLook } from '../ui/text-field-looks';
  */
 type Props = NativeStackScreenProps<RootStackParamList & { Lend: undefined }, 'Lend'>;
 
-type Phase = 'form' | 'preparing' | 'approve' | 'approving' | 'confirm' | 'sending' | 'aa-confirm' | 'aa-sending' | 'success';
-type Choice = 'supply' | 'withdraw';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -140,33 +121,19 @@ export function LendScreen({ navigation }: Props) {
 
   const [endpoint, setEndpoint] = useState<NetworkEndpoint | null | undefined>(undefined);
   const [reloadTick, setReloadTick] = useState(0);
-  const [phase, setPhase] = useState<Phase>('form');
   // Phase 27 item 2: the smart-account confirm's busy state while the checks before the device prompt run.
   const prePrompt = usePrePromptGuard();
   const [choice, setChoice] = useState<Choice>('supply');
   const [amountText, setAmountText] = useState('');
   const [withdrawAll, setWithdrawAll] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [plan, setPlan] = useState<LendingPlan | null>(null);
-  const [eoaQuote, setEoaQuote] = useState<EvmSendQuote | null>(null);
-  const [quotedUrl, setQuotedUrl] = useState<string | null>(null);
-  const [result, setResult] = useState<SendResult | null>(null);
-  const [sentNetwork, setSentNetwork] = useState<string | null>(null);
-  const [approveTxid, setApproveTxid] = useState<string | null>(null);
-  // What the receipt says happened (lendingOutcomeLines), once it is read.
-  const [outcome, setOutcome] = useState<{ state: 'waiting' | 'done' | 'timeout'; lines: string[] }>({ state: 'waiting', lines: [] });
-  const preparedFrom = useRef<string | null>(null);
+  // The flow's state (the phase, the messages, what a review shows, the results and what the receipt says):
+  // lend/useLendFlow.ts; its steps are lend/lend-flow.ts.
+  const flow = useLendFlow();
+  const { phase, formError, setFormError, setPhase, setPlan, result, setResult, sentNetwork, setSentNetwork, approveTxid, setApproveTxid, outcome, setOutcome, aaResult, setAaResult } = flow;
+  const { plan, eoaQuote, aaQuote, quotedUrl, notice } = flow.review;
 
   const [aaConfig, setAaConfig] = useState<AaChainConfig | null>(null);
   const [aaEnabled, setAaEnabled] = useState(false);
-  const [aaQuote, setAaQuote] = useState<AaSendQuote | null>(null);
-  const [aaResult, setAaResult] = useState<{
-    userOpHash: string;
-    receiptState: 'pending' | 'found' | 'timeout';
-    success: boolean | null;
-    txHash: string | null;
-  } | null>(null);
 
   useEffect(() => {
     navigation.setOptions({ title: t('lend.screenTitle') });
@@ -267,67 +234,24 @@ export function LendScreen({ navigation }: Props) {
   }
 
   // ------------------------------------------------------------ helpers
-  const currentEndpoint = async (): Promise<UsableEndpoint> => {
-    const fresh = await getEndpoint(EVM_CHAIN_ID);
-    if (!fresh || fresh.url === null) {
-      setEndpoint(fresh ?? null);
-      throw new Error(t('lend.refusal.noEndpoint'));
-    }
-    if (fresh.network.chainId !== caip2) throw new Error(t('lend.refusal.networkChanged'));
-    if (fresh.url !== url) setEndpoint(fresh);
-    return { ...fresh, url: fresh.url };
-  };
-
-  const pinnedEndpointProblem = async (pinned: string): Promise<string | null> => {
-    let now: string | null = null;
-    try {
-      now = (await getEndpoint(EVM_CHAIN_ID))?.url ?? null;
-    } catch {
-      now = null;
-    }
-    return quoteEndpointChange(pinned, now);
-  };
-
-  const allowancePollUrl = async (): Promise<string> => {
-    const ep = await getEndpoint(EVM_CHAIN_ID);
-    if (!ep || ep.url === null || ep.network.chainId !== caip2) throw new Error(t('lend.refusal.noEndpoint'));
-    return ep.url;
-  };
-
-  const showError = (e: unknown) => {
-    const { title, detail } = describeLendingError(e, symbol);
-    Alert.alert(title, detail);
-  };
-
-  const backToForm = (message: string) => {
-    setFormError(message);
-    setPlan(null);
-    setEoaQuote(null);
-    setAaQuote(null);
-    setPhase('form');
-  };
-
-  const errorLine = (e: unknown) => {
-    const { title, detail } = describeLendingError(e, symbol);
-    const clean = sanitizeEndpointMessage(detail) || detail;
-    return title === t('lend.error.notQuoted') ? detail : `${title}\n${clean}`;
-  };
-
-  /** Plans and quotes the next regular-account step (the exact approve, or the main call). */
-  const quoteEoa = async (action: LendingAction): Promise<'approve' | 'main'> => {
-    const start = await currentEndpoint();
-    const outcome = await callWithFailover(start, async (ep) => {
-      const p = await planLending(evmHttpTransport(ep.url), caip2, account.address, action);
-      const q = await prepareLendingSend(ep.url, account.address, p);
-      return { p, q };
-    });
-    if (outcome.switched) setEndpoint(outcome.endpoint);
-    preparedFrom.current = account.address;
-    setQuotedUrl(outcome.endpoint.url);
-    setPlan(outcome.value.p);
-    setEoaQuote(outcome.value.q.quote);
-    return outcome.value.q.step;
-  };
+  // The handlers of this render: each runs a step of lend/lend-flow.ts with the real effects (lend/useLendFlow.ts).
+  const { onReview, onApprove, onSend, aaSendGuarded, backToForm } = bindLendActions(flow, {
+    account,
+    evmChain,
+    symbol,
+    url,
+    source: aaActive ? 'smart' : 'regular',
+    aa,
+    aaType,
+    aaConfigured,
+    deployment,
+    choice,
+    amountText,
+    withdrawAll,
+    setEndpoint,
+    signWith,
+    present: (title, detail) => Alert.alert(title, detail),
+  });
 
   const onMax = () => {
     const position = current?.position;
@@ -336,221 +260,14 @@ export function LendScreen({ navigation }: Props) {
     setAmountText(formatLending(position.walletBalance, deployment));
   };
 
-  const onReview = async () => {
-    setFormError(null);
-    setNotice(null);
-    let action: LendingAction;
-    if (choice === 'withdraw' && withdrawAll) {
-      action = { kind: 'withdraw', amount: 'all' };
-    } else {
-      let amount = 0n;
-      try {
-        amount = parseUnits(amountText, asset.decimals);
-      } catch (e) {
-        setFormError(errorText(e));
-        return;
-      }
-      action = choice === 'supply' ? { kind: 'supply', amount } : { kind: 'withdraw', amount };
-    }
-    setPhase('preparing');
-    if (aaActive) {
-      try {
-        const bundle = aa.bundle;
-        if (!bundle) throw new LendingRefusal(t('lend.smart.expired'));
-        const sender = await resolveAaSender(bundle, account.address);
-        const p = await planLending(bundle.node, caip2, sender, action);
-        preparedFrom.current = account.address;
-        const q = await prepareLendingAa(bundle, account.address, p, aaType, aaConfigured);
-        setPlan(p);
-        setAaQuote(q);
-        setPhase('aa-confirm');
-      } catch (e) {
-        const described = e instanceof LendingRefusal || !aaType ? null : describeAaError(e, { accountType: aaType, deployed: null });
-        backToForm(described ? `${described.title}\n${described.detail}` : errorLine(e));
-      }
-      return;
-    }
-    try {
-      const step = await quoteEoa(action);
-      setPhase(step === 'approve' ? 'approve' : 'confirm');
-    } catch (e) {
-      backToForm(errorLine(e));
-    }
-  };
-
-  /** Reads what the receipt recorded and the position after it (the success view's lines). */
-  const readOutcome = async (p: LendingPlan, readLogs: () => Promise<unknown>, positionNode: () => JsonRpcTransport) => {
-    setOutcome({ state: 'waiting', lines: [] });
-    const receipt = await readLogs();
-    if (receipt === null) {
-      setOutcome({ state: 'timeout', lines: [] });
-      return;
-    }
-    let after: bigint | null = null;
-    try {
-      after = (await readLendingPosition(positionNode(), p.deployment, p.holder)).supplied;
-    } catch {
-      after = null;
-    }
-    setOutcome({ state: 'done', lines: lendingOutcomeLines(receiptLogsOf(receipt), p, after) });
-  };
-
-  /** Step 1 of 2 on the regular account: the exact approval. */
-  const onApprove = async () => {
-    if (!quotedUrl || !eoaQuote || !plan?.approval) return;
-    const approval = plan.approval;
-    const approveUrl = quotedUrl;
-    const changed = await pinnedEndpointProblem(approveUrl);
-    if (changed) {
-      Alert.alert(QUOTE_ENDPOINT_CHANGED_TITLE, changed);
-      backToForm(t('lend.reviewAgain'));
-      return;
-    }
-    if (!eoaQuote.simulation.ok) {
-      Alert.alert(tx('Not sent'), t('staking.preflightFailed', { reason: lendingSimulationText(eoaQuote.simulation.reason) }));
-      return;
-    }
-    const auth = await requireLocalAuth(
-      translateIn('en', 'lend.prompt.approve', { amount: formatLending(approval.amount, deployment), symbol: approval.symbol }),
-    );
-    if (!auth.ok) {
-      Alert.alert(tx('Not approved'), auth.message);
-      return;
-    }
-    setPhase('approving');
-    try {
-      const sent = await signWith(EVM_CHAIN_ID, preparedFrom.current ?? '', (signer) => sendEvm(approveUrl, signer, eoaQuote, evmChain.explorerTxBase));
-      setApproveTxid(sent.txid);
-      const confirmed = await waitForAllowance(allowancePollUrl, approval.token, account.address, approval.spender, approval.amount, {
-        onPollError: (_error, pollUrl) => {
-          if (pollUrl) reportEndpointFailure(caip2, pollUrl);
-        },
-      });
-      if (!confirmed) {
-        backToForm(t('lend.approve.notTaken', { hash: sent.txid }));
-        return;
-      }
-      const step = await quoteEoa(plan.action);
-      if (step !== 'main') throw new LendingRefusal(t('lend.approve.notInPlace'));
-      setNotice(t('lend.approve.notice'));
-      setPhase('confirm');
-    } catch (e) {
-      showError(e);
-      setPhase('approve');
-    }
-  };
-
-  /** The main call (supply or withdraw) on the regular account. */
-  const onSend = async () => {
-    if (!quotedUrl || !eoaQuote || !plan) return;
-    const sendUrl = quotedUrl;
-    const changed = await pinnedEndpointProblem(sendUrl);
-    if (changed) {
-      Alert.alert(QUOTE_ENDPOINT_CHANGED_TITLE, changed);
-      backToForm(t('lend.reviewAgain'));
-      return;
-    }
-    if (!eoaQuote.simulation.ok) {
-      Alert.alert(tx('Not sent'), t('staking.preflightFailed', { reason: lendingSimulationText(eoaQuote.simulation.reason) }));
-      return;
-    }
-    const withinLimits = await spendingGateForQuote({
-      chain: caip2,
-      owner: account.address,
-      from: preparedFrom.current ?? account.address,
-      quote: eoaQuote,
-      url: sendUrl,
-      ...(plan.tokenOutflow ? { quoteOutflows: [plan.tokenOutflow] } : {}),
-    });
-    if (!withinLimits) return;
-    const auth = await requireLocalAuth(lendingActionTitle(plan));
-    if (!auth.ok) {
-      Alert.alert(tx('Not sent'), auth.message);
-      return;
-    }
-    setPhase('sending');
-    try {
-      const sent = await signWith(EVM_CHAIN_ID, preparedFrom.current ?? '', (signer) => sendEvm(sendUrl, signer, eoaQuote, evmChain.explorerTxBase));
-      setSentNetwork(caip2);
-      setResult(sent);
-      setPhase('success');
-      const node = evmHttpTransport(sendUrl);
-      void readOutcome(plan, () => waitForTransactionReceipt(node, sent.txid), () => node);
-    } catch (e) {
-      showError(e);
-      setPhase('confirm');
-    }
-  };
-
   /**
-   * The whole plan as one smart-account operation. Runs under the
-   * pre-prompt guard (phase 27 item 2): from the tap until the handler
+   * The whole plan as one smart-account operation (aaSendGuarded), run under
+   * the pre-prompt guard (phase 27 item 2): from the tap until the handler
    * returns the Approve button is disabled and a second tap starts nothing;
    * the busy line shows while the bundler check ('bundler') and the checks
    * after it ('final') run, before the device prompt.
    */
   const onAaSend = () => void prePrompt.guard.run((step) => aaSendGuarded(step));
-  const aaSendGuarded = async (step: PrePromptStep) => {
-    const bundle = aa.bundle;
-    if (!aaQuote || !plan || !bundle) return;
-    const bundleUrl = aa.url;
-    const changed = bundleUrl ? await pinnedEndpointProblem(bundleUrl) : null;
-    if (changed) {
-      Alert.alert(QUOTE_ENDPOINT_CHANGED_TITLE, changed);
-      backToForm(t('lend.reviewAgain'));
-      return;
-    }
-    try {
-      await checkAaQuoteBeforeApproval(bundle.bundler, aaQuote);
-    } catch (e) {
-      const d = describeAaError(e, { accountType: aaQuote.accountType, deployed: aaQuote.deployed }) ?? describeLendingError(e, symbol);
-      Alert.alert(d.title, d.detail);
-      backToForm(t('lend.reviewAgain'));
-      return;
-    }
-    step('final');
-    const withinLimits = await spendingGateForQuote({
-      chain: caip2,
-      owner: account.address,
-      from: account.address,
-      quote: aaQuote,
-      url: bundleUrl ?? url,
-      ...(plan.tokenOutflow ? { quoteOutflows: [plan.tokenOutflow] } : {}),
-    });
-    if (!withinLimits) return;
-    const auth = await requireLocalAuth(`${lendingActionTitle(plan)} from your smart account`);
-    if (!auth.ok) {
-      Alert.alert(tx('Not sent'), auth.message);
-      return;
-    }
-    await afterDeviceApproval(step);
-    setPhase('aa-sending');
-    try {
-      const { userOpHash } = await signWith(EVM_CHAIN_ID, preparedFrom.current ?? '', (signer) => sendAa(bundle, signer, aaQuote, { kind: 'lending' }));
-      setSentNetwork(caip2);
-      setAaResult({ userOpHash, receiptState: 'pending', success: null, txHash: null });
-      setPhase('success');
-      void readOutcome(
-        plan,
-        async () => {
-          try {
-            const { raw, summary } = await waitForAaReceipt(bundle, userOpHash, { timeoutMs: 120_000, pollMs: 3_000 });
-            setAaResult((prev) => (prev && prev.userOpHash === userOpHash ? { ...prev, receiptState: 'found', success: summary.success, txHash: summary.txHash } : prev));
-            return raw;
-          } catch {
-            setAaResult((prev) => (prev && prev.userOpHash === userOpHash ? { ...prev, receiptState: 'timeout' } : prev));
-            return null;
-          }
-        },
-        () => bundle.node,
-      );
-    } catch (e) {
-      const d = describeAaError(e, { accountType: aaQuote.accountType, deployed: aaQuote.deployed }) ?? describeLendingError(e, symbol);
-      Alert.alert(d.title, d.detail);
-      // A smart-account quote is used once (aa.ts claimQuoteForSubmission).
-      backToForm(t('lend.reviewAgain'));
-    }
-  };
 
   const sendingView = (text: string) => (
     <View style={styles.center}>
