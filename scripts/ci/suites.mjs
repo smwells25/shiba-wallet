@@ -171,11 +171,26 @@ export const APP_SCRIPTS = {
   // every scenario of the screen against a record of what the screen did
   // before the separation (fixtures/swap-trace-before.json), each step of
   // swap-flow.ts with recording fakes and planted mutants, and what
-  // swap-flow.ts loads and reaches.
+  // swap-flow.ts loads and reaches; first, the rules of the stand-in React
+  // that the record rests on (flow-trace-probe.mjs).
   'check-swap-flow.mjs': { kind: 'offline', summary: 'counts' },
-  // The Swap screen run under Node with stand-ins, scenario by scenario, as a
-  // trace (used by check-swap-flow.mjs).
+  // The Swap screen's table on flow-trace.mjs: its stand-ins, its world and
+  // its scenarios (used by check-swap-flow.mjs and check-flow-trace.mjs).
   'swap-trace.mjs': { kind: 'helper' },
+  // A screen run under Node with a stand-in React and stand-ins chosen by a
+  // table, scenario by scenario, as a trace; the recorder of the arguments a
+  // step passes to its effects; the rule that a world keeps confusable values
+  // apart.
+  'flow-trace.mjs': { kind: 'helper' },
+  // A small made-up screen run through flow-trace.mjs, and the checks of its
+  // stand-in React and loader as rows (used by check-flow-trace.mjs and
+  // check-swap-flow.mjs).
+  'flow-trace-probe.mjs': { kind: 'helper' },
+  // The suite of flow-trace.mjs: the made-up screen's checks, the recorder of
+  // arguments, the rule on confusable values and the worlds of the tables
+  // built on the helper, and broken copies of the helper, each of which must
+  // be caught (no network, no app file read by the made-up screen).
+  'check-flow-trace.mjs': { kind: 'offline', summary: 'counts' },
   'check-token-send.mjs': { kind: 'offline', summary: 'counts' },
   // Phase 13 item 2: paying the network fee in USDC through Circle's paymaster (fakes only).
   'check-token-gas.mjs': { kind: 'offline', summary: 'counts' },

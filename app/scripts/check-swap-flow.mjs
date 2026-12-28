@@ -10,8 +10,14 @@
 // it uses; src/screens/swap/useSwapFlow.ts binds it to React state and
 // supplies the real effects; src/screens/SwapScreen.tsx lays the views out.
 //
+//   0. The rules of the helper's stand-in React and loader, on which the
+//      record rests (flow-trace-probe.mjs: a small made-up screen run through
+//      flow-trace.mjs). When one does not hold, the rest of this suite is not
+//      run: a record compared through a broken stand-in shows nothing, and
+//      may not end.
 //   1. The record (fixtures/swap-trace-before.json): the screen run under Node
-//      by swap-trace.mjs (see its header), scenario by scenario, from the tree
+//      by swap-trace.mjs (Swap's table on flow-trace.mjs; see the headers of
+//      both), scenario by scenario, from the tree
 //      before the flow was separated. Every scenario of the current tree must
 //      give the same trace: every call of the wallet, the network, the device
 //      prompt, the signature, the alerts and the clock, in order and with its
@@ -46,6 +52,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { check, failed, mutantLoader, passed } from './harness.mjs';
 import { APP_ROOT, appSource, blindSpotList, reachCheckRows } from './source-query.mjs';
+import * as FLOW_TRACE from './flow-trace.mjs';
+import { probeRows } from './flow-trace-probe.mjs';
 import { runScenario, scenarios, screenFilesLoaded, textOf } from './swap-trace.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -95,10 +103,23 @@ if (process.argv.includes('--record')) {
 }
 
 // ---------------------------------------------------------------------------
+// 0. The rules of the helper
+// ---------------------------------------------------------------------------
+
+console.log("check-swap-flow: 0. the rules of the helper's stand-in React and loader, on which the record rests");
+const RULES = await probeRows(FLOW_TRACE);
+for (const [name, ok, detail] of RULES) check(`the helper's rule: ${name}`, ok, detail);
+if (RULES.some(([, ok]) => !ok)) {
+  check('the record is compared only through a helper that keeps the rules above', false, 'the rest of this suite was not run');
+  console.log(`\n${passed} passed, ${failed} failed`);
+  process.exit(1);
+}
+
+// ---------------------------------------------------------------------------
 // 1. The record
 // ---------------------------------------------------------------------------
 
-console.log('check-swap-flow: 1. every scenario as recorded before the flow was separated');
+console.log('\ncheck-swap-flow: 1. every scenario as recorded before the flow was separated');
 const RECORD = JSON.parse(readFileSync(FIXTURE_FILE, 'utf8')).scenarios;
 const NOW = await tracesOf();
 check('the record and the scenarios name the same scenarios', json(Object.keys(RECORD)) === json(Object.keys(NOW)),

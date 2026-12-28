@@ -2,52 +2,30 @@
 // Node, its handlers pressed as a person would press them, and everything it
 // does recorded as a trace.
 //
-// Node cannot render a React Native screen, so this helper runs the screen's
-// own code with everything around it replaced:
+// This file is the Swap screen's table on flow-trace.mjs, which runs a screen
+// under Node and whose header says how (the stand-in React, the loader of the
+// screen's files, the runner of scenarios). What is Swap's own is here:
 //
-//   - The screen's files are compiled from source with the app's TypeScript:
-//     src/screens/SwapScreen.tsx and every file under src/screens/swap/. Every
-//     other module the screen loads is a stand-in, chosen by the module's
-//     resolved path (so the same stand-in serves the screen and any file split
-//     out of it). An import this helper has no stand-in for is refused when
-//     the files are loaded, never guessed.
-//   - React is a small stand-in of its own: useState, useRef, useEffect,
-//     useCallback and useMemo with React's rules for the parts a screen can
-//     observe (state kept per hook in call order, a state set during a render
-//     renders the component again before anything else, a set outside a
-//     render asks for one render later, effects run after the render when
-//     their dependencies changed, the old cleanup first). Renders happen on a
-//     macrotask, after every promise already settled has run, which is where
-//     React Native's scheduler puts the render of a set made after an await.
-//     A component of the screen's files met in the tree is called, as React
-//     would, with hooks of its own.
-//   - Every `const [x, setX] = useState(...)` of the screen's files is named
-//     by its state variable, so each set is recorded as ['set', 'x', value].
+//   - The screen's files: src/screens/SwapScreen.tsx and every file under
+//     src/screens/swap/, compiled from source. Every other module the screen
+//     loads is one of the stand-ins below, chosen by the module's resolved
+//     path; an import without a stand-in is refused when the files are
+//     loaded, never guessed.
 //   - The stand-ins of the wallet, the network, the device prompt, the
-//     signature, the alerts and the clock record each call with its arguments
-//     (['call', name, args]) and answer from the scenario's world: a list of
-//     answers per function, consumed in order, or a failure per call.
-//
-// A scenario mounts the screen and then does what a person does: types into a
-// field, presses a button by its title, turns a switch. A step may also change
-// the world (what the stand-ins answer from then on) or the wallet's context
-// (['wallet', changes] in the trace: a new context value, so the screen
-// renders again, as React renders a context's consumers when its provider
-// gives a new value). After each step the trace gets
-// ['view', { headers, buttons, renders }]: the headers and the buttons (with
-// their disabled state) of the view the person lands on, and how many renders
-// the step took.
-//
-// What the trace cannot show: pixels, the native side, React's own timing
-// beyond the rules above, and the stand-ins' modules themselves (each is
-// checked by its own suite).
+//     signature, the alerts and the clock, which record each call with its
+//     arguments (['call', name, args]) and answer from the scenario's world.
+//   - The world's constants and defaults, and the roles of its values that a
+//     step could pass in place of one another (SWAP_WORLD_RULE, held by
+//     check-flow-trace.mjs to the rule that keeps them apart).
+//   - The scenarios.
 
-import { readFileSync, existsSync, statSync } from 'node:fs';
-import { dirname, join, posix } from 'node:path';
+import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import ts from 'typescript';
+import { flowTrace, shown, standInKit } from './flow-trace.mjs';
 import { APP_ROOT } from './source-query.mjs';
+
+export { namedStateText, shown, textOf } from './flow-trace.mjs';
 
 const appRequire = createRequire(join(APP_ROOT, 'package.json'));
 const appModule = (rel) => import(pathToFileURL(join(APP_ROOT, rel)).href);
@@ -61,164 +39,6 @@ const CORE = await import(pathToFileURL(appRequire.resolve('@shiba-wallet/core')
 /** The screen's own files: compiled from source; every other module is a stand-in. */
 export const SCREEN_FILE = 'src/screens/SwapScreen.tsx';
 export const SCREEN_FOLDER = 'src/screens/swap/';
-const isScreenFile = (rel) => rel === SCREEN_FILE || rel.startsWith(SCREEN_FOLDER);
-
-// ---------------------------------------------------------------------------
-// Values as the trace shows them
-// ---------------------------------------------------------------------------
-
-/** A value as plain data: a bigint as "<n>n", a function as "ƒ", a tagged stand-in object as "#<tag>", an error by its message. */
-export function shown(v, depth = 0) {
-  if (v === undefined) return '‹undefined›';
-  if (v === null || typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') return v;
-  if (typeof v === 'bigint') return `${v}n`;
-  if (typeof v === 'function') return 'ƒ';
-  if (v instanceof Error) return { error: v.message };
-  if (depth > 5) return '…';
-  if (Array.isArray(v)) return v.map((x) => shown(x, depth + 1));
-  if (typeof v === 'object') {
-    if (typeof v.__tag === 'string') return `#${v.__tag}`;
-    return Object.fromEntries(Object.keys(v).sort().map((k) => [k, shown(v[k], depth + 1)]));
-  }
-  return String(v);
-}
-
-// ---------------------------------------------------------------------------
-// The React stand-in
-// ---------------------------------------------------------------------------
-
-const FRAGMENT = Symbol.for('swap-trace.fragment');
-
-function createReact(env) {
-  let current = null;
-  const hookOf = (init) => {
-    const inst = current;
-    if (!inst) throw new Error('a hook was called outside a render');
-    const i = inst.cursor;
-    inst.cursor += 1;
-    if (!(i in inst.hooks)) inst.hooks[i] = init();
-    return inst.hooks[i];
-  };
-  const depsChanged = (a, b) => a === undefined || b === undefined || a.length !== b.length || a.some((x, i) => !Object.is(x, b[i]));
-  const react = {
-    Fragment: FRAGMENT,
-    useState(initial) {
-      const inst = current;
-      const slot = hookOf(() => ({ value: typeof initial === 'function' ? initial() : initial }));
-      if (!slot.set) {
-        slot.set = (next) => {
-          slot.value = typeof next === 'function' ? next(slot.value) : next;
-          env.stateChanged(inst);
-        };
-        slot.set.__slot = slot;
-      }
-      return [slot.value, slot.set];
-    },
-    useRef(initial) {
-      return hookOf(() => ({ current: initial }));
-    },
-    useEffect(fn, deps) {
-      const inst = current;
-      const slot = hookOf(() => ({ deps: undefined, cleanup: undefined, ran: false }));
-      if (!slot.ran || deps === undefined || depsChanged(slot.deps, deps)) inst.pendingEffects.push(() => {
-        if (typeof slot.cleanup === 'function') slot.cleanup();
-        slot.cleanup = fn();
-        slot.deps = deps;
-        slot.ran = true;
-      });
-    },
-    useCallback(fn, deps) {
-      const slot = hookOf(() => ({ deps: undefined, value: undefined, ran: false }));
-      if (!slot.ran || depsChanged(slot.deps, deps)) Object.assign(slot, { deps, value: fn, ran: true });
-      return slot.value;
-    },
-    useMemo(make, deps) {
-      const slot = hookOf(() => ({ deps: undefined, value: undefined, ran: false }));
-      if (!slot.ran || depsChanged(slot.deps, deps)) Object.assign(slot, { deps, value: make(), ran: true });
-      return slot.value;
-    },
-  };
-  react.default = react;
-  const jsxRuntime = {
-    Fragment: FRAGMENT,
-    jsx: (type, props, key) => ({ type, props: props ?? {}, key }),
-    jsxs: (type, props, key) => ({ type, props: props ?? {}, key }),
-  };
-  /** Renders one instance's function: again at once while it sets its own state during the render. */
-  function renderInstance(inst, fn, props) {
-    for (let round = 0; ; round += 1) {
-      if (round > 50) throw new Error('a component set its state during every render (more than 50 in a row)');
-      inst.cursor = 0;
-      inst.pendingEffects = [];
-      inst.renderAgain = false;
-      const previous = current;
-      current = inst;
-      let out;
-      try {
-        out = fn(props);
-      } finally {
-        current = previous;
-      }
-      if (!inst.renderAgain) return out;
-    }
-  }
-  return { react, jsxRuntime, renderInstance, isRendering: (inst) => current === inst };
-}
-
-// ---------------------------------------------------------------------------
-// Loading the screen's files
-// ---------------------------------------------------------------------------
-
-/** The file a relative specifier names from `rel`, or null. */
-function resolveRel(rel, spec, exists) {
-  const base = posix.normalize(posix.join(posix.dirname(rel), spec));
-  for (const c of [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`]) if (exists(c)) return c;
-  return null;
-}
-
-/**
- * The text of a screen file with each `const [x, setX] = useState(...)` named
- * for the trace: the initializer becomes `__traceNamed("x", useState(...))`.
- */
-export function namedStateText(rel, text) {
-  const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.ES2022, true, rel.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
-  const edits = [];
-  const visit = (n) => {
-    if (ts.isVariableDeclaration(n) && ts.isArrayBindingPattern(n.name) && n.initializer && ts.isCallExpression(n.initializer)) {
-      const callee = n.initializer.expression;
-      const isUseState = (ts.isIdentifier(callee) && callee.text === 'useState') || (ts.isPropertyAccessExpression(callee) && callee.name.text === 'useState');
-      const [first, second] = n.name.elements;
-      if (isUseState && first && second && !ts.isOmittedExpression(first) && !ts.isOmittedExpression(second) && ts.isIdentifier(first.name)) {
-        edits.push([n.initializer.getStart(sf), n.initializer.getEnd(), first.name.text]);
-      }
-    }
-    ts.forEachChild(n, visit);
-  };
-  visit(sf);
-  let out = text;
-  for (const [start, end, name] of edits.sort((a, b) => b[0] - a[0])) {
-    out = `${out.slice(0, start)}__traceNamed(${JSON.stringify(name)}, ${out.slice(start, end)})${out.slice(end)}`;
-  }
-  return out;
-}
-
-/** The value imports of a file: [{ module, names: [imported name], default, namespace }]. */
-function valueImportsOf(rel, text) {
-  const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.ES2022, true, rel.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
-  const out = [];
-  for (const st of sf.statements) {
-    if (!ts.isImportDeclaration(st) || !ts.isStringLiteralLike(st.moduleSpecifier)) continue;
-    const clause = st.importClause;
-    if (clause?.isTypeOnly) continue;
-    const entry = { spec: st.moduleSpecifier.text, names: [], default: false, namespace: false };
-    if (clause?.name) entry.default = true;
-    const nb = clause?.namedBindings;
-    if (nb && ts.isNamespaceImport(nb)) entry.namespace = true;
-    if (nb && ts.isNamedImports(nb)) for (const el of nb.elements) if (!el.isTypeOnly) entry.names.push((el.propertyName ?? el.name).text);
-    out.push(entry);
-  }
-  return out;
-}
 
 // ---------------------------------------------------------------------------
 // The stand-ins
@@ -238,74 +58,48 @@ const EVM_CHAIN = Object.freeze({
   caip2: CAIP2, chainIdDecimal: '11155111', displaySymbol: 'ETH', label: 'Ethereum Sepolia', testnet: true, explorerTxBase: 'https://explorer.example/tx/',
 });
 
+// The amounts the stand-ins answer with (named so that SWAP_WORLD_RULE can hold them apart).
+const NATIVE_BALANCE = 5n * 10n ** 18n;
+const TOKEN_BALANCE = 1000n * 10n ** 6n;
+const PREPARED_FEE = 21n;
+const PREPARED_MAX_FEE_PER_GAS = 3n;
+const PREPARED_GAS_LIMIT = 7n;
+const PREPARED_TOTAL = 28n;
+const BUY_AMOUNT = 2500n * 10n ** 6n;
+const MIN_BUY_AMOUNT = 2480n * 10n ** 6n;
+const QUOTE_GAS = 260000n;
+const ZERO_EX_GAS = 250000n;
+const WORST_CASE_FEE = 750000n;
+const AA_SENDER_BALANCE = 10n ** 18n;
+const AA_FEE = 5n;
+
 /** The theme: every colour is its own name. */
 const THEME = new Proxy({}, { get: (_t, key) => (typeof key === 'string' ? `theme.${key}` : undefined) });
 
 /**
- * A run's world: the trace, the answers of the stand-ins and their counters.
- * `world.returns[name]` is a list of answers consumed one per call (an
- * answer that is a function is called with the arguments); `world.fails[name]`
- * a list of booleans or messages consumed one per call (truthy: the call
- * fails with that message, or "<name> failed"). `world.url` is the URL of the
- * wallet's Ethereum endpoint and `world.network` the CAIP-2 id of the network
- * that endpoint serves (the active network when absent); a step may change
- * either, as a Settings change made elsewhere would.
+ * The fields of Swap's world besides the answers of the stand-ins (see
+ * createWorld in flow-trace.mjs): `world.url` is the URL of the wallet's
+ * Ethereum endpoint and `world.network` the CAIP-2 id of the network that
+ * endpoint serves (the active network when absent); a step may change either,
+ * as a Settings change made elsewhere would. `world.aa` says whether a smart
+ * account is configured, `world.needsApproval` whether a token sale lacks
+ * its allowance, `world.quotes` how each quote request is answered and
+ * `world.pollError` whether the allowance poll reports a failed poll.
  */
-function createWorld(scenarioWorld) {
-  const world = {
-    trace: [],
-    returns: {},
-    fails: {},
-    count: 0,
-    url: NODE_URL,
-    aa: false,
-    ...structuredClone(scenarioWorld ?? {}),
-  };
-  return world;
-}
+const DEFAULTS = Object.freeze({ url: NODE_URL, aa: false });
 
 function makeStandIns(world, env) {
-  const push = (e) => world.trace.push(e);
-  const answer = (name, fallback, args) => {
-    const list = world.returns[name];
-    if (Array.isArray(list) && list.length > 0) {
-      const a = list.shift();
-      return typeof a === 'function' ? a(...args) : a;
-    }
-    return fallback(...args);
-  };
-  const failure = (name) => {
-    const list = world.fails[name];
-    if (Array.isArray(list) && list.length > 0) {
-      const f = list.shift();
-      if (f) return new Error(typeof f === 'string' ? f : `${name} failed`);
-    }
-    return null;
-  };
-  /** A recorded synchronous stand-in. */
-  const sync = (name, fallback = () => undefined) => (...args) => {
-    push(['call', name, args.map((a) => shown(a))]);
-    const err = failure(name);
-    if (err) throw err;
-    return answer(name, fallback, args);
-  };
-  /** A recorded asynchronous stand-in (the answer may itself be a promise). */
-  const async_ = (name, fallback = () => undefined) => async (...args) => {
-    push(['call', name, args.map((a) => shown(a))]);
-    const err = failure(name);
-    if (err) throw err;
-    return answer(name, fallback, args);
-  };
+  const { push, answer, failure, sync, async_ } = standInKit(world);
   const next = (prefix) => `${prefix}${(world.count += 1)}`;
   const evmQuote = (kind) => ({
     __tag: next(kind),
     to: kind === 'approve' ? USDC : ZEROX,
     amount: 0n,
     data: '0xdata',
-    fee: 21n,
-    maxFeePerGas: 3n,
-    gasLimit: 7n,
-    total: 28n,
+    fee: PREPARED_FEE,
+    maxFeePerGas: PREPARED_MAX_FEE_PER_GAS,
+    gasLimit: PREPARED_GAS_LIMIT,
+    total: PREPARED_TOTAL,
     simulation: { ok: true },
   });
   const signer = { __tag: 'signer', address: OWNER };
@@ -418,13 +212,13 @@ function makeStandIns(world, env) {
     'src/wallet/PrefsContext.tsx': { usePrefs: () => prefs },
     'src/wallet/biometric.ts': { requireLocalAuth: async_('requireLocalAuth', () => ({ ok: true, gated: true })) },
     'src/wallet/balances.ts': {
-      fetchNativeBalance: async_('fetchNativeBalance', () => 5n * 10n ** 18n),
+      fetchNativeBalance: async_('fetchNativeBalance', () => NATIVE_BALANCE),
       formatBalanceDisplay: BALANCES.formatBalanceDisplay,
       formatUnits: BALANCES.formatUnits,
       parseUnits: BALANCES.parseUnits,
       spokenAmount: BALANCES.spokenAmount,
     },
-    'src/wallet/erc20.ts': { fetchErc20Balance: async_('fetchErc20Balance', () => 1000n * 10n ** 6n) },
+    'src/wallet/erc20.ts': { fetchErc20Balance: async_('fetchErc20Balance', () => TOKEN_BALANCE) },
     'src/wallet/tokens.ts': { listTokens: async_('listTokens', () => [TOKEN]) },
     'src/wallet/send.ts': {
       EVM_CHAIN_ID: SEND.EVM_CHAIN_ID,
@@ -442,7 +236,7 @@ function makeStandIns(world, env) {
       assertSellBalance: sync('assertSellBalance'),
       checkAllowance: async_('checkAllowance', () => ({ sufficient: !world.needsApproval })),
       describeSwapFailure: sync('describeSwapFailure', (r) => `the quote failed: ${r?.reason}`),
-      estimateSwapFee: async_('estimateSwapFee', () => ({ zeroExGas: 250000n, worstCaseFee: 750000n })),
+      estimateSwapFee: async_('estimateSwapFee', () => ({ zeroExGas: ZERO_EX_GAS, worstCaseFee: WORST_CASE_FEE })),
       fetchSwapQuote: async_('fetchSwapQuote', (args) => {
         const spec = (world.quotes ?? []).shift() ?? { ok: true };
         if (spec.throws) throw new Error(spec.throws);
@@ -450,9 +244,9 @@ function makeStandIns(world, env) {
         const quote = {
           __tag: `quote${n}`,
           sellAmount: args.sellAmount,
-          buyAmount: 2500n * 10n ** 6n,
-          minBuyAmount: 2480n * 10n ** 6n,
-          transaction: { to: spec.to ?? ZEROX, data: '0x1fff991f', value: 0n, gas: 250000n },
+          buyAmount: BUY_AMOUNT,
+          minBuyAmount: MIN_BUY_AMOUNT,
+          transaction: { to: spec.to ?? ZEROX, data: '0x1fff991f', value: 0n, gas: QUOTE_GAS },
         };
         const result = spec.ok === false ? { __tag: `failure${n}`, ok: false, reason: 'no-liquidity' } : { __tag: `result${n}`, ok: true, quote };
         return { __tag: `view${n}`, quotedAt: n * 1000, result };
@@ -464,10 +258,10 @@ function makeStandIns(world, env) {
         calls: sell ? [{ to: USDC, data: '0xapprove', value: 0n }, { to: ZEROX, data: '0x1fff991f', value: 0n }] : [{ to: ZEROX, data: '0x1fff991f', value: 0n }],
         accountType: 'kernel-v3.3',
         sender: SMART,
-        senderBalance: 10n ** 18n,
+        senderBalance: AA_SENDER_BALANCE,
         deployed: true,
         sponsored: false,
-        fee: 5n,
+        fee: AA_FEE,
         deposit: 0n,
       })),
       prepareApproveSend: async_('prepareApproveSend', () => evmQuote('approve')),
@@ -513,234 +307,32 @@ function makeStandIns(world, env) {
 }
 
 // ---------------------------------------------------------------------------
-// One run
+// The table
 // ---------------------------------------------------------------------------
 
-/** The compiled text of each screen file, by path and source text (a run compiles each text once). */
-const COMPILED = new Map();
-function compiled(rel, text) {
-  const key = `${rel}\0${text}`;
-  if (!COMPILED.has(key)) {
-    COMPILED.set(key, ts.transpileModule(namedStateText(rel, text), {
-      fileName: rel,
-      reportDiagnostics: true,
-      compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-    }));
-  }
-  return COMPILED.get(key);
-}
-
-/**
- * Loads the screen's files (from the tree, with `overlay` texts by path in
- * place of files) against a world, and returns { SwapScreen, env, world }.
- */
-function loadScreen(world, overlay) {
-  const env = {};
-  let scheduled = false;
-  let renders = 0;
-  const stateChanged = (inst) => {
-    if (env.React.isRendering(inst)) {
-      inst.renderAgain = true;
-      return;
-    }
-    if (!scheduled) {
-      scheduled = true;
-      setImmediate(() => {
-        scheduled = false;
-        env.renderRoot();
-      });
-    }
-  };
-  env.React = createReact({ stateChanged });
-  // A render asked for from outside the screen (a context's new value).
-  env.requestRender = () => stateChanged({});
-  env.isScheduled = () => scheduled;
-  env.renders = () => renders;
-  env.countRender = () => {
-    renders += 1;
-  };
-  const standIns = makeStandIns(world, env);
-  const textOf = (rel) => (overlay && Object.hasOwn(overlay, rel) ? overlay[rel] : readFileSync(join(APP_ROOT, rel), 'utf8'));
-  const exists = (rel) => (overlay && Object.hasOwn(overlay, rel) ? overlay[rel] !== null : existsSync(join(APP_ROOT, rel)) && statSync(join(APP_ROOT, rel)).isFile());
-  const cache = new Map();
-  const traceNamed = (name, pair) => {
-    const [value, set] = pair;
-    const slot = set.__slot;
-    slot.named ??= (next) => {
-      set(next);
-      world.trace.push(['set', name, shown(slot.value)]);
-    };
-    return [value, slot.named];
-  };
-  const load = (rel) => {
-    if (cache.has(rel)) return cache.get(rel).exports;
-    const text = textOf(rel);
-    // Every value import is provided, or the load is refused.
-    for (const imp of valueImportsOf(rel, text)) {
-      const key = imp.spec.startsWith('.') ? resolveRel(rel, imp.spec, exists) : imp.spec;
-      if (key === null) throw new Error(`${rel} imports ${imp.spec}, which does not resolve`);
-      if (isScreenFile(key)) continue;
-      const mod = standIns[key];
-      if (!mod) throw new Error(`no stand-in for the module ${key} (imported by ${rel})`);
-      for (const name of imp.names) if (!(name in mod)) throw new Error(`the stand-in for ${key} has no ${name} (imported by ${rel})`);
-      if (imp.namespace) throw new Error(`${rel} imports ${imp.spec} as a namespace, which this helper does not provide`);
-    }
-    const out = compiled(rel, text);
-    const errors = (out.diagnostics ?? []).filter((d) => d.category === ts.DiagnosticCategory.Error);
-    if (errors.length > 0) throw new Error(`${rel} does not compile: ${ts.flattenDiagnosticMessageText(errors[0].messageText, ' ')}`);
-    const module = { exports: {} };
-    cache.set(rel, module);
-    const requireFrom = (spec) => {
-      const key = spec.startsWith('.') ? resolveRel(rel, spec, exists) : spec;
-      if (key !== null && isScreenFile(key)) return load(key);
-      const mod = standIns[key];
-      if (!mod) throw new Error(`no stand-in for the module ${spec} (required by ${rel})`);
-      return { __esModule: true, default: mod.default ?? mod, ...mod };
-    };
-    // eslint-disable-next-line no-new-func
-    new Function('require', 'module', 'exports', '__traceNamed', out.outputText)(requireFrom, module, module.exports, traceNamed);
-    return module.exports;
-  };
-  const screen = load(SCREEN_FILE);
-  if (typeof screen.SwapScreen !== 'function') throw new Error(`${SCREEN_FILE} exports no SwapScreen function`);
-  return { SwapScreen: screen.SwapScreen, env, files: [...cache.keys()] };
-}
-
-/** Every element of a rendered tree, depth first. */
-function elementsOf(tree) {
-  const out = [];
-  const walk = (n) => {
-    if (n === null || n === undefined || typeof n === 'boolean' || typeof n === 'string' || typeof n === 'number') return;
-    if (Array.isArray(n)) {
-      n.forEach(walk);
-      return;
-    }
-    out.push(n);
-    walk(n.props?.children);
-  };
-  walk(tree);
-  return out;
-}
-
-/** The text an element shows: its string children (a <T>'s English), joined. */
-export function textOf(n) {
-  if (n === null || n === undefined || typeof n === 'boolean') return '';
-  if (typeof n === 'string' || typeof n === 'number') return String(n);
-  if (Array.isArray(n)) return n.map(textOf).join('');
-  return textOf(n.props?.children);
-}
+const SWAP_FLOW = flowTrace({
+  appRoot: APP_ROOT,
+  screenFile: SCREEN_FILE,
+  screenFolder: SCREEN_FOLDER,
+  component: 'SwapScreen',
+  defaults: DEFAULTS,
+  makeStandIns,
+});
 
 /**
  * Runs one scenario: mounts the screen in a fresh world and does its steps.
- * Returns the trace. A step that cannot be done ends the scenario with an
- * ['error', message] event (a missing button is a difference, never a pass).
- * `onView`, when given, is called with every element of the rendered tree
- * each time a view is recorded (it adds nothing to the trace).
+ * Returns the trace (see runScenario in flow-trace.mjs). `overlay` gives
+ * texts by path in place of the screen's files; `onView`, when given, is
+ * called with every element of the rendered tree each time a view is
+ * recorded.
  */
-export async function runScenario(scenario, { overlay = null, onView = null } = {}) {
-  const world = createWorld(scenario.world);
-  const unhandled = (e) => world.trace.push(['unhandled rejection', e instanceof Error ? e.message : String(e)]);
-  process.on('unhandledRejection', unhandled);
-  try {
-    let loaded;
-    try {
-      loaded = loadScreen(world, overlay);
-    } catch (e) {
-      return [['error', `load: ${e.message}`]];
-    }
-    const { SwapScreen, env } = loaded;
-    const root = { hooks: [], cursor: 0, pendingEffects: [] };
-    const children = new Map();
-    const navigation = {
-      setOptions: (o) => world.trace.push(['call', 'navigation.setOptions', [shown(o)]]),
-      navigate: (r) => world.trace.push(['call', 'navigation.navigate', [r]]),
-      popToTop: () => world.trace.push(['call', 'navigation.popToTop', []]),
-    };
-    let tree = null;
-    /** Calls every component of the screen's files met in the tree, with hooks kept per place. */
-    const expand = (node, path, effects) => {
-      if (node === null || node === undefined || typeof node !== 'object') return node;
-      if (Array.isArray(node)) return node.map((n, i) => expand(n, `${path}.${i}`, effects));
-      if (typeof node.type === 'function') {
-        const key = `${path}/${node.type.name}`;
-        if (!children.has(key)) children.set(key, { hooks: [], cursor: 0, pendingEffects: [] });
-        const inst = children.get(key);
-        const out = env.React.renderInstance(inst, node.type, node.props);
-        const expanded = expand(out, key, effects);
-        effects.push(...inst.pendingEffects);
-        return expanded;
-      }
-      if (node.props && 'children' in node.props) return { ...node, props: { ...node.props, children: expand(node.props.children, `${path}:${String(node.type)}`, effects) } };
-      return node;
-    };
-    env.renderRoot = () => {
-      env.countRender();
-      const out = env.React.renderInstance(root, SwapScreen, { navigation });
-      const childEffects = [];
-      tree = expand(out, 'root', childEffects);
-      // React runs the effects of children before those of their parent.
-      for (const run of [...childEffects, ...root.pendingEffects]) run();
-    };
-    const settle = async () => {
-      let quiet = 0;
-      for (let i = 0; i < 500 && quiet < 3; i += 1) {
-        await new Promise((r) => setImmediate(r));
-        quiet = env.isScheduled() ? 0 : quiet + 1;
-      }
-    };
-    const view = (rendersBefore) => {
-      const els = elementsOf(tree);
-      world.trace.push(['view', {
-        headers: els.filter((e) => e.type === 'Text' && e.props.accessibilityRole === 'header').map((e) => textOf(e)),
-        buttons: els.filter((e) => e.type === 'Button').map((e) => (e.props.disabled ? `${e.props.title} (disabled)` : e.props.title)),
-        renders: env.renders() - rendersBefore,
-      }]);
-      if (onView) onView(els);
-    };
-    let before = env.renders();
-    env.renderRoot();
-    await settle();
-    view(before);
-    for (const step of scenario.steps) {
-      before = env.renders();
-      const els = elementsOf(tree);
-      const one = (what, list) => {
-        if (list.length !== 1) throw new Error(`${what}: ${list.length} found`);
-        return list[0];
-      };
-      try {
-        if (step.world) Object.assign(world, structuredClone(step.world));
-        if (step.press !== undefined) {
-          world.trace.push(['press', step.press]);
-          const b = one(`the button "${step.press}"`, els.filter((e) => e.type === 'Button' && e.props.title === step.press));
-          if (b.props.disabled) world.trace.push(['disabled', step.press]);
-          else b.props.onPress();
-        } else if (step.type !== undefined) {
-          world.trace.push(['type', step.type, step.text]);
-          one(`the field "${step.type}"`, els.filter((e) => e.type === 'TextField' && e.props.field?.id === step.type)).props.onChangeText(step.text);
-        } else if (step.toggle !== undefined) {
-          world.trace.push(['toggle', step.toggle, step.value]);
-          one(`the switch "${step.toggle}"`, els.filter((e) => e.type === 'Switch' && e.props.accessibilityLabel === step.toggle)).props.onValueChange(step.value);
-        } else if (step.wallet !== undefined) {
-          env.changeWallet(step.wallet);
-        } else if (!step.world) throw new Error(`a step of no known kind: ${JSON.stringify(step)}`);
-      } catch (e) {
-        world.trace.push(['error', e.message]);
-        return world.trace;
-      }
-      await settle();
-      view(before);
-    }
-    return world.trace;
-  } finally {
-    process.off('unhandledRejection', unhandled);
-  }
+export function runScenario(scenario, { overlay = null, onView = null } = {}) {
+  return SWAP_FLOW.runScenario(scenario, { overlay, onView });
 }
 
 /** The files a run loads from the tree (the screen's own files), for the checks. */
 export function screenFilesLoaded(overlay = null) {
-  const world = createWorld({});
-  return loadScreen(world, overlay).files;
+  return SWAP_FLOW.screenFilesLoaded(overlay);
 }
 
 // ---------------------------------------------------------------------------
@@ -764,16 +356,24 @@ const T = {
 const REFUSED = { ok: false, message: 'Authentication failed.' };
 const CANCELLED = Object.freeze({ ok: false, message: I18N.t('auth.cancelled') });
 const ENDPOINT_MOVED = 'The node endpoint changed after this quote was prepared.';
-/** A network other than the active one (Ethereum mainnet). */
-const OTHER_NETWORK = 'eip155:1';
+/**
+ * A network other than the active one: Base Sepolia, one the app offers. Not
+ * Ethereum mainnet, whose id is also the one the wallet's EVM key and
+ * endpoints are kept under (EVM_CHAIN_ID), so that a step passing one where
+ * the other belongs is seen.
+ */
+const OTHER_NETWORK = 'eip155:84532';
 /** The wallet's endpoint as the stand-in gives it when nothing changed. */
 const ACTIVE_ENDPOINT = Object.freeze({ url: NODE_URL, network: Object.freeze({ chainId: CAIP2 }) });
+/** The amounts a person types: the native coin's and the token's, with every decimal place used. */
+const TYPED_NATIVE = '0.123456789012345678';
+const TYPED_TOKEN = '25.000001';
 
 /** The steps from the form to the review: a token or the native coin sold, an amount, a quote. */
 const toReview = (sell) => [
   ...(sell === 'token' ? [{ press: 'USDC' }] : []),
   // Amounts with every decimal place used, so the prompt shows the exact amount.
-  { type: 'amount', text: sell === 'token' ? '25.000001' : '0.123456789012345678' },
+  { type: 'amount', text: sell === 'token' ? TYPED_TOKEN : TYPED_NATIVE },
   { press: T.getQuote },
 ];
 const toApprove = () => [...toReview('token'), { press: T.cont }];
@@ -866,3 +466,54 @@ export function scenarios() {
   };
   return s;
 }
+
+// ---------------------------------------------------------------------------
+// The values of the world that a step could pass in place of one another
+// ---------------------------------------------------------------------------
+
+/**
+ * Swap's world for the rule of confusableProblems (flow-trace.mjs): the
+ * table's defaults, its roles by kind as a function of a world, and the pairs
+ * that are the same on purpose. check-flow-trace.mjs applies the rule to every
+ * scenario's world.
+ *
+ * The world has one account and one endpoint: the address a transaction was
+ * prepared for is the owner's, and the endpoint a quote was prepared through
+ * is the node's (and the smart-account session's), so the record cannot tell
+ * those apart; section 3 of check-swap-flow.mjs runs each step with distinct
+ * values for them. Amounts of zero (a transaction's value, a deposit) stand
+ * for none and are not roles here.
+ */
+export const SWAP_WORLD_RULE = Object.freeze({
+  defaults: DEFAULTS,
+  confusables: (world) => ({
+    address: {
+      owner: OWNER,
+      smartAccount: SMART,
+      swapContract: ZEROX,
+      otherSwapContract: OTHER_ZEROX,
+      soldToken: USDC,
+      nativeToken: SWAP.NATIVE_TOKEN_ADDRESS,
+    },
+    endpoint: { node: world.url, explorer: EVM_CHAIN.explorerTxBase },
+    chainId: { activeNetwork: CAIP2, keyChain: SEND.EVM_CHAIN_ID, otherNetwork: OTHER_NETWORK },
+    amount: {
+      typedNative: BALANCES.parseUnits(TYPED_NATIVE, 18),
+      typedToken: BALANCES.parseUnits(TYPED_TOKEN, TOKEN.decimals),
+      nativeBalance: NATIVE_BALANCE,
+      tokenBalance: TOKEN_BALANCE,
+      preparedFee: PREPARED_FEE,
+      preparedMaxFeePerGas: PREPARED_MAX_FEE_PER_GAS,
+      preparedGasLimit: PREPARED_GAS_LIMIT,
+      preparedTotal: PREPARED_TOTAL,
+      buyAmount: BUY_AMOUNT,
+      minBuyAmount: MIN_BUY_AMOUNT,
+      quoteGas: QUOTE_GAS,
+      zeroExGas: ZERO_EX_GAS,
+      worstCaseFee: WORST_CASE_FEE,
+      smartAccountBalance: AA_SENDER_BALANCE,
+      smartAccountFee: AA_FEE,
+    },
+  }),
+  alike: [],
+});
