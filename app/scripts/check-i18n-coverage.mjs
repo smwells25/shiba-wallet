@@ -173,10 +173,29 @@ async function tExpressionProblems(override = {}) {
 }
 {
   const { bad, resolved, unresolved } = await tExpressionProblems();
-  // The floor shows that the scan reads the screens. It is lower than it was, because the screens now ask the string
-  // table by key (t('…'), which needs no resolving) for sentences that they used to show as <T>{CONSTANT}</T>.
   check(`every text a <T>{…}</T> expression renders is an English entry (${resolved} literals and imported constants resolved; ${unresolved} other leaves, such as calls, not resolved)`,
-    resolved >= 15 && bad.length === 0, bad.slice(0, 5).join('; '));
+    bad.length === 0, bad.slice(0, 5).join('; '));
+  // That the scan reads the screens is shown by two probes rather than by how many screens still use the form (the
+  // screens now ask the string table by key, t('…'), for sentences they used to show as <T>{CONSTANT}</T>): a copy of
+  // one screen that shows a constant imported from a wallet module whose value is an English entry must add exactly
+  // one resolved text and nothing to report, and a copy that shows an imported constant whose value is no entry must
+  // be reported.
+  const PROBE_FILE = 'src/screens/WelcomeScreen.tsx';
+  const probeOriginal = readFileSync(join(APP, PROBE_FILE), 'utf8');
+  const probe = (importLine, name) =>
+    `${probeOriginal}\n${importLine}\nexport function ScanProbe() {\n  return <Text><T>{${name}}</T></Text>;\n}\n`;
+  const known = await tExpressionProblems({
+    [PROBE_FILE]: probe("import { SUBSCRIPTION_KEY_WARNING as PROBE_ENTRY } from '../wallet/subscriptions';", 'PROBE_ENTRY'),
+  });
+  check('the scan resolves a probe that shows an imported constant whose value is an English entry (one more resolved, nothing reported)',
+    known.resolved === resolved + 1 && known.unresolved === unresolved && known.bad.length === bad.length,
+    `resolved ${resolved} -> ${known.resolved}, unresolved ${unresolved} -> ${known.unresolved}, reported ${known.bad.length}`);
+  const unknown = await tExpressionProblems({
+    [PROBE_FILE]: probe("import { USEROP_DROPPED_SENTENCE as PROBE_NOT_AN_ENTRY } from '../wallet/pending-transactions';", 'PROBE_NOT_AN_ENTRY'),
+  });
+  check('the scan reports a probe that shows an imported constant whose value is no English entry',
+    unknown.bad.length === bad.length + 1 && unknown.bad.some((b) => b === `${PROBE_FILE}: PROBE_NOT_AN_ENTRY`),
+    unknown.bad.slice(0, 3).join('; '));
 }
 
 // Slice p29-N: the header titles. The device pass p29-emu2 saw most App.tsx titles in English: App.tsx is outside the

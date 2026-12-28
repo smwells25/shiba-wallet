@@ -126,6 +126,11 @@ const sessionsModule = await import('../src/wallet/sessions.ts');
 const splTokens = await import('../src/wallet/spl-tokens.ts');
 const tokenGas = await import('../src/wallet/token-gas.ts');
 const tokensModule = await import('../src/wallet/tokens.ts');
+const aaConfigModule = await import('../src/wallet/aa-config.ts');
+const aaWording = await import('../src/wallet/aa-wording.ts');
+const aaDisplay = await import('../src/wallet/aa-display.ts');
+const aaModule = await import('../src/wallet/aa.ts');
+const walletConnect = await import('../src/wallet/walletconnect.ts');
 const { STORE_KEYS } = await import('../src/wallet/store-keys.ts');
 const { buildSubscription, subscriptionTokenChoices } = await import('../src/wallet/subscriptions.ts');
 const { recurringDueState, recurringGrantFor, recurringMeta } = await import('../src/wallet/recurring.ts');
@@ -174,6 +179,12 @@ const SE = 'src/wallet/sessions.ts';
 const SL = 'src/wallet/spl-tokens.ts';
 const TG = 'src/wallet/token-gas.ts';
 const TK = 'src/wallet/tokens.ts';
+const AC = 'src/wallet/aa-config.ts';
+const AW = 'src/wallet/aa-wording.ts';
+const AD = 'src/wallet/aa-display.ts';
+const AA = 'src/wallet/aa.ts';
+const WCM = 'src/wallet/walletconnect.ts';
+const WS = 'src/wallet/wc-sent.ts';
 const MULTISIG_KEY = STORE_KEYS.multisig.name;
 // The delegate's short address as the upgrade explanation names it.
 const DELEGATE_SHORT = delegation.shortDelegate(delegation.WALLET_7702_DELEGATE);
@@ -510,6 +521,26 @@ const MOVED = [
   [TG, 'TOKEN_GAS_FIXED_ORACLE_NOTE', 'tokenGas.oracle.baseSepolia'],
   [TG, 'TOKEN_GAS_SPREAD_NOTE', 'tokenGas.circle.spreadNote'],
   [TK, 'REBASING_TOKEN_NOTE', 'home.rebasing'],
+  [AC, 'KERNEL_BUNDLER_NOTE', 'aa.kernelNote.alchemy'],
+  [AW, 'AA_DEPOSIT_NOTE', 'aa.deposit.note'],
+  [AW, 'AA_DEPOSIT_ROW_LABEL', 'aa.deposit.row'],
+  [AW, 'AA_SELF_PAID_FEE_SENTENCE', 'aa.fee.selfPaid'],
+  [AW, 'KERNEL_DEPLOYMENT_NEUTRAL_NOTE', 'aa.kernelNote.neutral'],
+  [AW, 'KERNEL_DEPLOYMENT_NO_BUNDLER_NOTE', 'aa.kernelNote.noBundler'],
+  [AD, 'SMART_ACCOUNT_NOT_DEPLOYED_NOTE', 'receive.smart.notDeployed'],
+  [AA, 'PREVIEW_AA_BATCH_NOTE', 'preview.aaBatch.note'],
+  [SI, 'PREVIEW_AA_NOTE', 'preview.aaNote'],
+  [WCM, 'IDENTITY_RISK_SWITCH_LABEL', 'wc.identity.approveAnyway'],
+  [WCM, 'WC_PROJECT_ID_BUILT_IN_STATUS', 'settings.wc.status.builtIn'],
+  [WCM, 'WC_PROJECT_ID_CLEAR_A11Y_LABEL', 'settings.wc.clear.a11y'],
+  [WCM, 'WC_PROJECT_ID_CLEAR_CONFIRM_MESSAGE', 'settings.wc.clear.message'],
+  [WCM, 'WC_PROJECT_ID_CLEAR_CONFIRM_TITLE', 'settings.wc.clear.title'],
+  [WCM, 'WC_PROJECT_ID_CLEAR_LABEL', 'settings.wc.clear.label'],
+  [WCM, 'WC_PROJECT_ID_SAVED_STATUS', 'settings.wc.status.saved'],
+  [WS, 'WC_SENT_FOR_UNKNOWN_INBOX', 'wc.sent.forUnknown'],
+  [WS, 'WC_SENT_PENDING_LINE', 'wc.sent.waitingReceipt'],
+  [WS, 'WC_SENT_REVERTED_LINE', 'send.aa.reverted'],
+  [WS, 'WC_SENT_TIMEOUT_LINE', 'send.aa.noReceipt'],
 ].map(([module, name, key, params]) => ({ module, name, key, params }));
 const MOVED_BY_NAME = new Map(MOVED.map((m) => [m.name, m]));
 const MOVED_KEYS = new Set(MOVED.map((m) => m.key));
@@ -563,6 +594,10 @@ const ENGLISH_PLACES = new Map([
     'the sentence is appended to the error\'s title and detail in the form-error state, and the whole text is shown through a WarningBox that translates only an exact English entry, so the appended sentence was English with the app in Spanish before the move and stays so'],
   ['src/screens/ActivityScreen.tsx › EntryRow › activity.row.loading',
     'activityRowSpokenLead speaks its loadingLabel as given, so the label stays English with the app in Spanish'],
+  ['src/screens/ColdSignViews.tsx › ColdAaConfirm › aa.fee.selfPaid',
+    'the sentence is appended to the worst-case fee sentence in a <Text> that shows it as it is, so it was English with the app in Spanish before the move and stays so (the Send screen\'s confirm shows the same sentence through t())'],
+  ['src/screens/settings/WalletConnectSection.tsx › WalletConnectSection › settings.wc.clear.label',
+    'AaField gives the label to its Button, which translates an English entry, and as it is to the button of the confirm dialog, so the dialog\'s button was English with the app in Spanish before the move and stays so'],
 ]);
 
 // ---------------------------------------------------------------------------
@@ -837,6 +872,7 @@ function leavingRows(env, add) {
   rulesRows(env, add, refusal);
   sessionsPreviewRows(env, add, shownNow);
   networkAndSettingsRows(env, add, shownNow);
+  smartAccountAndWalletConnectRows(env, add, shownNow);
 }
 
 // Two signers of a multisig, for the rows below (the addresses of the recurring payment's record above).
@@ -1117,6 +1153,54 @@ function networkAndSettingsRows(env, add, shownNow) {
   });
 }
 
+/**
+ * The rows of the sentences the smart-account and WalletConnect modules hand
+ * on:
+ *  - 'leaving': the note of a Kernel deployment for each kind of bundler
+ *    (none saved, Alchemy's, another), the deployment state under a displayed
+ *    smart-account address, the balance preview's footnote for a single call
+ *    and for a batch, the detail of a Kernel deployment the bundler refused,
+ *    the status line of the WalletConnect project id for a saved and for the
+ *    built-in id, and the inbox entry of a request sent for a dApp whose name
+ *    is not known. Each must be English in both languages, as the constants
+ *    were;
+ *  - 'shown': each of them as the screen that receives it shows it (through
+ *    localize: Settings, Send, Receive, the balance preview, the project id's
+ *    field), and the inbox entry made in either language as the Inbox shows it.
+ */
+function smartAccountAndWalletConnectRows(env, add, shownNow) {
+  const { i18n, aa, wcm, ib } = env;
+  const handedOn = [
+    ['kernelDeploymentNote with no bundler saved', () => aa.kernelDeploymentNote(null)],
+    ["kernelDeploymentNote with Alchemy's bundler", () => aa.kernelDeploymentNote('https://eth-sepolia.g.alchemy.com/v2/not-a-key')],
+    ['kernelDeploymentNote with another bundler', () => aa.kernelDeploymentNote('https://rpc.zerodev.app/api/v3/not-an-id/chain/11155111')],
+    ['smartAccountDeploymentNote of an account not deployed yet', () => aa.smartAccountDeploymentNote(false)],
+    ['smartAccountDeploymentNote of a deployed account', () => aa.smartAccountDeploymentNote(true)],
+    ['aaPreviewNote of a single call', () => aa.aaPreviewNote({ calls: [{}] })],
+    ['aaPreviewNote of a batch', () => aa.aaPreviewNote({ calls: [{}, {}] })],
+    ["wcProjectIdStatusLine of a saved project id", () => wcm.wcProjectIdStatusLine({ projectId: 'a'.repeat(32), source: 'saved' })],
+    ['wcProjectIdStatusLine of the built-in project id', () => wcm.wcProjectIdStatusLine({ projectId: 'b'.repeat(32), source: 'built-in' })],
+  ];
+  for (const [label, make] of handedOn) {
+    add('leaving', `as handed on: ${label}`, make);
+    add('shown', `through localize, as the screen that receives it shows it: ${label}`, () => shownNow(make()));
+  }
+  const refused = (bundlerUrl) => {
+    const d = aa.describeAaError(new Error('RPC error -32502: banned opcode CREATE2'), { accountType: 'kernel-v3.3', deployed: false, ...(bundlerUrl === undefined ? {} : { bundlerUrl }) });
+    return d === null ? 'null' : `${d.title}\n${d.detail}`;
+  };
+  add('leaving', 'describeAaError of a Kernel deployment the bundler refused, no bundler URL given', () => refused(undefined));
+  add('leaving', "describeAaError of a Kernel deployment Alchemy's bundler refused", () => refused('https://eth-sepolia.g.alchemy.com/v2/not-a-key'));
+  const sent = () => ib.wcSentInboxEvent({ key: 'k1', title: 'Transaction sent', dappName: wcSent.WC_UNKNOWN_DAPP_NAME, network: CHAIN, txid: H_TX, userOpHash: null }, DUE_AT * 1000);
+  add('leaving', 'the inbox entry recorded: wcSentInboxEvent of a dApp whose name is not known', () => { const e = sent(); return `${e.kind}\n${e.title}\n${e.text}`; });
+  for (const madeIn of ['es', 'en']) {
+    add('shown', `the Inbox showing the entry of wcSentInboxEvent of a dApp whose name is not known, recorded with the app in ${madeIn === 'es' ? 'Spanish' : 'English'}`, async () => {
+      const e = await madeWith(i18n, madeIn, sent);
+      return `${shownNow(e.title)}\n${shownNow(e.text)}`;
+    });
+  }
+}
+
 /** The nearest NAMED function around `node` (a declaration, a const, a property), or '(module)'. */
 function enclosingName(node) {
   for (let p = node.parent; p; p = p.parent) {
@@ -1240,8 +1324,16 @@ function literalParams(node) {
  *    exactly an English entry (i18n/T.tsx), and so is the one string child
  *    of a <WarningBox> (ui/WarningBox.tsx);
  *  - Button's title, accessibilityLabel and accessibilityHint are translated
- *    when exactly an English entry (ui/Button.tsx); Switch's and Pressable's
- *    accessibility props are React Native's own, shown as given;
+ *    when exactly an English entry (ui/Button.tsx); Switch's, Pressable's and
+ *    Text's accessibility props are React Native's own, shown as given, and
+ *    ConsentSwitchRow hands its accessibilityLabel to its Switch as given
+ *    (ui/ConsentSwitchRow.tsx);
+ *  - BalanceChangePreview shows its note through localize
+ *    (components/BalanceChangePreview.tsx);
+ *  - AaField (screens/settings/fields.tsx) gives its clearControl's label to
+ *    its Button's title, which translates it, and as it is to the button of
+ *    the confirm dialog; the accessibilityLabel to its Button; the
+ *    confirmTitle and confirmMessage to Alert.alert through localize;
  *  - InfoRow's label is translated by the shared one (components/
  *    RecoveryViews.tsx), shown as given by a file's own InfoRow;
  *  - ColdSignScanButton's title goes to its Button's title and, while a
@@ -1288,7 +1380,9 @@ function receiverOf(sf, node) {
     const attr = p.parent.name.getText(sf);
     const label = ` › <${tag} ${attr}>`;
     if (tag === 'Button' && ['title', 'accessibilityLabel', 'accessibilityHint'].includes(attr)) return { label, show: translated };
-    if ((tag === 'Switch' || tag === 'Pressable') && ['accessibilityLabel', 'accessibilityHint'].includes(attr)) return { label, show: asIs };
+    if ((tag === 'Switch' || tag === 'Pressable' || tag === 'Text') && ['accessibilityLabel', 'accessibilityHint'].includes(attr)) return { label, show: asIs };
+    if (tag === 'ConsentSwitchRow' && attr === 'accessibilityLabel') return { label, show: asIs };
+    if (tag === 'BalanceChangePreview' && attr === 'note') return { label, show: translated };
     if (tag === 'InfoRow' && attr === 'label') {
       const own = sf.statements.some((s) => ts.isFunctionDeclaration(s) && s.name?.text === 'InfoRow');
       return own ? { label: ` › <InfoRow label> (this file's own InfoRow)`, show: asIs } : { label, show: translated };
@@ -1340,6 +1434,13 @@ function receiverOf(sf, node) {
     return unknown(`<${tag} ${attr}>`);
   }
   if (ts.isTemplateSpan(p) || (ts.isBinaryExpression(p) && p.operatorToken.kind === ts.SyntaxKind.PlusToken)) return { label: ' › in a longer text', show: asIs };
+  if (ts.isPropertyAssignment(p) && ts.isObjectLiteralExpression(p.parent) && ts.isJsxExpression(p.parent.parent) && ts.isJsxAttribute(p.parent.parent.parent) &&
+    p.parent.parent.parent.name.getText(sf) === 'clearControl' && p.parent.parent.parent.parent.parent.tagName.getText(sf) === 'AaField') {
+    const prop = p.name.getText(sf);
+    const label = ` › <AaField clearControl> ${prop}`;
+    if (prop === 'label') return { label, show: (i18n, lang, text) => `${i18n.localizeIn(lang, text)}\n[the confirm dialog's button] ${text}` };
+    if (['accessibilityLabel', 'confirmTitle', 'confirmMessage'].includes(prop)) return { label, show: translated };
+  }
   if (ts.isPropertyAssignment(p) && p.name.getText(sf) === 'title' && ts.isObjectLiteralExpression(p.parent) && ts.isCallExpression(p.parent.parent) &&
     /\.setOptions$/.test(p.parent.parent.expression.getText(sf))) {
     return { label: ' › the screen title (navigation.setOptions)', show: asIs };
@@ -1536,6 +1637,7 @@ const MODULES = {
   [RC]: recoveryModule, [IH]: inheritanceModule, [AP]: approvalsModule, [SP]: spendingModule,
   [RE]: recurringModule, [DC]: dcaModule, [SU]: subscriptionsModule, [SI]: simulationModule,
   [EP]: endpointProbe, [EU]: endpointUrl, [EC]: evmChain, [RD]: readinessModule, [AI]: accountIds, [ENS]: ensNames, [HC]: historyController, [PK]: passkeysModule, [PF]: portfolioModule, [RK]: riskModule, [SX]: screenProtection, [SN]: sendModule, [SE]: sessionsModule, [SL]: splTokens, [TG]: tokenGas, [TK]: tokensModule,
+  [AC]: aaConfigModule, [AW]: aaWording, [AD]: aaDisplay, [AA]: aaModule, [WCM]: walletConnect, [WS]: wcSent,
 };
 
 /** The values of the moved constants that the modules in `modules` export (after the move: only those KEPT). */
@@ -1560,6 +1662,7 @@ const REAL = {
   ms: multisigModule, br: bridgeModule, rc: recoveryModule, ih: inheritanceModule, sp: spendingModule,
   re: recurringModule, dc: dcaModule, su: subscriptionsModule, si: simulationModule,
   ep: endpointProbe, eu: endpointUrl, ec: evmChain, rd: readinessModule, ai: accountIds, ens: ensNames, hc: historyController, pk: passkeysModule, pf: portfolioModule, rk: riskModule, sx: screenProtection, sn: sendModule, se: sessionsModule, sl: splTokens, tg: tokenGas, tk: tokensModule,
+  aa: aaModule, wcm: walletConnect,
 };
 
 // ---------------------------------------------------------------------------
@@ -1830,6 +1933,12 @@ async function mutantEnv(files) {
   const slUrl = files[SL] || i18nUrl ? write(SL, i18nLink) : null;
   const tgUrl = files[TG] || i18nUrl ? write(TG, i18nLink) : null;
   const tkUrl = files[TK] || i18nUrl ? write(TK, i18nLink) : null;
+  // aa.ts with the modules it exports again (aa-config.ts, aa-wording.ts, aa-display.ts, ...), as one copy.
+  const aaFiles = [AA, AC, AW, AD].filter((rel) => files[rel]);
+  const aaUrl = aaFiles.length > 0 || siUrl || i18nUrl
+    ? writeModuleCopies({ root: APP, dir: MUTANTS, prefix, rel: AA, pairs: aaFiles.flatMap((rel) => files[rel]), links: { ...i18nLink, ...(siUrl ? { './simulation.ts': siUrl } : {}) } }).url
+    : null;
+  const wcmUrl = files[WCM] || i18nUrl ? write(WCM, i18nLink) : null;
   const rbUrl = files[RB] || paUrl || cnUrl || msUrl
     ? write(RB, {
       ...i18nLink, ...(paUrl ? { './price-alerts.ts': paUrl } : {}), ...(cnUrl ? { './custom-networks.ts': cnUrl } : {}), ...(msUrl ? { './multisig.ts': msUrl } : {}),
@@ -1875,6 +1984,8 @@ async function mutantEnv(files) {
     sl: slUrl ? await import(slUrl) : splTokens,
     tg: tgUrl ? await import(tgUrl) : tokenGas,
     tk: tkUrl ? await import(tkUrl) : tokensModule,
+    aa: aaUrl ? await import(aaUrl) : aaModule,
+    wcm: wcmUrl ? await import(wcmUrl) : walletConnect,
   };
 }
 
@@ -2497,6 +2608,98 @@ try {
     ['src/components.tsx', 'WatchOnlyNotice', "export function WatchOnlyNotice({ show = true }: { show?: boolean }) {\n  const { t } = useI18n();\n", "export function WatchOnlyNotice({ show = true }: { show?: boolean }) {\n"],
     ['src/components/WcApprovalSheet.tsx', 'PermissionRequestBody', "  onReject: () => void;\n}) {\n  useI18n();\n  const requested = parsed.grant;\n", "  onReject: () => void;\n}) {\n  const requested = parsed.grant;\n"],
     ['src/screens/settings/NftIndexerSection.tsx', 'NftIndexerSection', "  const { t } = useI18n();\n", ''],
+  ];
+  for (const [rel, within, from, to] of unsubscribed) {
+    try {
+      const q = overlayOf(rel, from, to);
+      check(`mutant caught: ${within} without its useI18n() call`, unsubscribedSites(displaySites(q), q).some((s) => s.rel === rel && s.within === within));
+    } catch (e) {
+      check(`mutant could be built: ${within} without useI18n()`, false, e instanceof Error ? e.message : String(e));
+    }
+  }
+}
+
+// The smart-account and WalletConnect modules: what they hand on in English,
+// one word of one sentence of each module, and the places on the screens that
+// changed form.
+{
+  const englishMutants = [
+    ["kernelDeploymentNote with no bundler in the active language (t) instead of English", ['leaving'],
+      { [AW]: [["  if (!bundlerUrl) return translateIn('en', 'aa.kernelNote.noBundler');", "  if (!bundlerUrl) return t('aa.kernelNote.noBundler');"]] }],
+    ["kernelDeploymentNote with a bundler in the active language (t) instead of English", ['leaving'],
+      { [AW]: [["  return translateIn('en', isAlchemyBundlerUrl(bundlerUrl) ? 'aa.kernelNote.alchemy' : 'aa.kernelNote.neutral');", "  return t(isAlchemyBundlerUrl(bundlerUrl) ? 'aa.kernelNote.alchemy' : 'aa.kernelNote.neutral');"]] }],
+    ["smartAccountDeploymentNote of an account not deployed in the active language (t) instead of English", ['leaving'],
+      { [AD]: [["import { translateIn } from '../i18n/index.ts';", "import { t, translateIn } from '../i18n/index.ts';"],
+        ["  return deployed ? SMART_ACCOUNT_DEPLOYED_NOTE : translateIn('en', 'receive.smart.notDeployed');", "  return deployed ? SMART_ACCOUNT_DEPLOYED_NOTE : t('receive.smart.notDeployed');"]] }],
+    ["aaPreviewNote in the active language (t) instead of English", ['leaving'],
+      { [AA]: [["  return translateIn('en', batch ? 'preview.aaBatch.note' : 'preview.aaNote');", "  return t(batch ? 'preview.aaBatch.note' : 'preview.aaNote');"]] }],
+    ["describeAaError's note on Alchemy's bundler in the active language (t) instead of English", ['leaving'],
+      { [AA]: [["          ? `${detail}\\n\\n${translateIn('en', 'aa.kernelNote.alchemy')}`", "          ? `${detail}\\n\\n${t('aa.kernelNote.alchemy')}`"]] }],
+    ["wcProjectIdStatusLine in the active language (t) instead of English", ['leaving'],
+      { [WCM]: [["import { translateIn } from '../i18n/index.ts';", "import { t, translateIn } from '../i18n/index.ts';"],
+        ["  return translateIn('en', setting.source === 'saved' ? 'settings.wc.status.saved' : 'settings.wc.status.builtIn');", "  return t(setting.source === 'saved' ? 'settings.wc.status.saved' : 'settings.wc.status.builtIn');"]] }],
+    ["wcSentInboxEvent's line for a dApp whose name is not known in the active language (t) instead of English", ['leaving'],
+      { [IB]: [["result.dappName === WC_UNKNOWN_DAPP_NAME ? translateIn('en', 'wc.sent.forUnknown') :", "result.dappName === WC_UNKNOWN_DAPP_NAME ? t('wc.sent.forUnknown') :"]] }],
+  ];
+  for (const [label, sections, files] of englishMutants) {
+    let caughtByRule = null;
+    await mutant(label, sections, async () => {
+      const rows = await renderEnv(await mutantEnv(files));
+      caughtByRule = englishWhateverTheLanguage(rows).differing.length > 0;
+      return rows;
+    });
+    check(`…and caught by the rule that what leaves is the same English in both languages: ${label}`, caughtByRule === true);
+  }
+
+  // One word of one sentence of each module.
+  const words = [
+    ['en', 'aa.kernelNote.neutral', "the deployment note with a bundler other than Alchemy's", ['leaving', 'shown']],
+    ['es', 'aa.kernelNote.alchemy', "the note on Alchemy's bundler (Send, Swap, Staking, Bridge, the connected-app sheet)", ['shown', 'screen']],
+    ['es', 'receive.smart.notDeployed', 'the line of a smart account not deployed yet', ['shown']],
+    ['en', 'preview.aaBatch.note', "the balance preview's note under a batch", ['leaving', 'shown']],
+    ['es', 'settings.wc.status.builtIn', 'the status line of the built-in WalletConnect project id', ['shown']],
+    ['es', 'settings.wc.clear.message', "the clear control's dialog under the WalletConnect project id", ['screen']],
+    ['es', 'aa.deposit.note', 'the EntryPoint deposit note on the smart-account confirm', ['screen']],
+    ['es', 'wc.sent.waitingReceipt', "the sent view's line while the receipt is awaited", ['screen']],
+    ['es', 'wc.identity.approveAnyway', "the identity banner's switch", ['screen']],
+    ['en', 'wc.sent.forUnknown', 'the inbox entry of a dApp whose name is not known', ['leaving', 'shown']],
+  ];
+  for (const [table, key, what, sections] of words) {
+    await mutant(`one word of a moved sentence changed in ${table === 'en' ? 'English' : 'Spanish'} (${key}, ${what})`, sections, async () => {
+      const [from, to] = oneWord(table, key);
+      return renderEnv(await mutantEnv({ [`src/i18n/${table}.ts`]: [[from, to]] }));
+    });
+  }
+
+  // The screens of this move.
+  const overlayOf = (rel, from, to) => {
+    const text = appSource.text(rel);
+    if (!text.includes(from)) throw new Error(`mutation anchor not found in ${rel}: ${from}`);
+    return createSourceQuery({ overlay: { [rel]: text.replace(from, to) } });
+  };
+  const WCS = 'src/screens/settings/WalletConnectSection.tsx';
+  const SHEET = 'src/components/WcApprovalSheet.tsx';
+  await mutant("the WalletConnect clear control's label asked in the active language (its dialog's button would turn Spanish)", ['screen'], async () =>
+    renderEnv(REAL, overlayOf(WCS, "label: translateIn('en', 'settings.wc.clear.label'),", "label: t('settings.wc.clear.label'),")));
+  // (A receiver that localizes what it is handed, the dialog's message or the balance preview's note, shows the same
+  // whether it is handed t(key) or the key's English; the mutants there change what is asked for.)
+  await mutant("the WalletConnect clear control's dialog message asking for the dialog's title (another entry)", ['screen'], async () =>
+    renderEnv(REAL, overlayOf(WCS, "confirmMessage: t('settings.wc.clear.message'),", "confirmMessage: t('settings.wc.clear.title'),")));
+  await mutant("the off-line signer's smart-account confirm asking for the self-paid sentence in the active language", ['screen'], async () =>
+    renderEnv(REAL, overlayOf('src/screens/ColdSignViews.tsx', "` ${translateIn('en', 'aa.fee.selfPaid')}`", "` ${t('aa.fee.selfPaid')}`")));
+  await mutant("Send's smart-account confirm handing on the self-paid sentence as the key's English (another form)", ['screen'], async () =>
+    renderEnv(REAL, overlayOf('src/screens/SendScreen.tsx', "` ${t('aa.fee.selfPaid')}`", "` ${translateIn('en', 'aa.fee.selfPaid')}`")));
+  await mutant("the sent view showing the reverted sentence where no receipt came (another entry)", ['screen'], async () =>
+    renderEnv(REAL, overlayOf(SHEET, "{t('send.aa.noReceipt')}", "{t('send.aa.reverted')}")));
+  await mutant("the connected-app sheet's balance preview giving a batch the note of a single call", ['screen'], async () =>
+    renderEnv(REAL, overlayOf(SHEET, "note={ready.quote.calls.length > 1 ? t('preview.aaBatch.note') : t('preview.aaNote')}", "note={ready.quote.calls.length > 1 ? t('preview.aaNote') : t('preview.aaNote')}")));
+  await mutant('the EntryPoint deposit note asking for the row label instead (another entry)', ['screen'], async () =>
+    renderEnv(REAL, overlayOf('src/components/AaDepositNote.tsx', "${t('aa.deposit.note')}", "${t('aa.deposit.row')}")));
+  const unsubscribed = [
+    [SHEET, 'SmartAccountTxBody', "  onReject: () => void;\n}) {\n  useI18n();\n  const txs: WcTxParams[] =", "  onReject: () => void;\n}) {\n  const txs: WcTxParams[] ="],
+    [SHEET, 'IdentityBanner', "  theme: Theme;\n}) {\n  useI18n();\n  // The sheet's first line", "  theme: Theme;\n}) {\n  // The sheet's first line"],
+    ['src/components/AaDepositNote.tsx', 'AaDepositNote', "  const { t } = useI18n();\n", ''],
+    [WCS, 'WalletConnectSection', "  const { t, tx } = useI18n();\n", ''],
   ];
   for (const [rel, within, from, to] of unsubscribed) {
     try {

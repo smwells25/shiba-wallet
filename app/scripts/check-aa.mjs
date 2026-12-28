@@ -63,8 +63,6 @@ import {
   AA_FEE_ROSE_TITLE,
   AA_GAS_GREW_TITLE,
   AA_REVIEW_AGAIN_TITLE,
-  AA_DEPOSIT_NOTE,
-  AA_SELF_PAID_FEE_SENTENCE,
   aaSelfPaidFeeSentence,
   aaQuoteHasPrePromptEstimate,
   aaPreCheckedEstimateFor,
@@ -109,6 +107,13 @@ import { aaGasEstimateField, aaGasStandInSentence, aaGasStandInUsed, submitWithP
 // lane on which nothing is recorded, so the answer comes without a single read; `mod` is the module (or mutant copy)
 // whose funnel will take it.
 import { assertAaLaneFree } from '../src/wallet/aa.ts';
+import { en as EN_TABLE } from '../src/i18n/en.ts';
+
+// The sentences these names held live only in the string table; they are read from it by key, under the names
+// their module exported them by before.
+const AA_DEPOSIT_NOTE = EN_TABLE['aa.deposit.note'];
+const AA_SELF_PAID_FEE_SENTENCE = EN_TABLE['aa.fee.selfPaid'];
+
 const NO_READ = async () => {
   throw new Error('no read expected');
 };
@@ -2398,7 +2403,7 @@ await (async () => {
     // Phase 23 item 8: the sentence is shown through the string table
     // (localize), its English unchanged (scripts/check-i18n.mjs).
     check('wiring: Send confirm: the plain "own balance" sentence only when there is no deposit',
-      /quote\.deposit !== undefined && quote\.deposit > 0n \? '' : ` \$\{localize\(AA_SELF_PAID_FEE_SENTENCE\)\}`/.test(send) && !/The smart account pays ' \+\s*'its own gas from its own balance\.'/.test(send));
+      /quote\.deposit !== undefined && quote\.deposit > 0n \? '' : ` \$\{t\('aa\.fee\.selfPaid'\)\}`/.test(send) && !/The smart account pays ' \+\s*'its own gas from its own balance\.'/.test(send));
   }
 
   // After a failed smart-account submission no screen may keep a confirm

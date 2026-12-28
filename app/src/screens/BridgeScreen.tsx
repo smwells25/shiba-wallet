@@ -38,7 +38,6 @@ import {
   type SendResult,
 } from '../wallet/send';
 import {
-  KERNEL_BUNDLER_NOTE,
   aaAccountTypeLabel,
   aaSenderLabel,
   checkAaQuoteBeforeApproval,
@@ -55,7 +54,6 @@ import {
   type AaClientBundle,
   type AaSendQuote,
 } from '../wallet/aa';
-import { PREVIEW_AA_NOTE } from '../wallet/simulation';
 import {
   BRIDGE_ASSETS,
   BRIDGE_TRACK_INTERVAL_MS,
@@ -1041,7 +1039,7 @@ export function BridgeScreen({ navigation }: Props) {
         {confirmBody(plan)}
         <Row label={t('send.aa.row.smartBalance', { symbol })} value={`${exact18(aaQuote.senderBalance)} ${symbol}`} theme={theme} />
         <Row label="Deployment" value={aaQuote.deployed ? 'Already deployed' : 'Will deploy with this operation'} theme={theme} />
-        {!aaQuote.deployed && aaQuote.accountType === 'kernel-v3.3' ? <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(KERNEL_BUNDLER_NOTE)}</Text> : null}
+        {!aaQuote.deployed && aaQuote.accountType === 'kernel-v3.3' ? <Text style={[styles.hint, { color: theme.textMuted }]}>{t('aa.kernelNote.alchemy')}</Text> : null}
         <Row
           label={aaQuote.sponsored ? 'Network fee' : 'Max network fee (bundler estimate)'}
           value={aaQuote.sponsored ? 'Sponsored — you pay 0' : `${exact18(aaQuote.fee)} ${symbol}`}
@@ -1066,7 +1064,7 @@ export function BridgeScreen({ navigation }: Props) {
           url={url}
           request={{ from: aaQuote.sender, to: first.to, value: first.value, data: first.data }}
           batch={aaQuote.calls.length > 1 ? aaQuote.calls.map((c) => ({ from: aaQuote.sender, to: c.to, value: c.value, data: c.data })) : undefined}
-          note={PREVIEW_AA_NOTE}
+          note={t('preview.aaNote')}
         />
         <RiskWarnings url={url} wallet={aaQuote.sender} to={plan.call.to} data={plan.call.data} transfersSubmittedByOthers={true} />
         <SpendingPolicyNotice owner={account.address} quote={aaQuote} from={account.address} />

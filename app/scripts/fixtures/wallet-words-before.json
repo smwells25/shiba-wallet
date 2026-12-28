@@ -1985,6 +1985,126 @@
    "params": null,
    "en": "Rebasing token: the balance changes by itself; the preview can be off by a wei or two.",
    "es": "Token con rebase (rebasing): el saldo cambia por sí solo; la vista previa puede diferir en uno o dos wei."
+  },
+  "KERNEL_BUNDLER_NOTE": {
+   "key": "aa.kernelNote.alchemy",
+   "params": null,
+   "en": "Alchemy's bundler currently rejects Kernel DEPLOYMENT operations (ERC-7562 rules on CREATE2 use and unstaked factories) while accepting operations from Kernel accounts that are already deployed. With that bundler, the first operation of a new Kernel account (the one that deploys it) may fail until a bundler that accepts Kernel deployments is configured. The bundler’s error is shown exactly as it was returned.",
+   "es": "El bundler de Alchemy rechaza por ahora las operaciones de DESPLIEGUE de Kernel (reglas de ERC-7562 sobre el uso de CREATE2 y las fábricas sin stake) mientras acepta operaciones de cuentas Kernel ya desplegadas. Con ese bundler, la primera operación de una cuenta Kernel nueva (la que la despliega) puede fallar hasta que se configure un bundler que acepte despliegues de Kernel. El error del bundler se muestra tal como se devolvió."
+  },
+  "AA_DEPOSIT_NOTE": {
+   "key": "aa.deposit.note",
+   "params": null,
+   "en": "The EntryPoint holds this deposit for the smart account and takes network fees from it first. It cannot be sent as an amount (Max leaves it out), and this wallet does not offer a way to withdraw it; later operations use it for their fees.",
+   "es": "El EntryPoint guarda este depósito para la cuenta inteligente y toma primero de él las comisiones de red. No se puede enviar como importe (Máx. lo deja fuera), y esta billetera no ofrece una forma de retirarlo; las operaciones posteriores lo usan para sus comisiones."
+  },
+  "AA_DEPOSIT_ROW_LABEL": {
+   "key": "aa.deposit.row",
+   "params": null,
+   "en": "EntryPoint deposit (pays fees first)",
+   "es": "Depósito en el EntryPoint (paga primero las comisiones)"
+  },
+  "AA_SELF_PAID_FEE_SENTENCE": {
+   "key": "aa.fee.selfPaid",
+   "params": null,
+   "en": "The smart account pays its own gas from its own balance.",
+   "es": "La cuenta inteligente paga su propio gas con su propio saldo."
+  },
+  "KERNEL_DEPLOYMENT_NEUTRAL_NOTE": {
+   "key": "aa.kernelNote.neutral",
+   "params": null,
+   "en": "Deployment goes through the configured bundler.",
+   "es": "El despliegue pasa por el bundler configurado."
+  },
+  "KERNEL_DEPLOYMENT_NO_BUNDLER_NOTE": {
+   "key": "aa.kernelNote.noBundler",
+   "params": null,
+   "en": "No bundler is configured yet; once one is saved, the first smart-account send deploys the account through it.",
+   "es": "Todavía no hay ningún bundler configurado; cuando se guarde uno, el primer envío desde la cuenta inteligente despliega la cuenta a través de él."
+  },
+  "SMART_ACCOUNT_NOT_DEPLOYED_NOTE": {
+   "key": "receive.smart.notDeployed",
+   "params": null,
+   "en": "Not deployed yet — the first send deploys it.",
+   "es": "Todavía no desplegada: el primer envío la despliega."
+  },
+  "PREVIEW_AA_BATCH_NOTE": {
+   "key": "preview.aaBatch.note",
+   "params": null,
+   "en": "Simulated as direct calls from your smart account, one after another in a single simulated block (eth_simulateV1). The smart account executes them as one atomic operation: if any call fails, none of them take effect. The gas the smart account pays through the EntryPoint is shown separately above and is not part of this list.",
+   "es": "Simulado como llamadas directas desde tu cuenta inteligente, una tras otra en un único bloque simulado (eth_simulateV1). La cuenta inteligente las ejecuta como una sola operación atómica: si alguna llamada falla, ninguna surte efecto. El gas que la cuenta inteligente paga a través del EntryPoint se muestra aparte, arriba, y no forma parte de esta lista."
+  },
+  "PREVIEW_AA_NOTE": {
+   "key": "preview.aaNote",
+   "params": null,
+   "en": "Simulated as a direct call from your smart account. The gas the smart account pays through the EntryPoint is shown separately above and is not part of this list.",
+   "es": "Simulado como una llamada directa desde tu cuenta inteligente. El gas que la cuenta inteligente paga a través del EntryPoint se muestra aparte más arriba y no forma parte de esta lista."
+  },
+  "IDENTITY_RISK_SWITCH_LABEL": {
+   "key": "wc.identity.approveAnyway",
+   "params": null,
+   "en": "I understand the risk — let me approve anyway",
+   "es": "Entiendo el riesgo: permitirme aprobar de todos modos"
+  },
+  "WC_PROJECT_ID_BUILT_IN_STATUS": {
+   "key": "settings.wc.status.builtIn",
+   "params": null,
+   "en": "Built-in project id — used to reach the WalletConnect relay. You can replace it with your own.",
+   "es": "ID de proyecto integrado: se usa para llegar al relé de WalletConnect. Puedes sustituirlo por el tuyo."
+  },
+  "WC_PROJECT_ID_CLEAR_A11Y_LABEL": {
+   "key": "settings.wc.clear.a11y",
+   "params": null,
+   "en": "Use the built-in WalletConnect project id instead of the saved one",
+   "es": "Usar el ID de proyecto de WalletConnect integrado en lugar del guardado"
+  },
+  "WC_PROJECT_ID_CLEAR_CONFIRM_MESSAGE": {
+   "key": "settings.wc.clear.message",
+   "params": null,
+   "en": "The project id you saved is removed from this phone, and the wallet's built-in project id is used again to reach the WalletConnect relay. If a connection was already opened this session, the change takes effect after the app restarts.",
+   "es": "El ID de proyecto que guardaste se elimina de este teléfono, y se vuelve a usar el ID de proyecto integrado de la billetera para llegar al relé de WalletConnect. Si ya se abrió una conexión en esta sesión, el cambio surte efecto cuando la app se reinicia."
+  },
+  "WC_PROJECT_ID_CLEAR_CONFIRM_TITLE": {
+   "key": "settings.wc.clear.title",
+   "params": null,
+   "en": "Use the built-in project id?",
+   "es": "¿Usar el ID de proyecto integrado?"
+  },
+  "WC_PROJECT_ID_CLEAR_LABEL": {
+   "key": "settings.wc.clear.label",
+   "params": null,
+   "en": "Use the built-in id",
+   "es": "Usar el ID integrado"
+  },
+  "WC_PROJECT_ID_SAVED_STATUS": {
+   "key": "settings.wc.status.saved",
+   "params": null,
+   "en": "Saved — used to reach the WalletConnect relay.",
+   "es": "Guardado: se usa para llegar al relé de WalletConnect."
+  },
+  "WC_SENT_FOR_UNKNOWN_INBOX": {
+   "key": "wc.sent.forUnknown",
+   "params": null,
+   "en": "Sent for a dApp whose name is not known.",
+   "es": "Enviado a petición de una dApp cuyo nombre no se conoce."
+  },
+  "WC_SENT_PENDING_LINE": {
+   "key": "wc.sent.waitingReceipt",
+   "params": null,
+   "en": "Waiting for the UserOperation receipt. The bundle transaction appears here once the operation is included.",
+   "es": "Esperando el recibo de la UserOperation. La transacción del lote aparece aquí cuando la operación se incluye."
+  },
+  "WC_SENT_REVERTED_LINE": {
+   "key": "send.aa.reverted",
+   "params": null,
+   "en": "The bundler reports the operation was included but reverted on-chain. The gas was still charged to the smart account.",
+   "es": "El bundler informa de que la operación se incluyó pero se revirtió en la cadena. El gas se cobró igualmente a la cuenta inteligente."
+  },
+  "WC_SENT_TIMEOUT_LINE": {
+   "key": "send.aa.noReceipt",
+   "params": null,
+   "en": "No receipt yet. The operation may still be included — keep the UserOperation hash above to look it up later.",
+   "es": "Todavía no hay recibo. La operación aún puede incluirse: guarda el hash de la UserOperation de arriba para buscarla más tarde."
   }
  },
  "rows": [
@@ -3873,6 +3993,144 @@
    "es": "\nUna dirección de mint es una dirección de Solana: texto base58 que se decodifica en 32 bytes. Este texto no lo es."
   },
   {
+   "section": "leaving",
+   "id": "as handed on: kernelDeploymentNote with no bundler saved",
+   "en": "No bundler is configured yet; once one is saved, the first smart-account send deploys the account through it.",
+   "es": "No bundler is configured yet; once one is saved, the first smart-account send deploys the account through it."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: kernelDeploymentNote with no bundler saved",
+   "en": "No bundler is configured yet; once one is saved, the first smart-account send deploys the account through it.",
+   "es": "Todavía no hay ningún bundler configurado; cuando se guarde uno, el primer envío desde la cuenta inteligente despliega la cuenta a través de él."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: kernelDeploymentNote with Alchemy's bundler",
+   "en": "Alchemy's bundler currently rejects Kernel DEPLOYMENT operations (ERC-7562 rules on CREATE2 use and unstaked factories) while accepting operations from Kernel accounts that are already deployed. With that bundler, the first operation of a new Kernel account (the one that deploys it) may fail until a bundler that accepts Kernel deployments is configured. The bundler’s error is shown exactly as it was returned.",
+   "es": "Alchemy's bundler currently rejects Kernel DEPLOYMENT operations (ERC-7562 rules on CREATE2 use and unstaked factories) while accepting operations from Kernel accounts that are already deployed. With that bundler, the first operation of a new Kernel account (the one that deploys it) may fail until a bundler that accepts Kernel deployments is configured. The bundler’s error is shown exactly as it was returned."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: kernelDeploymentNote with Alchemy's bundler",
+   "en": "Alchemy's bundler currently rejects Kernel DEPLOYMENT operations (ERC-7562 rules on CREATE2 use and unstaked factories) while accepting operations from Kernel accounts that are already deployed. With that bundler, the first operation of a new Kernel account (the one that deploys it) may fail until a bundler that accepts Kernel deployments is configured. The bundler’s error is shown exactly as it was returned.",
+   "es": "El bundler de Alchemy rechaza por ahora las operaciones de DESPLIEGUE de Kernel (reglas de ERC-7562 sobre el uso de CREATE2 y las fábricas sin stake) mientras acepta operaciones de cuentas Kernel ya desplegadas. Con ese bundler, la primera operación de una cuenta Kernel nueva (la que la despliega) puede fallar hasta que se configure un bundler que acepte despliegues de Kernel. El error del bundler se muestra tal como se devolvió."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: kernelDeploymentNote with another bundler",
+   "en": "Deployment goes through the configured bundler.",
+   "es": "Deployment goes through the configured bundler."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: kernelDeploymentNote with another bundler",
+   "en": "Deployment goes through the configured bundler.",
+   "es": "El despliegue pasa por el bundler configurado."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: smartAccountDeploymentNote of an account not deployed yet",
+   "en": "Not deployed yet — the first send deploys it.",
+   "es": "Not deployed yet — the first send deploys it."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: smartAccountDeploymentNote of an account not deployed yet",
+   "en": "Not deployed yet — the first send deploys it.",
+   "es": "Todavía no desplegada: el primer envío la despliega."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: smartAccountDeploymentNote of a deployed account",
+   "en": "Deployed.",
+   "es": "Deployed."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: smartAccountDeploymentNote of a deployed account",
+   "en": "Deployed.",
+   "es": "Desplegada."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: aaPreviewNote of a single call",
+   "en": "Simulated as a direct call from your smart account. The gas the smart account pays through the EntryPoint is shown separately above and is not part of this list.",
+   "es": "Simulated as a direct call from your smart account. The gas the smart account pays through the EntryPoint is shown separately above and is not part of this list."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: aaPreviewNote of a single call",
+   "en": "Simulated as a direct call from your smart account. The gas the smart account pays through the EntryPoint is shown separately above and is not part of this list.",
+   "es": "Simulado como una llamada directa desde tu cuenta inteligente. El gas que la cuenta inteligente paga a través del EntryPoint se muestra aparte más arriba y no forma parte de esta lista."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: aaPreviewNote of a batch",
+   "en": "Simulated as direct calls from your smart account, one after another in a single simulated block (eth_simulateV1). The smart account executes them as one atomic operation: if any call fails, none of them take effect. The gas the smart account pays through the EntryPoint is shown separately above and is not part of this list.",
+   "es": "Simulated as direct calls from your smart account, one after another in a single simulated block (eth_simulateV1). The smart account executes them as one atomic operation: if any call fails, none of them take effect. The gas the smart account pays through the EntryPoint is shown separately above and is not part of this list."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: aaPreviewNote of a batch",
+   "en": "Simulated as direct calls from your smart account, one after another in a single simulated block (eth_simulateV1). The smart account executes them as one atomic operation: if any call fails, none of them take effect. The gas the smart account pays through the EntryPoint is shown separately above and is not part of this list.",
+   "es": "Simulado como llamadas directas desde tu cuenta inteligente, una tras otra en un único bloque simulado (eth_simulateV1). La cuenta inteligente las ejecuta como una sola operación atómica: si alguna llamada falla, ninguna surte efecto. El gas que la cuenta inteligente paga a través del EntryPoint se muestra aparte, arriba, y no forma parte de esta lista."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: wcProjectIdStatusLine of a saved project id",
+   "en": "Saved — used to reach the WalletConnect relay.",
+   "es": "Saved — used to reach the WalletConnect relay."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: wcProjectIdStatusLine of a saved project id",
+   "en": "Saved — used to reach the WalletConnect relay.",
+   "es": "Guardado: se usa para llegar al relé de WalletConnect."
+  },
+  {
+   "section": "leaving",
+   "id": "as handed on: wcProjectIdStatusLine of the built-in project id",
+   "en": "Built-in project id — used to reach the WalletConnect relay. You can replace it with your own.",
+   "es": "Built-in project id — used to reach the WalletConnect relay. You can replace it with your own."
+  },
+  {
+   "section": "shown",
+   "id": "through localize, as the screen that receives it shows it: wcProjectIdStatusLine of the built-in project id",
+   "en": "Built-in project id — used to reach the WalletConnect relay. You can replace it with your own.",
+   "es": "ID de proyecto integrado: se usa para llegar al relé de WalletConnect. Puedes sustituirlo por el tuyo."
+  },
+  {
+   "section": "leaving",
+   "id": "describeAaError of a Kernel deployment the bundler refused, no bundler URL given",
+   "en": "The bundler refused to deploy your Kernel smart account.\nRPC error -32502: banned opcode CREATE2\n\nAlchemy's bundler currently rejects Kernel DEPLOYMENT operations (ERC-7562 rules on CREATE2 use and unstaked factories) while accepting operations from Kernel accounts that are already deployed. With that bundler, the first operation of a new Kernel account (the one that deploys it) may fail until a bundler that accepts Kernel deployments is configured. The bundler’s error is shown exactly as it was returned.",
+   "es": "The bundler refused to deploy your Kernel smart account.\nRPC error -32502: banned opcode CREATE2\n\nAlchemy's bundler currently rejects Kernel DEPLOYMENT operations (ERC-7562 rules on CREATE2 use and unstaked factories) while accepting operations from Kernel accounts that are already deployed. With that bundler, the first operation of a new Kernel account (the one that deploys it) may fail until a bundler that accepts Kernel deployments is configured. The bundler’s error is shown exactly as it was returned."
+  },
+  {
+   "section": "leaving",
+   "id": "describeAaError of a Kernel deployment Alchemy's bundler refused",
+   "en": "The bundler refused to deploy your Kernel smart account.\nRPC error -32502: banned opcode CREATE2\n\nAlchemy's bundler currently rejects Kernel DEPLOYMENT operations (ERC-7562 rules on CREATE2 use and unstaked factories) while accepting operations from Kernel accounts that are already deployed. With that bundler, the first operation of a new Kernel account (the one that deploys it) may fail until a bundler that accepts Kernel deployments is configured. The bundler’s error is shown exactly as it was returned.",
+   "es": "The bundler refused to deploy your Kernel smart account.\nRPC error -32502: banned opcode CREATE2\n\nAlchemy's bundler currently rejects Kernel DEPLOYMENT operations (ERC-7562 rules on CREATE2 use and unstaked factories) while accepting operations from Kernel accounts that are already deployed. With that bundler, the first operation of a new Kernel account (the one that deploys it) may fail until a bundler that accepts Kernel deployments is configured. The bundler’s error is shown exactly as it was returned."
+  },
+  {
+   "section": "leaving",
+   "id": "the inbox entry recorded: wcSentInboxEvent of a dApp whose name is not known",
+   "en": "sent\nTransaction sent\nSent for a dApp whose name is not known.",
+   "es": "sent\nTransaction sent\nSent for a dApp whose name is not known."
+  },
+  {
+   "section": "shown",
+   "id": "the Inbox showing the entry of wcSentInboxEvent of a dApp whose name is not known, recorded with the app in Spanish",
+   "en": "Transaction sent\nSent for a dApp whose name is not known.",
+   "es": "Transaction sent\nEnviado a petición de una dApp cuyo nombre no se conoce."
+  },
+  {
+   "section": "shown",
+   "id": "the Inbox showing the entry of wcSentInboxEvent of a dApp whose name is not known, recorded with the app in English",
+   "en": "Transaction sent\nSent for a dApp whose name is not known.",
+   "es": "Transaction sent\nEnviado a petición de una dApp cuyo nombre no se conoce."
+  },
+  {
    "section": "screen",
    "id": "src/components.tsx › ImportedKeyNotice › <WarningBox> › notice.importedKey #1",
    "en": "This account comes from an imported private key. Your recovery phrase does NOT back it up: if this phone is lost or the wallet is removed, the account and its funds are lost unless you kept the private key yourself.",
@@ -3883,6 +4141,24 @@
    "id": "src/components.tsx › WatchOnlyNotice › <WarningBox> › notice.watchOnly #1",
    "en": "Watch-only: this wallet can show this address but holds no key for it, so it cannot sign, swap or recover anything for it. A send on an Ethereum network can still be prepared with \"Send with an off-line signer\" and signed by an off-line signer that holds its key.",
    "es": "Solo lectura: esta billetera puede mostrar esta dirección, pero no tiene ninguna clave para ella, así que no puede firmar, intercambiar ni recuperar nada para ella. En una red de Ethereum aún se puede preparar un envío con «Enviar con un firmante sin conexión» y que lo firme un firmante sin conexión que tenga su clave."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/AaDepositNote.tsx › AaDepositNote › <Text accessibilityLabel> › aa.deposit.row #1",
+   "en": "EntryPoint deposit (pays fees first)",
+   "es": "Depósito en el EntryPoint (paga primero las comisiones)"
+  },
+  {
+   "section": "screen",
+   "id": "src/components/AaDepositNote.tsx › AaDepositNote › aa.deposit.row #1",
+   "en": "EntryPoint deposit (pays fees first)",
+   "es": "Depósito en el EntryPoint (paga primero las comisiones)"
+  },
+  {
+   "section": "screen",
+   "id": "src/components/AaDepositNote.tsx › AaDepositNote › in a longer text › aa.deposit.note #1",
+   "en": "The EntryPoint holds this deposit for the smart account and takes network fees from it first. It cannot be sent as an amount (Max leaves it out), and this wallet does not offer a way to withdraw it; later operations use it for their fees.",
+   "es": "El EntryPoint guarda este depósito para la cuenta inteligente y toma primero de él las comisiones de red. No se puede enviar como importe (Máx. lo deja fuera), y esta billetera no ofrece una forma de retirarlo; las operaciones posteriores lo usan para sus comisiones."
   },
   {
    "section": "screen",
@@ -4222,6 +4498,48 @@
   },
   {
    "section": "screen",
+   "id": "src/components/WcApprovalSheet.tsx › WcSentView › when result.dappName === WC_UNKNOWN_DAPP_NAME › wc.sent.forUnknown #1",
+   "en": "Sent for a dApp whose name is not known.",
+   "es": "Enviado a petición de una dApp cuyo nombre no se conoce."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/WcApprovalSheet.tsx › WcSentView › when result.receiptState === 'pending' › wc.sent.waitingReceipt #1",
+   "en": "Waiting for the UserOperation receipt. The bundle transaction appears here once the operation is included.",
+   "es": "Esperando el recibo de la UserOperation. La transacción del lote aparece aquí cuando la operación se incluye."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/WcApprovalSheet.tsx › WcSentView › when result.receiptState === 'timeout' › send.aa.noReceipt #1",
+   "en": "No receipt yet. The operation may still be included — keep the UserOperation hash above to look it up later.",
+   "es": "Todavía no hay recibo. La operación aún puede incluirse: guarda el hash de la UserOperation de arriba para buscarla más tarde."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/WcApprovalSheet.tsx › WcSentView › when result.receiptState === 'found' and result.success === false › <WarningBox> › send.aa.reverted #1",
+   "en": "The bundler reports the operation was included but reverted on-chain. The gas was still charged to the smart account.",
+   "es": "El bundler informa de que la operación se incluyó pero se revirtió en la cadena. El gas se cobró igualmente a la cuenta inteligente."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/WcApprovalSheet.tsx › SmartAccountTxBody › when ready and !ready.quote.deployed && ready.quote.accountType === 'kernel-v3.3' › aa.kernelNote.alchemy #1",
+   "en": "Alchemy's bundler currently rejects Kernel DEPLOYMENT operations (ERC-7562 rules on CREATE2 use and unstaked factories) while accepting operations from Kernel accounts that are already deployed. With that bundler, the first operation of a new Kernel account (the one that deploys it) may fail until a bundler that accepts Kernel deployments is configured. The bundler’s error is shown exactly as it was returned.",
+   "es": "El bundler de Alchemy rechaza por ahora las operaciones de DESPLIEGUE de Kernel (reglas de ERC-7562 sobre el uso de CREATE2 y las fábricas sin stake) mientras acepta operaciones de cuentas Kernel ya desplegadas. Con ese bundler, la primera operación de una cuenta Kernel nueva (la que la despliega) puede fallar hasta que se configure un bundler que acepte despliegues de Kernel. El error del bundler se muestra tal como se devolvió."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/WcApprovalSheet.tsx › SmartAccountTxBody › when ready and ready.quote.calls.length > 1 › <BalanceChangePreview note> › preview.aaBatch.note #1",
+   "en": "Simulated as direct calls from your smart account, one after another in a single simulated block (eth_simulateV1). The smart account executes them as one atomic operation: if any call fails, none of them take effect. The gas the smart account pays through the EntryPoint is shown separately above and is not part of this list.",
+   "es": "Simulado como llamadas directas desde tu cuenta inteligente, una tras otra en un único bloque simulado (eth_simulateV1). La cuenta inteligente las ejecuta como una sola operación atómica: si alguna llamada falla, ninguna surte efecto. El gas que la cuenta inteligente paga a través del EntryPoint se muestra aparte, arriba, y no forma parte de esta lista."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/WcApprovalSheet.tsx › SmartAccountTxBody › when ready and not ready.quote.calls.length > 1 › <BalanceChangePreview note> › preview.aaNote #1",
+   "en": "Simulated as a direct call from your smart account. The gas the smart account pays through the EntryPoint is shown separately above and is not part of this list.",
+   "es": "Simulado como una llamada directa desde tu cuenta inteligente. El gas que la cuenta inteligente paga a través del EntryPoint se muestra aparte más arriba y no forma parte de esta lista."
+  },
+  {
+   "section": "screen",
    "id": "src/components/WcApprovalSheet.tsx › PermissionRequestBody › <WarningBox> › wc.perm.erc7715Note #1",
    "en": "Only dApps that understand Kernel session keys can use this. ERC-7715 expects an ERC-7710 \"delegation manager\" in the answer; this wallet’s sessions are Kernel permissions instead (the dApp’s key signs operations for your account), so that field is left out and the dApp receives the Kernel permission details instead.",
    "es": "Solo las dApps que entienden las claves de sesión de Kernel pueden usar esto. ERC-7715 espera un «delegation manager» de ERC-7710 en la respuesta; las sesiones de esta billetera son en cambio permisos de Kernel (la clave de la dApp firma operaciones para tu cuenta), así que ese campo se omite y la dApp recibe en su lugar los detalles del permiso de Kernel."
@@ -4237,6 +4555,12 @@
    "id": "src/components/WcApprovalSheet.tsx › PermissionRequestBody › when !evmChain.testnet › <WarningBox> › sessions.audit #1",
    "en": "The session permission modules (ZeroDev ECDSASigner, CallPolicy v0.0.4, TimestampPolicy, GasPolicy) have no published security audit that names them. Treat sessions as experimental with real funds.",
    "es": "Los módulos de permisos de sesión (ECDSASigner, CallPolicy v0.0.4, TimestampPolicy y GasPolicy de ZeroDev) no tienen ninguna auditoría de seguridad publicada que los nombre. Trata las sesiones como experimentales con fondos reales."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/WcApprovalSheet.tsx › IdentityBanner › when identity.requiresAcknowledgement › <ConsentSwitchRow accessibilityLabel> › wc.identity.approveAnyway #1",
+   "en": "I understand the risk — let me approve anyway",
+   "es": "Entiendo el riesgo: permitirme aprobar de todos modos"
   },
   {
    "section": "screen",
@@ -4363,6 +4687,18 @@
    "id": "src/screens/BridgeScreen.tsx › BridgeScreen › when phase === 'success' && plan && (result || aaResult) and recordsReadOnly › <WarningBox> › bridge.records.readOnly #1",
    "en": "The list of bridge transfers on this phone could not be read in full, so it is not changed: transfers sent now are followed only until the app is closed. Reset the transfer list to start a new one; nothing on the network changes.",
    "es": "No se pudo leer completa la lista de transferencias de puente de este teléfono, así que no se cambia: las transferencias enviadas ahora solo se siguen hasta que se cierre la app. Restablece la lista de transferencias para empezar una nueva; nada cambia en la red."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/BridgeScreen.tsx › BridgeScreen › when (phase === 'aa-confirm' || phase === 'aa-sending') && plan && aaQuote and !aaQuote.deployed && aaQuote.accountType === 'kernel-v3.3' › aa.kernelNote.alchemy #1",
+   "en": "Alchemy's bundler currently rejects Kernel DEPLOYMENT operations (ERC-7562 rules on CREATE2 use and unstaked factories) while accepting operations from Kernel accounts that are already deployed. With that bundler, the first operation of a new Kernel account (the one that deploys it) may fail until a bundler that accepts Kernel deployments is configured. The bundler’s error is shown exactly as it was returned.",
+   "es": "El bundler de Alchemy rechaza por ahora las operaciones de DESPLIEGUE de Kernel (reglas de ERC-7562 sobre el uso de CREATE2 y las fábricas sin stake) mientras acepta operaciones de cuentas Kernel ya desplegadas. Con ese bundler, la primera operación de una cuenta Kernel nueva (la que la despliega) puede fallar hasta que se configure un bundler que acepte despliegues de Kernel. El error del bundler se muestra tal como se devolvió."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/BridgeScreen.tsx › BridgeScreen › when (phase === 'aa-confirm' || phase === 'aa-sending') && plan && aaQuote › <BalanceChangePreview note> › preview.aaNote #1",
+   "en": "Simulated as a direct call from your smart account. The gas the smart account pays through the EntryPoint is shown separately above and is not part of this list.",
+   "es": "Simulado como una llamada directa desde tu cuenta inteligente. El gas que la cuenta inteligente paga a través del EntryPoint se muestra aparte más arriba y no forma parte de esta lista."
   },
   {
    "section": "screen",
@@ -4582,9 +4918,21 @@
   },
   {
    "section": "screen",
+   "id": "src/screens/ColdSignViews.tsx › ColdAaAccountCard › when account and account.deposit !== null && account.deposit > 0n › <InfoRow label> (this file's own InfoRow) › aa.deposit.row #1",
+   "en": "EntryPoint deposit (pays fees first)",
+   "es": "Depósito en el EntryPoint (paga primero las comisiones)"
+  },
+  {
+   "section": "screen",
    "id": "src/screens/ColdSignViews.tsx › ColdAaConfirm › <InfoRow label> (this file's own InfoRow) › coldAa.ownerRow #1",
    "en": "Owner (signs off-line)",
    "es": "Propietario (firma sin conexión)"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ColdSignViews.tsx › ColdAaConfirm › when not quote.deposit !== undefined && quote.deposit > 0n › in a longer text › aa.fee.selfPaid #1",
+   "en": "The smart account pays its own gas from its own balance.",
+   "es": "The smart account pays its own gas from its own balance."
   },
   {
    "section": "screen",
@@ -4987,6 +5335,18 @@
    "id": "src/screens/InheritanceScreen.tsx › InheritanceScreen › guardians.auditNote #1",
    "en": "The guardian modules (ZeroDev WeightedECDSAValidator 0.0.3 and RecoveryAction for Kernel v3) have no published audit of the deployed versions: the published Kalos reports cover the Kernel v2 plugins, and the v3.1 incremental audit covers a different contract. ZeroDev’s own npm package lists the validator for Kernel 0.3.0–0.3.1, while its repository says 0.3.0–0.3.3.",
    "es": "Los módulos de guardianes (WeightedECDSAValidator 0.0.3 de ZeroDev y RecoveryAction para Kernel v3) no tienen ninguna auditoría publicada de las versiones desplegadas: los informes publicados de Kalos cubren los plugins de Kernel v2, y la auditoría incremental de v3.1 cubre un contrato distinto. El propio paquete npm de ZeroDev indica el validador para Kernel 0.3.0–0.3.1, mientras que su repositorio dice 0.3.0–0.3.3."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/LendScreen.tsx › LendScreen › when (phase === 'aa-confirm' || phase === 'aa-sending') && plan && aaQuote and batch › <BalanceChangePreview note> › preview.aaBatch.note #1",
+   "en": "Simulated as direct calls from your smart account, one after another in a single simulated block (eth_simulateV1). The smart account executes them as one atomic operation: if any call fails, none of them take effect. The gas the smart account pays through the EntryPoint is shown separately above and is not part of this list.",
+   "es": "Simulado como llamadas directas desde tu cuenta inteligente, una tras otra en un único bloque simulado (eth_simulateV1). La cuenta inteligente las ejecuta como una sola operación atómica: si alguna llamada falla, ninguna surte efecto. El gas que la cuenta inteligente paga a través del EntryPoint se muestra aparte, arriba, y no forma parte de esta lista."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/LendScreen.tsx › LendScreen › when (phase === 'aa-confirm' || phase === 'aa-sending') && plan && aaQuote and not batch › <BalanceChangePreview note> › preview.aaNote #1",
+   "en": "Simulated as a direct call from your smart account. The gas the smart account pays through the EntryPoint is shown separately above and is not part of this list.",
+   "es": "Simulado como una llamada directa desde tu cuenta inteligente. El gas que la cuenta inteligente paga a través del EntryPoint se muestra aparte más arriba y no forma parte de esta lista."
   },
   {
    "section": "screen",
@@ -5482,6 +5842,12 @@
   },
   {
    "section": "screen",
+   "id": "src/screens/SendScreen.tsx › SendScreen › when (phase === 'confirm' || phase === 'sending') && quote?.kind === 'aa' && network and not quote.tokenGas && tgLines and not quote.sponsored and not quote.deposit !== undefined && quote.deposit > 0n › in a longer text › aa.fee.selfPaid #1",
+   "en": "The smart account pays its own gas from its own balance.",
+   "es": "La cuenta inteligente paga su propio gas con su propio saldo."
+  },
+  {
+   "section": "screen",
    "id": "src/screens/SendScreen.tsx › SendScreen › when (phase === 'confirm' || phase === 'sending') && quote?.kind === 'erc20' && network and minimumFeeRehearsalOf(quote) › <WarningBox> › send.minimumFeeRehearsal.warning #1",
    "en": "Minimum-fee rehearsal: this transaction offers a max fee of only 1 wei per gas, so while the network’s base fee is above that it stays pending until you speed it up or cancel it from Activity. The node may also refuse it outright.",
    "es": "Ensayo con la comisión mínima: esta transacción ofrece una comisión máxima de solo 1 wei por unidad de gas, así que mientras la comisión base de la red esté por encima sigue pendiente hasta que la aceleres o la canceles desde Actividad. El nodo también puede rechazarla directamente."
@@ -5680,6 +6046,42 @@
   },
   {
    "section": "screen",
+   "id": "src/screens/StakingScreen.tsx › StakingScreen › when (phase === 'aa-confirm' || phase === 'aa-sending') && plan && aaQuote and !aaQuote.deployed && aaQuote.accountType === 'kernel-v3.3' › aa.kernelNote.alchemy #1",
+   "en": "Alchemy's bundler currently rejects Kernel DEPLOYMENT operations (ERC-7562 rules on CREATE2 use and unstaked factories) while accepting operations from Kernel accounts that are already deployed. With that bundler, the first operation of a new Kernel account (the one that deploys it) may fail until a bundler that accepts Kernel deployments is configured. The bundler’s error is shown exactly as it was returned.",
+   "es": "El bundler de Alchemy rechaza por ahora las operaciones de DESPLIEGUE de Kernel (reglas de ERC-7562 sobre el uso de CREATE2 y las fábricas sin stake) mientras acepta operaciones de cuentas Kernel ya desplegadas. Con ese bundler, la primera operación de una cuenta Kernel nueva (la que la despliega) puede fallar hasta que se configure un bundler que acepte despliegues de Kernel. El error del bundler se muestra tal como se devolvió."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/StakingScreen.tsx › StakingScreen › when (phase === 'aa-confirm' || phase === 'aa-sending') && plan && aaQuote and batch › <BalanceChangePreview note> › preview.aaBatch.note #1",
+   "en": "Simulated as direct calls from your smart account, one after another in a single simulated block (eth_simulateV1). The smart account executes them as one atomic operation: if any call fails, none of them take effect. The gas the smart account pays through the EntryPoint is shown separately above and is not part of this list.",
+   "es": "Simulado como llamadas directas desde tu cuenta inteligente, una tras otra en un único bloque simulado (eth_simulateV1). La cuenta inteligente las ejecuta como una sola operación atómica: si alguna llamada falla, ninguna surte efecto. El gas que la cuenta inteligente paga a través del EntryPoint se muestra aparte, arriba, y no forma parte de esta lista."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/StakingScreen.tsx › StakingScreen › when (phase === 'aa-confirm' || phase === 'aa-sending') && plan && aaQuote and not batch › <BalanceChangePreview note> › preview.aaNote #1",
+   "en": "Simulated as a direct call from your smart account. The gas the smart account pays through the EntryPoint is shown separately above and is not part of this list.",
+   "es": "Simulado como una llamada directa desde tu cuenta inteligente. El gas que la cuenta inteligente paga a través del EntryPoint se muestra aparte más arriba y no forma parte de esta lista."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SwapScreen.tsx › SwapScreen › when (phase === 'aa-confirm' || phase === 'aa-sending') && aaQuote && quote and !aaQuote.deployed && aaQuote.accountType === 'kernel-v3.3' › aa.kernelNote.alchemy #1",
+   "en": "Alchemy's bundler currently rejects Kernel DEPLOYMENT operations (ERC-7562 rules on CREATE2 use and unstaked factories) while accepting operations from Kernel accounts that are already deployed. With that bundler, the first operation of a new Kernel account (the one that deploys it) may fail until a bundler that accepts Kernel deployments is configured. The bundler’s error is shown exactly as it was returned.",
+   "es": "El bundler de Alchemy rechaza por ahora las operaciones de DESPLIEGUE de Kernel (reglas de ERC-7562 sobre el uso de CREATE2 y las fábricas sin stake) mientras acepta operaciones de cuentas Kernel ya desplegadas. Con ese bundler, la primera operación de una cuenta Kernel nueva (la que la despliega) puede fallar hasta que se configure un bundler que acepte despliegues de Kernel. El error del bundler se muestra tal como se devolvió."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SwapScreen.tsx › SwapScreen › when (phase === 'aa-confirm' || phase === 'aa-sending') && aaQuote && quote and batch › <BalanceChangePreview note> › preview.aaBatch.note #1",
+   "en": "Simulated as direct calls from your smart account, one after another in a single simulated block (eth_simulateV1). The smart account executes them as one atomic operation: if any call fails, none of them take effect. The gas the smart account pays through the EntryPoint is shown separately above and is not part of this list.",
+   "es": "Simulado como llamadas directas desde tu cuenta inteligente, una tras otra en un único bloque simulado (eth_simulateV1). La cuenta inteligente las ejecuta como una sola operación atómica: si alguna llamada falla, ninguna surte efecto. El gas que la cuenta inteligente paga a través del EntryPoint se muestra aparte, arriba, y no forma parte de esta lista."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SwapScreen.tsx › SwapScreen › when (phase === 'aa-confirm' || phase === 'aa-sending') && aaQuote && quote and not batch › <BalanceChangePreview note> › preview.aaNote #1",
+   "en": "Simulated as a direct call from your smart account. The gas the smart account pays through the EntryPoint is shown separately above and is not part of this list.",
+   "es": "Simulado como una llamada directa desde tu cuenta inteligente. El gas que la cuenta inteligente paga a través del EntryPoint se muestra aparte más arriba y no forma parte de esta lista."
+  },
+  {
+   "section": "screen",
    "id": "src/screens/TokensScreen.tsx › TokensScreen › <WarningBox> › tokens.find.warning #1",
    "en": "Anyone can send any token to your address, including fakes that copy the name of a real token. A token in this list is not a sign that it is genuine or has any value. Nothing is added until you pick it — check the contract address against a source you trust first.",
    "es": "Cualquiera puede enviar cualquier token a tu dirección, incluidas falsificaciones que copian el nombre de un token real. Que un token aparezca en esta lista no indica que sea auténtico ni que tenga valor. No se añade nada hasta que lo elijas: antes, comprueba la dirección del contrato con una fuente de confianza."
@@ -5875,6 +6277,30 @@
    "id": "src/screens/settings/SpendingLimitsSection.tsx › SpendingLimitsSection › settings.spending.honesty #1",
    "en": "Enforced by this app only. Anyone with your recovery phrase, and keys used outside this app, are not limited.",
    "es": "Lo impone solo esta app. Quien tenga tu frase de recuperación, y las claves usadas fuera de esta app, no tienen límite."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/WalletConnectSection.tsx › WalletConnectSection › <AaField clearControl> label › settings.wc.clear.label #1",
+   "en": "Use the built-in id\n[the confirm dialog's button] Use the built-in id",
+   "es": "Usar el ID integrado\n[the confirm dialog's button] Use the built-in id"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/WalletConnectSection.tsx › WalletConnectSection › <AaField clearControl> accessibilityLabel › settings.wc.clear.a11y #1",
+   "en": "Use the built-in WalletConnect project id instead of the saved one",
+   "es": "Usar el ID de proyecto de WalletConnect integrado en lugar del guardado"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/WalletConnectSection.tsx › WalletConnectSection › <AaField clearControl> confirmTitle › settings.wc.clear.title #1",
+   "en": "Use the built-in project id?",
+   "es": "¿Usar el ID de proyecto integrado?"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/WalletConnectSection.tsx › WalletConnectSection › <AaField clearControl> confirmMessage › settings.wc.clear.message #1",
+   "en": "The project id you saved is removed from this phone, and the wallet's built-in project id is used again to reach the WalletConnect relay. If a connection was already opened this session, the change takes effect after the app restarts.",
+   "es": "El ID de proyecto que guardaste se elimina de este teléfono, y se vuelve a usar el ID de proyecto integrado de la billetera para llegar al relé de WalletConnect. Si ya se abrió una conexión en esta sesión, el cambio surte efecto cuando la app se reinicia."
   }
  ]
 }

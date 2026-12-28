@@ -68,8 +68,6 @@ import {
 } from '../wallet/wc-extensions';
 import { EVM_CHAIN_ID, describeSendError, type EvmSendQuote } from '../wallet/send';
 import {
-  KERNEL_BUNDLER_NOTE,
-  PREVIEW_AA_BATCH_NOTE,
   aaAccountTypeLabel,
   describeAaError,
   prepareAaCalls,
@@ -77,7 +75,7 @@ import {
   type AaClientBundle,
   type AaSendQuote,
 } from '../wallet/aa';
-import { PREVIEW_AA_NOTE, simulationTransport } from '../wallet/simulation';
+import { simulationTransport } from '../wallet/simulation';
 import { dappCallRiskTarget } from '../wallet/risk';
 import {
   SESSION_EXPIRY_PRESETS,
@@ -107,9 +105,6 @@ import {
 } from '../wallet/walletconnect';
 import type { WcQueueItem } from '../wallet/wc-controller';
 import {
-  WC_SENT_PENDING_LINE,
-  WC_SENT_REVERTED_LINE,
-  WC_SENT_TIMEOUT_LINE,
   WC_UNKNOWN_DAPP_NAME,
   type WcSentResult,
 } from '../wallet/wc-sent';
@@ -953,14 +948,14 @@ export function WcSentView({ result, onDone }: { result: WcSentResult; onDone: (
             </>
           ) : null}
           {result.receiptState === 'pending' ? (
-            <Text style={[styles.hint, { color: theme.textMuted }]}><T>{WC_SENT_PENDING_LINE}</T></Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}>{t('wc.sent.waitingReceipt')}</Text>
           ) : null}
           {result.receiptState === 'timeout' ? (
-            <Text style={[styles.hint, { color: theme.textMuted }]}><T>{WC_SENT_TIMEOUT_LINE}</T></Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}>{t('send.aa.noReceipt')}</Text>
           ) : null}
           {result.receiptState === 'found' ? (
             result.success === false ? (
-              <WarningBox>{WC_SENT_REVERTED_LINE}</WarningBox>
+              <WarningBox>{t('send.aa.reverted')}</WarningBox>
             ) : (
               <Text style={[styles.simulationOk, { color: theme.success }]}>
                 {result.success === true ? t('send.aa.included.succeeded') : t('send.aa.included')}
@@ -1845,6 +1840,7 @@ function SmartAccountTxBody({
   onApprove: () => void;
   onReject: () => void;
 }) {
+  useI18n();
   const txs: WcTxParams[] =
     parsed.kind === 'calls' ? parsed.batch.calls : parsed.kind === 'transaction' ? [parsed.tx] : [];
   const batch = parsed.kind === 'calls';
@@ -1908,7 +1904,7 @@ function SmartAccountTxBody({
             theme={theme}
           />
           {!ready.quote.deployed && ready.quote.accountType === 'kernel-v3.3' ? (
-            <Text style={[styles.hint, { color: theme.textMuted }]}><T>{KERNEL_BUNDLER_NOTE}</T></Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}>{t('aa.kernelNote.alchemy')}</Text>
           ) : null}
           <Field
             label={ready.quote.sponsored ? tx('Network fee') : tx('Max network fee (bundler estimate)')}
@@ -1949,7 +1945,7 @@ function SmartAccountTxBody({
               value: c.value,
               data: c.data,
             }))}
-            note={ready.quote.calls.length > 1 ? PREVIEW_AA_BATCH_NOTE : PREVIEW_AA_NOTE}
+            note={ready.quote.calls.length > 1 ? t('preview.aaBatch.note') : t('preview.aaNote')}
           />
           <RiskWarnings
             url={ready.url}
@@ -2170,6 +2166,7 @@ function IdentityBanner({
   setAcknowledged: (v: boolean) => void;
   theme: Theme;
 }) {
+  useI18n();
   // The sheet's first line, always present, takes the screen reader's focus
   // once when the sheet opens (pass p33-25a finding 1). It is one stop whose
   // spoken label says what opened and then the line itself, in full

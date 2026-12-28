@@ -54,8 +54,6 @@ import {
   type SwapConfig,
 } from '../wallet/swap';
 import {
-  KERNEL_BUNDLER_NOTE,
-  PREVIEW_AA_BATCH_NOTE,
   aaAccountTypeLabel,
   aaSenderLabel,
   createAaClientFromConfig,
@@ -65,7 +63,6 @@ import {
   resolveAaSender,
   type AaChainConfig,
 } from '../wallet/aa';
-import { PREVIEW_AA_NOTE } from '../wallet/simulation';
 import { Eip7702QuoteNotice } from '../components/DelegationViews';
 import { AaDepositNote } from '../components/AaDepositNote';
 import { NOTE_VIEW_SCROLL_PROPS, TransactionNoteField, dismissKeyboardThenClose } from '../components/TransactionNoteField';
@@ -593,7 +590,7 @@ export function SwapScreen({ navigation }: Props) {
           />
         )}
         {!aaQuote.deployed && aaQuote.accountType === 'kernel-v3.3' ? (
-          <Text style={[styles.hint, { color: theme.textMuted }]}><T>{KERNEL_BUNDLER_NOTE}</T></Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}>{t('aa.kernelNote.alchemy')}</Text>
         ) : null}
         <Row
           label={aaQuote.sponsored ? 'Network fee' : 'Max network fee (bundler estimate)'}
@@ -624,7 +621,7 @@ export function SwapScreen({ navigation }: Props) {
             value: c.value,
             data: c.data,
           }))}
-          note={batch ? PREVIEW_AA_BATCH_NOTE : PREVIEW_AA_NOTE}
+          note={batch ? t('preview.aaBatch.note') : t('preview.aaNote')}
         />
         <RiskWarnings url={url} wallet={aaQuote.sender} to={aaQuote.calls[0]!.to} data={aaQuote.calls[0]!.data} transfersSubmittedByOthers={true} />
         <SpendingPolicyNotice

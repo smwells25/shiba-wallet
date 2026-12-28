@@ -124,9 +124,6 @@ export async function sentOrOpen<T>(
  */
 export const WC_UNKNOWN_DAPP_NAME = 'A dApp';
 
-/** The inbox's line for a sent request of a dApp whose name the app does not have (English, as the other inbox line). */
-export const WC_SENT_FOR_UNKNOWN_INBOX = 'Sent for a dApp whose name is not known.';
-
 export const WC_TX_SENT_TITLE = 'Transaction sent';
 export const WC_TX_SENT_NOT_NOTIFIED_TITLE = 'Transaction sent, dApp not notified';
 export const WC_BATCH_SENT_TITLE = 'Batch sent to the bundler';
@@ -164,16 +161,6 @@ export const WC_SUBMITTED_NOT_INCLUDED_DETAIL =
   'The bundler accepted the operation, but it was not included within two minutes, so the dApp ' +
   'was told no transaction hash is available yet. Look the UserOperation hash up in an ERC-4337 ' +
   'explorer before retrying anything.';
-
-/** The line under the hashes while the receipt of a sent batch is awaited. */
-export const WC_SENT_PENDING_LINE =
-  'Waiting for the UserOperation receipt. The bundle transaction appears here once the operation is included.';
-/** The line when no receipt arrived in time (the same sentence as the Send screen's). */
-export const WC_SENT_TIMEOUT_LINE =
-  'No receipt yet. The operation may still be included — keep the UserOperation hash above to look it up later.';
-/** The warning when the operation was included but reverted (the same sentence as the Send screen's). */
-export const WC_SENT_REVERTED_LINE =
-  'The bundler reports the operation was included but reverted on-chain. The gas was still charged to the smart account.';
 
 export type WcSentKind = 'eoa-transaction' | 'smart-transaction' | 'batch' | 'not-included';
 

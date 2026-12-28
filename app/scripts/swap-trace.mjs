@@ -279,8 +279,6 @@ function makeStandIns(world, env) {
       },
     },
     'src/wallet/aa.ts': {
-      KERNEL_BUNDLER_NOTE: 'KERNEL_BUNDLER_NOTE',
-      PREVIEW_AA_BATCH_NOTE: 'PREVIEW_AA_BATCH_NOTE',
       aaAccountTypeLabel: (type) => `type ${type}`,
       aaSenderLabel: () => 'Smart account',
       createAaClientFromConfig: sync('createAaClientFromConfig', bundle),
@@ -293,7 +291,6 @@ function makeStandIns(world, env) {
       sendAa: async_('sendAa', () => ({ userOpHash: `0x${'0e'.repeat(32)}` })),
       waitForAaReceipt: async_('waitForAaReceipt', () => ({ summary: { success: true, txHash: `0x${'7a'.repeat(32)}` } })),
     },
-    'src/wallet/simulation.ts': { PREVIEW_AA_NOTE: 'PREVIEW_AA_NOTE' },
     'src/wallet/usePrices.ts': { usePrices: () => ({ quotes: new Map() }) },
     'src/wallet/prices.ts': { fiatLine: (x) => x, formatFiat: () => null, nativePriceAssetId: () => null, tokenPriceAssetId: () => null },
   };

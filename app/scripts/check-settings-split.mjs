@@ -59,7 +59,9 @@
 //      handed to it (the COUPLINGS list below);
 //   9. each place listed in STRING_TABLE_MOVES is found exactly once, the
 //      text before it names is in the record, and the entry it asks for shows
-//      what the removed constant showed, in English and in Spanish.
+//      what the removed constant showed, in English and in Spanish (a place
+//      that hands on the entry's English with translateIn('en', …) shows the
+//      constant's value itself in both).
 //
 // The differences the suite allows, and nothing else:
 //
@@ -85,8 +87,12 @@
 //     holds it to the record of check-wallet-words.mjs
 //     (fixtures/wallet-words-before.json): the entry it asks for is the one
 //     the constant was recorded as, its English is the constant's value, and
-//     its Spanish is what the translating sink made of that value. Each listed
-//     place is written back as it was before the other rules read the tree.
+//     its Spanish is what the translating sink made of that value. A place
+//     whose constant reached a receiver that shows it untranslated asks for the
+//     entry's English with translateIn('en', …) instead, so it hands on the
+//     constant's value in both languages; rule 9 then holds its English only.
+//     Each listed place is written back as it was before the other rules read
+//     the tree.
 //
 // Each rule is shown to catch a planted mutant. A mutant that cannot be built
 // (its anchor is gone) is a FAIL line, never a silent pass. The rules over
@@ -141,6 +147,9 @@ const SECTION_PREAMBLE = /^(const theme = useTheme\(\);|const \{ (?:t|tx|localiz
  * before, the constant]. The text before shows the constant through a sink
  * that translates it (WarningBox, localize, T), so the screen showed the table's
  * entry for it in either language; the text now asks for that entry by id.
+ * A place whose text now asks for the English with translateIn('en', id)
+ * hands on the constant's value itself, in either language (its receiver also
+ * shows it untranslated).
  */
 const STRING_TABLE_MOVES = [
   ['src/screens/settings/CustomNetworksSection.tsx', "<WarningBox>{t('settings.custom.readOnly')}</WarningBox>", '<WarningBox>{CUSTOM_NETWORKS_READ_ONLY_MESSAGE}</WarningBox>', 'CUSTOM_NETWORKS_READ_ONLY_MESSAGE'],
@@ -163,6 +172,10 @@ const STRING_TABLE_MOVES = [
   ['src/screens/settings/DeveloperSection.tsx', "accessibilityLabel={t('settings.dev.minFee.switch')}", 'accessibilityLabel={localize(MINIMUM_FEE_REHEARSAL_SWITCH_LABEL)}', 'MINIMUM_FEE_REHEARSAL_SWITCH_LABEL'],
   ['src/screens/settings/DeveloperSection.tsx', "{t('settings.dev.minFee.switch')}", '{localize(MINIMUM_FEE_REHEARSAL_SWITCH_LABEL)}', 'MINIMUM_FEE_REHEARSAL_SWITCH_LABEL'],
   ['src/screens/settings/DeveloperSection.tsx', "{t('settings.dev.minFee.hint')}", '{localize(MINIMUM_FEE_REHEARSAL_HINT)}', 'MINIMUM_FEE_REHEARSAL_HINT'],
+  ['src/screens/settings/WalletConnectSection.tsx', "label: translateIn('en', 'settings.wc.clear.label'),", 'label: WC_PROJECT_ID_CLEAR_LABEL,', 'WC_PROJECT_ID_CLEAR_LABEL'],
+  ['src/screens/settings/WalletConnectSection.tsx', "accessibilityLabel: t('settings.wc.clear.a11y'),", 'accessibilityLabel: WC_PROJECT_ID_CLEAR_A11Y_LABEL,', 'WC_PROJECT_ID_CLEAR_A11Y_LABEL'],
+  ['src/screens/settings/WalletConnectSection.tsx', "confirmTitle: t('settings.wc.clear.title'),", 'confirmTitle: WC_PROJECT_ID_CLEAR_CONFIRM_TITLE,', 'WC_PROJECT_ID_CLEAR_CONFIRM_TITLE'],
+  ['src/screens/settings/WalletConnectSection.tsx', "confirmMessage: t('settings.wc.clear.message'),", 'confirmMessage: WC_PROJECT_ID_CLEAR_CONFIRM_MESSAGE,', 'WC_PROJECT_ID_CLEAR_CONFIRM_MESSAGE'],
 ];
 
 /**
@@ -183,12 +196,15 @@ function movesWrittenBack(q, before, moves, record, { translateIn, localizeIn } 
     const found = text.split(now).length - 1;
     if (found !== 1) { problems.push(`${where} is found ${found} times, not once`); continue; }
     if (![...before.jsx, ...before.scroll].some((e) => e.includes(norm(was)))) { problems.push(`${where}: the record holds no element with ${was}`); continue; }
-    const id = /\bt\('([^']+)'\)/.exec(now)?.[1];
+    const askedId = /\bt\('([^']+)'\)/.exec(now)?.[1];
+    // The English handed on as it is (translateIn('en', …)): the constant's value in both languages.
+    const englishId = askedId ? undefined : /\btranslateIn\('en', '([^']+)'\)/.exec(now)?.[1];
+    const id = askedId ?? englishId;
     const recorded = record.constants[constant];
     if (!id || !recorded) { problems.push(`${where}: ${id ? `the record of the wallet's words has no constant ${constant}` : 'it asks for no string id'}`); continue; }
     if (recorded.key !== id) { problems.push(`${where} asks for ${id}; ${constant} was recorded as ${recorded.key}`); continue; }
     if (translateIn('en', id) !== recorded.en) { problems.push(`${where}: the English entry of ${id} is not the value recorded for ${constant}`); continue; }
-    if (translateIn('es', id) !== localizeIn('es', recorded.en)) { problems.push(`${where}: the Spanish entry of ${id} is not what localize made of ${constant}`); continue; }
+    if (!englishId && translateIn('es', id) !== localizeIn('es', recorded.en)) { problems.push(`${where}: the Spanish entry of ${id} is not what localize made of ${constant}`); continue; }
     texts.set(rel, text.replace(now, was));
   }
   return { q: texts.size === 0 ? q : q.withOverlay(Object.fromEntries(texts)), problems };
@@ -1058,7 +1074,12 @@ listMutant('a place recorded at another step than the stylesheet names (the abou
 const CUSTOM = 'src/screens/settings/CustomNetworksSection.tsx';
 const READ_ONLY_NOW = "<WarningBox>{t('settings.custom.readOnly')}</WarningBox>";
 const SYMBOL_NOW = "{t('settings.custom.symbolNote')}";
+const WC_SECTION = 'src/screens/settings/WalletConnectSection.tsx';
 const MOVE_MUTANTS = [
+  ['a listed place that hands on the English asking for the Spanish instead (the clear button\'s label)', 'moves', /settings\.wc\.clear\.label'\), is found 0 times, not once/,
+    [[WC_SECTION, "label: translateIn('en', 'settings.wc.clear.label'),", "label: translateIn('es', 'settings.wc.clear.label'),"]]],
+  ['a listed place that hands on the English asking for another entry (the clear button\'s label shows its title)', 'moves', /settings\.wc\.clear\.label'\), is found 0 times, not once/,
+    [[WC_SECTION, "label: translateIn('en', 'settings.wc.clear.label'),", "label: translateIn('en', 'settings.wc.clear.title'),"]]],
   ['a listed place showing another entry (the symbol note asks for the read-only sentence)', 'moves', /settings\.custom\.symbolNote'\)\} is found 0 times, not once/,
     [[CUSTOM, SYMBOL_NOW, "{t('settings.custom.readOnly')}"]]],
   ['…the same, seen by the elements rule', 'jsx', /element (missing|new): CustomNetworksSection/,
@@ -1106,6 +1127,15 @@ movesMutant('a place listed against a constant recorded as another entry', /asks
   const m = symbolMove(moves);
   if (!m) return false;
   m[3] = 'CUSTOM_NETWORKS_READ_ONLY_MESSAGE';
+});
+movesMutant('a place that hands on the English, its constant recorded with other English than the entry', /the English entry of settings\.wc\.clear\.label is not the value recorded for WC_PROJECT_ID_CLEAR_LABEL/, ({ record }) => {
+  if (!record.constants.WC_PROJECT_ID_CLEAR_LABEL) return false;
+  record.constants.WC_PROJECT_ID_CLEAR_LABEL.en += ' now';
+});
+movesMutant('a place that hands on the English listed against a constant recorded as another entry', /asks for settings\.wc\.clear\.label; WC_PROJECT_ID_CLEAR_CONFIRM_TITLE was recorded as settings\.wc\.clear\.title/, ({ moves }) => {
+  const m = moves.find((row) => row[3] === 'WC_PROJECT_ID_CLEAR_LABEL');
+  if (!m) return false;
+  m[3] = 'WC_PROJECT_ID_CLEAR_CONFIRM_TITLE';
 });
 movesMutant('a constant the record of the wallet\'s words does not hold', /the record of the wallet's words has no constant NATIVE_SYMBOL_NOTE/, ({ record }) => {
   if (!record.constants.NATIVE_SYMBOL_NOTE) return false;

@@ -86,7 +86,6 @@ import {
 } from '../wallet/send';
 import { isBroadcastOutcomeUnknown } from '../wallet/broadcast-outcome';
 import {
-  AA_SELF_PAID_FEE_SENTENCE,
   aaAccountTypeLabel,
   aaGasEstimateField,
   type AaGasEstimateSource,
@@ -2220,7 +2219,7 @@ export function SendScreen({ route, navigation }: Props) {
                 : aaWorstCaseSentence(quote, exact(quote.maxFeePerGas, 9)) +
                   // With an EntryPoint deposit the deposit pays first:
                   // AaDepositNote below says so instead of this sentence.
-                  (quote.deposit !== undefined && quote.deposit > 0n ? '' : ` ${localize(AA_SELF_PAID_FEE_SENTENCE)}`)}
+                  (quote.deposit !== undefined && quote.deposit > 0n ? '' : ` ${t('aa.fee.selfPaid')}`)}
             </Text>
             <AaDepositNote
               fee={quote.fee}

@@ -45,7 +45,7 @@ import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 // Explicit .ts extensions: loaded by the check scripts under Node's type stripping.
 import { STRIPPED_NAME_CHARS } from './names.ts';
 import { t, translateIn, type StringId } from '../i18n/index.ts';
-import { WC_SENT_FOR_UNKNOWN_INBOX, WC_UNKNOWN_DAPP_NAME } from './wc-sent.ts';
+import { WC_UNKNOWN_DAPP_NAME } from './wc-sent.ts';
 import {
   AsyncStorage,
   STORE_KEYS,
@@ -596,7 +596,11 @@ export function dueEventGroup(identifier: string): string {
   return `due|${identifier}`;
 }
 
-/** A request from a dApp (WalletConnect or the in-app browser) that was sent: the sent view's title and line. */
+/**
+ * A request from a dApp (WalletConnect or the in-app browser) that was sent: the sent view's title and line. The line
+ * is recorded in English, as the inbox's other lines are; for a dApp whose name the app does not have it is the
+ * sentence of its own ('wc.sent.forUnknown').
+ */
 export function wcSentInboxEvent(
   result: { key: string; title: string; dappName: string; network: string; txid: string | null; userOpHash: string | null; detail?: string | null },
   nowMs: number,
@@ -609,7 +613,7 @@ export function wcSentInboxEvent(
     via: 'in-app',
     at: nowMs,
     title: result.title,
-    text: `${result.dappName === WC_UNKNOWN_DAPP_NAME ? WC_SENT_FOR_UNKNOWN_INBOX : `Sent for ${result.dappName}.`}${result.detail ? ` ${result.detail}` : ''}`,
+    text: `${result.dappName === WC_UNKNOWN_DAPP_NAME ? translateIn('en', 'wc.sent.forUnknown') : `Sent for ${result.dappName}.`}${result.detail ? ` ${result.detail}` : ''}`,
   };
 }
 

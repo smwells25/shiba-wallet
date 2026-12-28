@@ -120,19 +120,6 @@ export const KERNEL_PREFILL = {
 } as const;
 
 /**
- * Plain-language note about the observed bundler behavior (Settings and the
- * Kernel deployment error). Kept as one constant so every surface says the
- * same thing.
- */
-export const KERNEL_BUNDLER_NOTE =
-  "Alchemy's bundler currently rejects Kernel DEPLOYMENT operations (ERC-7562 " +
-  'rules on CREATE2 use and unstaked factories) while accepting operations from ' +
-  'Kernel accounts that are already deployed. With that bundler, the first ' +
-  'operation of a new Kernel account (the one that deploys it) may fail until a ' +
-  'bundler that accepts Kernel deployments is configured. The bundler’s error ' +
-  'is shown exactly as it was returned.';
-
-/**
  * Persisted AA configuration for one chain. A non-null bundlerUrl/factory
  * implies the corresponding verification passed at save time — the setters
  * below refuse to persist anything that fails verification, so "configured"

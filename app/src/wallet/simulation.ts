@@ -48,10 +48,6 @@ import { localize, t, translateIn } from '../i18n/index.ts';
 // component reads its title, footnote and notes by key, and the notes of an unavailable preview are handed on in
 // English (translateIn('en', ...)) in the state, which the component shows through localize.
 
-export const PREVIEW_AA_NOTE =
-  'Simulated as a direct call from your smart account. The gas the smart account pays ' +
-  'through the EntryPoint is shown separately above and is not part of this list.';
-
 export function skippedLogsNote(count: number): string {
   return count === 1 ? t('preview.skippedOne') : t('preview.skippedMany', { count });
 }

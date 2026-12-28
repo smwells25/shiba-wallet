@@ -26,7 +26,6 @@ import { formatUnits, parseUnits } from '../wallet/balances';
 import { EVM_CHAIN_ID, QUOTE_ENDPOINT_CHANGED_TITLE, quoteEndpointChange, sendEvm, type EvmSendQuote, type SendResult } from '../wallet/send';
 import { waitForAllowance } from '../wallet/swap';
 import {
-  PREVIEW_AA_BATCH_NOTE,
   aaAccountTypeLabel,
   aaSenderLabel,
   checkAaQuoteBeforeApproval,
@@ -42,7 +41,6 @@ import {
   type AaClientBundle,
   type AaSendQuote,
 } from '../wallet/aa';
-import { PREVIEW_AA_NOTE } from '../wallet/simulation';
 import {
   LendingRefusal,
   describeLendingError,
@@ -763,7 +761,7 @@ export function LendScreen({ navigation }: Props) {
           url={url}
           request={{ from: aaQuote.sender, to: aaQuote.calls[0]!.to, value: aaQuote.calls[0]!.value, data: aaQuote.calls[0]!.data }}
           batch={aaQuote.calls.map((c) => ({ from: aaQuote.sender, to: c.to, value: c.value, data: c.data }))}
-          note={batch ? PREVIEW_AA_BATCH_NOTE : PREVIEW_AA_NOTE}
+          note={batch ? t('preview.aaBatch.note') : t('preview.aaNote')}
         />
         <RiskWarnings url={url} wallet={aaQuote.sender} to={plan.main.to} data={plan.main.data} transfersSubmittedByOthers={true} />
         <SpendingPolicyNotice owner={account.address} quote={aaQuote} from={account.address} {...(plan.tokenOutflow ? { quoteOutflows: [plan.tokenOutflow] } : {})} />

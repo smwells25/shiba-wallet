@@ -76,12 +76,6 @@ import {
   getWcProjectId,
   getWcProjectIdSetting,
   wcProjectIdStatusLine,
-  WC_PROJECT_ID_SAVED_STATUS,
-  WC_PROJECT_ID_BUILT_IN_STATUS,
-  WC_PROJECT_ID_CLEAR_LABEL,
-  WC_PROJECT_ID_CLEAR_A11Y_LABEL,
-  WC_PROJECT_ID_CLEAR_CONFIRM_TITLE,
-  WC_PROJECT_ID_CLEAR_CONFIRM_MESSAGE,
   parseTypedDataV4,
   parseWcRequest,
   personalMessageDigest,
@@ -105,7 +99,6 @@ import {
   sessionModeNote,
   setWcUsed,
   shouldStartWalletConnectAtLaunch,
-  IDENTITY_RISK_SWITCH_LABEL,
   describeVerifyContext,
   identityApprovalAllowed,
   WC_REQUOTED_NOTE,
@@ -226,7 +219,10 @@ console.log('check-wc: project id store');
 console.log('check-wc: project id status (saved vs built-in)');
 {
   // The exact Settings wording (pass p21f investigation (b): a fresh install
-  // used to say "Saved" for the shipped default).
+  // used to say "Saved" for the shipped default). The sentences are string-table
+  // entries, read here in English.
+  const WC_PROJECT_ID_SAVED_STATUS = catalogEnglish('settings.wc.status.saved');
+  const WC_PROJECT_ID_BUILT_IN_STATUS = catalogEnglish('settings.wc.status.builtIn');
   check('status string: saved', WC_PROJECT_ID_SAVED_STATUS === 'Saved — used to reach the WalletConnect relay.');
   check('status string: built-in',
     WC_PROJECT_ID_BUILT_IN_STATUS === 'Built-in project id — used to reach the WalletConnect relay. You can replace it with your own.');
@@ -276,6 +272,10 @@ console.log('check-wc: project id status (saved vs built-in)');
   check('getWcProjectId returns exactly the setting\'s id in every case', agree);
 
   // The remove control's wording: it brings the built-in id back.
+  const WC_PROJECT_ID_CLEAR_LABEL = catalogEnglish('settings.wc.clear.label');
+  const WC_PROJECT_ID_CLEAR_A11Y_LABEL = catalogEnglish('settings.wc.clear.a11y');
+  const WC_PROJECT_ID_CLEAR_CONFIRM_TITLE = catalogEnglish('settings.wc.clear.title');
+  const WC_PROJECT_ID_CLEAR_CONFIRM_MESSAGE = catalogEnglish('settings.wc.clear.message');
   check('clear control wording',
     WC_PROJECT_ID_CLEAR_LABEL === 'Use the built-in id' &&
       WC_PROJECT_ID_CLEAR_A11Y_LABEL === 'Use the built-in WalletConnect project id instead of the saved one' &&
@@ -292,8 +292,8 @@ console.log('check-wc: project id status (saved vs built-in)');
     src.includes('statusLine={wcProjectIdStatusLine(wcProject)}') &&
     !src.includes('Saved — used to reach the WalletConnect relay.') &&
     src.includes("clearable={wcProject?.source === 'saved'}") &&
-    src.includes('label: WC_PROJECT_ID_CLEAR_LABEL,') &&
-    src.includes('confirmMessage: WC_PROJECT_ID_CLEAR_CONFIRM_MESSAGE,') &&
+    src.includes("label: translateIn('en', 'settings.wc.clear.label'),") &&
+    src.includes("confirmMessage: t('settings.wc.clear.message'),") &&
     src.includes('getWcProjectIdSetting().then(setWcProject, () => setWcProject(null));');
   // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('wiring: Settings renders wcProjectIdStatusLine and the built-in clear wording', settingsWiringOk(settingsSrc));
@@ -1766,7 +1766,7 @@ console.log('check-wc: WalletConnect Verify (verifyContext, threat-model N-06)')
   check('risk gate: mismatch blocked until acknowledged', !identityApprovalAllowed(mismatch, false) && identityApprovalAllowed(mismatch, true));
   check('risk gate: verified / unverified never blocked', identityApprovalAllowed(valid, false) && identityApprovalAllowed(unknown, false));
   check('risk gate: an item without identity is not blocked (older queue items)', identityApprovalAllowed(undefined, false));
-  check('switch label', IDENTITY_RISK_SWITCH_LABEL === 'I understand the risk — let me approve anyway');
+  check('switch label', catalogEnglish('wc.identity.approveAnyway') === 'I understand the risk — let me approve anyway');
 
   // Through the controller: the identity is attached to queued items.
   const kit = fakeKit(session('T1', M));
@@ -2175,9 +2175,9 @@ console.log('check-wc: the sent view after a dApp transaction, batch or browser 
       S.withSentReceipt({ ...batch, key: 'r:8' }, 'r:7', { kind: 'found', success: true, txHash: TX }).txid === null &&
       S.withSentReceipt(null, 'r:7', { kind: 'timeout' }) === null);
   check('batch wait ended without a receipt: "timeout", no transaction hash', S.withSentReceipt(batch, 'r:7', { kind: 'timeout' }).receiptState === 'timeout' && S.withSentReceipt(batch, 'r:7', { kind: 'timeout' }).txid === null);
-  check('the view\'s receipt sentences', S.WC_SENT_PENDING_LINE === 'Waiting for the UserOperation receipt. The bundle transaction appears here once the operation is included.' &&
-    S.WC_SENT_TIMEOUT_LINE === 'No receipt yet. The operation may still be included — keep the UserOperation hash above to look it up later.' &&
-    S.WC_SENT_REVERTED_LINE === 'The bundler reports the operation was included but reverted on-chain. The gas was still charged to the smart account.');
+  check('the view\'s receipt sentences', catalogEnglish('wc.sent.waitingReceipt') === 'Waiting for the UserOperation receipt. The bundle transaction appears here once the operation is included.' &&
+    catalogEnglish('send.aa.noReceipt') === 'No receipt yet. The operation may still be included — keep the UserOperation hash above to look it up later.' &&
+    catalogEnglish('send.aa.reverted') === 'The bundler reports the operation was included but reverted on-chain. The gas was still charged to the smart account.');
 
   // Wiring in the provider (React Native; source checks).
   const provider = readFileSync(new URL('../src/wallet/WalletConnectContext.tsx', import.meta.url), 'utf8');
@@ -2214,7 +2214,7 @@ console.log('check-wc: the sent view after a dApp transaction, batch or browser 
     !/Alert\.alert\(\s*'Submitted, not yet included'/.test(src);
   check('provider: the "Transaction sent", "Batch sent to the bundler", "… dApp not notified" and "Submitted, not yet included" alerts are gone', alertsGone(provider));
   check('the sent view renders the note field and the receipt lines', /<TransactionNoteField\s+key=\{result\.key\}/.test(sheetSrc) &&
-    sheetSrc.includes('{WC_SENT_PENDING_LINE}') && sheetSrc.includes('{WC_SENT_TIMEOUT_LINE}') && sheetSrc.includes('<WarningBox>{WC_SENT_REVERTED_LINE}</WarningBox>'));
+    sheetSrc.includes("{t('wc.sent.waitingReceipt')}") && sheetSrc.includes("{t('send.aa.noReceipt')}") && sheetSrc.includes("<WarningBox>{t('send.aa.reverted')}</WarningBox>"));
   /** The controller's name for a topic it does not know is the sent view's fallback constant. */
   const realControllerFallback = () => {
     const controllerSrc = readFileSync(new URL('../src/wallet/wc-controller.ts', import.meta.url), 'utf8');

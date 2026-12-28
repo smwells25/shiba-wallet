@@ -3225,7 +3225,7 @@
     "component": "src/screens/ColdSignViews.tsx#InfoRow",
     "within": "ColdAaAccountCard",
     "attributes": {
-     "label": "{localize(AA_DEPOSIT_ROW_LABEL)}",
+     "label": "{t('aa.deposit.row')}",
      "value": "{fmt(account.deposit)}",
      "theme": "{theme}"
     },

@@ -32,8 +32,6 @@ import {
   AA_FUNDING_TITLE,
   AaFundingError,
   aaAmountShortfallTitle,
-  KERNEL_BUNDLER_NOTE,
-  KERNEL_DEPLOYMENT_NEUTRAL_NOTE,
   KERNEL_PREFILL,
   aaErc20TransferCalls,
   forgetSmartAccountAddress,
@@ -80,6 +78,13 @@ import {
 import { check, failed, passed } from './harness.mjs';
 import { appSource } from './source-query.mjs';
 import { elementsIn, mutantCaught, screenParts } from './screen-parts.mjs';
+import { en as EN_TABLE } from '../src/i18n/en.ts';
+
+// The sentences these names held live only in the string table; they are read from it by key, under the names
+// their module exported them by before.
+const KERNEL_BUNDLER_NOTE = EN_TABLE['aa.kernelNote.alchemy'];
+const KERNEL_DEPLOYMENT_NEUTRAL_NOTE = EN_TABLE['aa.kernelNote.neutral'];
+
 
 async function checkRejects(name, fn, messagePart) {
   try {
@@ -721,7 +726,7 @@ console.log('check-aa-kernel: deployment note depends on the bundler host (bug B
   check('the host check parses maskUrlForDisplay(...) output, never the raw URL', body.includes('maskUrlForDisplay(bundlerUrl)') && !/new URL\(/.test(body));
   const sendSource = readFileSync(new URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8');
   // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
-  check('wiring: SendScreen confirm uses kernelDeploymentNote(configured bundler), not the constant', sendSource.includes('kernelDeploymentNote(aaConfig?.bundlerUrl ?? null)') && !sendSource.includes('KERNEL_BUNDLER_NOTE'));
+  check('wiring: SendScreen confirm uses kernelDeploymentNote(configured bundler), not the constant', sendSource.includes('kernelDeploymentNote(aaConfig?.bundlerUrl ?? null)') && !sendSource.includes('KERNEL_BUNDLER_NOTE') && !sendSource.includes("'aa.kernelNote.alchemy'"));
   const rejection = new Error('RPC error -32502: account uses banned opcode: CREATE2 (eth_sendUserOperation)');
   const zd = describeAaError(rejection, { accountType: 'kernel-v3.3', deployed: false, bundlerUrl: ZERODEV });
   check('deployment refusal through a non-Alchemy bundler: no Alchemy note, message verbatim', zd?.title.includes('refused to deploy') && zd.detail.startsWith(rejection.message) && !zd.detail.includes('Alchemy'));

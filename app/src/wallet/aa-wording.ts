@@ -16,10 +16,9 @@
 // Node's type stripping, which resolves relative specifiers literally.
 import { formatUnits } from './balances.ts';
 import { evmProfileByCaip2 } from '../config/evm-chain.ts';
-import { t } from '../i18n/index.ts';
+import { t, translateIn } from '../i18n/index.ts';
 import {
   type AaAccountType,
-  KERNEL_BUNDLER_NOTE,
   type AaChainConfig,
   maskUrlForDisplay,
 } from './aa-config.ts';
@@ -296,11 +295,10 @@ export function aaFeeFromBalance(fee: bigint, deposit: bigint | null | undefined
   return fee > d ? fee - d : 0n;
 }
 
-/** Row label for a smart account's EntryPoint deposit on a confirm screen. */
-export const AA_DEPOSIT_ROW_LABEL = 'EntryPoint deposit (pays fees first)';
-
-/**
- * What the deposit is, under its row. EntryPoint v0.7 (account-abstraction
+/*
+ * The deposit's row label on a confirm screen is the entry 'aa.deposit.row',
+ * and what the deposit is, under its row, is 'aa.deposit.note'. EntryPoint
+ * v0.7 (account-abstraction
  * v0.7.0, core/EntryPoint.sol): during validation the account is asked
  * only for requiredPrefund minus its deposit (_validateAccountPrepayment),
  * the prefund is then taken from the deposit, and after execution the
@@ -310,19 +308,12 @@ export const AA_DEPOSIT_ROW_LABEL = 'EntryPoint deposit (pays fees first)';
  * balance. The wallet offers no withdrawal (EntryPoint.withdrawTo would
  * need an operation of its own), so the deposit is used up by later fees.
  */
-export const AA_DEPOSIT_NOTE =
-  'The EntryPoint holds this deposit for the smart account and takes network fees from it first. It ' +
-  'cannot be sent as an amount (Max leaves it out), and this wallet does not offer a way to withdraw it; ' +
-  'later operations use it for their fees.';
-
-/** The plain sentence when the smart account has no EntryPoint deposit (or it could not be read). */
-export const AA_SELF_PAID_FEE_SENTENCE = 'The smart account pays its own gas from its own balance.';
 
 /**
  * Who pays a self-paid smart-account fee, for the confirm screen (finding 7
  * of the 2026-10-04 private-key run: "The smart account pays its own gas
  * from its own balance." was shown although the deposit paid). The rules
- * are EntryPoint v0.7's, as in AA_DEPOSIT_NOTE: a deposit at or above the
+ * are EntryPoint v0.7's, as in the deposit's note: a deposit at or above the
  * worst-case fee pays all of it; a smaller one pays first and the balance
  * tops it up by the rest of the worst case, whose unused part then stays in
  * the deposit. `format` renders a wei amount with its unit.
@@ -333,7 +324,8 @@ export function aaSelfPaidFeeSentence(
 ): string {
   // The sentences come from the string table (phase 23 item 8, the second
   // localisation pass); in English they are exactly the earlier text
-  // (scripts/check-i18n.mjs), and AA_SELF_PAID_FEE_SENTENCE is the first.
+  // (scripts/check-i18n.mjs); the first is the plain sentence when the smart
+  // account has no EntryPoint deposit (or it could not be read).
   const deposit = p.deposit ?? 0n;
   if (deposit <= 0n) return t('aa.fee.selfPaid');
   if (deposit >= p.fee) return t('aa.fee.depositCovers', { deposit: format(deposit) });
@@ -398,9 +390,6 @@ export function aaMaxAdjustmentSentence(
   return t('aa.maxAdjustment', values);
 }
 
-/** Neutral confirm-screen sentence for a Kernel deployment through any non-Alchemy bundler. */
-export const KERNEL_DEPLOYMENT_NEUTRAL_NOTE = 'Deployment goes through the configured bundler.';
-
 /**
  * True when the configured bundler is an Alchemy endpoint (host g.alchemy.com
  * or a subdomain of it, e.g. eth-sepolia.g.alchemy.com). The host is taken
@@ -416,22 +405,17 @@ export function isAlchemyBundlerUrl(bundlerUrl: string | null | undefined): bool
 }
 
 /**
- * Settings sentence for a Kernel account on a chain with no bundler saved
- * yet: the neutral sentence would claim a "configured bundler" that does
- * not exist (Base Sepolia finding 5).
- */
-export const KERNEL_DEPLOYMENT_NO_BUNDLER_NOTE =
-  'No bundler is configured yet; once one is saved, the first smart-account send deploys the account through it.';
-
-/**
  * The note for an operation that deploys a Kernel account (Send confirm and
- * the Settings AA section): the Alchemy limitation (KERNEL_BUNDLER_NOTE)
- * only when the configured bundler is Alchemy's, the no-bundler sentence
- * when none is saved, otherwise the neutral sentence.
+ * the Settings AA section), in English (both show it through localize):
+ * the Alchemy limitation ('aa.kernelNote.alchemy') only when the
+ * configured bundler is Alchemy's; with no bundler saved yet, the
+ * no-bundler sentence, because the neutral sentence would claim a
+ * "configured bundler" that does not exist (Base Sepolia finding 5);
+ * otherwise the neutral sentence.
  */
 export function kernelDeploymentNote(bundlerUrl: string | null | undefined): string {
-  if (!bundlerUrl) return KERNEL_DEPLOYMENT_NO_BUNDLER_NOTE;
-  return isAlchemyBundlerUrl(bundlerUrl) ? KERNEL_BUNDLER_NOTE : KERNEL_DEPLOYMENT_NEUTRAL_NOTE;
+  if (!bundlerUrl) return translateIn('en', 'aa.kernelNote.noBundler');
+  return translateIn('en', isAlchemyBundlerUrl(bundlerUrl) ? 'aa.kernelNote.alchemy' : 'aa.kernelNote.neutral');
 }
 
 /**

@@ -37,12 +37,15 @@ import {
 } from './delegation.ts';
 import { assertFeatureAllowed, eip155Caip2 } from '../config/readiness.ts';
 import { networkDefaultFor } from '../config/defaults.ts';
-import { PREVIEW_AA_NOTE } from './simulation.ts';
+// Imported here only so that the modules are evaluated in the order they
+// were; the balance preview's notes this module took from it are now read
+// from the string table.
+import './simulation.ts';
 import { suggestFeesRetryingOnce } from './fee-read.ts';
 // broadcast-outcome.ts imports only the engine and pending-transactions.ts
 // (which imports only types from this module), so no cycle.
 import { describeBroadcastOutcome } from './broadcast-outcome.ts';
-import { t } from '../i18n/index.ts';
+import { t, translateIn } from '../i18n/index.ts';
 // Slice p29-G: the pure lane rules (./lanes.ts imports only a constant and
 // types from ./pending-transactions.ts, which imports only types from here).
 import { ROOT_LANE_KEY, availableAfterReservation, laneEligible } from './lanes.ts';
@@ -92,7 +95,6 @@ import {
 import {
   type AaAccountType,
   aaAccountTypeLabel,
-  KERNEL_BUNDLER_NOTE,
   addAaConfigChangedListener,
   bundlerFeeFloor,
   aaGasEstimateMarginPercentFor,
@@ -195,7 +197,6 @@ export {
   aaAccountTypeLabel,
   aaAccountTypeSignsMessages,
   KERNEL_PREFILL,
-  KERNEL_BUNDLER_NOTE,
   AA_ENDPOINT_FIELDS,
   AA_SHARED_SETTINGS_UNREADABLE,
   addAaConfigChangedListener,
@@ -320,16 +321,11 @@ export {
   aaEstimateFundingMessage,
   aaCanPaySelf,
   aaFeeFromBalance,
-  AA_DEPOSIT_ROW_LABEL,
-  AA_DEPOSIT_NOTE,
-  AA_SELF_PAID_FEE_SENTENCE,
   aaSelfPaidFeeSentence,
   aaWorstCaseSentence,
   AA_MAX_TRIM_ROUNDS,
   aaMaxAdjustmentSentence,
-  KERNEL_DEPLOYMENT_NEUTRAL_NOTE,
   isAlchemyBundlerUrl,
-  KERNEL_DEPLOYMENT_NO_BUNDLER_NOTE,
   kernelDeploymentNote,
   bundlerVerifiedLine,
   aaSendApprovalPrompt,
@@ -345,7 +341,6 @@ export type {
 // The smart-account address for display and the receipt inspection live in
 // ./aa-display.ts.
 export {
-  SMART_ACCOUNT_NOT_DEPLOYED_NOTE,
   SMART_ACCOUNT_DEPLOYED_NOTE,
   smartAccountDeploymentNote,
   smartAccountAddressLabel,
@@ -2111,20 +2106,6 @@ export async function signHashAsSmartAccount(
 }
 
 /**
- * Footnote for balance-change previews of smart-account operations with
- * more than one call. The engine's asset-diff simulation (eth_simulateV1)
- * runs the calls one after another in one simulated block, each seeing the
- * previous call's state; it does not model the account's all-or-nothing
- * execution (packages/chains-evm/src/asset-diff.ts and AGENTS.md phase 6
- * item 1 document this).
- */
-export const PREVIEW_AA_BATCH_NOTE =
-  'Simulated as direct calls from your smart account, one after another in a single ' +
-  'simulated block (eth_simulateV1). The smart account executes them as one atomic ' +
-  'operation: if any call fails, none of them take effect. The gas the smart account ' +
-  'pays through the EntryPoint is shown separately above and is not part of this list.';
-
-/**
  * Footnotes for a smart-account operation whose network fee is paid in a
  * token through Circle's paymaster (quote.tokenGas, ./token-gas.ts). The
  * simulated calls do not include that charge (the paymaster takes it in
@@ -2163,9 +2144,15 @@ export function previewErc7677TokenGasNote(symbol: string, vendor: string): stri
 }
 
 /**
- * The balance-change preview's footnote for a smart-account quote: the
- * token-fee wording when the quote pays its fee in a token, else the plain
- * single-call or batch note.
+ * The balance-change preview's footnote for a smart-account quote, in English
+ * (the preview shows it through localize): the token-fee wording when the
+ * quote pays its fee in a token, else the plain single-call note
+ * ('preview.aaNote') or the batch note ('preview.aaBatch.note'). The batch
+ * note says the calls are simulated one after another in one simulated block,
+ * each seeing the previous call's state: the engine's asset-diff simulation
+ * (eth_simulateV1) does not model the account's all-or-nothing execution
+ * (packages/chains-evm/src/asset-diff.ts and AGENTS.md phase 6 item 1
+ * document this).
  */
 export function aaPreviewNote(quote: Pick<AaSendQuote, 'calls' | 'tokenGas'>): string {
   const batch = quote.calls.length > 1;
@@ -2175,7 +2162,7 @@ export function aaPreviewNote(quote: Pick<AaSendQuote, 'calls' | 'tokenGas'>): s
   if (quote.tokenGas) {
     return batch ? previewTokenGasBatchNote(quote.tokenGas.symbol) : previewTokenGasNote(quote.tokenGas.symbol);
   }
-  return batch ? PREVIEW_AA_BATCH_NOTE : PREVIEW_AA_NOTE;
+  return translateIn('en', batch ? 'preview.aaBatch.note' : 'preview.aaNote');
 }
 
 /**
@@ -2366,7 +2353,7 @@ export function describeAaError(
       title: 'The bundler refused to deploy your Kernel smart account.',
       detail:
         context.bundlerUrl === undefined || isAlchemyBundlerUrl(context.bundlerUrl)
-          ? `${detail}\n\n${KERNEL_BUNDLER_NOTE}`
+          ? `${detail}\n\n${translateIn('en', 'aa.kernelNote.alchemy')}`
           : `${detail}\n\nThe configured bundler refused the operation that deploys the account; ` +
             'its error is shown exactly as it was returned. A bundler that accepts Kernel ' +
             'deployments is needed for the first operation.',

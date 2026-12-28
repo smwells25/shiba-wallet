@@ -35,8 +35,6 @@ import {
 } from '../wallet/send';
 import { waitForAllowance } from '../wallet/swap';
 import {
-  KERNEL_BUNDLER_NOTE,
-  PREVIEW_AA_BATCH_NOTE,
   aaAccountTypeLabel,
   aaSenderLabel,
   checkAaQuoteBeforeApproval,
@@ -52,7 +50,6 @@ import {
   type AaClientBundle,
   type AaSendQuote,
 } from '../wallet/aa';
-import { PREVIEW_AA_NOTE } from '../wallet/simulation';
 import {
   LIDO_RISK_STATEMENT,
   ROCKET_POOL_RISK_STATEMENT,
@@ -903,7 +900,7 @@ export function StakingScreen({ navigation }: Props) {
         <Row label={t('send.aa.row.smartBalance', { symbol })} value={`${exact18(aaQuote.senderBalance)} ${symbol}`} theme={theme} />
         <Row label="Deployment" value={aaQuote.deployed ? 'Already deployed' : 'Will deploy with this operation'} theme={theme} />
         {!aaQuote.deployed && aaQuote.accountType === 'kernel-v3.3' ? (
-          <Text style={[styles.hint, { color: theme.textMuted }]}><T>{KERNEL_BUNDLER_NOTE}</T></Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}>{t('aa.kernelNote.alchemy')}</Text>
         ) : null}
         <Row
           label={aaQuote.sponsored ? 'Network fee' : 'Max network fee (bundler estimate)'}
@@ -916,7 +913,7 @@ export function StakingScreen({ navigation }: Props) {
           url={url}
           request={{ from: aaQuote.sender, to: aaQuote.calls[0]!.to, value: aaQuote.calls[0]!.value, data: aaQuote.calls[0]!.data }}
           batch={aaQuote.calls.map((c) => ({ from: aaQuote.sender, to: c.to, value: c.value, data: c.data }))}
-          note={batch ? PREVIEW_AA_BATCH_NOTE : PREVIEW_AA_NOTE}
+          note={batch ? t('preview.aaBatch.note') : t('preview.aaNote')}
           rowNotes={!plan.rebasing}
         />
         <RiskWarnings url={url} wallet={aaQuote.sender} to={plan.main.to} data={plan.main.data} transfersSubmittedByOthers={true} />

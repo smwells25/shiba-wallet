@@ -45,11 +45,9 @@ import { ethers } from 'ethers';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { PREVIEW_AA_NOTE } from '../src/wallet/simulation.ts';
 import {
   AA_FUNDING_TITLE,
   AaFundingError,
-  PREVIEW_AA_BATCH_NOTE,
   aaPreviewNote,
   describeAaError,
   TOKEN_GAS_ACCOUNT_REFUSAL,
@@ -124,6 +122,12 @@ import ts from 'typescript';
 import { appSource } from './source-query.mjs';
 import { callSites, declarationsIn, elementsIn, mutantCaught, mutantTree, partsText, readScreen, removed, screenParts } from './screen-parts.mjs';
 import { en as EN_TABLE } from '../src/i18n/en.ts';
+
+// The sentences these names held live only in the string table; they are read from it by key, under the names
+// their module exported them by before.
+const PREVIEW_AA_NOTE = EN_TABLE['preview.aaNote'];
+const PREVIEW_AA_BATCH_NOTE = EN_TABLE['preview.aaBatch.note'];
+
 
 // The sentences these names held live only in the string table; they are read from it by key, under the names
 // their module exported them by before.

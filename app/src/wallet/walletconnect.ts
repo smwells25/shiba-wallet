@@ -50,6 +50,7 @@ import {
   type SiweMessage,
   type SiweSummary,
 } from './siwe.ts';
+import { translateIn } from '../i18n/index.ts';
 
 /**
  * WalletConnect v2 glue (Tier 1 feature 78): lets external dApps connect to
@@ -176,35 +177,16 @@ export async function getWcProjectId(store: KeyValueStore = AsyncStorage): Promi
   return (await getWcProjectIdSetting(store)).projectId;
 }
 
-/** Settings status line for a project id the user saved. */
-export const WC_PROJECT_ID_SAVED_STATUS = 'Saved — used to reach the WalletConnect relay.';
-
-/** Settings status line while the shipped default id is in use. */
-export const WC_PROJECT_ID_BUILT_IN_STATUS =
-  'Built-in project id — used to reach the WalletConnect relay. You can replace it with your own.';
-
 /**
- * The status line Settings shows under the project id. Null only while the
- * setting has not been read yet (the screen then shows no status line).
+ * The status line Settings shows under the project id, in English (the field
+ * shows it through localize): one line for a project id the user saved and
+ * one while the shipped default id is in use. Null only while the setting has
+ * not been read yet (the screen then shows no status line).
  */
 export function wcProjectIdStatusLine(setting: WcProjectIdSetting | null): string | null {
   if (!setting) return null;
-  return setting.source === 'saved' ? WC_PROJECT_ID_SAVED_STATUS : WC_PROJECT_ID_BUILT_IN_STATUS;
+  return translateIn('en', setting.source === 'saved' ? 'settings.wc.status.saved' : 'settings.wc.status.builtIn');
 }
-
-/**
- * Wording of the Settings control that removes a saved project id. It is
- * offered only while a saved id is in use: with the built-in id in use
- * there is nothing to remove.
- */
-export const WC_PROJECT_ID_CLEAR_LABEL = 'Use the built-in id';
-export const WC_PROJECT_ID_CLEAR_A11Y_LABEL =
-  'Use the built-in WalletConnect project id instead of the saved one';
-export const WC_PROJECT_ID_CLEAR_CONFIRM_TITLE = 'Use the built-in project id?';
-export const WC_PROJECT_ID_CLEAR_CONFIRM_MESSAGE =
-  'The project id you saved is removed from this phone, and the wallet\'s built-in project id is ' +
-  'used again to reach the WalletConnect relay. If a connection was already opened this session, ' +
-  'the change takes effect after the app restarts.';
 
 /**
  * Saves the project id. Observed Reown project ids are 32-character hex
@@ -564,8 +546,6 @@ function hostOf(url: string): string {
     return url;
   }
 }
-
-export const IDENTITY_RISK_SWITCH_LABEL = 'I understand the risk — let me approve anyway';
 
 /** Reads a delivered verifyContext defensively (any shape may arrive). */
 export function describeVerifyContext(verifyContext: unknown, claimedUrl: string): WcDappIdentity {

@@ -263,6 +263,54 @@ const CHANGED_TEXT = {
       ['...aaReserveField(quote), }, laneDecision, (beforeSend) =>', '...aaReserveField(quote), }, (beforeSend) =>'],
     ],
   },
+  kernelDeploymentNote: {
+    why: 'its three sentences are read from the string table in English (their constants were removed); the same sentence for each bundler',
+    edits: [
+      ["return translateIn('en', 'aa.kernelNote.noBundler');", 'return KERNEL_DEPLOYMENT_NO_BUNDLER_NOTE;'],
+      ["return translateIn('en', isAlchemyBundlerUrl(bundlerUrl) ? 'aa.kernelNote.alchemy' : 'aa.kernelNote.neutral');",
+        'return isAlchemyBundlerUrl(bundlerUrl) ? KERNEL_BUNDLER_NOTE : KERNEL_DEPLOYMENT_NEUTRAL_NOTE;'],
+    ],
+  },
+  smartAccountDeploymentNote: {
+    why: 'the sentence of an account not deployed yet is read from the string table in English (its constant was removed)',
+    edits: [
+      ["translateIn('en', 'receive.smart.notDeployed')", 'SMART_ACCOUNT_NOT_DEPLOYED_NOTE'],
+    ],
+  },
+  aaPreviewNote: {
+    why: 'the plain single-call and batch notes are read from the string table in English (their constants were removed)',
+    edits: [
+      ["return translateIn('en', batch ? 'preview.aaBatch.note' : 'preview.aaNote');", 'return batch ? PREVIEW_AA_BATCH_NOTE : PREVIEW_AA_NOTE;'],
+    ],
+  },
+  describeAaError: {
+    why: 'the Alchemy note after a refused Kernel deployment is read from the string table in English (its constant was removed)',
+    edits: [
+      ["${translateIn('en', 'aa.kernelNote.alchemy')}", '${KERNEL_BUNDLER_NOTE}'],
+    ],
+  },
+};
+/**
+ * Declarations removed after the move: name → the file that declared it and
+ * why. aa.ts no longer exports them and no file of the family declares them.
+ */
+const REMOVED_DECLARATIONS = {
+  KERNEL_BUNDLER_NOTE: { file: CONFIG, why: 'the sentence lives in the string table alone (aa.kernelNote.alchemy)' },
+  AA_DEPOSIT_ROW_LABEL: { file: WORDING, why: 'the sentence lives in the string table alone (aa.deposit.row)' },
+  AA_DEPOSIT_NOTE: { file: WORDING, why: 'the sentence lives in the string table alone (aa.deposit.note)' },
+  AA_SELF_PAID_FEE_SENTENCE: { file: WORDING, why: 'the sentence lives in the string table alone (aa.fee.selfPaid)' },
+  KERNEL_DEPLOYMENT_NEUTRAL_NOTE: { file: WORDING, why: 'the sentence lives in the string table alone (aa.kernelNote.neutral)' },
+  KERNEL_DEPLOYMENT_NO_BUNDLER_NOTE: { file: WORDING, why: 'the sentence lives in the string table alone (aa.kernelNote.noBundler)' },
+  SMART_ACCOUNT_NOT_DEPLOYED_NOTE: { file: DISPLAY, why: 'the sentence lives in the string table alone (receive.smart.notDeployed)' },
+  PREVIEW_AA_BATCH_NOTE: { file: AA, why: 'the sentence lives in the string table alone (preview.aaBatch.note)' },
+};
+/** Names the family imports that aa.ts did not import before: local name → the export it is (importTargets) and why. */
+const ADDED_IMPORTS = {
+  translateIn: { target: 'src/i18n/index.ts#translateIn', why: 'the sentences of the removed constants are read from the string table in English' },
+};
+/** Names aa.ts imported before that no file of the family imports any more: local name → why. */
+const REMOVED_IMPORTS = {
+  PREVIEW_AA_NOTE: 'simulation.ts no longer exports the constant; aaPreviewNote reads its entry (preview.aaNote), and aa.ts keeps a bare import of simulation.ts for the order of evaluation',
 };
 
 // ---------------------------------------------------------------------------
@@ -432,10 +480,14 @@ function exportProblems(q) {
   const out = [];
   const now = exportedNames(q, AA);
   const before = Object.keys(BEFORE.exports).sort();
-  const lost = before.filter((n) => !now.includes(n));
+  const lost = before.filter((n) => !now.includes(n) && !Object.hasOwn(REMOVED_DECLARATIONS, n));
   const added = now.filter((n) => !before.includes(n) && !Object.hasOwn(ADDED_EXPORTS, n));
   if (lost.length > 0) out.push(`aa.ts no longer exports ${lost.join(', ')}`);
   if (added.length > 0) out.push(`aa.ts now also exports ${added.join(', ')}`);
+  for (const name of Object.keys(REMOVED_DECLARATIONS)) {
+    if (!before.includes(name)) out.push(`${name} is listed as removed, but aa.ts did not export it before`);
+    else if (now.includes(name)) out.push(`${name} is listed as removed, but aa.ts still exports it`);
+  }
   // The listed additions: exported, from the listed file, of the listed kind, and the same binding as that file's.
   for (const [name, { file, kind }] of Object.entries(ADDED_EXPORTS)) {
     if (!now.includes(name)) {
@@ -447,7 +499,7 @@ function exportProblems(q) {
     else if (!same(origin, exportOrigin(q, file, name))) out.push(`aa.ts's ${name} is not ${file}'s ${name}`);
   }
   for (const name of before) {
-    if (lost.includes(name)) continue;
+    if (lost.includes(name) || Object.hasOwn(REMOVED_DECLARATIONS, name)) continue;
     const origin = exportOrigin(q, AA, name);
     const home = homeOf(name);
     if (origin === null || origin.rel !== home) {
@@ -495,6 +547,12 @@ function copyProblems(q) {
       out.push(`${name} is declared in ${FAMILY.filter((f) => decls.get(f).includes(name)).map(base).join(', ')} but was not declared in aa.ts before`);
       continue;
     }
+    if (Object.hasOwn(REMOVED_DECLARATIONS, name)) {
+      // A listed removal: declared in no file of the family any more.
+      const still = FAMILY.filter((f) => decls.get(f).includes(name));
+      if (still.length > 0) out.push(`${name}, listed as removed, is still declared in ${still.map(base).join(', ')}`);
+      continue;
+    }
     const home = homeOf(name);
     if (count(decls.get(home), name) !== expected) out.push(`${name} is declared ${count(decls.get(home), name)} times in ${home} (${expected} before)`);
     for (const f of FAMILY) if (f !== home && count(decls.get(f), name) > 0) out.push(`${name} is also declared in ${f} (a second copy)`);
@@ -502,9 +560,12 @@ function copyProblems(q) {
   for (const [name, { file }] of Object.entries(ADDED_DECLARATIONS)) {
     if (!FAMILY.some((f) => decls.get(f).includes(name))) out.push(`${name} is listed as a declaration added in ${file}, but no file declares it`);
   }
+  for (const [name, { file }] of Object.entries(REMOVED_DECLARATIONS)) {
+    if (!BEFORE_DECLARED.includes(name) || homeOf(name) !== file) out.push(`${name} is listed as removed from ${file}, but it was not declared there`);
+  }
   for (const f of FAMILY) {
     const mine = decls.get(f).filter((n) => homeOf(n) === f && !Object.hasOwn(ADDED_DECLARATIONS, n));
-    const before = BEFORE_DECLARED.filter((n) => homeOf(n) === f);
+    const before = BEFORE_DECLARED.filter((n) => homeOf(n) === f && !Object.hasOwn(REMOVED_DECLARATIONS, n));
     if (!same(mine, before)) out.push(f === AA ? 'aa.ts declares its remaining names in another order than before' : `${base(f)} declares the moved names in another order than aa.ts did`);
   }
   out.push(...FAMILY.flatMap((f) => otherStatements(q, f)).map((w) => `${w} is a statement that is neither a declaration nor an import or export`));
@@ -549,6 +610,7 @@ function copyProblems(q) {
 function textProblems(q) {
   const out = [];
   for (const [name, hash] of BEFORE.declarations) {
+    if (Object.hasOwn(REMOVED_DECLARATIONS, name)) continue;
     let now;
     try {
       now = declarationText(q, homeOf(name), name);
@@ -600,11 +662,23 @@ function importProblems(q) {
         if (home === AA || target !== `${home}#${local}`) out.push(`${base(f)} imports ${local} as ${target}; it is declared in ${home}`);
         continue;
       }
-      if (target !== BEFORE.imports[local]) out.push(`${base(f)} imports ${local} as ${target}; aa.ts imported it as ${BEFORE.imports[local] ?? 'nothing'}`);
+      if (target === BEFORE.imports[local] || (Object.hasOwn(ADDED_IMPORTS, local) && !Object.hasOwn(BEFORE.imports, local) && ADDED_IMPORTS[local].target === target)) continue;
+      out.push(`${base(f)} imports ${local} as ${target}; aa.ts imported it as ${BEFORE.imports[local] ?? 'nothing'}`);
     }
   }
   for (const local of Object.keys(BEFORE.imports)) {
-    if (!FAMILY.some((f) => now.get(f).has(local))) out.push(`${local}, which aa.ts imported before, is imported by no file of the family`);
+    const imported = FAMILY.some((f) => now.get(f).has(local));
+    if (Object.hasOwn(REMOVED_IMPORTS, local)) {
+      if (imported) out.push(`${local}, listed as an import removed, is imported again`);
+      continue;
+    }
+    if (!imported) out.push(`${local}, which aa.ts imported before, is imported by no file of the family`);
+  }
+  for (const local of Object.keys(ADDED_IMPORTS)) {
+    if (!FAMILY.some((f) => now.get(f).has(local))) out.push(`${local} is listed as an import added, but no file of the family imports it`);
+  }
+  for (const local of Object.keys(REMOVED_IMPORTS)) {
+    if (!Object.hasOwn(BEFORE.imports, local)) out.push(`${local} is listed as an import removed, but aa.ts did not import it before`);
   }
   return out;
 }
@@ -710,18 +784,18 @@ console.log('check-aa-split: the names aa.ts exports, the declarations and the i
   check(`the lists name ${[...HOME.keys()].length} moved declarations (${Object.entries(MOVED_TO).map(([f, n]) => `${n.length} to ${base(f)}`).join(', ')}), each declared in aa.ts before, once, in aa.ts's order`, l.length === 0, l.join('; '));
   const movedExported = Object.keys(BEFORE.exports).filter((n) => homeOf(n) !== AA).length;
   const e = guarded(() => exportProblems(q));
-  check(`aa.ts exports exactly the ${before} names it exported before (fixture of 6594166), each of its kind, and the ${Object.keys(ADDED_EXPORTS).length} listed additions (${Object.keys(ADDED_EXPORTS).join(', ')}); the ${movedExported} moved ones are the declarations in their files, the other ${before - movedExported} aa.ts's own`,
+  check(`aa.ts exports exactly the ${before} names it exported before (fixture of 6594166), each of its kind, but the ${Object.keys(REMOVED_DECLARATIONS).length} listed removals (${Object.keys(REMOVED_DECLARATIONS).join(', ')}), and the ${Object.keys(ADDED_EXPORTS).length} listed additions (${Object.keys(ADDED_EXPORTS).join(', ')}); the ${movedExported} moved ones are the declarations in their files, the other ${before - movedExported} aa.ts's own`,
     e.length === 0, e.join('; '));
   const f = guarded(() => functionProblems(q));
   const fnCount = Object.values(BEFORE.exports).filter((k) => k === 'function').length;
   check(`findExported through aa.ts reaches, for each of the ${fnCount} exported functions, the function findFunction finds in its file`, f.length === 0, f.join('; '));
   const c = guarded(() => copyProblems(q));
-  check(`each of the ${BEFORE.declarations.length} declarations exists once, in its file (${FAMILY.map((x) => `${BEFORE_DECLARED.filter((n) => homeOf(n) === x).length} in ${base(x)}`).join(', ')}), in its earlier order, and so does each of the ${Object.keys(ADDED_DECLARATIONS).length} listed additions (${Object.keys(ADDED_DECLARATIONS).join(', ')}); no file names a moved private name it does not import; each new file's export clause names exactly the private declarations the family imports from it`,
+  check(`each of the ${BEFORE.declarations.length} declarations but the ${Object.keys(REMOVED_DECLARATIONS).length} listed removals, which no file declares, exists once, in its file (${FAMILY.map((x) => `${BEFORE_DECLARED.filter((n) => homeOf(n) === x && !Object.hasOwn(REMOVED_DECLARATIONS, n)).length} in ${base(x)}`).join(', ')}), in its earlier order, and so does each of the ${Object.keys(ADDED_DECLARATIONS).length} listed additions (${Object.keys(ADDED_DECLARATIONS).join(', ')}); no file names a moved private name it does not import; each new file's export clause names exactly the private declarations the family imports from it`,
     c.length === 0, c.join('; '));
   const t = guarded(() => textProblems(q));
   check(`every declaration, moved or not, has its text from before the move (sha256 of the normalized text); the ${Object.keys(CHANGED_TEXT).length} listed as changed (${Object.keys(CHANGED_TEXT).join(', ')}) have it once their listed edits are undone`, t.length === 0, t.join('; '));
   const i = guarded(() => importProblems(q));
-  check('every name a file of the family imports is the export aa.ts imported under that name before, or a name of the family from the file that declares it (from aa.ts only a name aa.ts still declares), and no earlier import is lost',
+  check(`every name a file of the family imports is the export aa.ts imported under that name before, or a name of the family from the file that declares it (from aa.ts only a name aa.ts still declares), or the ${Object.keys(ADDED_IMPORTS).length} listed addition (${Object.keys(ADDED_IMPORTS).join(', ')}); and no earlier import is lost but the ${Object.keys(REMOVED_IMPORTS).length} listed (${Object.keys(REMOVED_IMPORTS).join(', ')})`,
     i.length === 0, i.join('; '));
   const s = guarded(() => stateProblems(q));
   check(`each of the ${BEFORE.state.length} pieces of module state is made once, in one file: ${BEFORE.state.map((n) => `${n} (${base(homeOf(n))})`).join(', ')}; and the listed addition${Object.keys(ADDED_STATE).length === 1 ? '' : 's'} ${Object.entries(ADDED_STATE).map(([n, file]) => `${n} (${base(file)})`).join(', ')}`,
@@ -798,6 +872,20 @@ console.log('check-aa-split: the names aa.ts exports, the declarations and the i
     overlayMutant('listed export gone', AA, '  AaLaneContext,\n  AaLaneDecision,\n', '  AaLaneContext,\n'));
   caught('a listed addition declared in the wrong file (readLane in aa.ts as well)', copyProblems, /readLane, listed as added in src\/wallet\/aa-submit\.ts, is declared 1 times there and 1 times in the other files/,
     q.withOverlay({ [AA]: `${aaText}\nfunction readLane(): void {}\n` }));
+  // The removed constants, and the changed declarations that read their entries.
+  caught('a constant listed as removed declared again (KERNEL_BUNDLER_NOTE in aa-config.ts)', copyProblems, /KERNEL_BUNDLER_NOTE, listed as removed, is still declared in aa-config\.ts/,
+    q.withOverlay({ [CONFIG]: `${q.text(CONFIG)}\nexport const KERNEL_BUNDLER_NOTE = 'x';\n` }));
+  caught('a constant listed as removed exported by aa.ts again (PREVIEW_AA_BATCH_NOTE)', exportProblems, /PREVIEW_AA_BATCH_NOTE is listed as removed, but aa\.ts still exports it/,
+    q.withOverlay({ [AA]: `${aaText}\nexport const PREVIEW_AA_BATCH_NOTE = 'x';\n` }));
+  caught('an unlisted change inside a declaration listed as changed (kernelDeploymentNote giving the no-bundler sentence for an empty URL only)', textProblems,
+    /kernelDeploymentNote in src\/wallet\/aa-wording\.ts differs from its text before the move beyond the changes listed/,
+    overlayMutant('unlisted change in kernelDeploymentNote', WORDING, "  if (!bundlerUrl) return translateIn('en', 'aa.kernelNote.noBundler');", "  if (bundlerUrl === '') return translateIn('en', 'aa.kernelNote.noBundler');"));
+  caught('a listed change no longer in the code (kernelDeploymentNote giving the neutral sentence for Alchemy\'s bundler)', textProblems, /the change listed for kernelDeploymentNote is not in its text/,
+    overlayMutant('listed change in kernelDeploymentNote gone', WORDING, "isAlchemyBundlerUrl(bundlerUrl) ? 'aa.kernelNote.alchemy' : 'aa.kernelNote.neutral'", "isAlchemyBundlerUrl(bundlerUrl) ? 'aa.kernelNote.neutral' : 'aa.kernelNote.alchemy'"));
+  caught('the listed import added taken from another module (translateIn from en.ts in aa-display.ts)', importProblems, /aa-display\.ts imports translateIn as src\/i18n\/en\.ts#translateIn/,
+    overlayMutant('added import target', DISPLAY, "import { translateIn } from '../i18n/index.ts';", "import { translateIn } from '../i18n/en.ts';"));
+  caught('an import listed as removed taken again (PREVIEW_AA_NOTE in aa.ts)', importProblems, /PREVIEW_AA_NOTE, listed as an import removed, is imported again/,
+    overlayMutant('removed import back', AA, "import './simulation.ts';", "import { PREVIEW_AA_NOTE } from './simulation.ts';"));
 
   // The files the later moves made: one mutant per rule and file.
   const later = [
@@ -854,7 +942,7 @@ console.log('check-aa-split: the names aa.ts exports, the declarations and the i
       caught('a sentence of aa-wording.ts changed on the way (AA_FUNDING_TITLE)', textProblems, /AA_FUNDING_TITLE in src\/wallet\/aa-wording\.ts differs/,
         overlayMutant('changed wording', WORDING, "export const AA_FUNDING_TITLE = 'Your smart account needs funds first.';", "export const AA_FUNDING_TITLE = 'Your smart account needs funds.';"));
       caught('aa-wording.ts taking t from another module than aa.ts did', importProblems, /aa-wording\.ts imports t as/,
-        overlayMutant('wording import target', WORDING, "import { t } from '../i18n/index.ts';", "import { t } from '../i18n/en.ts';"));
+        overlayMutant('wording import target', WORDING, "import { t, translateIn } from '../i18n/index.ts';", "import { t, translateIn } from '../i18n/en.ts';"));
       if (!q.text(WORDING).includes('gwei')) check('…mutant could be built: homonym gone', false, 'aa-wording.ts does not name gwei');
       else {
         caught('a name of its own listed for aa-wording.ts that it no longer names (gwei renamed)', copyProblems, /gwei is listed as a name of aa-wording\.ts's own/,
@@ -920,7 +1008,7 @@ async function runtimeProblems(aa, mods) {
   const out = [];
   for (const [name, kind] of Object.entries(BEFORE.exports)) {
     const home = homeOf(name);
-    if (home === AA || !['function', 'class', 'variable'].includes(kind)) continue;
+    if (home === AA || !['function', 'class', 'variable'].includes(kind) || Object.hasOwn(REMOVED_DECLARATIONS, name)) continue;
     if (typeof mods[home][name] === 'undefined') out.push(`${base(home)} does not export the value ${name} at run time`);
     else if (aa[name] !== mods[home][name]) out.push(`aa.ts's ${name} is not ${base(home)}'s`);
   }

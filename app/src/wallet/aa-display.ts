@@ -38,6 +38,7 @@ import {
 } from './aa-config.ts';
 import { type AaClientBundle, createAaClientFromConfig, resolveAaSender } from './aa-client.ts';
 import { nativeSymbolFor } from './aa-wording.ts';
+import { translateIn } from '../i18n/index.ts';
 
 // ---------------------------------------------------------------------------
 // Smart-account address for display (Send form, Receive)
@@ -55,11 +56,11 @@ export interface SmartAccountAddressInfo {
 }
 
 /** Deployment state line under a displayed smart-account address. */
-export const SMART_ACCOUNT_NOT_DEPLOYED_NOTE = 'Not deployed yet — the first send deploys it.';
 export const SMART_ACCOUNT_DEPLOYED_NOTE = 'Deployed.';
 
+/** The deployment state line, in English (Send and Receive show it through localize). */
 export function smartAccountDeploymentNote(deployed: boolean): string {
-  return deployed ? SMART_ACCOUNT_DEPLOYED_NOTE : SMART_ACCOUNT_NOT_DEPLOYED_NOTE;
+  return deployed ? SMART_ACCOUNT_DEPLOYED_NOTE : translateIn('en', 'receive.smart.notDeployed');
 }
 
 /** Row label for a displayed smart-account address. */

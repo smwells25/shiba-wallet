@@ -2,14 +2,11 @@ import { Text, View } from 'react-native';
 import { Button } from '../../components';
 import { T } from '../../i18n/T';
 import { useI18n } from '../../i18n/useI18n';
+import { translateIn } from '../../i18n/index';
 import { EVM_MAINNET } from '../../config/evm-chain';
 import { testNetworkLabelsShown } from '../../wallet/custom-networks';
 import { useTheme } from '../../theme';
 import {
-  WC_PROJECT_ID_CLEAR_A11Y_LABEL,
-  WC_PROJECT_ID_CLEAR_CONFIRM_MESSAGE,
-  WC_PROJECT_ID_CLEAR_CONFIRM_TITLE,
-  WC_PROJECT_ID_CLEAR_LABEL,
   clearWcProjectId,
   setWcProjectId,
   wcProjectIdStatusLine,
@@ -56,10 +53,10 @@ export function WalletConnectSection({
           // built-in id in use there is nothing to remove.
           clearable={wcProject?.source === 'saved'}
           clearControl={{
-            label: WC_PROJECT_ID_CLEAR_LABEL,
-            accessibilityLabel: WC_PROJECT_ID_CLEAR_A11Y_LABEL,
-            confirmTitle: WC_PROJECT_ID_CLEAR_CONFIRM_TITLE,
-            confirmMessage: WC_PROJECT_ID_CLEAR_CONFIRM_MESSAGE,
+            label: translateIn('en', 'settings.wc.clear.label'),
+            accessibilityLabel: t('settings.wc.clear.a11y'),
+            confirmTitle: t('settings.wc.clear.title'),
+            confirmMessage: t('settings.wc.clear.message'),
           }}
           onSave={async (draft) => {
             await setWcProjectId(draft);

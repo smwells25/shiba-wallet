@@ -218,6 +218,11 @@ console.log('check-portfolio: what is not counted is said');
   check('the not-counted sentence lists test assets and watched addresses', EN_TABLE['portfolio.notCounted'].includes('watched addresses') && EN_TABLE['portfolio.notCounted'].includes('test-network assets (they have no value)'));
   check('the price source line names CoinGecko and the age', P.portfolioPriceSourceLine({ oldestPriceMs: 1_800_000_000_000 }, 1_800_000_180_000) === 'Prices: CoinGecko, in US dollars; the oldest price used is from 3 min ago. Indicative market prices, not what a sale would fetch.');
   check('the reads note says it reads more than Home, and the bound', EN_TABLE['portfolio.note.readsBounded'].includes('more requests than the Home screen') && EN_TABLE['portfolio.note.readsBounded'].includes('at most 60 per refresh'));
+  // The note's numbers are written in the string table; they are the module's bound, in both languages.
+  const { es: ES_TABLE } = await import('../src/i18n/es.ts');
+  check('the reads note states the module\'s bound: at most PORTFOLIO_MAX_READS per refresh and PORTFOLIO_READ_CONCURRENCY at a time, in English and in Spanish',
+    EN_TABLE['portfolio.note.readsBounded'].includes(`at most ${P.PORTFOLIO_MAX_READS} per refresh and ${P.PORTFOLIO_READ_CONCURRENCY} at a time`) &&
+      ES_TABLE['portfolio.note.readsBounded'].includes(`como máximo ${P.PORTFOLIO_MAX_READS} por actualización y ${P.PORTFOLIO_READ_CONCURRENCY} a la vez`));
 }
 
 // ===========================================================================

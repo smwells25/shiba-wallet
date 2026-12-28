@@ -1797,7 +1797,6 @@ function oldDeveloperHint(EVM_TEST_PROFILES) {
 // Slice p29-K: the entries whose English a screen shows from an exported constant of a wallet module that is built
 // by string concatenation (so its English stands at no single call site): [id, module under src, export name].
 const P29K_CONSTANT_SOURCES = [
-  ['preview.aaBatch.note', 'wallet/aa.ts', 'PREVIEW_AA_BATCH_NOTE'],
   ['subscriptions.handover.clipboard', 'wallet/subscriptions.ts', 'SUBSCRIPTION_KEY_CLIPBOARD_WARNING'],
 ];
 // The size of slice p29-K's block: the ids recorded from c6e0446, and how many are literals, templates and composites.
@@ -1945,7 +1944,7 @@ const CONSTANTS = {
   'settings.screenProtection.releasing': sp.describeScreenProtectionStatus({ state: 'releasing' }),
   'settings.screenProtection.off': sp.describeScreenProtectionStatus({ state: 'off' }),
   'notice.importedKey': ids.IMPORTED_KEY_NOT_BACKED_UP,
-  'receive.smart.notDeployed': aa.SMART_ACCOUNT_NOT_DEPLOYED_NOTE, 'receive.smart.deployed': aa.SMART_ACCOUNT_DEPLOYED_NOTE,
+  'receive.smart.notDeployed': aa.smartAccountDeploymentNote(false), 'receive.smart.deployed': aa.SMART_ACCOUNT_DEPLOYED_NOTE,
   'receive.smart.label.recovered': aa.smartAccountAddressLabel({ recovered: true, accountType: 'kernel-v3.3' }),
   'receive.smart.label.kernel': aa.smartAccountAddressLabel({ accountType: 'kernel-v3.3' }),
   'receive.smart.label.simple': aa.smartAccountAddressLabel({ accountType: 'simple' }),
@@ -1961,8 +1960,8 @@ const CONSTANTS = {
   'settings.autoLock.off': AUTO_LOCK_CHOICES[0].label, 'settings.autoLock.1min': AUTO_LOCK_CHOICES[1].label, 'settings.autoLock.5min': AUTO_LOCK_CHOICES[2].label,
   // Phase 23 item 8 (the second pass): the smart-account confirm's module
   // labels and notes, shown through the Row / WarningBox sinks or localize.
-  'aa.fee.selfPaid': aa.AA_SELF_PAID_FEE_SENTENCE, 'aa.deposit.row': aa.AA_DEPOSIT_ROW_LABEL, 'aa.deposit.note': aa.AA_DEPOSIT_NOTE,
-  'aa.kernelNote.alchemy': aa.KERNEL_BUNDLER_NOTE, 'aa.kernelNote.neutral': aa.KERNEL_DEPLOYMENT_NEUTRAL_NOTE, 'aa.kernelNote.noBundler': aa.KERNEL_DEPLOYMENT_NO_BUNDLER_NOTE,
+  'aa.kernelNote.alchemy': aa.kernelDeploymentNote('https://api.g.alchemy.com/v2/x'),
+  'aa.kernelNote.neutral': aa.kernelDeploymentNote('https://rpc.zerodev.app/api/v3/x'), 'aa.kernelNote.noBundler': aa.kernelDeploymentNote(null),
   'aa.sender.multisig': aa.aaSenderLabel({ accountType: 'kernel-multisig' }), 'aa.sender.7702': aa.aaSenderLabel({ eip7702: { delegate: '0x' } }),
   'aa.sender.recovered': aa.aaSenderLabel({ recovered: true }), 'aa.sender.smart': aa.aaSenderLabel({}),
   'aa.accountType.kernel7702': aa.aaAccountTypeLabel('kernel-7702'), 'aa.accountType.multisig': aa.aaAccountTypeLabel('kernel-multisig'),
@@ -1973,9 +1972,8 @@ const CONSTANTS = {
   'settings.protect.title': ppc.PROTECT_CONFIRM_TITLE, 'settings.protect.titleButton': ppc.PROTECT_BUTTON_TITLE, 'settings.protect.message': ppc.PROTECT_CONFIRM_MESSAGE,
   'settings.protect.cancelled': ppc.CANCELLED_TEXT, 'settings.protect.notAttempted': ppc.NOT_ATTEMPTED_TEXT, 'settings.protect.noStrongBiometrics': ppc.NO_STRONG_BIOMETRICS_TEXT,
   'settings.protect.policyOff': ppc.POLICY_OFF_TEXT, 'settings.protect.reverted': ppc.REVERTED_TEXT, 'settings.protect.standardCopy': ppc.STANDARD_COPY_NOTE,
-  'settings.wc.status.saved': wcm.WC_PROJECT_ID_SAVED_STATUS, 'settings.wc.status.builtIn': wcm.WC_PROJECT_ID_BUILT_IN_STATUS,
-  'settings.wc.clear.label': wcm.WC_PROJECT_ID_CLEAR_LABEL, 'settings.wc.clear.a11y': wcm.WC_PROJECT_ID_CLEAR_A11Y_LABEL,
-  'settings.wc.clear.title': wcm.WC_PROJECT_ID_CLEAR_CONFIRM_TITLE, 'settings.wc.clear.message': wcm.WC_PROJECT_ID_CLEAR_CONFIRM_MESSAGE,
+  'settings.wc.status.saved': wcm.wcProjectIdStatusLine({ projectId: 'x', source: 'saved' }),
+  'settings.wc.status.builtIn': wcm.wcProjectIdStatusLine({ projectId: 'x', source: 'built-in' }),
   // The app lock's copy of both kinds (duress.ts LOCK_COPY and its constants) and the refusals (pin.ts).
   'settings.appLock.kind.pin': duress.APP_LOCK_KIND_CHOICES.pin, 'settings.appLock.kind.phr': duress.APP_LOCK_KIND_CHOICES.phr,
   'settings.appLock.kindLabel': duress.APP_LOCK_KIND_CHOICE_LABEL, 'settings.appLock.offStatus': duress.APP_LOCK_OFF_STATUS,
@@ -2055,7 +2053,7 @@ const CONSTANTS = {
   'accounts.backupHint.imported': ikeys.accountsBackupHint(true), 'settings.pinCost.button': PCOST.PIN_COST_BUTTON,
   'settings.pinCost.stop': PCOST.PIN_COST_STOP_BUTTON, 'settings.pinCost.nativeStop': PCOST.PIN_COST_NATIVE_STOP_NOTE,
   // Phase 28 item 5: the preview and Solana constants the modules export (the screens localize them).
-  'preview.aaNote': SIMM.PREVIEW_AA_NOTE,
+  'preview.aaNote': aa.aaPreviewNote({ calls: [{}] }), 'preview.aaBatch.note': aa.aaPreviewNote({ calls: [{}, {}] }),
   ...P29K_CONSTANTS,
   ...P29L_CONSTANTS,
   ...P29M_CONSTANTS,
@@ -2423,7 +2421,7 @@ console.log('check-i18n: the second localisation pass (phase 23 item 8)');
   // Sentences a wallet module now builds through t(): the same English as before.
   const fmt = (w) => `${w} wei`;
   check('aa.ts aaSelfPaidFeeSentence: the three sentences are the earlier English (no deposit / deposit covers / deposit first)',
-    aa.aaSelfPaidFeeSentence({ fee: 10n }, fmt) === aa.AA_SELF_PAID_FEE_SENTENCE &&
+    aa.aaSelfPaidFeeSentence({ fee: 10n }, fmt) === 'The smart account pays its own gas from its own balance.' &&
       aa.aaSelfPaidFeeSentence({ fee: 10n, deposit: 20n }, fmt) === `The smart account's EntryPoint deposit (20 wei) covers this whole worst-case fee, so nothing for gas comes from its balance; the deposit is reduced by what the operation actually uses.` &&
       aa.aaSelfPaidFeeSentence({ fee: 10n, deposit: 3n }, fmt) === `The fee comes first from the smart account's EntryPoint deposit (3 wei); its balance tops the deposit up by the rest of the worst case, up to 7 wei. What the operation does not use stays in the deposit for later fees; it does not return to the balance.`);
   check('duress.ts backupCheckLabel: "word 3 and word 9" in English, the Spanish words in Spanish', (() => {

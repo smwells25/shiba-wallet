@@ -349,6 +349,34 @@ console.log('check-spl-tokens: reading a mint and the Track prompt');
     (await rejection(() => SPL.previewMint(chain.client, DEVNET, UNINIT, [])))?.message === SPL_SENTENCES.notAMint);
   check('text that is not a 32-byte base58 address is refused before any request',
     (await rejection(() => SPL.previewMint(fakeChain().client, DEVNET, '0xabc', [])))?.message === EN_TABLE['spl.mintInvalid']);
+  // Text that is base58 but decodes to another length than 32 bytes is refused on a line of its own: the same
+  // refusal, before any request, in English and (the screen shows the refusal's message) in Spanish.
+  {
+    const I = await import('../src/i18n/index.ts');
+    const { es: ES_TABLE } = await import('../src/i18n/es.ts');
+    const lengthRefusals = async () => {
+      const out = [];
+      for (const size of [31, 33]) {
+        const chain = fakeChain();
+        const e = await rejection(() => SPL.previewMint(chain.client, DEVNET, base58.encode(new Uint8Array(size).fill(7)), []));
+        out.push({ code: e?.code, name: e?.name, message: e?.message, requests: chain.log.length });
+      }
+      return out;
+    };
+    const refusedAs = (rows, message) => rows.length === 2 && rows.every((r) => r.name === 'SplTokenRefusal' && r.code === 'bad-mint' && r.message === message && r.requests === 0);
+    const english = await lengthRefusals();
+    let spanish;
+    try {
+      I.setActiveLanguage('es');
+      spanish = await lengthRefusals();
+    } finally {
+      I.setActiveLanguage('en');
+    }
+    check('base58 text of 31 or 33 bytes is refused as not a mint address, before any request (English)',
+      refusedAs(english, EN_TABLE['spl.mintInvalid']), JSON.stringify(english));
+    check('…and in Spanish the screen is handed the Spanish entry',
+      ES_TABLE['spl.mintInvalid'] !== EN_TABLE['spl.mintInvalid'] && refusedAs(spanish, ES_TABLE['spl.mintInvalid']), JSON.stringify(spanish));
+  }
   check('an address with no account: the engine’s mintMissing sentence',
     (await rejection(() => SPL.previewMint(chain.client, DEVNET, BOB.address, [])))?.message === SPL_QUOTE_SENTENCES.mintMissing);
   const tokensScreen = readFileSync(resolve(HERE, '../src/screens/SolanaTokensScreen.tsx'), 'utf8');

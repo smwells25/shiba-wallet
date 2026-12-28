@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { Button, WarningBox } from '../components';
-import { localize, t, tx } from '../i18n/index';
+import { t, translateIn, tx } from '../i18n/index';
 import { useI18n } from '../i18n/useI18n';
 import { PayloadQr } from '../components/RecoveryViews';
 import { QrScanner } from '../components/QrScanner';
@@ -14,8 +14,6 @@ import { DetailRow, type DetailRowLook } from '../ui/DetailRow';
 import { typeScale } from '../theme-tokens';
 import { formatUnits } from '../wallet/balances';
 import {
-  AA_DEPOSIT_ROW_LABEL,
-  AA_SELF_PAID_FEE_SENTENCE,
   aaWorstCaseSentence,
   aaAccountTypeLabel,
   aaPreviewNote,
@@ -193,7 +191,7 @@ export function ColdAaAccountCard({
         <>
           <InfoRow label={tx('Smart account (Kernel v3.3)')} value={account.address} sub={smartAccountDeploymentNote(account.deployed)} monoValue theme={theme} />
           <InfoRow label={t('send.aa.row.smartBalance', { symbol })} value={fmt(account.balance)} theme={theme} />
-          {account.deposit !== null && account.deposit > 0n ? <InfoRow label={localize(AA_DEPOSIT_ROW_LABEL)} value={fmt(account.deposit)} theme={theme} /> : null}
+          {account.deposit !== null && account.deposit > 0n ? <InfoRow label={t('aa.deposit.row')} value={fmt(account.deposit)} theme={theme} /> : null}
         </>
       ) : null}
     </View>
@@ -259,7 +257,7 @@ export function ColdAaConfirm({
       <InfoRow label={tx('Max network fee (bundler estimate)')} value={fmt(quote.fee)} theme={theme} />
       <Text style={[styles.hint, { color: theme.textMuted }]}>
         {aaWorstCaseSentence(quote, formatUnits(quote.maxFeePerGas, 9, 9)) +
-          (quote.deposit !== undefined && quote.deposit > 0n ? '' : ` ${AA_SELF_PAID_FEE_SENTENCE}`)}
+          (quote.deposit !== undefined && quote.deposit > 0n ? '' : ` ${translateIn('en', 'aa.fee.selfPaid')}`)}
       </Text>
       <AaDepositNote fee={quote.fee} deposit={quote.deposit} sponsored={false} symbol={symbol} />
       <InfoRow label={quote.token ? t('send.aa.row.totalOfWorst', { symbol }) : tx('Total (worst case)')} value={fmt(quote.total)} theme={theme} />
