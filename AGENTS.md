@@ -273,7 +273,7 @@ sources, are in docs/OPEN_ITEMS.md, part 3. These must not be missed:
 - PUSHING: the verified commits of phases 32 to 36 may be pushed after
   the pre-push checks recorded with every push (phase 36: "approved for
   phase 36 assuming all pre-push checks are complete", 2026-12-28;
-  pushed up to 0aab5cc). No answer names a later phase: a later
+  pushed up to ffccb23). No answer names a later phase: a later
   phase's commits stay local until the Chairperson says they may be
   pushed.
 - The mandate feature is APPROVED FOR ETHEREUM SEPOLIA, a test
@@ -334,21 +334,18 @@ sources, are in docs/OPEN_ITEMS.md, part 3. These must not be missed:
 
 PHASE 36, the second iteration of the cleanup of the technical debt, IS
 OPEN since 2026-12-28 (plan, amendment, answers and entries:
-docs/phases/phase-36.md). Its rules are phase 35's: no new feature; a
-change meant to leave behaviour as it is shows it by the runner before
-and after and by mutations; the key vault is not restructured (H-24); no
-dependency upgrade; nothing cited as evidence is removed. DONE: slices
-36-1 (1d3a53a), 36-2 (e407297), 36-3 (6deda4a), 36-16 (45cb2da), 36-26
-(da83cd7), 36-18 (02dcdf2), 36-19 (422ac27), of 36-4 two batches and
-half the third (bc84d71, d9cccbd, 256ce01, 04e8e77), of 36-20 the first
-batch (cac868e); the emulator pass p36-emu1. IN WORK: the last half of
-36-4, which the flow slices wait for. OWED: an emulator pass (C-106,
-C-112). BUILT, NOT COMMITTED: 36-43 and 36-44 (both reviewed), the
-repairs of two gaps in what a connected app's request can do (C-107,
-C-108). THE PLAN IS AMENDED (p36-amend). WAITING FOR THE CHAIRPERSON:
-the cut (Q-48; until answered, only work every cut contains is begun),
-Q-49 to Q-52, the repairs' commits (Q-53, Q-59), a repair of the send of
-SOL (Q-60), the two mock-ups (Q-54, Q-55), phase 37's Q-56 to Q-58, the
+docs/phases/phase-36.md). Its rules are phase 35's: nothing new but the
+approved decisions; a change meant to leave behaviour as it is shows it
+by the runner before and after and by mutations; the key vault is not
+restructured (H-24); no dependency upgrade; nothing cited as evidence is
+removed. THE CUT IS C (H-27): Home, "Pay from" and the first run and
+backup go to a phase 38 after the mandate; the rest of the amended plan
+is the phase. DONE (commits: phase-36.md): 36-1 to 36-4, 36-16, 36-18,
+36-19, 36-26, the first batch of 36-20, the repairs 36-43 (9b6149b) and
+36-44 (e3838c3), the emulator pass p36-emu1. IN WORK: 36-47, the part of
+C-107 that 36-43 leaves open (a SimpleAccount). NEXT, never two on one
+file: 36-5 to 36-7, the flow slices 36-8 on, 36-46 (C-105 lists them).
+OWED: an emulator pass (C-106, C-112). WAITING FOR THE CHAIRPERSON: the
 five status words (Q-02). No agent uses `git stash`. For new code:
-docs/CONTRIBUTING.md. Counts: engine 1,833; app 17,874 across 95 suites;
+docs/CONTRIBUTING.md. Counts: engine 1,833; app 18,100 across 95 suites;
 repo suites 3,693 across 21. What is open: docs/OPEN_ITEMS.md.

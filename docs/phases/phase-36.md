@@ -4155,3 +4155,342 @@ Next: the second half, the modules the two repairs also touch
 (aa-wording.ts, aa-config.ts, aa-display.ts, aa.ts,
 activity-sentences.ts, walletconnect.ts, wc-sent.ts) and
 `PREVIEW_AA_NOTE`; then the repairs are brought onto its result.
+
+### The sixth push of phase 36 (2026-12-28)
+
+Under the same answer (H-05), the CTO pushed `0aab5cc..ffccb23` at 15:34
+UTC on 2026-12-28: two commits, 04e8e77 (the first half of the third
+batch of slice 36-4) and ffccb23 (the records of the fifth push and of
+that half). The checks before the push, all on ffccb23: the whole
+offline runner in the main checkout, read before the push, ALL GREEN
+(engine 1,833; app 17,874 across 95 suites, 2 live-only skipped;
+repository suites 3,693 across 21; engine types 0 errors across 5
+packages; 130 steps passed, 2 skipped; 407.4 s); the secret scan of each
+of the two trees, clean (885 files each, 7 binary files skipped); the
+CTO's own search of the 1,633 added lines and the 63 message lines, with
+nothing found but ten values of 64 hexadecimal digits, each the SHA-256
+of a screen's text in app/scripts/fixtures/ui-containers-before.json or
+ui-home-before.json; the search for the private matter of H-04, nothing;
+no commit from before the history of 2026-12-26 was rebuilt reachable
+from main. CI on ffccb23: completed, success (read at 15:49 UTC).
+
+Not pushed, because not committed at the time: the repairs 36-43 and
+36-44 (their commits wait for Q-53 and Q-59) and the second half of the
+third batch of slice 36-4 (in work).
+
+### The Chairperson's second answers of 2026-12-28 (Q-48 to Q-60)
+
+The Chairperson answered in chat, with docs/OPEN_ITEMS.md open, word for
+word:
+
+"regarding your open questions: Q-48: go with architect Shiba
+recommendation Q-49-60: defer to your recommendations (repairs and fixes
+seem to make sense, request explicit clarification if you don't know
+about a decision or you are on the fence... alternatively hire a expert
+Shiba...)"
+
+The CTO's reading, question by question. Each recommendation named is
+the one the register held in the question's row when the answer was
+given.
+
+1. Q-48, THE CUT: the architect recommended cut C, and so did the CTO,
+   so THE CUT IS C (H-27). Phase 36 is the cleanup with Settings as an
+   index, the one side margin, the one test mode, the burn-address
+   warning, the two mock-ups, Send's flow split and the one confirm
+   layout. Home, the one "Pay from" choice and the first run and backup
+   (decisions 3, 6 and 7; slices 36-38 to 36-41) leave phase 36 for a
+   phase 38 after the mandate feature. Phase 37 stays the mandate
+   feature (H-23).
+2. Q-49, one test mode: (1) the user is asked once, at the first launch
+   after the update, and until they answer every chain stays on the
+   network it was on; (2) the three separate switches go; (3) Dogecoin's
+   card is shown without an address or a balance and marked "No test
+   network"; (4) the choice of the EVM network stays, limited to test
+   networks while test mode is on, starting on Ethereum Sepolia (H-28;
+   slice 36-29).
+3. Q-50, the one confirm layout: (1) nothing that asks for an action or
+   names a risk to funds, keys or privacy is ever folded behind
+   "Details"; the reviewers propose the folded lines screen by screen,
+   and a line that is a warning today is folded only after the
+   Chairperson is asked; (2) the amount that leaves is never rounded; a
+   fee and a total are shortened to six significant digits, rounded up
+   only, with the exact figure one tap away (H-28; slices 36-31 to
+   36-35).
+4. Q-51, "Pay from": as today; every form starts on the regular account,
+   no last choice is remembered silently, and a smart account is offered
+   exactly where today's switch offers it (H-28; with decision 6, now in
+   phase 38).
+5. Q-52: the search for accounts already in use after an import and the
+   listing of the smart account's NFTs and approvals are NOT built with
+   decisions 6 and 7; they are planned later as new work (H-28).
+6. Q-53 and Q-59, THE TWO REPAIRS: yes to both. Slice 36-43 (a connected
+   app's call with data to a smart account the connected regular account
+   owns is refused before the approval sheet) and slice 36-44 (the
+   waiting requests of a connection the user has ended are removed with
+   a notice, and a request whose connection is gone is refused after the
+   device prompt and before any signature) are committed once they are
+   brought onto the result of slice 36-4 and verified there (H-29).
+7. Q-54, the mock-up of Home: the reviewers' choices, 1B, 2B, 3A, 4A,
+   5A, 6A and 7B. Q-55, the mock-up of the first run and backup: C1 A,
+   C2 A, C3 A, C4 B, C5 A. Both screens are built in phase 38 under the
+   cut (H-30). The CTO does not know whether the Chairperson opened the
+   two mock-up files; H-26 asked that each is shown before its screen is
+   built, so each is shown again when phase 38 plans its screen.
+8. Q-56, Q-57 and Q-58, PHASE 37: yes to each. A throwaway recovery
+   phrase may be made off the device for the restore test, under the
+   limits the question states;
+   docs/agent-rules/SECRETS_AND_LIVE_SCRIPTS.md may gain a sixth way,
+   for the stand-in agent's throwaway key, under the cap the question
+   states; and the first build offers the regular account alone as the
+   source of a budget (H-31). Nothing of phase 37 is begun before phase
+   36 closes, and the rule file is edited when phase 37 opens.
+9. Q-60, the send of SOL: yes. Slice 36-46 gives the send of SOL the
+   treatment the Solana token send and the EVM sends have, and corrects
+   the wording of a Bitcoin or Dogecoin broadcast answered with a server
+   error (H-29).
+10. HOW THE CTO DECIDES FROM HERE (H-32): where the CTO does not know
+    what a decision should be, or is on the fence, it asks the
+    Chairperson explicitly or hires an expert reviewer for that
+    question; it does not settle such a decision by itself.
+
+Not answered by this message, and still open: the five status words
+(Q-02), and the older questions Q-43, Q-26 to Q-31, Q-09 and Q-13.
+
+What follows at once: the commits of the two repairs after the last half
+of slice 36-4; the plan's slices 36-38 to 36-41 marked as moved to phase
+38; slice 36-46 and the slices of the cut that were waiting (36-27 to
+36-37 as the plan orders them) may begin as their turn comes.
+
+### p36-s4c2 (2026-12-28): the last 20 sentences read by key; slice 36-4 is done (stage 2, the second half of the third batch; commit 8967d95)
+
+What was built, by the same builder, on 04e8e77 and applied by the CTO
+on the tip (ffccb23) without a conflict. 32 files: 17 under app/src (8
+wallet modules, 9 components and screens), 11 suites, the helper
+swap-trace.mjs and 3 fixtures.
+
+1. 20 constants that repeated an entry of the string table word for word
+   are removed in seven modules: aa-config.ts (1), aa-wording.ts (5),
+   aa-display.ts (1), aa.ts (1, and its re-exports of the seven before
+   it), simulation.ts (1), walletconnect.ts (7) and wc-sent.ts (4). Each
+   place reads the entry by its key. The string table does not change.
+   None of the 20 is kept under its name: no document cites one.
+2. As before: a screen asks for the entry in the app's language; what
+   leaves a module as English asks for the English entry: the note of a
+   Kernel deployment (`kernelDeploymentNote`), the deployment line under
+   a smart account's address, the note of a balance preview
+   (`aaPreviewNote`), the note appended to a refused Kernel deployment
+   (`describeAaError`), the status line of the WalletConnect project id,
+   and the inbox line of a request sent for a dApp whose name is not
+   known.
+3. TWO PLACES KEEP ENGLISH IN EVERY LANGUAGE, as before, and now say so
+   by asking for the English entry: the label of the control that
+   removes a saved project id (the settings field hands it to a button,
+   which translates it, and to the confirmation dialog's button, which
+   shows it as given), and the sentence the cold-sign confirm appends
+   for a fee the account pays itself. Both are findings below, not
+   repairs.
+4. Two components of the approval sheet that already read the table
+   (`SmartAccountTxBody` and `IdentityBanner`) now call `useI18n()`
+   themselves, so they follow a change of language while the sheet is
+   open. This is the one change of behaviour in the half.
+5. NOT MOVED: `YOUR_SMART_ACCOUNT` of activity-sentences.ts, which by
+   the recorded decision of phase 35 (C-95) equals an entry only by
+   coincidence. REMOVED WITHOUT A PLACE TO MOVE:
+   `IDENTITY_RISK_SWITCH_LABEL`, which no screen used (C-95 said so);
+   the switch read its entry by key already.
+6. aa.ts keeps a bare `import './simulation.ts'`, so that the modules
+   are evaluated in the order they were; check-aa-split holds that
+   order.
+7. THE THREE THINGS THE REVIEW OF THE FIRST HALF ASKED FOR (C-113 (1))
+   are in the patch. check-spl-tokens tries a mint address that is
+   base58 text of 31 and of 33 bytes: refused as not a mint address,
+   before any request, in English and in Spanish. check-portfolio
+   compares the note about the Portfolio's reads with the module's two
+   numbers, in English and in Spanish. The floor of check-i18n-coverage,
+   which this half takes the count under (19 to 14), is replaced by two
+   probes on a copy of one screen: a constant that is an entry must add
+   exactly one resolved text and nothing to report, and a constant that
+   is no entry must be reported.
+8. check-wallet-words holds the half against the record of the tree
+   before, retaken by the same method: 178 to 213.
+   check-settings-split's rule for a moved place now also accepts a
+   place that hands on the entry's English, and holds its English only.
+   App checks: 17,874 to 17,924 (check-aa-split 81 to 87,
+   check-i18n-coverage 28 to 30, check-portfolio 75 to 76,
+   check-settings-split 98 to 102, check-spl-tokens 285 to 287,
+   check-wallet-words 178 to 213; every other suite as before).
+
+SLICE 36-4 IS DONE. By the builder's recount on the result, 79 sentence
+constants are left that equal an entry: 65 in the modules of the app
+lock, which are slice 36-5, and 14 outside, each kept for a reason that
+is recorded: eleven that documents or a check cite by name,
+`MULTISIG_ERC1271_REFUSAL` (the engine's sentence),
+`PHRASE_UNREADABLE_MESSAGE` (the key vault, H-24) and
+`YOUR_SMART_ACCOUNT`. The CTO did not repeat the recount.
+
+What the CTO verified:
+
+- The patch's identity; the whole diff under app/src, read in full; of
+  the suites, the changes to check-i18n-coverage, check-spl-tokens,
+  check-portfolio and check-settings-split, read in full, and for the
+  rest the builder's account.
+- That what the screens now hand on already translated reaches a
+  receiver that translated it before, so that nothing a user sees
+  changes: the balance preview shows its note through `localize`; the
+  settings field shows the dialog's title and message through
+  `localize`, and the button translates its spoken label; and that the
+  two places of item 3 were shown as given before.
+- An own comparison, by the script of the first batch pointed at the
+  seven modules and at a fresh worktree of the tip as the tree before:
+  each of the 20 removed constants has an entry with the same English,
+  byte for byte, and the Spanish a screen showed before equals the
+  Spanish of the key now used. Five are read by a key the script's
+  pattern does not see as newly used; the CTO read those places: the
+  neutral Kernel note (flagged twice, in its module and as aa.ts's
+  re-export) and the two status lines are each picked by a condition
+  between two keys, and the fifth is the unused constant of item 5.
+- That the 20 removed names appear in no file under app/src, and outside
+  app/ only in the history records and, for
+  `IDENTITY_RISK_SWITCH_LABEL`, in C-95 of the register, which this
+  batch of records brings up to date.
+- Thirty-five mutants of the CTO's own in the app's code, a catch
+  counted only for a named line: the sentences that leave a module made
+  in Spanish, swapped or from another entry (the Kernel note three ways,
+  the not-deployed line, the preview note two ways, the refused
+  deployment, the inbox line, the status line two ways); a sentence
+  shown from another entry on each changed component and screen (the
+  deposit row three ways, the sent view's three receipt lines, the
+  approval sheet, Bridge, Cold sign, Lend, Send, Staking, Swap, and the
+  four texts of the clear control); and three for the first half's asks:
+  the mint address of another length refused with another sentence, the
+  Portfolio's note saying another figure, and the module reading another
+  number. THIRTY-FIVE OF THIRTY-FIVE CAUGHT, the mint address by the two
+  new lines of check-spl-tokens.
+- The staged secret scan was clean (32 files); the search for the
+  private matter of H-04 found nothing in the patch and the message.
+- The whole offline runner, alone, on the tree committed: ALL GREEN
+  (engine 1,833; app 17,924 across 95 suites, 2 live-only skipped;
+  repository suites 3,693 across 21; engine types 0 errors across 5
+  packages; 130 steps passed, 2 skipped; 385.3 s). The tree committed on
+  main equals the one the runner ran on.
+
+Not verified by the CTO: the builder's 25 planted mutants and the 35 of
+check-wallet-words' new block, and its two mutants of a copy of
+check-i18n-coverage, were not repeated. On the emulator the half is owed
+a look (C-106): Settings' WalletConnect section with a saved project id
+(the status line, the clear button and its dialog); the confirm of a
+smart-account send for an account not yet deployed (the Kernel note, the
+self-paid sentence, the deposit note); the connected-app sheet for a
+smart account (the preview note, the identity banner's switch, the sent
+view's receipt lines); in English and in Spanish.
+
+Found by the builder, and left as they are (C-114):
+
+- The cold-sign confirm shows the Kernel deployment note and the
+  self-paid sentence in English in the Spanish app, where Send and
+  Settings translate both; whether the account card's deployment line is
+  translated was not looked at.
+- The settings field shows the clear control's label translated on its
+  button and as given on the dialog's button.
+- `SMART_ACCOUNT_DEPLOYED_NOTE` ("Deployed.") is an exported English
+  constant equal to an entry; the count skips it because it is one word.
+- check-i18n's list `P29L_T_EXPRS` still holds names that no longer
+  exist; the builder left it so as not to come near the hunks of the
+  repair 36-44.
+- `check-ui-pieces --update-record` rewrites a field the suite does not
+  compare in about 49 places (as C-111 (3) says); the builder edited the
+  one changed row by hand.
+
+The two repairs: by the builder's trial in a scratch index, the patches
+of slices 36-43 and 36-44 apply on this half's result. The half and
+36-43 both touch aa-config.ts, aa.ts, walletconnect.ts, check-aa-split
+and check-wc; the half and 36-44 both touch check-i18n and check-wc. The
+suites were not run with them on top; that is the next step, now that
+the Chairperson has answered Q-53 and Q-59 with yes.
+
+### p36-s43 and p36-s44 (2026-12-28): the two repairs are committed, and what the first one leaves open (commits 9b6149b and e3838c3)
+
+The Chairperson answered Q-53 and Q-59 with yes (the second answers of
+2026-12-28, H-29). Slice 36-4 had ended meanwhile (8967d95), so the two
+patches were brought onto its result first.
+
+What the CTO did:
+
+- Both patches apply on 8967d95 unchanged, by `git apply --index`, with
+  the patch ids of the reviews (e19a8b2a… and b5fbfeda…): no builder was
+  needed to bring them over. The suites they touch pass on that tree
+  (check-aa-split 87, check-wc 578, check-wc-5792 161, check-wc-host
+  133, check-browser 340, check-i18n 497, check-aa 575).
+- The CTO's own mutants of both reviews were run again on that tree, the
+  nineteen of 36-43 and the sixteen of 36-44, every one planted. For
+  36-44, SIXTEEN OF SIXTEEN fail a named line. For 36-43, EIGHTEEN OF
+  NINETEEN fail a named line, and one is noticed only because two
+  built-in mutants of check-wc lose their anchor: the controller asking
+  for the list of the active account where it must ask for the account
+  the connection is bound to. The review of the second round had counted
+  that as a catch (nineteen of nineteen); it was counted before the CTO
+  began to count named lines only. The source is right there (it reads
+  the bound address); a row of behaviour for it is asked of the builder
+  with slice 36-47.
+- 36-43: the staged secret scan clean (13 files), the search for the
+  private matter of H-04 nothing, and the whole offline runner, alone,
+  on the tree committed: ALL GREEN (engine 1,833; app 18,037 across 95
+  suites, 2 live-only skipped; repository suites 3,693 across 21; engine
+  types 0 errors across 5 packages; 130 steps passed, 2 skipped; 399.8
+  s). Committed as 9b6149b; the tree on main equals the one the runner
+  ran on.
+- 36-44: the staged secret scan clean (9 files), the search nothing, and
+  the whole offline runner, alone, on the tree committed: ALL GREEN
+  (engine 1,833; app 18,100 across 95 suites, 2 live-only skipped;
+  repository suites 3,693 across 21; engine types 0 errors across 5
+  packages; 130 steps passed, 2 skipped; 449.7 s). Committed as e3838c3;
+  the tree on main equals the one the runner ran on.
+
+WHAT 36-43 DOES NOT COVER, found by the CTO while writing its commit
+message. The list of the smart accounts an owner controls
+(`ownedSmartAccountsFor`) leaves out, by its own comment, a
+SimpleAccount, a multi-signature account and a recovered account linked
+on another network only, because their address needs a network request
+or because the key does not control them alone. The CTO had read that
+comment in the review and did not record it as a limit. For the
+SimpleAccount it is an open part of the same gap: the CTO read the
+contract's source (eth-infinitism account-abstraction at the tag v0.7.0,
+contracts/samples/SimpleAccount.sol, the version the engine's
+simple-account.ts names): `execute` and `executeBatch` accept a caller
+that is the EntryPoint or the owner (`_requireFromEntryPointOrOwner`).
+What guards the upgrade of the account was not read to the end. So on a
+network configured with the account type "simple", a connected app's
+call with data from the regular account to that owner's SimpleAccount
+is, by the CTO's reading of the list, still put to the approval sheet,
+unless the controller holds a smart-account binding for it. NOT
+ESTABLISHED: no probe was run, and nothing was sent on a chain. For the
+multi-signature account nothing was read. The smart account works on
+test networks only in this version.
+
+The repair of that part is slice 36-47, briefed to the builder of the
+two repairs: a probe first, then the SimpleAccount in the list, with
+every call with data refused when its address cannot be known; and a
+report, from sources, on a multi-signature account in which the
+connected key alone reaches the threshold. The CTO reads it as covered
+by the yes to Q-53, the rule being the same one on a second account
+type, and tells the Chairperson.
+
+What the two repairs change for a user, as the Chairperson is told: a
+connected app's request that calls one of the user's own smart accounts
+with data is refused before any sheet, and the app is told why; when the
+wallet cannot read which smart accounts an account controls, every call
+with data from that account is refused until it can; when the user ends
+a connection, its waiting requests disappear with one notice
+("Disconnected from X; its N waiting request(s) were removed without an
+answer."); and a request whose connection is gone, or cannot be shown to
+exist, is not signed ("This connection was ended, so the request was not
+signed."). Four sentences are new in the string table, in English and in
+a first Spanish draft.
+
+Not established, as before: nothing of either repair has been seen on a
+device; the installed WalletConnect client end to end and the provider's
+approve path were read, not run. The emulator pass that is owed looks at
+both (C-106).
+
+The threat model gets its two rows with this entry: F-122 (C-107) and
+F-123 (C-108).
