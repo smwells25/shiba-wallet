@@ -39,6 +39,7 @@ import {
   tokenProgramId,
 } from '@shiba-wallet/chains-solana';
 import { check, failed, passed } from './harness.mjs';
+import { en as EN_TABLE } from '../src/i18n/en.ts';
 import { appSource } from './source-query.mjs';
 import ts from 'typescript';
 import { callSites, declarationsIn, elementsIn, guardsOf, mutantCaught, removed, screenParts } from './screen-parts.mjs';
@@ -1764,12 +1765,12 @@ console.log('check-spl-tokens: phase 26 item 3b — a Solana token send checked 
     check('2 USDC under a 1 USDC per hour limit: refused (SplSpendingLimitError) before the device check — 0 prompts, 0 signWith (no vault read), nothing sent',
       e?.name === 'SplSpendingLimitError' && auths === 0 && signs === 0 && chain.sent.length === 0 && !chain.log.includes('getLatestBlockhash'), e?.message);
     check('…its text: the title, the over-limit sentence with exact amounts, the honesty sentence, the no-"Send anyway" sentence, "Nothing was signed."',
-      e?.title === SP.SPENDING_BLOCK_TITLE &&
+      e?.title === EN_TABLE['limits.blockTitle'] &&
         e?.detail ===
           [
             'This send would go over your spending limit for USDC: 1 USDC per 1 hour. Already spent in this window: 0 USDC; this send: 2 USDC.',
-            SP.SPENDING_HONESTY_SENTENCE,
-            SP.SPENDING_OVERRIDE_OFF_SENTENCE,
+            EN_TABLE['settings.spending.honesty'],
+            EN_TABLE['limits.override.off'],
             'Nothing was signed.',
           ].join('\n\n'),
       e?.detail);
@@ -1864,7 +1865,7 @@ console.log('check-spl-tokens: phase 26 item 3b — a Solana token send checked 
       SPL.runSplSend({ requireAuth: async () => ((auths += 1), { ok: true }), signWith: aliceSigns, client: c7.client, second: null, notifyAccepted: () => {}, pending: pendingStub(), spending: SP.solanaSpendingGate({ store: bad }) }, await quoteOn(c7, { amountText: '0.5' })),
     );
     check('unreadable stored limits: refused before the prompt with the app\'s unreadable sentence (fail closed)',
-      e?.name === 'SplSpendingLimitError' && e.title === SP.SPENDING_UNREADABLE_TITLE && e.detail === SP.SPENDING_UNREADABLE_MESSAGE && auths === 0 && c7.sent.length === 0);
+      e?.name === 'SplSpendingLimitError' && e.title === EN_TABLE['limits.unreadable.title'] && e.detail === EN_TABLE['limits.unreadable.message'] && auths === 0 && c7.sent.length === 0);
     const e2 = await rejection(async () =>
       SPL.runSplSend({ requireAuth: async () => ((auths += 1), { ok: true }), signWith: aliceSigns, client: c7.client, second: null, notifyAccepted: () => {}, pending: pendingStub(), spending: { check: async () => { throw new Error('boom'); }, record: async () => 'none', release: async () => {}, accepted: async () => {} } }, await quoteOn(c7, { amountText: '0.5' })),
     );

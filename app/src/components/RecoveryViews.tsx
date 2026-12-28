@@ -17,7 +17,6 @@ import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
 import { QrScanner } from './QrScanner';
 import {
-  GUARDIANS_TRADE_OFF,
   GUARDIANS_TRUST_LINES,
   describeGuardianExposure,
   formatDuration,
@@ -91,6 +90,8 @@ export function GuardianExposureWarning({
   labelFor?: (address: string) => string | null;
 }) {
   const theme = useTheme();
+  // Re-renders on a change of language: the trade-off sentence below is read from the string table by key.
+  useI18n();
   let text: ReturnType<typeof describeGuardianExposure> | null = null;
   try {
     text = describeGuardianExposure(set, labelFor);
@@ -111,7 +112,7 @@ export function GuardianExposureWarning({
           • {localizeText(line)}
         </Text>
       ))}
-      <Text style={[styles.hint, { color: theme.textMuted }]}><T>{GUARDIANS_TRADE_OFF}</T></Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}>{t('recovery.tradeOff')}</Text>
     </View>
   );
 }

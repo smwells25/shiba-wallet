@@ -21,7 +21,7 @@ import { eip155Caip2, isFeatureAllowed, isTestNetwork } from '../config/readines
 // The string accessor (phase 29 item 5, slice p29-M): the heir exposure warning, the takeover check's coverage
 // sentence, its notes and the takeover status lines are shown on screen only. The scan bookkeeping this module
 // stores holds no sentence.
-import { t } from '../i18n/index.ts';
+import { t, translateIn } from '../i18n/index.ts';
 import type { AaClientBundle } from './aa.ts';
 import { nodeReader, transactionInclusion } from './pending-transactions.ts';
 import {
@@ -93,17 +93,6 @@ import type { KeyValueStore } from './tokens.ts';
 // Plain-language copy (one source for every surface; pinned by the check script)
 // ---------------------------------------------------------------------------
 
-export const INHERITANCE_TITLE = 'Inheritance (demonstration)';
-
-/** The first thing the Inheritance screen, its form, its confirm screen and its status card say. */
-export const INHERITANCE_RISK_STATEMENT =
-  'Read this first: your heir can sign messages AS THIS ACCOUNT from the moment you add them — not after ' +
-  'the delay. Those signatures can move your tokens: with one signature the heir can give itself an ' +
-  'allowance on this account’s USDC (USDC’s permit accepts the account’s signatures) or move any token ' +
-  'you have approved to Permit2, and then take it. They also work for sign-in requests and off-chain ' +
-  'orders. The delay and your veto protect only the change of owner, never these signatures. Add as heir ' +
-  'only someone you would trust with everything in this account today.';
-
 /** How the switch works and where it falls short, in order. */
 export const INHERITANCE_HOW_IT_WORKS: readonly string[] = [
   'Your heir does not wait for your silence: the heir starts the clock by approving a takeover on-chain, ' +
@@ -120,46 +109,11 @@ export const INHERITANCE_HOW_IT_WORKS: readonly string[] = [
   'An account has one guardian set: it holds either guardians or heirs, not both.',
 ];
 
-/** What an honest production inheritance switch would need (shown on the screen and in the report). */
-export const INHERITANCE_PRODUCTION_NEEDS =
-  'A production inheritance switch would need modules that do not exist in audited, deployed form for ' +
-  'this account today: an heir validator that refuses every message signature (so the heir has no power ' +
-  'before the takeover), approvals that emit events (so the owner’s wallet can always see a takeover ' +
-  'coming), and a claim that expires whenever the owner uses the account (a real proof of life).';
-
-export const INHERITANCE_ACK_TEXT =
-  'I understand that my heir can sign as this account from today, including token permits, and that a ' +
-  'takeover I do not see in time cannot be stopped.';
-
 export const INHERITANCE_ACK_REQUIRED = 'Turn on the acknowledgement above to continue. Nothing was signed.';
-
-export const INHERITANCE_TESTNET_ONLY =
-  'Inheritance is a test-network demonstration only: the deployed modules let an heir sign as the account ' +
-  'immediately and give the owner no reliable way to see a takeover coming, so it is not offered with real ' +
-  'funds. Nothing was signed.';
 
 export const INHERITANCE_GUARDIANS_CONFLICT =
   'This account already has guardians. The guardian contract holds one set per account, so heirs cannot be ' +
   'added next to them. Remove the guardians on the Guardians screen first if you want heirs instead.';
-
-export const INHERITANCE_REMOVE_NOTE =
-  'Removing the heirs also vetoes every takeover this wallet knows about that is still pending, in the ' +
-  'same operation. A takeover this wallet has not found stays approved: if you ever add the same heir ' +
-  'again, it comes back to life.';
-
-/** Shown on the Guardians screen when the account's set is an heir set. */
-export const HEIRS_ON_GUARDIANS_NOTE =
-  'These are heirs, set up on the Inheritance (demonstration) screen. Manage them there.';
-
-/** Shown on the heir's side (Recover / Approve a recovery) when opened for an inheritance takeover. */
-export const HEIR_SIDE_NOTE =
-  'Inheritance (demonstration): you are the heir. The takeover uses the guardian recovery steps: start the ' +
-  'request from the account that should become the new owner, approve it with your heir address, wait ' +
-  'out the delay, then submit it with your heir address. The current owner can veto it until it executes.';
-
-export const HEIR_NEW_OWNER_NOTE =
-  'The new owner must be an account other than your heir address: the wallet refuses a guardian or heir as ' +
-  'the new owner.';
 
 // ---------------------------------------------------------------------------
 // Rules
@@ -192,7 +146,7 @@ export function assertInheritanceAllowed(caip2: string): void {
   // Both rules: the test-network check and the readiness switchboard row
   // (config/readiness.ts 'inheritance', testnet-only and enforced); the
   // refusal keeps the demonstration sentence.
-  if (!isTestNetwork(caip2) || !isFeatureAllowed('inheritance', caip2)) throw new Error(INHERITANCE_TESTNET_ONLY);
+  if (!isTestNetwork(caip2) || !isFeatureAllowed('inheritance', caip2)) throw new Error(translateIn('en', 'inherit.testnetOnly'));
 }
 
 /**

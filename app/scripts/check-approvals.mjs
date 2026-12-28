@@ -58,7 +58,6 @@ import {
   tokensForChain,
   zeroFirstNoteFor,
   approvalsTransport,
-  SEARCH_OLDER_ELSEWHERE_TITLE,
   alternateSearchNote,
   approvalTokensForChain,
   approvalsScopeNote,
@@ -112,6 +111,10 @@ import { en } from '../src/i18n/en.ts';
 import { es } from '../src/i18n/es.ts';
 import { setActiveLanguage } from '../src/i18n/index.ts';
 import { check, failed, passed } from './harness.mjs';
+
+// The Button title of the search through another endpoint lives only in the string table; it is read from it by
+// key, under the name its module exported it by before.
+const SEARCH_OLDER_ELSEWHERE_TITLE = en['approvals.searchElsewhere'];
 import { appSource } from './source-query.mjs';
 import { partsText, screenParts } from './screen-parts.mjs';
 

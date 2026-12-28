@@ -314,7 +314,7 @@
       }
      }
     ],
-    "children": "1067 chars, sha256 6b75be8d8176cc7360edd83aba982c3006dc831081439867b816628953c387cc"
+    "children": "1047 chars, sha256 c9adb13ee6bfd15af622edb35ee113573bceece647a11988bb9249587b34a1ac"
    },
    {
     "kind": "card",
@@ -339,7 +339,7 @@
       }
      }
     ],
-    "children": "1085 chars, sha256 44a4a24de04eaf138853f170db7403e3812728626c7be72a13cc0c60eb64362f"
+    "children": "1065 chars, sha256 c5f1c3324724f20b8d5433dc0ac0ce3bd7d7f12599223762ce275d2c5b987800"
    }
   ],
   "src/components/WcApprovalSheet.tsx": [
@@ -509,7 +509,7 @@
       }
      }
     ],
-    "children": "2860 chars, sha256 e5a28d5bb4e333de448d082e81d44a44ac67f51f94e3b438ba5cd01dee375c21"
+    "children": "2866 chars, sha256 dc8ed264127d5dcec7f78beda2f57db51d0008d7bf3c91af1291ced0dac4045c"
    },
    {
     "kind": "container",
@@ -530,7 +530,7 @@
       }
      }
     ],
-    "children": "999 chars, sha256 d06a3e473894932b78172ad85bacbc8bc5fc72af09fafe3f6e3437ae79e56149"
+    "children": "1001 chars, sha256 8644dff4e3298e2fd565b1e4dcc4ab2bfc41d5118f75e9991c3ebc570e0bd49a"
    },
    {
     "kind": "card",
@@ -578,7 +578,7 @@
       }
      }
     ],
-    "children": "2358 chars, sha256 e85108d0072d2b7b02e0213697ec504e4daf41ec94b4eca002b300b3cc7df623"
+    "children": "2360 chars, sha256 5b4f7a7b1c8625b28d16d2d1ace883a6c894d901ab32d1a981960992a4ace1dc"
    }
   ],
   "src/screens/ApproveRecoveryScreen.tsx": [
@@ -618,7 +618,7 @@
       }
      }
     ],
-    "children": "1729 chars, sha256 0fa7011197e0b4e3fc1c1de9d1fd3ba721062753a8cf5ab3dccd4f096b85ea42"
+    "children": "1736 chars, sha256 7783a499d8e8ab40938238d3e02b9a123ba23d0f1f57049d5fba1c9f0fa45479"
    },
    {
     "kind": "container",
@@ -656,7 +656,7 @@
       }
      }
     ],
-    "children": "3433 chars, sha256 931d4917b682e8ef618f8217d71542b51fd676214c555ecc24e5e3fd2a3c45b6"
+    "children": "3440 chars, sha256 8057c07841181345aeca2c6763b5251f283c56d9fdb2410185c0d743df1bf9ff"
    },
    {
     "kind": "card",
@@ -1519,7 +1519,7 @@
       }
      }
     ],
-    "children": "844 chars, sha256 757f113e055ca036c2996ebb42a8295d74900201fc67b09dcd08254260c88a46"
+    "children": "842 chars, sha256 9c303c4165b6104287b2d5d42da1de119a695b11eb980c95dd2c58b0ec450189"
    },
    {
     "kind": "container",
@@ -1557,7 +1557,7 @@
       }
      }
     ],
-    "children": "2679 chars, sha256 114909e0a7def09b60cc600c13b925118ce49643f53dbb002ec5f152d2361c4f"
+    "children": "2680 chars, sha256 69e576606af4aa922d9a9a479c20540f2d915fb61bcf64162c4a9df75e52dce6"
    },
    {
     "kind": "container",
@@ -1577,7 +1577,7 @@
       }
      }
     ],
-    "children": "5095 chars, sha256 eda18e36ef6a869fda94104d6b0ef54924f775c2f784be92a8bd87feeaa06c3f"
+    "children": "5082 chars, sha256 91b68c78914970cce40108888ea8405c2963c6ae5cb066467421edf16fc23b81"
    },
    {
     "kind": "card",
@@ -1624,7 +1624,7 @@
       }
      }
     ],
-    "children": "7083 chars, sha256 dc7973024eead4bfc0035b0db6d7cf409bf2dfd5ebccca907685e51f7d1e8456"
+    "children": "7058 chars, sha256 27da37fb0e3d4e7dc369c37e42ba9c315da95568c9a5aac72d1e38f212664664"
    },
    {
     "kind": "card",
@@ -2198,7 +2198,7 @@
       }
      }
     ],
-    "children": "2482 chars, sha256 edac3847d5ec535a9245c526babf3aab38efee802c734a94db13c44c52060cc8"
+    "children": "2472 chars, sha256 ecd65588ec26526b1f032b973df0944b8c2de20eb6d3e75b7111946eea43c111"
    },
    {
     "kind": "container",
@@ -2218,7 +2218,7 @@
       }
      }
     ],
-    "children": "4763 chars, sha256 7bd2cfff257bf2d74a4267ca8bc9aef9ce00efe355ea8350e1b8aa44da0a66f3"
+    "children": "4735 chars, sha256 c1080ee3ed8e4a8604a042579f04718d962dc596c7d5131a86fe5ec6f7630693"
    },
    {
     "kind": "card",
@@ -2265,7 +2265,7 @@
       }
      }
     ],
-    "children": "5172 chars, sha256 4af8c86eddf2e3d41d4dab9dec966887b913c9fcc2cf8b33252495a1bae72a2f"
+    "children": "5155 chars, sha256 ce8c60857dfac26c0830a5bcdd311f97d3b02c142e83c58c5718374a51d22948"
    },
    {
     "kind": "card",
@@ -2788,7 +2788,7 @@
       }
      }
     ],
-    "children": "815 chars, sha256 42149bc00fa3137edcbd551576c67432957a651197046e3dfc8b7ca291604453"
+    "children": "813 chars, sha256 1ce0e2f2213b008cb4144163be7472900d5038653bf3e20b52e8986de3d6fdd8"
    },
    {
     "kind": "container",
@@ -2826,7 +2826,7 @@
       }
      }
     ],
-    "children": "2830 chars, sha256 64e28bbe24c2db7d54ae86c8fb9d9d72609609e5f60257ba132387cf2e9ab185"
+    "children": "2821 chars, sha256 c289d540b56fb52e21aa4fe6d0a5142cbb092344eee855e4571efbc7b517d221"
    },
    {
     "kind": "container",
@@ -3207,7 +3207,7 @@
       }
      }
     ],
-    "children": "6683 chars, sha256 2d3f5006b367555d687da5986f13b85408dac27bb81a76cf62c45dbe931cc8e5"
+    "children": "6675 chars, sha256 7737a486bf75e7b572db7d49534a6793ea015d283ec3f10a6a58fbca7af05929"
    }
   ],
   "src/screens/RecoverAccountScreen.tsx": [
@@ -3253,7 +3253,7 @@
       }
      }
     ],
-    "children": "1089 chars, sha256 481af254fc7081f055170bd1d3b67ec15475b82c4410dd948d7fb7ba987befe3"
+    "children": "1088 chars, sha256 63c7527388bbc7f40f9ed71f6bb152759fb3672e6003274739ed0cff6eb46987"
    },
    {
     "kind": "container",
@@ -3272,7 +3272,7 @@
       }
      }
     ],
-    "children": "1408 chars, sha256 5f3af87c51c0489c988e612864a64fb8aed21d373665660669ba6ffe6b8b0d09"
+    "children": "1407 chars, sha256 7388a6e32151259377a6be88216b10d0bf903196337a57a4fdf7f91c7214319a"
    },
    {
     "kind": "container",
@@ -3292,7 +3292,7 @@
       }
      }
     ],
-    "children": "4682 chars, sha256 d3891ad83fc9e1e64121ffdbfbf8a4bd50f3b1f8b76ddc8720b261f08086d2e9"
+    "children": "4681 chars, sha256 3fa723590a8eda9f3e67c00327ad9f0b24cf5709a34114bb4a3e4d0f891ee22d"
    },
    {
     "kind": "container",
@@ -3311,7 +3311,7 @@
       }
      }
     ],
-    "children": "1082 chars, sha256 1ee1da5f6ddf710d8cf95bc941616fbd3d0ec4b3198ab4968be433a19aab21c6"
+    "children": "1081 chars, sha256 b6c5a8a5382234636c29ffc69be81fddc74aba7c5fd0afad3e81d94bc60ceeb8"
    },
    {
     "kind": "container",
@@ -3349,7 +3349,7 @@
       }
      }
     ],
-    "children": "1427 chars, sha256 4084c167fa5b7903ce61d7cd86d56313bba8a9e4de44f772bdf83ac615958806"
+    "children": "1426 chars, sha256 e685f49590f40c457e2022ee980ef533d5185bcc01de8ab7eadf7cbc6fa3f148"
    },
    {
     "kind": "container",
@@ -4051,7 +4051,7 @@
       }
      }
     ],
-    "children": "7250 chars, sha256 18ba8c9ee6f8f7f873d512114e126cdb4bd8bc7a27cd4b96749aa4d31c92ed09"
+    "children": "7215 chars, sha256 a59a7654d746cbe398b37417f6039a10dd6dd3dfad441f295a53879b35e7508c"
    },
    {
     "kind": "card",
@@ -4103,7 +4103,7 @@
       }
      }
     ],
-    "children": "3962 chars, sha256 82a537967bff579da9b66a942313eed6cfed57ff4e4782d23469fb09bd7b1e64"
+    "children": "3957 chars, sha256 1e8ea6826b7a34b5416e814d9d35eafe7f796a67f54f5bf77a9a79dd064e0028"
    },
    {
     "kind": "card",
@@ -4155,7 +4155,7 @@
       }
      }
     ],
-    "children": "1944 chars, sha256 4955d3e493a2bbbf5e85a00d11a3bf759b0980bacb625135ba1e92df301b1728"
+    "children": "1939 chars, sha256 104d759e9549f44ad5206ab792799e184b525ae9884507f5ebb2677fe8f246e5"
    }
   ],
   "src/screens/StakingScreen.tsx": [

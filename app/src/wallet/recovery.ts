@@ -245,12 +245,6 @@ function message(e: unknown): string {
 // Plain-language copy (one source for every screen)
 // ---------------------------------------------------------------------------
 
-/** Never call a guardian setup "safe": it is a trade-off. */
-export const GUARDIANS_TRADE_OFF =
-  'Guardians are a trade-off, not a safety guarantee. They let people you choose replace the key ' +
-  'that controls this account if you lose your recovery phrase — which also means that, together, ' +
-  'they could take the account without you.';
-
 /**
  * Findings (1) and (2) in plain words; shown on the setup form, the confirm
  * screen and the status screen.
@@ -265,26 +259,6 @@ export const GUARDIANS_TRUST_LINES: readonly string[] = [
   'Choose guardians who would never collude, keep their keys apart from yours, and never add the key ' +
     'that controls this account (the wallet refuses it).',
 ];
-
-export const GUARDIANS_AUDIT_NOTE =
-  'The guardian modules (ZeroDev WeightedECDSAValidator 0.0.3 and RecoveryAction for Kernel v3) have ' +
-  'no published audit of the deployed versions: the published Kalos reports cover the Kernel v2 ' +
-  'plugins, and the v3.1 incremental audit covers a different contract. ZeroDev’s own npm package ' +
-  'lists the validator for Kernel 0.3.0–0.3.1, while its repository says 0.3.0–0.3.3.';
-
-/** The mainnet condition (AGENTS.md: mainnet funds on Kernel wait on C1–C3). */
-export const GUARDIANS_MAINNET_CONDITION =
-  'Mainnet: real funds. The project has not cleared Kernel for mainnet funds yet (conditions C1–C3: ' +
-  'an audit of the shipped version, bug-bounty coverage, a support horizon), and these guardian ' +
-  'modules are unaudited. Use guardians on mainnet only if you accept that.';
-
-export const GUARDIANS_MAINNET_ACK =
-  'I understand the guardian modules are unaudited and that mainnet use is at my own risk.';
-
-/** The delay exists so the owner can veto; 0 removes that chance. */
-export const NO_VETO_ACK_TEXT =
-  'No delay means enough guardians can replace your key in a single operation, and you cannot veto ' +
-  'it. I understand there will be no veto.';
 
 export const NO_VETO_ACK_REQUIRED =
   'A delay of 0 removes your veto. Turn on the “no veto” acknowledgement to use it, or pick a delay.';
@@ -333,45 +307,6 @@ export const GUARDIAN_ROOT_VALIDATOR_HAZARD =
   'guardian with the owner’s ECDSA validator — the pattern in ZeroDev’s documentation example — ' +
   'would overwrite the owner with the guardian, because both use the same validation id. Guardians ' +
   'are installed only in the separate WeightedECDSAValidator.';
-
-/**
- * How the owner learns about a proposal. The deployed validator emits no
- * event for approve / approveWithSig (only GuardianAdded / GuardianRemoved;
- * WeightedECDSAValidator.sol at cd697c7e lines 58–59), so the wallet cannot
- * discover proposals by itself.
- */
-export const PROPOSAL_DISCOVERY_NOTE =
-  'The guardian contract does not announce approvals on-chain, so this wallet cannot find recovery ' +
-  'proposals by itself. Ask your guardians to tell you whenever someone asks them to approve a ' +
-  'recovery, and add the request (or its proposal id) here: the wallet then shows its status, the ' +
-  'time left before it can execute, and a Veto button.';
-
-export const RECOVERY_RECORD_NOTE =
-  'This record contains no secrets. It lists the account address, how it was created, every owner it ' +
-  'has had and its guardians. Once an owner has changed, the address cannot be computed from any ' +
-  'recovery phrase, so keep this record somewhere other than this phone (a file in your cloud ' +
-  'storage, a printout of the QR code, or with your guardians).';
-
-export const RECOVERED_NOT_DERIVABLE_NOTE =
-  'Recovered account: the wallet cannot compute its address from your recovery phrase, so keep its ' +
-  'recovery record backed up — a wallet restored from your phrase needs the record (or the address) ' +
-  'to find it again.';
-
-/** Shown to a guardian before they sign anything. */
-export const APPROVER_WARNING =
-  'Approving hands control of this account to the new owner shown below. Only approve if the account ' +
-  'holder asked you in person or on a channel you trust, and you have checked the new owner address ' +
-  'with them character by character. Never approve a request you did not expect.';
-
-export const NEW_WALLET_PAYS_NOTE =
-  'Anyone may send the guardians’ approvals to the guardian contract; the wallet sends them from this ' +
-  'account’s own address, so this account pays the network fee in ETH (it needs a little ETH first). ' +
-  'No key of the recovered account is involved.';
-
-export const GUARDIAN_SUBMITS_NOTE =
-  'The final recovery operation must be signed by one of the guardians (the guardian contract accepts ' +
-  'it only with a guardian’s signature), so a guardian submits it from their wallet: “Approve a ' +
-  'recovery” → scan the request → Submit. The account pays that operation’s gas from its own balance.';
 
 // ---------------------------------------------------------------------------
 // Recovery record store
@@ -3117,11 +3052,6 @@ export const OWNER_ROTATION_EXPLANATION: readonly string[] = [
     'change, switch to that account to use the smart account.',
   'Guardians stay exactly as they are unless you also choose to remove them below.',
 ];
-
-export const OWNER_ROTATION_OLD_KEY_WARNING =
-  'The current owner key stops working for this account immediately: once the change is included, ' +
-  'operations signed by it are refused. Nobody can undo this except the new owner (by changing the ' +
-  'owner again) or enough guardians (by a recovery).';
 
 export const OWNER_ROTATION_SIMPLE_REFUSAL =
   'Changing the owner needs a Kernel v3.3 account: this network’s smart-account type is SimpleAccount, ' +

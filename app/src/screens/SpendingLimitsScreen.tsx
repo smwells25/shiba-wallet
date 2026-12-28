@@ -19,13 +19,9 @@ import { formatUnits, parseUnits } from '../wallet/balances';
 import { evmProfileByCaip2 } from '../config/evm-chain';
 import {
   NATIVE_TOKEN,
-  SPENDING_HONESTY_SENTENCE,
   SPENDING_LOOSEN_PROMPT,
-  SPENDING_NO_ONCHAIN_NOTE,
-  SPENDING_NOT_COUNTED_BEFORE_NOTE,
   SPENDING_REMOVE_PROMPT,
   SPENDING_RESET_PROMPT,
-  SPENDING_SCREEN_EXPLAINER,
   WINDOW_PRESETS,
   isSolanaScopeChain,
   listSpendingPolicies,
@@ -346,9 +342,9 @@ export function SpendingLimitsScreen({ navigation }: Props) {
         {owner!.slice(0, 6)}…{owner!.slice(-4)} · {evmChain.label}
       </Text>
 
-      <WarningBox>{SPENDING_HONESTY_SENTENCE}</WarningBox>
-      <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(SPENDING_SCREEN_EXPLAINER)}</Text>
-      <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(SPENDING_NO_ONCHAIN_NOTE)}</Text>
+      <WarningBox>{t('settings.spending.honesty')}</WarningBox>
+      <Text style={[styles.hint, { color: theme.textMuted }]}>{t('limits.screenExplainer')}</Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}>{t('limits.noOnchain')}</Text>
 
       {damaged ? (
         <View style={styles.block}>
@@ -394,7 +390,7 @@ export function SpendingLimitsScreen({ navigation }: Props) {
           </View>
         </Card>
       ))}
-      <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(SPENDING_NOT_COUNTED_BEFORE_NOTE)}</Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}>{t('limits.notCountedBefore')}</Text>
 
       {formOpen ? (
         <Card layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
@@ -517,7 +513,7 @@ export function SpendingLimitsScreen({ navigation }: Props) {
           ) : null}
 
           {formError ? <Text style={[styles.error, { color: theme.danger }]}>{formError}</Text> : null}
-          <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(SPENDING_HONESTY_SENTENCE)}</Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}>{t('settings.spending.honesty')}</Text>
           <Button
             title={busy ? 'Saving…' : editingId ? 'Save changes' : 'Save limit'}
             onPress={() => void onSave()}
@@ -581,7 +577,7 @@ function SolanaLimitsSection({
   onChanged: () => void;
 }) {
   const theme = useTheme();
-  const { t, tx, localize } = useI18n();
+  const { t, tx } = useI18n();
   const fieldLabel = useFieldLabels();
   const { hideAmounts } = usePrefs();
   const [tokens, setTokens] = useState<FungibleAsset[]>([]);
@@ -768,7 +764,7 @@ function SolanaLimitsSection({
           </View>
           <Text style={[styles.hint, { color: theme.textMuted }]}>{t('spendingSol.windowHint', { window: windowLabel(windowSeconds) })}</Text>
           {formError ? <Text style={[styles.error, { color: theme.danger }]}>{formError}</Text> : null}
-          <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(SPENDING_HONESTY_SENTENCE)}</Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}>{t('settings.spending.honesty')}</Text>
           <Button title={busy ? tx('Saving…') : t('spendingSol.save')} onPress={() => void onSave()} disabled={busy || damaged} />
           <Button title={tx('Cancel')} variant="secondary" onPress={() => setFormOpen(false)} />
         </Card>

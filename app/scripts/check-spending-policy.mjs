@@ -28,13 +28,6 @@ import {
 import {
   MAX_SPENDING_POLICIES,
   NATIVE_TOKEN,
-  SPENDING_BLOCK_TITLE,
-  SPENDING_HONESTY_SENTENCE,
-  SPENDING_OVERRIDE_ALLOWED_SENTENCE,
-  SPENDING_OVERRIDE_OFF_SENTENCE,
-  SPENDING_QUOTE_BASIS_NOTE,
-  SPENDING_SECTION_TITLE,
-  SPENDING_UNREADABLE_MESSAGE,
   SpendingStoreError,
   aaSentRecorder,
   clearStagedSpends,
@@ -70,6 +63,19 @@ import { sendEvm } from '../src/wallet/send.ts';
 import { USDC_MAINNET } from '../src/wallet/erc20.ts';
 import { appSource } from './source-query.mjs';
 import { elementsIn, guardsOf, mutantCaught, removed, screenParts } from './screen-parts.mjs';
+import { en as EN_TABLE } from '../src/i18n/en.ts';
+
+// The fixed sentences of the spending limits live only in the string table
+// (src/i18n/en.ts); the checks below read each from it by key, under the name
+// its module exported it by before.
+const SPENDING_BLOCK_TITLE = EN_TABLE['limits.blockTitle'];
+const SPENDING_HONESTY_SENTENCE = EN_TABLE['settings.spending.honesty'];
+const SPENDING_OVERRIDE_ALLOWED_SENTENCE = EN_TABLE['limits.override.allowed'];
+const SPENDING_OVERRIDE_OFF_SENTENCE = EN_TABLE['limits.override.off'];
+const SPENDING_QUOTE_BASIS_NOTE = EN_TABLE['limits.quoteBasis'];
+const SPENDING_SCREEN_EXPLAINER = EN_TABLE['limits.screenExplainer'];
+const SPENDING_SECTION_TITLE = EN_TABLE['settings.section.spending'];
+const SPENDING_UNREADABLE_MESSAGE = EN_TABLE['limits.unreadable.message'];
 
 let passed = 0;
 let failed = 0;
@@ -916,7 +922,7 @@ console.log('check-spending-policy: phase 26 item 3b — a Solana scope (Solana 
       { kind: 'fungible', assetId: { chainId: DEVNET, namespace: 'token', reference: USDC_MINT }, symbol: 'USDC', decimals: 6 },
       { kind: 'fungible', assetId: { chainId: MAINNET_SOL, namespace: 'token', reference: EURC_MINT }, symbol: 'EURC', decimals: 6 },
     ])) === JSON.stringify([{ token: USDC_MINT, symbol: 'USDC', decimals: 6, label: 'USDC · 4zMM…ncDU' }]));
-  check('the screen explainer no longer says Solana is not covered', SP.SPENDING_SCREEN_EXPLAINER.endsWith('Bitcoin and Dogecoin are not covered; Solana tokens have their own section below.'));
+  check('the screen explainer no longer says Solana is not covered', SPENDING_SCREEN_EXPLAINER.endsWith('Bitcoin and Dogecoin are not covered; Solana tokens have their own section below.'));
 
   // In-suite mutants: a copy of wallet/spending-policy.ts with one change, its relative imports pinned.
   const HERE = dirname(fileURLToPath(import.meta.url));

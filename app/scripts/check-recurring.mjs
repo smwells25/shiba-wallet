@@ -1006,6 +1006,22 @@ console.log('check-recurring: spending limits (this app only) before a payment')
     blocked instanceof RecurringSpendingError && blocked.title === 'Over your spending limit' && /would go over your spending limit for test ETH/.test(blocked.message) &&
       /never sent over a limit/.test(blocked.message) && !/Send anyway/.test(blocked.message));
   check('…before the key is read and before any bundler call', v5.loads === loadsBefore && b5.calls.filter((c) => c.method === 'eth_sendUserOperation').length === sendsBefore);
+  {
+    // The refusal's title and the honesty sentence leave the module in an error's message: English whatever the
+    // app's language.
+    const { en } = await import('../src/i18n/en.ts');
+    const { setActiveLanguage } = await import('../src/i18n/index.ts');
+    setActiveLanguage('es');
+    let blockedEs;
+    try {
+      blockedEs = await caught(() => payRecurringPayment({ bundle: k5, plan, vault: v5, store: s5, now: NOW }));
+    } finally {
+      setActiveLanguage('en');
+    }
+    check('…its title and the honesty sentence are the English entries, also with the app in Spanish',
+      [blocked, blockedEs].every((e) => e instanceof RecurringSpendingError && e.title === en['limits.blockTitle'] && e.message.split('\n\n').includes(en['settings.spending.honesty'])),
+      blockedEs?.message);
+  }
   await saveSpendingPolicy(scope, { id: policy.id, token: NATIVE_TOKEN, symbol: 'test ETH', decimals: 18, cap: 10n ** 18n, windowSeconds: 3600 }, [NATIVE_TOKEN], { store: s5, now: NOW });
   const { userOpHash } = await payRecurringPayment({ bundle: k5, plan, vault: v5, store: s5, now: NOW });
   const hist = await listSpendRecords(scope, s5);

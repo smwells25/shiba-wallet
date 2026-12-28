@@ -60,20 +60,12 @@ import {
   syncRecordGuardiansFromChain,
 } from '../src/wallet/recovery.ts';
 import {
-  HEIRS_ON_GUARDIANS_NOTE,
-  HEIR_NEW_OWNER_NOTE,
-  HEIR_SIDE_NOTE,
   INHERITANCE_ACK_REQUIRED,
   INHERITANCE_DELAY_PRESETS,
   INHERITANCE_GUARDIANS_CONFLICT,
   INHERITANCE_HOW_IT_WORKS,
-  INHERITANCE_PRODUCTION_NEEDS,
-  INHERITANCE_REMOVE_NOTE,
-  INHERITANCE_RISK_STATEMENT,
   INHERITANCE_SCAN_BLOCKS_PER_CHECK,
   INHERITANCE_STORE_KEY,
-  INHERITANCE_TESTNET_ONLY,
-  INHERITANCE_TITLE,
   MAX_HEIRS,
   MAX_INHERITANCE_DELAY_SECONDS,
   assertInheritanceAllowed,
@@ -95,6 +87,19 @@ import {
 } from '../src/wallet/inheritance.ts';
 import { KERNEL_ACCOUNT_0, OWNER_0, TEST_MNEMONIC, decodeKernelExecute, fakeBundler, fakeKernelNode, memoryStore } from './fakes-kernel.mjs';
 import { check, failed, passed } from './harness.mjs';
+import { en as EN_TABLE } from '../src/i18n/en.ts';
+
+// The fixed sentences of the inheritance screens live only in the string table
+// (src/i18n/en.ts); the checks below read each from it by key, under the name
+// its module exported it by before.
+const HEIRS_ON_GUARDIANS_NOTE = EN_TABLE['inherit.heirsOnGuardians'];
+const HEIR_NEW_OWNER_NOTE = EN_TABLE['inherit.heirNewOwner'];
+const HEIR_SIDE_NOTE = EN_TABLE['inherit.heirSide'];
+const INHERITANCE_PRODUCTION_NEEDS = EN_TABLE['inherit.productionNeeds'];
+const INHERITANCE_REMOVE_NOTE = EN_TABLE['inherit.removeNote'];
+const INHERITANCE_RISK_STATEMENT = EN_TABLE['inherit.risk'];
+const INHERITANCE_TESTNET_ONLY = EN_TABLE['inherit.testnetOnly'];
+const INHERITANCE_TITLE = EN_TABLE['readiness.inheritance.title'];
 
 async function caught(fn) {
   try {

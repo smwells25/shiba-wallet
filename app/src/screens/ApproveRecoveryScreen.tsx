@@ -28,10 +28,7 @@ import { formatUnits } from '../wallet/balances';
 import { EVM_CHAIN_ID, describeSendError } from '../wallet/send';
 import { aaQuoteHasPrePromptEstimate, checkAaQuoteBeforeApproval, describeAaError, getAaConfig, summarizeAaReceipt, type AaReceiptSummary } from '../wallet/aa';
 import { listContacts, matchRecipient, type Contact } from '../wallet/contacts';
-import { HEIR_SIDE_NOTE, INHERITANCE_RISK_STATEMENT } from '../wallet/inheritance';
 import {
-  APPROVER_WARNING,
-  GUARDIAN_SUBMITS_NOTE,
   addApprovalToProgress,
   encodeRecoveryRequestPayload,
   formatDuration,
@@ -88,8 +85,8 @@ export function ApproveRecoveryScreen({ navigation, route }: Props) {
   const heir = route.params?.role === 'heir';
   const heirNote = heir ? (
     <>
-      <WarningBox>{INHERITANCE_RISK_STATEMENT}</WarningBox>
-      <Text style={[styles.hint, { color: theme.text }]}><T>{HEIR_SIDE_NOTE}</T></Text>
+      <WarningBox>{t('inherit.risk')}</WarningBox>
+      <Text style={[styles.hint, { color: theme.text }]}>{t('inherit.heirSide')}</Text>
     </>
   ) : null;
 
@@ -370,7 +367,7 @@ export function ApproveRecoveryScreen({ navigation, route }: Props) {
       <Screen style={screenStyle(theme)} layout={recoveryContent}>
         <RecoveryNetworkBadge label={evmChain.label} testnet={evmChain.testnet} />
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Submit the recovery?</T></Text>
-        <WarningBox>{APPROVER_WARNING}</WarningBox>
+        <WarningBox>{t('approveRec.warning')}</WarningBox>
         {guardianRow}
         <InfoRow label="Account" value={review.request.account} monoValue />
         <InfoRow label="NEW OWNER after this operation" value={review.request.newOwner} monoValue />
@@ -442,7 +439,7 @@ export function ApproveRecoveryScreen({ navigation, route }: Props) {
         {heirNote}
         <RecoveryNetworkBadge label={evmChain.label} testnet={evmChain.testnet} />
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{heir ? tx('Takeover request') : tx('Recovery request')}</Text>
-        <WarningBox>{APPROVER_WARNING}</WarningBox>
+        <WarningBox>{t('approveRec.warning')}</WarningBox>
         {guardianRow}
         <InfoRow label="Account to be recovered" value={review.request.account} monoValue />
         <InfoRow label="Its owner now" value={review.currentOwner} monoValue />
@@ -505,7 +502,7 @@ export function ApproveRecoveryScreen({ navigation, route }: Props) {
         ) : null}
         {canSubmit ? (
           <>
-            <Text style={[styles.hint, { color: theme.textMuted }]}><T>{GUARDIAN_SUBMITS_NOTE}</T></Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}>{t('recover.guardianSubmits')}</Text>
             <Button
               title="Submit the recovery"
               variant="secondary"

@@ -26,7 +26,10 @@
 //      price-alert list and of unreadable custom networks and the records
 //      restore's failure for each, the message after a key is imported, the
 //      refusals of the multi-signature and bridge modules, the bridge's status
-//      details, amount placeholder and provider hint, and
+//      details, amount placeholder and provider hint, the owner-change refusal
+//      recovery.ts makes when it loads, the refusal of inheritance outside a
+//      test network, what a spending-limit check hands on and the over-limit
+//      message it builds, and
 //      the status and notes the notification and inbox modules hand to a
 //      screen) for every choice it makes, each rendered with the app's
 //      language set to English and to Spanish, equals the record; a title
@@ -99,6 +102,10 @@ const tokenDiscovery = await import('../src/wallet/token-discovery.ts');
 const multisigModule = await import('../src/wallet/multisig.ts');
 const bridgeModule = await import('../src/wallet/bridge.ts');
 const watchOnly = await import('../src/wallet/watch-only.ts');
+const recoveryModule = await import('../src/wallet/recovery.ts');
+const inheritanceModule = await import('../src/wallet/inheritance.ts');
+const approvalsModule = await import('../src/wallet/approvals.ts');
+const spendingModule = await import('../src/wallet/spending-policy.ts');
 const { STORE_KEYS } = await import('../src/wallet/store-keys.ts');
 const { buildSubscription, subscriptionTokenChoices } = await import('../src/wallet/subscriptions.ts');
 const { recurringDueState, recurringGrantFor, recurringMeta } = await import('../src/wallet/recurring.ts');
@@ -123,6 +130,10 @@ const TD = 'src/wallet/token-discovery.ts';
 const MS = 'src/wallet/multisig.ts';
 const BR = 'src/wallet/bridge.ts';
 const WO = 'src/wallet/watch-only.ts';
+const RC = 'src/wallet/recovery.ts';
+const IH = 'src/wallet/inheritance.ts';
+const AP = 'src/wallet/approvals.ts';
+const SP = 'src/wallet/spending-policy.ts';
 const MULTISIG_KEY = STORE_KEYS.multisig.name;
 // The delegate's short address as the upgrade explanation names it.
 const DELEGATE_SHORT = delegation.shortDelegate(delegation.WALLET_7702_DELEGATE);
@@ -328,6 +339,48 @@ const MOVED = [
   [WO, 'WATCH_ONLY_ACCOUNTS_ROW_NOTE', 'accounts.watchOnly.rowNote'],
   [WO, 'WATCH_ONLY_LIST_HINT', 'accounts.watchOnly.listHint'],
   [WO, 'WATCH_ONLY_SWITCHER_LINE', 'accounts.switcher.watchOnlyLine'],
+  [RC, 'APPROVER_WARNING', 'approveRec.warning'],
+  [RC, 'GUARDIANS_AUDIT_NOTE', 'guardians.auditNote'],
+  [RC, 'GUARDIANS_MAINNET_ACK', 'guardians.mainnetAck'],
+  [RC, 'GUARDIANS_MAINNET_CONDITION', 'guardians.mainnetCondition'],
+  [RC, 'GUARDIANS_TRADE_OFF', 'recovery.tradeOff'],
+  [RC, 'GUARDIAN_SUBMITS_NOTE', 'recover.guardianSubmits'],
+  [RC, 'NEW_WALLET_PAYS_NOTE', 'recover.newWalletPays'],
+  [RC, 'NO_VETO_ACK_TEXT', 'guardians.noVetoAck'],
+  [RC, 'OWNER_ROTATION_OLD_KEY_WARNING', 'rotation.warning'],
+  [RC, 'PROPOSAL_DISCOVERY_NOTE', 'guardians.discovery'],
+  [RC, 'RECOVERED_NOT_DERIVABLE_NOTE', 'receive.recovered.note'],
+  [RC, 'RECOVERY_RECORD_NOTE', 'guardians.recordNote'],
+  [IH, 'HEIRS_ON_GUARDIANS_NOTE', 'inherit.heirsOnGuardians'],
+  [IH, 'HEIR_NEW_OWNER_NOTE', 'inherit.heirNewOwner'],
+  [IH, 'HEIR_SIDE_NOTE', 'inherit.heirSide'],
+  [IH, 'INHERITANCE_ACK_TEXT', 'inherit.ack'],
+  [IH, 'INHERITANCE_PRODUCTION_NEEDS', 'inherit.productionNeeds'],
+  [IH, 'INHERITANCE_REMOVE_NOTE', 'inherit.removeNote'],
+  [IH, 'INHERITANCE_RISK_STATEMENT', 'inherit.risk'],
+  [IH, 'INHERITANCE_TESTNET_ONLY', 'inherit.testnetOnly'],
+  [IH, 'INHERITANCE_TITLE', 'readiness.inheritance.title'],
+  [AP, 'APPROVALS_EXPLAINER', 'approvals.intro'],
+  [AP, 'APPROVALS_SCOPE_NOTE', 'approvals.scope.trackedOnly'],
+  [AP, 'NFT_UNCONFIGURED_NOTE', 'approvals.note.nftIndexerMissing'],
+  [AP, 'NO_ENDPOINT_NOTE', 'approvals.noEndpoint'],
+  [AP, 'REVOKE_ERC20_NOTE', 'approvals.revokeErc20Note'],
+  [AP, 'REVOKE_OPERATOR_NOTE', 'approvals.revokeOperatorNote'],
+  [AP, 'SEARCH_OLDER_ELSEWHERE_TITLE', 'approvals.searchElsewhere'],
+  [AP, 'TESTNET_APPROVALS_SCOPE_NOTE', 'approvals.scope.testnetChecked'],
+  [SP, 'SPENDING_BLOCK_TITLE', 'limits.blockTitle'],
+  [SP, 'SPENDING_HONESTY_SENTENCE', 'settings.spending.honesty'],
+  [SP, 'SPENDING_NOT_COUNTED_BEFORE_NOTE', 'limits.notCountedBefore'],
+  [SP, 'SPENDING_NO_ONCHAIN_NOTE', 'limits.noOnchain'],
+  [SP, 'SPENDING_OVERRIDE_ALLOWED_SENTENCE', 'limits.override.allowed'],
+  [SP, 'SPENDING_OVERRIDE_OFF_SENTENCE', 'limits.override.off'],
+  [SP, 'SPENDING_QUOTE_BASIS_NOTE', 'limits.quoteBasis'],
+  [SP, 'SPENDING_REVIEW_CHECKED_NOTE', 'limits.reviewChecked'],
+  [SP, 'SPENDING_SCREEN_EXPLAINER', 'limits.screenExplainer'],
+  [SP, 'SPENDING_SECTION_TITLE', 'settings.section.spending'],
+  [SP, 'SPENDING_SETTINGS_HINT', 'settings.spending.hint'],
+  [SP, 'SPENDING_UNREADABLE_MESSAGE', 'limits.unreadable.message'],
+  [SP, 'SPENDING_UNREADABLE_TITLE', 'limits.unreadable.title'],
 ].map(([module, name, key, params]) => ({ module, name, key, params }));
 const MOVED_BY_NAME = new Map(MOVED.map((m) => [m.name, m]));
 const MOVED_KEYS = new Set(MOVED.map((m) => m.key));
@@ -338,6 +391,15 @@ const MOVED_KEYS = new Set(MOVED.map((m) => m.key));
 // screen shows the key through t().
 const KEPT = new Map([
   ['COLD_SIGN_QR_TOO_LARGE', 'scripts/testnet/cold-signer.mjs reads cs.COLD_SIGN_QR_TOO_LARGE as the message of the error it throws, and no change is made to a script under scripts/testnet that cannot be run to check it'],
+]);
+
+// Files that keep a constant of their own under a moved constant's name, with
+// other words, each with the reason: "file NAME". Such a file does not name the
+// moved constant, so the rule that no file under src names one passes it over,
+// as long as the file declares the name itself and imports nothing under it.
+const OWN_NAMES = new Map([
+  ['src/wallet/history.ts NO_ENDPOINT_NOTE',
+    'history.ts keeps a module-private NO_ENDPOINT_NOTE of its own, the Activity note when no endpoint is configured for the chain ("No endpoint is configured for this chain, so its history cannot be fetched. Configure one in Settings."); it is not the Approvals sentence approvals.ts exported'],
 ]);
 
 // The places in a .tsx file that hand on a moved sentence in English
@@ -354,6 +416,8 @@ const ENGLISH_PLACES = new Map([
     'the overflow announcer is made once, when the switcher mounts, and keeps its message; it announces the message through localize, so the English it keeps is spoken in the language active when the list overflows'],
   ['src/screens/BridgeScreen.tsx › onAaSend › bridge.userop.reverted',
     'the status detail is stored in the bridge record and shown later by bridgeStatusSentence through localize, so the stored English is shown in the language active when the record is read'],
+  ['src/screens/GuardiansScreen.tsx › onReview › guardians.mainnetCondition',
+    'the screen keeps the text in its form-error state and shows it only as <WarningBox>{formError}</WarningBox>, which translates an English entry when it renders, so a change of language while the warning is shown still changes it'],
   ['src/screens/MultisigScreen.tsx › onReviewCreate › multisig.phraseSignerOnly',
     'the screen keeps the text in its error state and shows it only as <WarningBox>{error}</WarningBox>, which translates an English entry when it renders, so a change of language while the warning is shown still changes it'],
   ['src/screens/ActivityScreen.tsx › EntryRow › activity.failedIncoming',
@@ -631,6 +695,7 @@ function leavingRows(env, add) {
     add('shown', `through localize, as Settings (the status, the limits note) and the Inbox (the scheduled note) show it: ${label}`, () => shownNow(make()));
   }
   multisigBridgeRows(env, add, shownNow, refusal);
+  rulesRows(env, add, refusal);
 }
 
 // Two signers of a multisig, for the rows below (the addresses of the recurring payment's record above).
@@ -700,6 +765,68 @@ function multisigBridgeRows(env, add, shownNow, refusal) {
   }
   add('shown', 'multisigFundsLine with a balance and a deposit (the multisig list\'s row)', () =>
     ms.multisigFundsLine({ balance: 5n * 10n ** 14n, deposit: 697n * 10n ** 12n }, (wei) => `${wei} wei`));
+}
+
+// A Solana account and a token on its test network, for the spending-limit rows below.
+const SOLANA_DEVNET = 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1';
+const SOLANA_OWNER = 'So11111111111111111111111111111111111111112';
+const SOLANA_USDC = '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU';
+const SPENDING_KEY = STORE_KEYS.spendingPolicies.name;
+
+/**
+ * The rows of the sentences recovery.ts, inheritance.ts and spending-policy.ts
+ * hand on:
+ *  - 'leaving': the owner-change refusal for an imported key's account (made
+ *    when recovery.ts loads), the refusal of inheritance outside a test
+ *    network, and what a spending check hands on in English: the title and
+ *    message when the limits cannot be read (EVM, Solana, and the Solana gate
+ *    when the check itself fails), the over-limit title, and the note when the
+ *    amounts came only from the transaction. Each must be English in both
+ *    languages, as the constants were;
+ *  - 'shown': the over-limit message, which a check builds in the app's
+ *    language (with and without "Send anyway", with the note, and for a Solana
+ *    token), and the title of the over-limit alert.
+ */
+function rulesRows(env, add, refusal) {
+  const { rc, ih, sp } = env;
+  add('leaving', 'OWNER_ROTATION_IMPORTED_REFUSAL as recovery.ts exports it (made when the module loads)', () => rc.OWNER_ROTATION_IMPORTED_REFUSAL);
+  add('leaving', 'assertInheritanceAllowed on a main network: the refusal\'s message', () => refusal(async () => ih.assertInheritanceAllowed('eip155:1')));
+  const scope = { chain: DUE_CHAIN, owner: SIGNER_A };
+  const withLimit = async (allowOverride) => {
+    const store = memoryStore();
+    await sp.saveSpendingPolicy(scope, { token: sp.NATIVE_TOKEN, symbol: 'test ETH', decimals: 18, cap: 10n, windowSeconds: 86_400, allowOverride }, [sp.NATIVE_TOKEN], { store, now: DUE_AT });
+    return store;
+  };
+  const unreadable = () => memoryStore({ [SPENDING_KEY]: '{nope' });
+  const evm = async (store, calls) => sp.evaluateBeforeSigning({ scope, spender: SIGNER_A, calls, fee: 0n, store, now: DUE_AT, stage: false });
+  const titled = (check) => `${check.status}\n${check.title}\n${check.message}`;
+  add('leaving', 'evaluateBeforeSigning when the limits cannot be read: the title and message', async () =>
+    titled(await evm(unreadable(), [{ to: SIGNER_B, value: 11n }])));
+  const solanaInput = (amount) => ({ chain: SOLANA_DEVNET, owner: SOLANA_OWNER, mint: SOLANA_USDC, amount });
+  add('leaving', 'evaluateSolanaTokenSend when the limits cannot be read: the title and message', async () =>
+    titled(await sp.evaluateSolanaTokenSend(solanaInput(1n), { store: unreadable() })));
+  add('leaving', 'solanaSpendingGate when the check itself fails: the title and message', async () =>
+    titled(await sp.solanaSpendingGate({ store: memoryStore() }).check({ ...solanaInput(1n), chain: DUE_CHAIN }, DUE_AT)));
+  const overLimit = [
+    ['over a limit without "Send anyway"', false, [{ to: SIGNER_B, value: 11n }]],
+    ['over a limit that allows "Send anyway"', true, [{ to: SIGNER_B, value: 11n }]],
+    ['over a limit, with calldata the app cannot read and no preview', false, [{ to: SIGNER_B, value: 11n, data: new Uint8Array([0xde, 0xad, 0xbe, 0xef, 0x00]) }]],
+  ];
+  for (const [label, allowOverride, calls] of overLimit) {
+    const check = async () => evm(await withLimit(allowOverride), calls);
+    add('leaving', `evaluateBeforeSigning ${label}: the title and the note`, async () => { const c = await check(); return `${c.status}\n${c.title}\n${c.note}`; });
+    add('shown', `evaluateBeforeSigning ${label}: the message (built in the app's language)`, async () => (await check()).message);
+    add('shown', `spendingBlockAlertText of the check ${label}: the alert's title and message`, async () => { const a = sp.spendingBlockAlertText(await check()); return `${a.title}\n${a.message}`; });
+  }
+  add('shown', 'spendingBlockAlertText of a check without a title (the block title through localize)', () => sp.spendingBlockAlertText({ title: null, message: null, overrideAllowed: true }).title);
+  const solanaBlocked = async () => {
+    const store = memoryStore();
+    const solanaScope = { chain: SOLANA_DEVNET, owner: SOLANA_OWNER };
+    await sp.saveSpendingPolicy(solanaScope, { token: SOLANA_USDC, symbol: 'USDC', decimals: 6, cap: 1_000_000n, windowSeconds: 3600 }, [SOLANA_USDC], { store, now: DUE_AT });
+    return sp.evaluateSolanaTokenSend(solanaInput(2_000_000n), { store, now: DUE_AT });
+  };
+  add('leaving', 'evaluateSolanaTokenSend over a limit: the title', async () => { const c = await solanaBlocked(); return `${c.status}\n${c.title}`; });
+  add('shown', 'evaluateSolanaTokenSend over a limit: the message (built in the app\'s language)', async () => (await solanaBlocked()).message);
 }
 
 /** The nearest NAMED function around `node` (a declaration, a const, a property), or '(module)'. */
@@ -840,6 +967,10 @@ function literalParams(node) {
  *    through navigation.setOptions are shown as they are;
  *  - Alert.alert's title and message are shown by React Native as given;
  *  - activityRowSpokenLead speaks its loadingLabel as given (src/a11y.ts);
+ *  - setError and setFormError keep the text in a state that the screen
+ *    shows only as <WarningBox>{state}</WarningBox>, which translates it;
+ *  - the Approvals screen's notes.push keeps a note of the scan that the
+ *    screen shows in a <Text> as it is;
  *  - a const of a component whose every use is localize(const) is shown
  *    translated (the Activity row's title).
  */
@@ -919,12 +1050,15 @@ function receiverOf(sf, node) {
     ts.isCallExpression(p.parent.parent) && p.parent.parent.expression.getText(sf) === 'activityRowSpokenLead') {
     return { label: " › activityRowSpokenLead's loadingLabel (spoken as given)", show: asIs };
   }
-  if (ts.isCallExpression(p) && ts.isIdentifier(p.expression) && p.expression.text === 'setError' && p.arguments[0] === child) {
-    // The screen keeps the text in its state; it is a receiver these rules know only when every read of that state is
-    // `error ? <WarningBox>{error}</WarningBox> : …` (the box translates an English entry).
+  const setter = ts.isCallExpression(p) && ts.isIdentifier(p.expression) && p.arguments[0] === child ? /^set(\w*Error)$/.exec(p.expression.text) : null;
+  if (setter) {
+    // The screen keeps the text in its state (setError → error, setFormError → formError); it is a receiver these
+    // rules know only when every read of that state is `state ? <WarningBox>{state}</WarningBox> : …` (the box
+    // translates an English entry).
+    const state = `${setter[1][0].toLowerCase()}${setter[1].slice(1)}`;
     const reads = [];
     const visit = (n) => {
-      if (ts.isIdentifier(n) && n.text === 'error') {
+      if (ts.isIdentifier(n) && n.text === state) {
         const named = (ts.isPropertyAssignment(n.parent) || ts.isPropertyAccessExpression(n.parent)) && n.parent.name === n;
         if (!named && !ts.isBindingElement(n.parent)) reads.push(n);
       }
@@ -932,12 +1066,17 @@ function receiverOf(sf, node) {
     };
     visit(sf);
     const inBox = (n) => ts.isJsxExpression(n.parent) && ts.isJsxElement(n.parent.parent) && n.parent.parent.openingElement.tagName.getText(sf) === 'WarningBox' &&
-      ts.isConditionalExpression(n.parent.parent.parent) && n.parent.parent.parent.condition.getText(sf) === 'error';
+      ts.isConditionalExpression(n.parent.parent.parent) && n.parent.parent.parent.condition.getText(sf) === state;
     const asCondition = (n) => ts.isConditionalExpression(n.parent) && n.parent.condition === n && reads.some((r) => r !== n && inBox(r) && r.parent.parent.parent === n.parent);
     if (reads.length === 2 && reads.every((n) => inBox(n) || asCondition(n))) {
-      return { label: ' › setError (the state shown only as <WarningBox>{error}</WarningBox>)', show: translated };
+      return { label: ` › ${p.expression.text} (the state shown only as <WarningBox>{${state}}</WarningBox>)`, show: translated };
     }
-    return unknown('setError in a file that reads its error otherwise');
+    return unknown(`${p.expression.text} in a file that reads its ${state} otherwise`);
+  }
+  if (ts.isCallExpression(p) && p.expression.getText(sf) === 'notes.push' && p.arguments[0] === child) {
+    // The Approvals screen collects its scan's notes in this array, keeps it in its state and shows each note in a
+    // <Text> as it is.
+    return { label: " › notes.push (a note of the scan, kept in the screen's state and shown as it is)", show: asIs };
   }
   if (ts.isPropertyAssignment(p) && p.name.getText(sf) === 'detail' && ts.isObjectLiteralExpression(p.parent) && ts.isPropertyAssignment(p.parent.parent) &&
     p.parent.parent.name.getText(sf) === 'status' && ts.isObjectLiteralExpression(p.parent.parent.parent) && ts.isCallExpression(p.parent.parent.parent.parent) &&
@@ -1080,6 +1219,7 @@ const MODULES = {
   [BO]: bcast, [PT]: pending, [CS]: coldSign, [CA]: coldAa, [DL]: delegation,
   [IB]: inboxModule, [NT]: notifications, [PA]: priceAlerts, [RB]: recordsBackup, [IK]: importedKeys, [CN]: customNetworks,
   [AS]: activitySentences, [NO]: notesModule, [TD]: tokenDiscovery, [MS]: multisigModule, [BR]: bridgeModule, [WO]: watchOnly,
+  [RC]: recoveryModule, [IH]: inheritanceModule, [AP]: approvalsModule, [SP]: spendingModule,
 };
 
 /** The values of the moved constants that the modules in `modules` export (after the move: only those KEPT). */
@@ -1101,7 +1241,7 @@ function exportedOutsideKept(modules = MODULES) {
 const REAL = {
   i18n: I, bo: bcast, wc: wcSent, pt: pending, cs: coldSign, ca: coldAa, dl: delegation,
   ib: inboxModule, nt: notifications, pa: priceAlerts, rb: recordsBackup, ik: importedKeys, cn: customNetworks,
-  ms: multisigModule, br: bridgeModule,
+  ms: multisigModule, br: bridgeModule, rc: recoveryModule, ih: inheritanceModule, sp: spendingModule,
 };
 
 // ---------------------------------------------------------------------------
@@ -1199,12 +1339,29 @@ const SECTION_NAMES = {
   screen: 'every place a screen or component shows a moved sentence, grouped by component and receiver',
 };
 
-/** The places under src that name a moved constant, as "file NAME"; a KEPT constant may be named in its own module only. */
+/** Whether file `rel` of tree `q` declares `name` itself at its top level and imports nothing under that name. */
+function declaresOwn(q, rel, name) {
+  const sf = q.parse(rel);
+  const declared = sf.statements.some((st) => ts.isVariableStatement(st) && st.declarationList.declarations.some((d) => ts.isIdentifier(d.name) && d.name.text === name));
+  const imported = sf.statements.some((st) => ts.isImportDeclaration(st) && st.importClause?.namedBindings && ts.isNamedImports(st.importClause.namedBindings) &&
+    st.importClause.namedBindings.elements.some((e) => e.name.text === name));
+  return declared && !imported;
+}
+
+/**
+ * The places under src that name a moved constant, as "file NAME"; a KEPT
+ * constant may be named in its own module only, and a file listed in
+ * OWN_NAMES that declares the name itself is passed over.
+ */
 function namedInSrc(q) {
   const named = [];
   q.scanTree('src', (rel) => {
     const ids = q.namesIn(rel).identifiers;
-    for (const m of MOVED) if (ids.has(m.name) && !(KEPT.has(m.name) && rel === m.module)) named.push(`${rel} ${m.name}`);
+    for (const m of MOVED) {
+      if (!ids.has(m.name) || (KEPT.has(m.name) && rel === m.module)) continue;
+      if (OWN_NAMES.has(`${rel} ${m.name}`) && declaresOwn(q, rel, m.name)) continue;
+      named.push(`${rel} ${m.name}`);
+    }
   });
   return named;
 }
@@ -1332,6 +1489,9 @@ async function mutantEnv(files) {
   const cnUrl = files[CN] || i18nUrl ? write(CN, i18nLink) : null;
   const msUrl = files[MS] || i18nUrl ? write(MS, i18nLink) : null;
   const brUrl = files[BR] || i18nUrl ? write(BR, i18nLink) : null;
+  const rcUrl = files[RC] || i18nUrl ? write(RC, i18nLink) : null;
+  const ihUrl = files[IH] || i18nUrl ? write(IH, i18nLink) : null;
+  const spUrl = files[SP] || i18nUrl ? write(SP, i18nLink) : null;
   const rbUrl = files[RB] || paUrl || cnUrl || msUrl
     ? write(RB, {
       ...i18nLink, ...(paUrl ? { './price-alerts.ts': paUrl } : {}), ...(cnUrl ? { './custom-networks.ts': cnUrl } : {}), ...(msUrl ? { './multisig.ts': msUrl } : {}),
@@ -1354,6 +1514,9 @@ async function mutantEnv(files) {
     ik: ikUrl ? await import(ikUrl) : importedKeys,
     ms: msUrl ? await import(msUrl) : multisigModule,
     br: brUrl ? await import(brUrl) : bridgeModule,
+    rc: rcUrl ? await import(rcUrl) : recoveryModule,
+    ih: ihUrl ? await import(ihUrl) : inheritanceModule,
+    sp: spUrl ? await import(spUrl) : spendingModule,
   };
 }
 
@@ -1671,6 +1834,97 @@ try {
     } catch (e) {
       check(`mutant could be built: ${label}`, false, e instanceof Error ? e.message : String(e));
     }
+  }
+}
+
+// The recovery, inheritance, approvals and spending-limit modules: what they
+// hand on in English, the sentence recovery.ts makes when it loads, the file
+// that keeps a constant of its own under a moved name, and one word of one
+// sentence of each module.
+{
+  const englishMutants = [
+    ["the spending check's title when the limits cannot be read in the active language (t) instead of English", ['leaving'],
+      { [SP]: [["title: translateIn('en', 'limits.unreadable.title')", "title: t('limits.unreadable.title')"]] }],
+    ["the spending check's over-limit title in the active language (t) instead of English", ['leaving'],
+      { [SP]: [["    title: translateIn('en', 'limits.blockTitle'),", "    title: t('limits.blockTitle'),"]] }],
+    ["the spending check's note on amounts read only from the transaction in the active language (t) instead of English", ['leaving'],
+      { [SP]: [["fromCalls.unreadable ? translateIn('en', 'limits.quoteBasis') : null", "fromCalls.unreadable ? t('limits.quoteBasis') : null"]] }],
+    ["the refusal of inheritance outside a test network in the active language (t) instead of English", ['leaving'],
+      { [IH]: [["throw new Error(translateIn('en', 'inherit.testnetOnly'));", "throw new Error(t('inherit.testnetOnly'));"]] }],
+  ];
+  for (const [label, sections, files] of englishMutants) {
+    let caughtByRule = null;
+    await mutant(label, sections, async () => {
+      const rows = await renderEnv(await mutantEnv(files));
+      caughtByRule = englishWhateverTheLanguage(rows).differing.length > 0;
+      return rows;
+    });
+    check(`…and caught by the rule that what leaves is the same English in both languages: ${label}`, caughtByRule === true);
+  }
+
+  // The file that keeps a constant of its own under a moved name.
+  const ownBad = [...OWN_NAMES].filter(([place, why]) => {
+    const [rel, name] = place.split(' ');
+    return !declaresOwn(appSource, rel, name) || why.length < 20;
+  }).map(([place]) => place);
+  check(`each of the ${OWN_NAMES.size} file(s) listed as keeping a constant of its own under a moved name declares it itself and imports nothing under it, with the reason`,
+    ownBad.length === 0, ownBad.join(', '));
+  try {
+    const HI = 'src/wallet/history.ts';
+    const src = appSource.text(HI);
+    const q = createSourceQuery({ overlay: { [HI]: `import { NO_ENDPOINT_NOTE } from './approvals.ts';\n${src}` } });
+    check('mutant caught: history.ts importing the moved NO_ENDPOINT_NOTE from approvals.ts is a file naming a moved constant', namedInSrc(q).includes(`${HI} NO_ENDPOINT_NOTE`));
+  } catch (e) {
+    check('mutant could be built: history.ts importing the moved NO_ENDPOINT_NOTE', false, e instanceof Error ? e.message : String(e));
+  }
+
+  // One word of one sentence of each module.
+  await mutant('one word of a moved sentence changed in Spanish (recovery.tradeOff, the guardians trade-off on Guardians and in the exposure warning)', ['screen'], async () => {
+    const [from, to] = oneWord('es', 'recovery.tradeOff');
+    return renderEnv(await mutantEnv({ 'src/i18n/es.ts': [[from, to]] }));
+  });
+  await mutant('one word of a moved sentence changed in English (inherit.testnetOnly, the refusal outside a test network and the Inheritance warning)', ['leaving', 'screen'], async () => {
+    const [from, to] = oneWord('en', 'inherit.testnetOnly');
+    return renderEnv(await mutantEnv({ 'src/i18n/en.ts': [[from, to]] }));
+  });
+  await mutant('one word of a moved sentence changed in Spanish (approvals.revokeErc20Note, the revoke confirmation of a token approval)', ['screen'], async () => {
+    const [from, to] = oneWord('es', 'approvals.revokeErc20Note');
+    return renderEnv(await mutantEnv({ 'src/i18n/es.ts': [[from, to]] }));
+  });
+  await mutant('one word of a moved sentence changed in English (limits.unreadable.message, what a spending check hands on when the limits cannot be read)', ['leaving'], async () => {
+    const [from, to] = oneWord('en', 'limits.unreadable.message');
+    return renderEnv(await mutantEnv({ 'src/i18n/en.ts': [[from, to]] }));
+  });
+
+  // The screens of this move: the listed English place, and the component that now subscribes.
+  try {
+    const GS = 'src/screens/GuardiansScreen.tsx';
+    const text = appSource.text(GS);
+    const from = "setFormError(translateIn('en', 'guardians.mainnetCondition'));";
+    if (!text.includes(from)) throw new Error(`mutation anchor not found in ${GS}: ${from}`);
+    const q = createSourceQuery({ overlay: { [GS]: text.replace(from, "setFormError(t('guardians.mainnetCondition'));") } });
+    check(`mutant caught: a listed English place gone (${GS} › onReview hands on guardians.mainnetCondition through t())`,
+      displaySites(q).filter((s) => s.form === 'english' && englishPlace(s) === `${GS} › onReview › guardians.mainnetCondition`).length !== 1);
+  } catch (e) {
+    check('mutant could be built: the Guardians form error through t()', false, e instanceof Error ? e.message : String(e));
+  }
+  // A key shown at two places of one screen: changing one of them is a changed row.
+  await mutant("the first of the Bridge screen's two read-only warnings shows the records note instead", ['screen'], async () => {
+    const BS = 'src/screens/BridgeScreen.tsx';
+    const text = appSource.text(BS);
+    const box = "<WarningBox>{t('bridge.records.readOnly')}</WarningBox>";
+    if (text.split(box).length - 1 !== 2) throw new Error(`mutation anchor not found twice in ${BS}: ${box}`);
+    return renderEnv(REAL, createSourceQuery({ overlay: { [BS]: text.replace(box, "<WarningBox>{t('bridge.records.note')}</WarningBox>") } }));
+  });
+  try {
+    const RV = 'src/components/RecoveryViews.tsx';
+    const text = appSource.text(RV);
+    const from = '  // Re-renders on a change of language: the trade-off sentence below is read from the string table by key.\n  useI18n();\n';
+    if (!text.includes(from)) throw new Error(`mutation anchor not found in ${RV}: the useI18n() call of GuardianExposureWarning`);
+    const q = createSourceQuery({ overlay: { [RV]: text.replace(from, '') } });
+    check('mutant caught: GuardianExposureWarning without its useI18n() call', unsubscribedSites(displaySites(q), q).some((s) => s.rel === RV && s.within === 'GuardianExposureWarning'));
+  } catch (e) {
+    check('mutant could be built: GuardianExposureWarning without useI18n()', false, e instanceof Error ? e.message : String(e));
   }
 }
 

@@ -44,7 +44,7 @@ import { knownTokensForChain } from './tokens.ts';
 import { formatUnits, groupThousands } from './balances.ts';
 import { simulationTransport } from './simulation.ts';
 import { maskAmount } from '../config/prefs.ts';
-import { localize, t } from '../i18n/index.ts';
+import { localize, t, translateIn } from '../i18n/index.ts';
 import { spokenShortAddress } from '../a11y.ts';
 
 /**
@@ -63,8 +63,8 @@ import { spokenShortAddress } from '../a11y.ts';
  * no deployed, audited module can enforce an account-wide limit on Kernel
  * v3.3 (ZeroDev's SpendingLimit hook implements the Kernel v3.0 postCheck
  * and reverts every operation on v3.1–v3.3; and the owner EOA can bypass any
- * validation hook with a direct transaction). So every screen says
- * SPENDING_HONESTY_SENTENCE, and nothing here claims more.
+ * validation hook with a direct transaction). So every screen says so (the
+ * string table's 'settings.spending.honesty'), and nothing here claims more.
  *
  * SCOPE. A policy belongs to (CAIP-2 EVM chain, owner EOA address). The
  * owner is the active account's own Ethereum address — the key that signs
@@ -148,48 +148,12 @@ import { spokenShortAddress } from '../a11y.ts';
 // User-facing sentences (asserted by scripts/check-spending-policy.mjs)
 // ---------------------------------------------------------------------------
 
-/** Settings section title and screen title. */
-export const SPENDING_SECTION_TITLE = 'Spending limits (this app only)';
-
-/** Shown on every spending-limit surface (mirrors the readiness card's honesty). */
-export const SPENDING_HONESTY_SENTENCE =
-  'Enforced by this app only. Anyone with your recovery phrase, and keys used outside this app, ' +
-  'are not limited.';
-
-/** Settings hint above the button. */
-export const SPENDING_SETTINGS_HINT =
-  'Set a maximum per token over a time window (for example 0.1 ETH per 24 hours) for this ' +
-  'account on this network. The app checks it before it signs a send, swap, smart-account ' +
-  'operation or WalletConnect transaction.';
-
-/** Screen explainer (below the honesty sentence). */
-export const SPENDING_SCREEN_EXPLAINER =
-  'A limit covers what leaves this account on this network: your own address and its smart ' +
-  'account. Amounts come from the balance-change preview when the network supports it, ' +
-  'otherwise from the transaction itself. Network fees count only if you switch that on for ' +
-  'the network’s own coin. Only sends made in this app while a limit exists are counted. ' +
-  'Bitcoin and Dogecoin are not covered; Solana tokens have their own section below.';
-
-/** Why on-chain limits are not offered (phase 11 item 1 finding). */
-export const SPENDING_NO_ONCHAIN_NOTE =
-  'Limits enforced by the blockchain are not offered: no audited module that works with this ' +
-  'wallet’s smart accounts exists today, and the account’s own key could bypass one anyway.';
-
-export const SPENDING_BLOCK_TITLE = 'Over your spending limit';
-export const SPENDING_UNREADABLE_TITLE = 'Spending limits could not be checked';
-export const SPENDING_UNREADABLE_MESSAGE =
-  'Your spending limits could not be read, so this app did not sign anything. Try again; if it ' +
-  'keeps happening, open Settings → Spending limits (this app only) and reset them.';
-export const SPENDING_OVERRIDE_ALLOWED_SENTENCE =
-  'This limit was set up to allow “Send anyway”. Choosing it still asks for the same device ' +
-  'check (fingerprint, face or passcode) as every send.';
-export const SPENDING_OVERRIDE_OFF_SENTENCE =
-  'To send it, raise or remove the limit in Settings → Spending limits (this app only).';
-export const SPENDING_QUOTE_BASIS_NOTE =
-  'The balance-change preview was not available, so only the amounts this app could read from ' +
-  'the transaction itself were counted; tokens a contract call might move were not.';
-export const SPENDING_REVIEW_CHECKED_NOTE = 'Checked against this send when you confirm.';
-export const SPENDING_NOT_COUNTED_BEFORE_NOTE = 'Sends made before a limit existed are not counted.';
+// They live only in the string table (src/i18n/en.ts, the 'limits.*' entries
+// and 'settings.section.spending', 'settings.spending.hint' and
+// 'settings.spending.honesty'). The title, message and note a check returns
+// are the English entries, because a screen translates them when it shows
+// them and the recurring payments put them in an error's message; the
+// over-limit message is built in the app's language, as before.
 
 // ---------------------------------------------------------------------------
 // Types
@@ -1223,7 +1187,7 @@ export type SpendingCheck =
       /** Plain sentences for the alert (blocked) — null when allowed. */
       title: string | null;
       message: string | null;
-      /** SPENDING_QUOTE_BASIS_NOTE when the basis is 'quote' and some calldata was unreadable. */
+      /** The table's 'limits.quoteBasis' note, in English, when the basis is 'quote' and some calldata was unreadable. */
       note: string | null;
     };
 
@@ -1311,13 +1275,13 @@ export async function evaluateBeforeSigning(input: SpendingCheckInput): Promise<
   const key = scopeKey(input.scope);
   const policiesRead = await readPolicyBlob(store);
   if (!policiesRead.ok) {
-    return { status: 'unreadable', title: SPENDING_UNREADABLE_TITLE, message: SPENDING_UNREADABLE_MESSAGE };
+    return { status: 'unreadable', title: translateIn('en', 'limits.unreadable.title'), message: translateIn('en', 'limits.unreadable.message') };
   }
   const policies = policiesRead.data[key] ?? [];
   if (policies.length === 0) return { status: 'no-policy' };
   const historyRead = await readHistoryBlob(store);
   if (!historyRead.ok) {
-    return { status: 'unreadable', title: SPENDING_UNREADABLE_TITLE, message: SPENDING_UNREADABLE_MESSAGE };
+    return { status: 'unreadable', title: translateIn('en', 'limits.unreadable.title'), message: translateIn('en', 'limits.unreadable.message') };
   }
   const history = historyRead.data[key] ?? [];
 
@@ -1353,7 +1317,7 @@ export async function evaluateBeforeSigning(input: SpendingCheckInput): Promise<
     stage(callsFingerprint(input.scope.chain, input.spender, input.calls), { outflows, fee: input.fee });
   }
 
-  const note = basis === 'quote' && fromCalls.unreadable ? SPENDING_QUOTE_BASIS_NOTE : null;
+  const note = basis === 'quote' && fromCalls.unreadable ? translateIn('en', 'limits.quoteBasis') : null;
   if (decision.allowed) {
     return { status: 'allowed', decision, results, basis, outflows, overrideAllowed: false, title: null, message: null, note };
   }
@@ -1361,9 +1325,9 @@ export async function evaluateBeforeSigning(input: SpendingCheckInput): Promise<
   const overrideAllowed = exceeding.every((r) => r.policy.allowOverride);
   const message = [
     ...exceeding.map((r) => overLimitSentence(r.policy, r.entry)),
-    localize(SPENDING_HONESTY_SENTENCE),
+    t('settings.spending.honesty'),
     ...(note ? [localize(note)] : []),
-    localize(overrideAllowed ? SPENDING_OVERRIDE_ALLOWED_SENTENCE : SPENDING_OVERRIDE_OFF_SENTENCE),
+    t(overrideAllowed ? 'limits.override.allowed' : 'limits.override.off'),
   ].join('\n\n');
   return {
     status: 'blocked',
@@ -1372,7 +1336,7 @@ export async function evaluateBeforeSigning(input: SpendingCheckInput): Promise<
     basis,
     outflows,
     overrideAllowed,
-    title: SPENDING_BLOCK_TITLE,
+    title: translateIn('en', 'limits.blockTitle'),
     message,
     note,
   };
@@ -1426,7 +1390,7 @@ export function spendingBlockAlertText(check: { title: string | null; message: s
 } {
   const message = check.message ?? '';
   return {
-    title: localize(check.title ?? SPENDING_BLOCK_TITLE),
+    title: localize(check.title ?? translateIn('en', 'limits.blockTitle')),
     message: check.overrideAllowed ? message : `${message}\n\n${t('spendingSol.notSigned')}`.trim(),
   };
 }
@@ -1530,13 +1494,13 @@ export async function evaluateSolanaTokenSend(
   const key = scopeKey(scope);
   const policiesRead = await readPolicyBlob(store);
   if (!policiesRead.ok) {
-    return { status: 'unreadable', title: SPENDING_UNREADABLE_TITLE, message: SPENDING_UNREADABLE_MESSAGE };
+    return { status: 'unreadable', title: translateIn('en', 'limits.unreadable.title'), message: translateIn('en', 'limits.unreadable.message') };
   }
   const policies = policiesRead.data[key] ?? [];
   if (!policies.some((p) => p.token === input.mint)) return { status: 'no-policy' };
   const historyRead = await readHistoryBlob(store);
   if (!historyRead.ok) {
-    return { status: 'unreadable', title: SPENDING_UNREADABLE_TITLE, message: SPENDING_UNREADABLE_MESSAGE };
+    return { status: 'unreadable', title: translateIn('en', 'limits.unreadable.title'), message: translateIn('en', 'limits.unreadable.message') };
   }
   const { toEngine, fromEngine } = solanaStandIns(policies.map((p) => p.token));
   const history: SpendingRecord[] = (historyRead.data[key] ?? [])
@@ -1559,8 +1523,8 @@ export async function evaluateSolanaTokenSend(
   const exceeding = results.filter((r) => r.entry.exceeds);
   const message = [
     ...exceeding.map((r) => overLimitSentence(r.policy, r.entry)),
-    localize(SPENDING_HONESTY_SENTENCE),
-    localize(SPENDING_OVERRIDE_OFF_SENTENCE),
+    t('settings.spending.honesty'),
+    t('limits.override.off'),
   ].join('\n\n');
   return {
     status: 'blocked',
@@ -1569,7 +1533,7 @@ export async function evaluateSolanaTokenSend(
     basis: 'quote',
     outflows,
     overrideAllowed: false,
-    title: SPENDING_BLOCK_TITLE,
+    title: translateIn('en', 'limits.blockTitle'),
     message,
     note: null,
   };
@@ -1625,7 +1589,7 @@ export function solanaSpendingGate(options: { store?: KeyValueStore } = {}) {
       try {
         return await evaluateSolanaTokenSend(input, { store, ...(now !== undefined ? { now } : {}) });
       } catch {
-        return { status: 'unreadable', title: SPENDING_UNREADABLE_TITLE, message: SPENDING_UNREADABLE_MESSAGE };
+        return { status: 'unreadable', title: translateIn('en', 'limits.unreadable.title'), message: translateIn('en', 'limits.unreadable.message') };
       }
     },
     record: (input: SolanaSpendInput, ref: string, now?: number) =>

@@ -139,7 +139,7 @@ const SECTION_PREAMBLE = /^(const theme = useTheme\(\);|const \{ (?:t|tx|localiz
  * The places where a sentence that a wallet module exported as an English
  * constant is now asked of the string table: [file, the text now, the text
  * before, the constant]. The text before shows the constant through a sink
- * that translates it (WarningBox, localize), so the screen showed the table's
+ * that translates it (WarningBox, localize, T), so the screen showed the table's
  * entry for it in either language; the text now asks for that entry by id.
  */
 const STRING_TABLE_MOVES = [
@@ -147,6 +147,9 @@ const STRING_TABLE_MOVES = [
   ['src/screens/settings/CustomNetworksSection.tsx', "{t('settings.custom.symbolNote')}", '{localize(NATIVE_SYMBOL_NOTE)}', 'NATIVE_SYMBOL_NOTE'],
   ['src/screens/settings/BackupSection.tsx', "{t('settings.multisig.listHint')}", '{localize(MULTISIG_LIST_HINT)}', 'MULTISIG_LIST_HINT'],
   ['src/screens/settings/MultisigSection.tsx', "{t('settings.multisig.blurb')}", '{localize(MULTISIG_SETTINGS_BLURB)}', 'MULTISIG_SETTINGS_BLURB'],
+  ['src/screens/settings/SpendingLimitsSection.tsx', "{t('settings.section.spending')}", '<T>{SPENDING_SECTION_TITLE}</T>', 'SPENDING_SECTION_TITLE'],
+  ['src/screens/settings/SpendingLimitsSection.tsx', "{t('settings.spending.hint')}", '{localize(SPENDING_SETTINGS_HINT)}', 'SPENDING_SETTINGS_HINT'],
+  ['src/screens/settings/SpendingLimitsSection.tsx', "{t('settings.spending.honesty')}", '{localize(SPENDING_HONESTY_SENTENCE)}', 'SPENDING_HONESTY_SENTENCE'],
 ];
 
 /**

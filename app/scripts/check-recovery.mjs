@@ -97,7 +97,6 @@ import { loadPendingRegistry, pendingUserOpRecorder } from '../src/wallet/pendin
 import {
   DEFAULT_GUARDIAN_DELAY_SECONDS,
   DELAY_PRESETS,
-  GUARDIANS_AUDIT_NOTE,
   GUARDIANS_TRUST_LINES,
   GUARDIAN_7702_REFUSAL,
   GUARDIAN_NOT_OWNER_REFUSAL,
@@ -196,6 +195,9 @@ import { appSource, createSourceQuery } from './source-query.mjs';
 // The English of a string-table entry (src/i18n/en.ts read by structure), with its placeholders filled:
 // the sentences of wallet/broadcast-outcome.ts live only in the table.
 const catalogEnglish = (key, params) => appSource.catalogText(key, 'en', params);
+// The guardian modules' audit note lives only in the string table; it is read from it by key, under the name its
+// module exported it by before.
+const GUARDIANS_AUDIT_NOTE = catalogEnglish('guardians.auditNote');
 import { readScreen } from './screen-parts.mjs';
 
 async function caught(fn) {

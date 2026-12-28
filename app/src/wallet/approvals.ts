@@ -114,37 +114,17 @@ export const APPROVAL_SCAN_CONCURRENCY = 4;
  */
 export const USDT_MAINNET = '0xdAC17F958D2ee523a2206206994597C13D831ec7';
 
-export const APPROVALS_EXPLAINER =
-  'An approval lets a contract (or another address) move your tokens without asking you again — ' +
-  'every later transfer it makes happens without a confirmation from you. Revoking an approval ' +
-  'is an ordinary transaction and costs a normal network fee.';
-export const APPROVALS_SCOPE_NOTE =
-  'Only tokens you track (Manage tokens) and NFT collections in your NFT gallery are checked. ' +
-  'Approvals held inside other contracts (for example Permit2-style allowance managers) do not ' +
-  'appear here.';
-/** The scope sentence on a test network, where the known test-network tokens are checked. */
-export const TESTNET_APPROVALS_SCOPE_NOTE =
-  'On a test network the wallet checks the tokens you track on it (Manage tokens), the ' +
-  'test-network tokens it knows, and NFT collections in your NFT gallery. Approvals held inside ' +
-  'other contracts (for example the allowances Permit2 keeps for each app) do not appear here; ' +
-  'the approval that lets Permit2 itself spend a token does.';
-export const NO_ENDPOINT_NOTE =
-  'Approvals cannot be checked: no RPC endpoint is configured for this network.';
-export const NFT_UNCONFIGURED_NOTE =
-  'NFT collections are not checked: configure an NFT indexer in Settings → NFT indexer to include ' +
-  'collection-wide (operator) approvals.';
-
 /** The scope sentence for the active network. */
 export function approvalsScopeNote(testnet: boolean): string {
-  // Through the string table (slice p29-N); in English exactly the two constants above.
+  // Through the string table; in English exactly the two scope sentences this module exported before.
   return testnet ? t('approvals.scope.testnetChecked') : t('approvals.scope.trackedOnly');
 }
 
 /**
  * The test-network note naming exactly the known tokens that are checked
  * whether or not the user tracks them, or saying there are none on this
- * network. Never mentions NFT indexer setup (that is NFT_UNCONFIGURED_NOTE's
- * job, shown only when none is configured).
+ * network. Never mentions NFT indexer setup (that is the job of the table's
+ * 'approvals.note.nftIndexerMissing', shown only when none is configured).
  */
 export function testnetTokensNote(networkLabel: string, known: readonly ApprovalTokenRef[]): string {
   // Through the string table (slice p29-M; in English exactly the sentences built here before). The network name,
@@ -178,12 +158,6 @@ export const ZERO_FIRST_NOTE =
   'Tether USD only lets an allowance change from one non-zero amount to another after it has ' +
   'been set to zero. Revoking sets it to zero, so it always works; to approve a different ' +
   'amount later, revoke first.';
-export const REVOKE_ERC20_NOTE =
-  'Revoking sets this allowance to zero with approve(spender, 0). That works even on tokens that ' +
-  'require an allowance to be zeroed before it can be changed.';
-export const REVOKE_OPERATOR_NOTE =
-  'Revoking calls setApprovalForAll(operator, false): the operator can no longer move any item ' +
-  'in this collection.';
 
 // ---------------------------------------------------------------------------
 // Inputs
@@ -507,9 +481,6 @@ export function refusedNote(scan: ApprovalScan, options: { alternateAvailable?: 
     ? t('approvals.refused.olderWithReason', { ...params, reason: reason.replace(/\.$/, '') })
     : t('approvals.refused.olderBlocks', params);
 }
-
-/** Button title for the alternate-endpoint search. */
-export const SEARCH_OLDER_ELSEWHERE_TITLE = 'Search older with another endpoint';
 
 /** Note after the alternate endpoint answered (or refused) the older search. */
 export function alternateSearchNote(host: string, refusedAgain: boolean): string {

@@ -30,8 +30,6 @@ import {
 import { findExactContact, listContacts, matchRecipient, type Contact } from '../wallet/contacts';
 import {
   EMPTY_GUARDIAN_DRAFT,
-  GUARDIANS_AUDIT_NOTE,
-  RECOVERED_NOT_DERIVABLE_NOTE,
   addWatchedProposal,
   ensureFactoryKernelRecord,
   finalizeGuardianOperation,
@@ -52,14 +50,8 @@ import {
 } from '../wallet/recovery';
 import {
   DEFAULT_INHERITANCE_DELAY_SECONDS,
-  INHERITANCE_ACK_TEXT,
   INHERITANCE_DELAY_PRESETS,
   INHERITANCE_HOW_IT_WORKS,
-  INHERITANCE_PRODUCTION_NEEDS,
-  INHERITANCE_REMOVE_NOTE,
-  INHERITANCE_RISK_STATEMENT,
-  INHERITANCE_TESTNET_ONLY,
-  INHERITANCE_TITLE,
   MAX_HEIRS,
   buildHeirSet,
   canReviewHeirs,
@@ -148,7 +140,7 @@ export function InheritanceScreen({ navigation }: Props) {
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
 
   useEffect(() => {
-    navigation.setOptions({ title: localize(INHERITANCE_TITLE) });
+    navigation.setOptions({ title: t('readiness.inheritance.title') });
   }, [navigation]);
 
   useEffect(() => {
@@ -390,7 +382,7 @@ export function InheritanceScreen({ navigation }: Props) {
 
   // ------------------------------------------------------------ render
 
-  const risk = <WarningBox>{INHERITANCE_RISK_STATEMENT}</WarningBox>;
+  const risk = <WarningBox>{t('inherit.risk')}</WarningBox>;
   const header = (
     <>
       <Text style={[styles.hint, { color: theme.textMuted }]}>
@@ -403,7 +395,7 @@ export function InheritanceScreen({ navigation }: Props) {
         <InfoRow
           label={resolution.kind === 'recovered' ? 'Recovered Kernel account' : 'Kernel smart account'}
           value={resolution.account}
-          sub={resolution.kind === 'recovered' ? localize(RECOVERED_NOT_DERIVABLE_NOTE) : null}
+          sub={resolution.kind === 'recovered' ? t('receive.recovered.note') : null}
           monoValue
         />
       ) : null}
@@ -487,10 +479,10 @@ export function InheritanceScreen({ navigation }: Props) {
                 • {localize(line)}
               </Text>
             ))}
-            <Text style={[styles.hint, { color: theme.textMuted }]}><T>{GUARDIANS_AUDIT_NOTE}</T></Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}>{t('guardians.auditNote')}</Text>
           </>
         ) : null}
-        {operation.kind === 'remove' ? <Text style={[styles.hint, { color: theme.text }]}><T>{INHERITANCE_REMOVE_NOTE}</T></Text> : null}
+        {operation.kind === 'remove' ? <Text style={[styles.hint, { color: theme.text }]}>{t('inherit.removeNote')}</Text> : null}
         {operation.kind === 'veto' ? (
           <Text style={[styles.hint, { color: theme.text }]}>
             <T>The takeover is marked rejected and can never execute. A veto stops only this takeover: the heir can start
@@ -627,10 +619,10 @@ export function InheritanceScreen({ navigation }: Props) {
             • {localize(line)}
           </Text>
         ))}
-        <Text style={[styles.hint, { color: theme.textMuted }]}><T>{GUARDIANS_AUDIT_NOTE}</T></Text>
+        <Text style={[styles.hint, { color: theme.textMuted }]}>{t('guardians.auditNote')}</Text>
         <View style={styles.toggleRow}>
-          <Text importantForAccessibility="no" accessibilityElementsHidden style={[styles.toggleLabel, { color: theme.text }]}><T>{INHERITANCE_ACK_TEXT}</T></Text>
-          <Switch {...switchColors(theme)} accessibilityLabel={localize(INHERITANCE_ACK_TEXT)} value={ack} onValueChange={setAck} />
+          <Text importantForAccessibility="no" accessibilityElementsHidden style={[styles.toggleLabel, { color: theme.text }]}>{t('inherit.ack')}</Text>
+          <Switch {...switchColors(theme)} accessibilityLabel={t('inherit.ack')} value={ack} onValueChange={setAck} />
         </View>
         {formError ? <WarningBox>{formError}</WarningBox> : null}
         {phase === 'quoting' ? (
@@ -669,7 +661,7 @@ export function InheritanceScreen({ navigation }: Props) {
   return (
     <Screen style={screenStyle(theme)} layout={recoveryContent} keyboardShouldPersistTaps="handled">
       {risk}
-      {!evmChain.testnet ? <WarningBox>{INHERITANCE_TESTNET_ONLY}</WarningBox> : null}
+      {!evmChain.testnet ? <WarningBox>{t('inherit.testnetOnly')}</WarningBox> : null}
       {header}
       {!owner ? <Text style={[styles.error, { color: theme.danger }]}><T>No Ethereum address for this account.</T></Text> : null}
       {setupError ? <Text style={[styles.error, { color: theme.danger }]}>{setupError}</Text> : null}
@@ -748,7 +740,7 @@ export function InheritanceScreen({ navigation }: Props) {
               />
               <Button title="Watch this takeover" variant="secondary" disabled={!watchInput.trim() || !entry} onPress={onWatch} />
 
-              <Text style={[styles.hint, { color: theme.text }]}><T>{INHERITANCE_REMOVE_NOTE}</T></Text>
+              <Text style={[styles.hint, { color: theme.text }]}>{t('inherit.removeNote')}</Text>
               <Button title="Remove heirs" variant="destructive" onPress={() => void onRemoveQuote()} />
             </>
           ) : null}
@@ -761,8 +753,8 @@ export function InheritanceScreen({ navigation }: Props) {
           • {localize(line)}
         </Text>
       ))}
-      <Text style={[styles.hint, { color: theme.textMuted }]}><T>{INHERITANCE_PRODUCTION_NEEDS}</T></Text>
-      <Text style={[styles.hint, { color: theme.textMuted }]}><T>{GUARDIANS_AUDIT_NOTE}</T></Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}>{t('inherit.productionNeeds')}</Text>
+      <Text style={[styles.hint, { color: theme.textMuted }]}>{t('guardians.auditNote')}</Text>
 
       <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>If you are an heir</T></Text>
       <Text style={[styles.hint, { color: theme.textMuted }]}>

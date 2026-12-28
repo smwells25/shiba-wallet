@@ -776,6 +776,29 @@ console.log('check-dca: each period — plan, confirm, swap');
   const lowPay = await caught(() => payDcaSwap({ bundle, plan: { ...plan, calls: [{ ...swap, data: lowData }] }, vault, store, now: NOW + 1 }));
   check('payDcaSwap refuses the same before the spending check or the key', lowPay?.message === DCA_MINIMUM_BELOW_FLOOR_REFUSAL && vault.loads === loads2);
 
+  // Over a spending limit: refused before the key is read, with the over-limit title and the honesty sentence in
+  // English whatever the app's language (they leave the module in an error's message).
+  {
+    const { saveSpendingPolicy, NATIVE_TOKEN } = await import('../src/wallet/spending-policy.ts');
+    const { RecurringSpendingError } = await import('../src/wallet/recurring.ts');
+    const { setActiveLanguage } = await import('../src/i18n/index.ts');
+    const limited = memoryStore();
+    await saveSpendingPolicy({ chain: M, owner: OWNER_0 }, { token: NATIVE_TOKEN, symbol: 'test ETH', decimals: 18, cap: 1n, windowSeconds: 3600 }, [NATIVE_TOKEN], { store: limited, now: NOW });
+    const loads3 = vault.loads;
+    const over = [];
+    for (const lang of ['en', 'es']) {
+      setActiveLanguage(lang);
+      try {
+        over.push(await caught(() => payDcaSwap({ bundle, plan, vault, store: limited, now: NOW + 1 })));
+      } finally {
+        setActiveLanguage('en');
+      }
+    }
+    check('over a spending limit: refused before the key is read; its title and the honesty sentence are the English entries, also with the app in Spanish',
+      vault.loads === loads3 && over.every((e) => e instanceof RecurringSpendingError && e.title === EN_TABLE['limits.blockTitle'] && e.message.split('\n\n').includes(EN_TABLE['settings.spending.honesty'])),
+      over.map((e) => e?.message).join(' | '));
+  }
+
   // The swap, signed by the swap key alone.
   const sent = await payDcaSwap({ bundle, plan, vault, store, now: NOW + 1 });
   const op = fromRpcOp(bundler.lastOp);

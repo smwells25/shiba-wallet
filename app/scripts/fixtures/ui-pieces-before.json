@@ -3387,7 +3387,7 @@
     "attributes": {
      "label": "{resolution.kind === 'recovered' ? 'Recovered Kernel account' : 'Kernel smart account'}",
      "value": "{resolution.account}",
-     "sub": "{resolution.kind === 'recovered' ? localize(RECOVERED_NOT_DERIVABLE_NOTE) : null}",
+     "sub": "{resolution.kind === 'recovered' ? t('receive.recovered.note') : null}",
      "monoValue": "true"
     },
     "spreads": [],
@@ -3664,7 +3664,7 @@
     "attributes": {
      "label": "{resolution.kind === 'recovered' ? 'Recovered Kernel account' : 'Kernel smart account'}",
      "value": "{resolution.account}",
-     "sub": "{resolution.kind === 'recovered' ? localize(RECOVERED_NOT_DERIVABLE_NOTE) : null}",
+     "sub": "{resolution.kind === 'recovered' ? t('receive.recovered.note') : null}",
      "monoValue": "true"
     },
     "spreads": [],
@@ -4307,7 +4307,7 @@
     "attributes": {
      "label": "{resolution.kind === 'recovered' ? 'Recovered Kernel account (address stays the same)' : 'Kernel smart account (address stays the same)'}",
      "value": "{resolution.account}",
-     "sub": "{resolution.kind === 'recovered' ? localize(RECOVERED_NOT_DERIVABLE_NOTE) : null}",
+     "sub": "{resolution.kind === 'recovered' ? t('receive.recovered.note') : null}",
      "monoValue": "true"
     },
     "spreads": [],

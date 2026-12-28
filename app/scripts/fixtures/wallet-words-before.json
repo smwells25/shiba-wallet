@@ -1199,6 +1199,258 @@
    "params": null,
    "en": "Watch-only — the wallet holds no key; it cannot sign, but a send can be prepared for an off-line signer",
    "es": "Solo lectura: la billetera no tiene ninguna clave; no puede firmar, pero se puede preparar un envío para un firmante sin conexión"
+  },
+  "APPROVER_WARNING": {
+   "key": "approveRec.warning",
+   "params": null,
+   "en": "Approving hands control of this account to the new owner shown below. Only approve if the account holder asked you in person or on a channel you trust, and you have checked the new owner address with them character by character. Never approve a request you did not expect.",
+   "es": "Aprobar entrega el control de esta cuenta al nuevo propietario que se muestra abajo. Aprueba solo si el titular de la cuenta te lo pidió en persona o por un canal en el que confíes, y has comprobado con él la dirección del nuevo propietario carácter por carácter. Nunca apruebes una solicitud que no esperabas."
+  },
+  "GUARDIANS_AUDIT_NOTE": {
+   "key": "guardians.auditNote",
+   "params": null,
+   "en": "The guardian modules (ZeroDev WeightedECDSAValidator 0.0.3 and RecoveryAction for Kernel v3) have no published audit of the deployed versions: the published Kalos reports cover the Kernel v2 plugins, and the v3.1 incremental audit covers a different contract. ZeroDev’s own npm package lists the validator for Kernel 0.3.0–0.3.1, while its repository says 0.3.0–0.3.3.",
+   "es": "Los módulos de guardianes (WeightedECDSAValidator 0.0.3 de ZeroDev y RecoveryAction para Kernel v3) no tienen ninguna auditoría publicada de las versiones desplegadas: los informes publicados de Kalos cubren los plugins de Kernel v2, y la auditoría incremental de v3.1 cubre un contrato distinto. El propio paquete npm de ZeroDev indica el validador para Kernel 0.3.0–0.3.1, mientras que su repositorio dice 0.3.0–0.3.3."
+  },
+  "GUARDIANS_MAINNET_ACK": {
+   "key": "guardians.mainnetAck",
+   "params": null,
+   "en": "I understand the guardian modules are unaudited and that mainnet use is at my own risk.",
+   "es": "Entiendo que los módulos de guardianes no están auditados y que usarlos en la red principal es bajo mi propio riesgo."
+  },
+  "GUARDIANS_MAINNET_CONDITION": {
+   "key": "guardians.mainnetCondition",
+   "params": null,
+   "en": "Mainnet: real funds. The project has not cleared Kernel for mainnet funds yet (conditions C1–C3: an audit of the shipped version, bug-bounty coverage, a support horizon), and these guardian modules are unaudited. Use guardians on mainnet only if you accept that.",
+   "es": "Red principal: fondos reales. El proyecto aún no ha aprobado Kernel para fondos de la red principal (condiciones C1–C3: una auditoría de la versión distribuida, la cobertura de un programa de recompensas por errores y un horizonte de soporte), y estos módulos de guardianes no están auditados. Usa guardianes en la red principal solo si lo aceptas."
+  },
+  "GUARDIANS_TRADE_OFF": {
+   "key": "recovery.tradeOff",
+   "params": null,
+   "en": "Guardians are a trade-off, not a safety guarantee. They let people you choose replace the key that controls this account if you lose your recovery phrase — which also means that, together, they could take the account without you.",
+   "es": "Los guardianes son un compromiso, no una garantía de seguridad. Permiten que personas que eliges reemplacen la clave que controla esta cuenta si pierdes tu frase de recuperación, lo que también significa que, juntos, podrían quedarse con la cuenta sin ti."
+  },
+  "GUARDIAN_SUBMITS_NOTE": {
+   "key": "recover.guardianSubmits",
+   "params": null,
+   "en": "The final recovery operation must be signed by one of the guardians (the guardian contract accepts it only with a guardian’s signature), so a guardian submits it from their wallet: “Approve a recovery” → scan the request → Submit. The account pays that operation’s gas from its own balance.",
+   "es": "La operación final de recuperación debe firmarla uno de los guardianes (el contrato de guardianes solo la acepta con la firma de un guardián), así que un guardián la envía desde su billetera: «Aprobar una recuperación» → escanear la solicitud → Enviar. La cuenta paga el gas de esa operación con su propio saldo."
+  },
+  "NEW_WALLET_PAYS_NOTE": {
+   "key": "recover.newWalletPays",
+   "params": null,
+   "en": "Anyone may send the guardians’ approvals to the guardian contract; the wallet sends them from this account’s own address, so this account pays the network fee in ETH (it needs a little ETH first). No key of the recovered account is involved.",
+   "es": "Cualquiera puede enviar las aprobaciones de los guardianes al contrato de guardianes; la billetera las envía desde la dirección propia de esta cuenta, así que esta cuenta paga la comisión de red en ETH (primero necesita un poco de ETH). No interviene ninguna clave de la cuenta recuperada."
+  },
+  "NO_VETO_ACK_TEXT": {
+   "key": "guardians.noVetoAck",
+   "params": null,
+   "en": "No delay means enough guardians can replace your key in a single operation, and you cannot veto it. I understand there will be no veto.",
+   "es": "Sin demora, suficientes guardianes pueden reemplazar tu clave en una sola operación, y no puedes vetarlo. Entiendo que no habrá veto."
+  },
+  "OWNER_ROTATION_OLD_KEY_WARNING": {
+   "key": "rotation.warning",
+   "params": null,
+   "en": "The current owner key stops working for this account immediately: once the change is included, operations signed by it are refused. Nobody can undo this except the new owner (by changing the owner again) or enough guardians (by a recovery).",
+   "es": "La clave del propietario actual deja de funcionar para esta cuenta de inmediato: una vez incluido el cambio, se rechazan las operaciones firmadas con ella. Nadie puede deshacerlo salvo el nuevo propietario (cambiando de nuevo el propietario) o suficientes guardianes (mediante una recuperación)."
+  },
+  "PROPOSAL_DISCOVERY_NOTE": {
+   "key": "guardians.discovery",
+   "params": null,
+   "en": "The guardian contract does not announce approvals on-chain, so this wallet cannot find recovery proposals by itself. Ask your guardians to tell you whenever someone asks them to approve a recovery, and add the request (or its proposal id) here: the wallet then shows its status, the time left before it can execute, and a Veto button.",
+   "es": "El contrato de guardianes no anuncia las aprobaciones en la cadena, así que esta billetera no puede encontrar por sí sola las propuestas de recuperación. Pide a tus guardianes que te avisen siempre que alguien les pida aprobar una recuperación, y añade aquí la solicitud (o el id. de su propuesta): la billetera muestra entonces su estado, el tiempo que falta para que pueda ejecutarse y un botón Vetar."
+  },
+  "RECOVERED_NOT_DERIVABLE_NOTE": {
+   "key": "receive.recovered.note",
+   "params": null,
+   "en": "Recovered account: the wallet cannot compute its address from your recovery phrase, so keep its recovery record backed up — a wallet restored from your phrase needs the record (or the address) to find it again.",
+   "es": "Cuenta recuperada: la billetera no puede calcular su dirección a partir de tu frase de recuperación, así que guarda una copia de seguridad de su registro de recuperación: una billetera restaurada desde tu frase necesita el registro (o la dirección) para volver a encontrarla."
+  },
+  "RECOVERY_RECORD_NOTE": {
+   "key": "guardians.recordNote",
+   "params": null,
+   "en": "This record contains no secrets. It lists the account address, how it was created, every owner it has had and its guardians. Once an owner has changed, the address cannot be computed from any recovery phrase, so keep this record somewhere other than this phone (a file in your cloud storage, a printout of the QR code, or with your guardians).",
+   "es": "Este registro no contiene secretos. Incluye la dirección de la cuenta, cómo se creó, todos los propietarios que ha tenido y sus guardianes. Una vez que el propietario ha cambiado, la dirección no se puede calcular a partir de ninguna frase de recuperación, así que guarda este registro en algún sitio que no sea este teléfono (un archivo en tu almacenamiento en la nube, una copia impresa del código QR o con tus guardianes)."
+  },
+  "HEIRS_ON_GUARDIANS_NOTE": {
+   "key": "inherit.heirsOnGuardians",
+   "params": null,
+   "en": "These are heirs, set up on the Inheritance (demonstration) screen. Manage them there.",
+   "es": "Estos son herederos, configurados en la pantalla Herencia (demostración). Gestiónalos allí."
+  },
+  "HEIR_NEW_OWNER_NOTE": {
+   "key": "inherit.heirNewOwner",
+   "params": null,
+   "en": "The new owner must be an account other than your heir address: the wallet refuses a guardian or heir as the new owner.",
+   "es": "El nuevo propietario debe ser una cuenta distinta de tu dirección de heredero: la billetera rechaza a un guardián o a un heredero como nuevo propietario."
+  },
+  "HEIR_SIDE_NOTE": {
+   "key": "inherit.heirSide",
+   "params": null,
+   "en": "Inheritance (demonstration): you are the heir. The takeover uses the guardian recovery steps: start the request from the account that should become the new owner, approve it with your heir address, wait out the delay, then submit it with your heir address. The current owner can veto it until it executes.",
+   "es": "Herencia (demostración): tú eres el heredero. La toma de control usa los pasos de la recuperación con guardianes: inicia la solicitud desde la cuenta que debe pasar a ser la nueva propietaria, apruébala con tu dirección de heredero, espera a que pase la demora y después envíala con tu dirección de heredero. El propietario actual puede vetarla hasta que se ejecute."
+  },
+  "INHERITANCE_ACK_TEXT": {
+   "key": "inherit.ack",
+   "params": null,
+   "en": "I understand that my heir can sign as this account from today, including token permits, and that a takeover I do not see in time cannot be stopped.",
+   "es": "Entiendo que mi heredero puede firmar como esta cuenta desde hoy, incluidos los permisos de tokens, y que una toma de control que no vea a tiempo no se puede detener."
+  },
+  "INHERITANCE_PRODUCTION_NEEDS": {
+   "key": "inherit.productionNeeds",
+   "params": null,
+   "en": "A production inheritance switch would need modules that do not exist in audited, deployed form for this account today: an heir validator that refuses every message signature (so the heir has no power before the takeover), approvals that emit events (so the owner’s wallet can always see a takeover coming), and a claim that expires whenever the owner uses the account (a real proof of life).",
+   "es": "Un mecanismo de herencia para producción necesitaría módulos que hoy no existen en forma auditada y desplegada para esta cuenta: un validador de herederos que rechace toda firma de mensajes (para que el heredero no tenga ningún poder antes de la toma de control), aprobaciones que emitan eventos (para que la billetera del propietario siempre pueda ver venir una toma de control) y una reclamación que caduque cada vez que el propietario use la cuenta (una verdadera prueba de vida)."
+  },
+  "INHERITANCE_REMOVE_NOTE": {
+   "key": "inherit.removeNote",
+   "params": null,
+   "en": "Removing the heirs also vetoes every takeover this wallet knows about that is still pending, in the same operation. A takeover this wallet has not found stays approved: if you ever add the same heir again, it comes back to life.",
+   "es": "Quitar a los herederos también veta, en la misma operación, todas las tomas de control pendientes que esta billetera conoce. Una toma de control que esta billetera no ha encontrado sigue aprobada: si alguna vez vuelves a añadir al mismo heredero, vuelve a tener efecto."
+  },
+  "INHERITANCE_RISK_STATEMENT": {
+   "key": "inherit.risk",
+   "params": null,
+   "en": "Read this first: your heir can sign messages AS THIS ACCOUNT from the moment you add them — not after the delay. Those signatures can move your tokens: with one signature the heir can give itself an allowance on this account’s USDC (USDC’s permit accepts the account’s signatures) or move any token you have approved to Permit2, and then take it. They also work for sign-in requests and off-chain orders. The delay and your veto protect only the change of owner, never these signatures. Add as heir only someone you would trust with everything in this account today.",
+   "es": "Lee esto primero: tu heredero puede firmar mensajes COMO ESTA CUENTA desde el momento en que lo añades, no después de la demora. Esas firmas pueden mover tus tokens: con una sola firma el heredero puede concederse una autorización sobre los USDC de esta cuenta (el permit de USDC acepta las firmas de la cuenta) o mover cualquier token para el que hayas dado una aprobación a Permit2, y después quedárselo. También sirven para solicitudes de inicio de sesión y órdenes fuera de la cadena. La demora y tu veto protegen solo el cambio de propietario, nunca estas firmas. Añade como heredero solo a alguien a quien hoy confiarías todo lo que hay en esta cuenta."
+  },
+  "INHERITANCE_TESTNET_ONLY": {
+   "key": "inherit.testnetOnly",
+   "params": null,
+   "en": "Inheritance is a test-network demonstration only: the deployed modules let an heir sign as the account immediately and give the owner no reliable way to see a takeover coming, so it is not offered with real funds. Nothing was signed.",
+   "es": "La herencia es solo una demostración en redes de prueba: los módulos desplegados permiten que un heredero firme como la cuenta de inmediato y no dan al propietario ninguna forma fiable de ver venir una toma de control, así que no se ofrece con fondos reales. No se firmó nada."
+  },
+  "INHERITANCE_TITLE": {
+   "key": "readiness.inheritance.title",
+   "params": null,
+   "en": "Inheritance (demonstration)",
+   "es": "Herencia (demostración)"
+  },
+  "APPROVALS_EXPLAINER": {
+   "key": "approvals.intro",
+   "params": null,
+   "en": "An approval lets a contract (or another address) move your tokens without asking you again — every later transfer it makes happens without a confirmation from you. Revoking an approval is an ordinary transaction and costs a normal network fee.",
+   "es": "Una aprobación permite que un contrato (u otra dirección) mueva tus tokens sin volver a preguntarte: cada transferencia posterior que haga se realiza sin ninguna confirmación tuya. Revocar una aprobación es una transacción normal y cuesta una comisión de red normal."
+  },
+  "APPROVALS_SCOPE_NOTE": {
+   "key": "approvals.scope.trackedOnly",
+   "params": null,
+   "en": "Only tokens you track (Manage tokens) and NFT collections in your NFT gallery are checked. Approvals held inside other contracts (for example Permit2-style allowance managers) do not appear here.",
+   "es": "Solo se comprueban los tokens que sigues (Gestionar tokens) y las colecciones de NFT de tu galería de NFT. Las aprobaciones que se guardan dentro de otros contratos (por ejemplo, gestores de autorizaciones como Permit2) no aparecen aquí."
+  },
+  "NFT_UNCONFIGURED_NOTE": {
+   "key": "approvals.note.nftIndexerMissing",
+   "params": null,
+   "en": "NFT collections are not checked: configure an NFT indexer in Settings → NFT indexer to include collection-wide (operator) approvals.",
+   "es": "No se comprueban las colecciones de NFT: configura un indexador de NFT en Ajustes → Indexador de NFT para incluir las aprobaciones de toda una colección (de operador)."
+  },
+  "NO_ENDPOINT_NOTE": {
+   "key": "approvals.noEndpoint",
+   "params": null,
+   "en": "Approvals cannot be checked: no RPC endpoint is configured for this network.",
+   "es": "No se pueden comprobar las aprobaciones: no hay ningún endpoint RPC configurado para esta red."
+  },
+  "REVOKE_ERC20_NOTE": {
+   "key": "approvals.revokeErc20Note",
+   "params": null,
+   "en": "Revoking sets this allowance to zero with approve(spender, 0). That works even on tokens that require an allowance to be zeroed before it can be changed.",
+   "es": "Revocar pone esta autorización a cero con approve(spender, 0). Eso funciona incluso con tokens que exigen poner una autorización a cero antes de poder cambiarla."
+  },
+  "REVOKE_OPERATOR_NOTE": {
+   "key": "approvals.revokeOperatorNote",
+   "params": null,
+   "en": "Revoking calls setApprovalForAll(operator, false): the operator can no longer move any item in this collection.",
+   "es": "Revocar llama a setApprovalForAll(operator, false): el operador ya no puede mover ningún elemento de esta colección."
+  },
+  "SEARCH_OLDER_ELSEWHERE_TITLE": {
+   "key": "approvals.searchElsewhere",
+   "params": null,
+   "en": "Search older with another endpoint",
+   "es": "Buscar más antiguos con otro endpoint"
+  },
+  "TESTNET_APPROVALS_SCOPE_NOTE": {
+   "key": "approvals.scope.testnetChecked",
+   "params": null,
+   "en": "On a test network the wallet checks the tokens you track on it (Manage tokens), the test-network tokens it knows, and NFT collections in your NFT gallery. Approvals held inside other contracts (for example the allowances Permit2 keeps for each app) do not appear here; the approval that lets Permit2 itself spend a token does.",
+   "es": "En una red de prueba, la billetera comprueba los tokens que sigues en ella (Gestionar tokens), los tokens de la red de prueba que conoce y las colecciones de NFT de tu galería de NFT. Las aprobaciones que se guardan dentro de otros contratos (por ejemplo, las autorizaciones que Permit2 guarda para cada app) no aparecen aquí; la aprobación que permite al propio Permit2 gastar un token sí aparece."
+  },
+  "SPENDING_BLOCK_TITLE": {
+   "key": "limits.blockTitle",
+   "params": null,
+   "en": "Over your spending limit",
+   "es": "Por encima de tu límite de gasto"
+  },
+  "SPENDING_HONESTY_SENTENCE": {
+   "key": "settings.spending.honesty",
+   "params": null,
+   "en": "Enforced by this app only. Anyone with your recovery phrase, and keys used outside this app, are not limited.",
+   "es": "Lo impone solo esta app. Quien tenga tu frase de recuperación, y las claves usadas fuera de esta app, no tienen límite."
+  },
+  "SPENDING_NOT_COUNTED_BEFORE_NOTE": {
+   "key": "limits.notCountedBefore",
+   "params": null,
+   "en": "Sends made before a limit existed are not counted.",
+   "es": "No se cuentan los envíos hechos antes de que existiera un límite."
+  },
+  "SPENDING_NO_ONCHAIN_NOTE": {
+   "key": "limits.noOnchain",
+   "params": null,
+   "en": "Limits enforced by the blockchain are not offered: no audited module that works with this wallet’s smart accounts exists today, and the account’s own key could bypass one anyway.",
+   "es": "No se ofrecen límites aplicados por la blockchain: hoy no existe ningún módulo auditado que funcione con las cuentas inteligentes de esta billetera, y la propia clave de la cuenta podría saltárselo de todos modos."
+  },
+  "SPENDING_OVERRIDE_ALLOWED_SENTENCE": {
+   "key": "limits.override.allowed",
+   "params": null,
+   "en": "This limit was set up to allow “Send anyway”. Choosing it still asks for the same device check (fingerprint, face or passcode) as every send.",
+   "es": "Este límite se configuró para permitir “Enviar de todos modos”. Elegirlo sigue pidiendo la misma comprobación del dispositivo (huella, cara o código) que cualquier envío."
+  },
+  "SPENDING_OVERRIDE_OFF_SENTENCE": {
+   "key": "limits.override.off",
+   "params": null,
+   "en": "To send it, raise or remove the limit in Settings → Spending limits (this app only).",
+   "es": "Para enviarlo, sube o quita el límite en Ajustes → Límites de gasto (solo en esta aplicación)."
+  },
+  "SPENDING_QUOTE_BASIS_NOTE": {
+   "key": "limits.quoteBasis",
+   "params": null,
+   "en": "The balance-change preview was not available, so only the amounts this app could read from the transaction itself were counted; tokens a contract call might move were not.",
+   "es": "La vista previa de cambios de saldo no estaba disponible, así que solo se contaron los importes que esta aplicación pudo leer de la propia transacción; no los tokens que una llamada a un contrato podría mover."
+  },
+  "SPENDING_REVIEW_CHECKED_NOTE": {
+   "key": "limits.reviewChecked",
+   "params": null,
+   "en": "Checked against this send when you confirm.",
+   "es": "Se comprueba con este envío cuando confirmas."
+  },
+  "SPENDING_SCREEN_EXPLAINER": {
+   "key": "limits.screenExplainer",
+   "params": null,
+   "en": "A limit covers what leaves this account on this network: your own address and its smart account. Amounts come from the balance-change preview when the network supports it, otherwise from the transaction itself. Network fees count only if you switch that on for the network’s own coin. Only sends made in this app while a limit exists are counted. Bitcoin and Dogecoin are not covered; Solana tokens have their own section below.",
+   "es": "Un límite cubre lo que sale de esta cuenta en esta red: tu propia dirección y su cuenta inteligente. Los importes salen de la vista previa de cambios de saldo cuando la red la admite y, si no, de la propia transacción. Las comisiones de red solo cuentan si lo activas para la moneda propia de la red. Solo se cuentan los envíos hechos en esta aplicación mientras existe un límite. Bitcoin y Dogecoin no están cubiertos; los tokens de Solana tienen su propia sección más abajo."
+  },
+  "SPENDING_SECTION_TITLE": {
+   "key": "settings.section.spending",
+   "params": null,
+   "en": "Spending limits (this app only)",
+   "es": "Límites de gasto (solo en esta app)"
+  },
+  "SPENDING_SETTINGS_HINT": {
+   "key": "settings.spending.hint",
+   "params": null,
+   "en": "Set a maximum per token over a time window (for example 0.1 ETH per 24 hours) for this account on this network. The app checks it before it signs a send, swap, smart-account operation or WalletConnect transaction.",
+   "es": "Fija un máximo por token en un intervalo de tiempo (por ejemplo, 0.1 ETH cada 24 horas) para esta cuenta en esta red. La app lo comprueba antes de firmar un envío, un intercambio, una operación de cuenta inteligente o una transacción de WalletConnect."
+  },
+  "SPENDING_UNREADABLE_MESSAGE": {
+   "key": "limits.unreadable.message",
+   "params": null,
+   "en": "Your spending limits could not be read, so this app did not sign anything. Try again; if it keeps happening, open Settings → Spending limits (this app only) and reset them.",
+   "es": "No se pudieron leer tus límites de gasto, así que esta aplicación no firmó nada. Vuelve a intentarlo; si sigue pasando, abre Ajustes → Límites de gasto (solo en esta aplicación) y restablécelos."
+  },
+  "SPENDING_UNREADABLE_TITLE": {
+   "key": "limits.unreadable.title",
+   "params": null,
+   "en": "Spending limits could not be checked",
+   "es": "No se pudieron comprobar los límites de gasto"
   }
  },
  "rows": [
@@ -2739,6 +2991,108 @@
    "es": "500000000000000 wei · Depósito en el EntryPoint (paga primero las comisiones): 697000000000000 wei"
   },
   {
+   "section": "leaving",
+   "id": "OWNER_ROTATION_IMPORTED_REFUSAL as recovery.ts exports it (made when the module loads)",
+   "en": "Changing the owner is not offered for a smart account owned by an imported private key in this version. Nothing was signed.",
+   "es": "Changing the owner is not offered for a smart account owned by an imported private key in this version. Nothing was signed."
+  },
+  {
+   "section": "leaving",
+   "id": "assertInheritanceAllowed on a main network: the refusal's message",
+   "en": "Inheritance is a test-network demonstration only: the deployed modules let an heir sign as the account immediately and give the owner no reliable way to see a takeover coming, so it is not offered with real funds. Nothing was signed.",
+   "es": "Inheritance is a test-network demonstration only: the deployed modules let an heir sign as the account immediately and give the owner no reliable way to see a takeover coming, so it is not offered with real funds. Nothing was signed."
+  },
+  {
+   "section": "leaving",
+   "id": "evaluateBeforeSigning when the limits cannot be read: the title and message",
+   "en": "unreadable\nSpending limits could not be checked\nYour spending limits could not be read, so this app did not sign anything. Try again; if it keeps happening, open Settings → Spending limits (this app only) and reset them.",
+   "es": "unreadable\nSpending limits could not be checked\nYour spending limits could not be read, so this app did not sign anything. Try again; if it keeps happening, open Settings → Spending limits (this app only) and reset them."
+  },
+  {
+   "section": "leaving",
+   "id": "evaluateSolanaTokenSend when the limits cannot be read: the title and message",
+   "en": "unreadable\nSpending limits could not be checked\nYour spending limits could not be read, so this app did not sign anything. Try again; if it keeps happening, open Settings → Spending limits (this app only) and reset them.",
+   "es": "unreadable\nSpending limits could not be checked\nYour spending limits could not be read, so this app did not sign anything. Try again; if it keeps happening, open Settings → Spending limits (this app only) and reset them."
+  },
+  {
+   "section": "leaving",
+   "id": "solanaSpendingGate when the check itself fails: the title and message",
+   "en": "unreadable\nSpending limits could not be checked\nYour spending limits could not be read, so this app did not sign anything. Try again; if it keeps happening, open Settings → Spending limits (this app only) and reset them.",
+   "es": "unreadable\nSpending limits could not be checked\nYour spending limits could not be read, so this app did not sign anything. Try again; if it keeps happening, open Settings → Spending limits (this app only) and reset them."
+  },
+  {
+   "section": "leaving",
+   "id": "evaluateBeforeSigning over a limit without \"Send anyway\": the title and the note",
+   "en": "blocked\nOver your spending limit\nnull",
+   "es": "blocked\nOver your spending limit\nnull"
+  },
+  {
+   "section": "shown",
+   "id": "evaluateBeforeSigning over a limit without \"Send anyway\": the message (built in the app's language)",
+   "en": "This send would go over your spending limit for test ETH: 0.00000000000000001 test ETH per 24 hours. Already spent in this window: 0 test ETH; this send: 0.000000000000000011 test ETH.\n\nEnforced by this app only. Anyone with your recovery phrase, and keys used outside this app, are not limited.\n\nTo send it, raise or remove the limit in Settings → Spending limits (this app only).",
+   "es": "Este envío superaría tu límite de gasto para test ETH: 0.00000000000000001 test ETH cada 24 horas. Ya gastado en esta ventana: 0 test ETH; este envío: 0.000000000000000011 test ETH.\n\nLo impone solo esta app. Quien tenga tu frase de recuperación, y las claves usadas fuera de esta app, no tienen límite.\n\nPara enviarlo, sube o quita el límite en Ajustes → Límites de gasto (solo en esta aplicación)."
+  },
+  {
+   "section": "shown",
+   "id": "spendingBlockAlertText of the check over a limit without \"Send anyway\": the alert's title and message",
+   "en": "Over your spending limit\nThis send would go over your spending limit for test ETH: 0.00000000000000001 test ETH per 24 hours. Already spent in this window: 0 test ETH; this send: 0.000000000000000011 test ETH.\n\nEnforced by this app only. Anyone with your recovery phrase, and keys used outside this app, are not limited.\n\nTo send it, raise or remove the limit in Settings → Spending limits (this app only).\n\nNothing was signed.",
+   "es": "Por encima de tu límite de gasto\nEste envío superaría tu límite de gasto para test ETH: 0.00000000000000001 test ETH cada 24 horas. Ya gastado en esta ventana: 0 test ETH; este envío: 0.000000000000000011 test ETH.\n\nLo impone solo esta app. Quien tenga tu frase de recuperación, y las claves usadas fuera de esta app, no tienen límite.\n\nPara enviarlo, sube o quita el límite en Ajustes → Límites de gasto (solo en esta aplicación).\n\nNo se firmó nada."
+  },
+  {
+   "section": "leaving",
+   "id": "evaluateBeforeSigning over a limit that allows \"Send anyway\": the title and the note",
+   "en": "blocked\nOver your spending limit\nnull",
+   "es": "blocked\nOver your spending limit\nnull"
+  },
+  {
+   "section": "shown",
+   "id": "evaluateBeforeSigning over a limit that allows \"Send anyway\": the message (built in the app's language)",
+   "en": "This send would go over your spending limit for test ETH: 0.00000000000000001 test ETH per 24 hours. Already spent in this window: 0 test ETH; this send: 0.000000000000000011 test ETH.\n\nEnforced by this app only. Anyone with your recovery phrase, and keys used outside this app, are not limited.\n\nThis limit was set up to allow “Send anyway”. Choosing it still asks for the same device check (fingerprint, face or passcode) as every send.",
+   "es": "Este envío superaría tu límite de gasto para test ETH: 0.00000000000000001 test ETH cada 24 horas. Ya gastado en esta ventana: 0 test ETH; este envío: 0.000000000000000011 test ETH.\n\nLo impone solo esta app. Quien tenga tu frase de recuperación, y las claves usadas fuera de esta app, no tienen límite.\n\nEste límite se configuró para permitir “Enviar de todos modos”. Elegirlo sigue pidiendo la misma comprobación del dispositivo (huella, cara o código) que cualquier envío."
+  },
+  {
+   "section": "shown",
+   "id": "spendingBlockAlertText of the check over a limit that allows \"Send anyway\": the alert's title and message",
+   "en": "Over your spending limit\nThis send would go over your spending limit for test ETH: 0.00000000000000001 test ETH per 24 hours. Already spent in this window: 0 test ETH; this send: 0.000000000000000011 test ETH.\n\nEnforced by this app only. Anyone with your recovery phrase, and keys used outside this app, are not limited.\n\nThis limit was set up to allow “Send anyway”. Choosing it still asks for the same device check (fingerprint, face or passcode) as every send.",
+   "es": "Por encima de tu límite de gasto\nEste envío superaría tu límite de gasto para test ETH: 0.00000000000000001 test ETH cada 24 horas. Ya gastado en esta ventana: 0 test ETH; este envío: 0.000000000000000011 test ETH.\n\nLo impone solo esta app. Quien tenga tu frase de recuperación, y las claves usadas fuera de esta app, no tienen límite.\n\nEste límite se configuró para permitir “Enviar de todos modos”. Elegirlo sigue pidiendo la misma comprobación del dispositivo (huella, cara o código) que cualquier envío."
+  },
+  {
+   "section": "leaving",
+   "id": "evaluateBeforeSigning over a limit, with calldata the app cannot read and no preview: the title and the note",
+   "en": "blocked\nOver your spending limit\nThe balance-change preview was not available, so only the amounts this app could read from the transaction itself were counted; tokens a contract call might move were not.",
+   "es": "blocked\nOver your spending limit\nThe balance-change preview was not available, so only the amounts this app could read from the transaction itself were counted; tokens a contract call might move were not."
+  },
+  {
+   "section": "shown",
+   "id": "evaluateBeforeSigning over a limit, with calldata the app cannot read and no preview: the message (built in the app's language)",
+   "en": "This send would go over your spending limit for test ETH: 0.00000000000000001 test ETH per 24 hours. Already spent in this window: 0 test ETH; this send: 0.000000000000000011 test ETH.\n\nEnforced by this app only. Anyone with your recovery phrase, and keys used outside this app, are not limited.\n\nThe balance-change preview was not available, so only the amounts this app could read from the transaction itself were counted; tokens a contract call might move were not.\n\nTo send it, raise or remove the limit in Settings → Spending limits (this app only).",
+   "es": "Este envío superaría tu límite de gasto para test ETH: 0.00000000000000001 test ETH cada 24 horas. Ya gastado en esta ventana: 0 test ETH; este envío: 0.000000000000000011 test ETH.\n\nLo impone solo esta app. Quien tenga tu frase de recuperación, y las claves usadas fuera de esta app, no tienen límite.\n\nLa vista previa de cambios de saldo no estaba disponible, así que solo se contaron los importes que esta aplicación pudo leer de la propia transacción; no los tokens que una llamada a un contrato podría mover.\n\nPara enviarlo, sube o quita el límite en Ajustes → Límites de gasto (solo en esta aplicación)."
+  },
+  {
+   "section": "shown",
+   "id": "spendingBlockAlertText of the check over a limit, with calldata the app cannot read and no preview: the alert's title and message",
+   "en": "Over your spending limit\nThis send would go over your spending limit for test ETH: 0.00000000000000001 test ETH per 24 hours. Already spent in this window: 0 test ETH; this send: 0.000000000000000011 test ETH.\n\nEnforced by this app only. Anyone with your recovery phrase, and keys used outside this app, are not limited.\n\nThe balance-change preview was not available, so only the amounts this app could read from the transaction itself were counted; tokens a contract call might move were not.\n\nTo send it, raise or remove the limit in Settings → Spending limits (this app only).\n\nNothing was signed.",
+   "es": "Por encima de tu límite de gasto\nEste envío superaría tu límite de gasto para test ETH: 0.00000000000000001 test ETH cada 24 horas. Ya gastado en esta ventana: 0 test ETH; este envío: 0.000000000000000011 test ETH.\n\nLo impone solo esta app. Quien tenga tu frase de recuperación, y las claves usadas fuera de esta app, no tienen límite.\n\nLa vista previa de cambios de saldo no estaba disponible, así que solo se contaron los importes que esta aplicación pudo leer de la propia transacción; no los tokens que una llamada a un contrato podría mover.\n\nPara enviarlo, sube o quita el límite en Ajustes → Límites de gasto (solo en esta aplicación).\n\nNo se firmó nada."
+  },
+  {
+   "section": "shown",
+   "id": "spendingBlockAlertText of a check without a title (the block title through localize)",
+   "en": "Over your spending limit",
+   "es": "Por encima de tu límite de gasto"
+  },
+  {
+   "section": "leaving",
+   "id": "evaluateSolanaTokenSend over a limit: the title",
+   "en": "blocked\nOver your spending limit",
+   "es": "blocked\nOver your spending limit"
+  },
+  {
+   "section": "shown",
+   "id": "evaluateSolanaTokenSend over a limit: the message (built in the app's language)",
+   "en": "This send would go over your spending limit for USDC: 1 USDC per 1 hour. Already spent in this window: 0 USDC; this send: 2 USDC.\n\nEnforced by this app only. Anyone with your recovery phrase, and keys used outside this app, are not limited.\n\nTo send it, raise or remove the limit in Settings → Spending limits (this app only).",
+   "es": "Este envío superaría tu límite de gasto para USDC: 1 USDC cada 1 hora. Ya gastado en esta ventana: 0 USDC; este envío: 2 USDC.\n\nLo impone solo esta app. Quien tenga tu frase de recuperación, y las claves usadas fuera de esta app, no tienen límite.\n\nPara enviarlo, sube o quita el límite en Ajustes → Límites de gasto (solo en esta aplicación)."
+  },
+  {
    "section": "screen",
    "id": "src/components/AccountSwitcher.tsx › AccountSwitcher › createOverflowAnnouncer's message (kept, and announced through localize when the list overflows) › switcher.scroll.moreBelow #1",
    "en": "More accounts below — scroll the list.",
@@ -2980,6 +3334,54 @@
   },
   {
    "section": "screen",
+   "id": "src/components/RecoveryViews.tsx › GuardianExposureWarning › recovery.tradeOff #1",
+   "en": "Guardians are a trade-off, not a safety guarantee. They let people you choose replace the key that controls this account if you lose your recovery phrase — which also means that, together, they could take the account without you.",
+   "es": "Los guardianes son un compromiso, no una garantía de seguridad. Permiten que personas que eliges reemplacen la clave que controla esta cuenta si pierdes tu frase de recuperación, lo que también significa que, juntos, podrían quedarse con la cuenta sin ti."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/SpendingPolicyViews.tsx › spendingGateForQuote › Alert.alert title › limits.unreadable.title #1",
+   "en": "Spending limits could not be checked",
+   "es": "No se pudieron comprobar los límites de gasto"
+  },
+  {
+   "section": "screen",
+   "id": "src/components/SpendingPolicyViews.tsx › SpendingPolicyNotice › settings.section.spending #1",
+   "en": "Spending limits (this app only)",
+   "es": "Límites de gasto (solo en esta app)"
+  },
+  {
+   "section": "screen",
+   "id": "src/components/SpendingPolicyViews.tsx › SpendingPolicyNotice › limits.reviewChecked #1",
+   "en": "Checked against this send when you confirm.",
+   "es": "Se comprueba con este envío cuando confirmas."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/SpendingPolicyViews.tsx › SpendingPolicyNotice › settings.spending.honesty #1",
+   "en": "Enforced by this app only. Anyone with your recovery phrase, and keys used outside this app, are not limited.",
+   "es": "Lo impone solo esta app. Quien tenga tu frase de recuperación, y las claves usadas fuera de esta app, no tienen límite."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/SpendingPolicyViews.tsx › SolanaSpendingPolicyNotice › settings.section.spending #1",
+   "en": "Spending limits (this app only)",
+   "es": "Límites de gasto (solo en esta app)"
+  },
+  {
+   "section": "screen",
+   "id": "src/components/SpendingPolicyViews.tsx › SolanaSpendingPolicyNotice › limits.reviewChecked #1",
+   "en": "Checked against this send when you confirm.",
+   "es": "Se comprueba con este envío cuando confirmas."
+  },
+  {
+   "section": "screen",
+   "id": "src/components/SpendingPolicyViews.tsx › SolanaSpendingPolicyNotice › settings.spending.honesty #1",
+   "en": "Enforced by this app only. Anyone with your recovery phrase, and keys used outside this app, are not limited.",
+   "es": "Lo impone solo esta app. Quien tenga tu frase de recuperación, y las claves usadas fuera de esta app, no tienen límite."
+  },
+  {
+   "section": "screen",
    "id": "src/components/TransactionNoteField.tsx › TransactionNoteField › activity.note.privacy #1",
    "en": "Notes are kept on this phone and are not sent anywhere. They are deleted when the wallet is wiped. A records backup (Settings → Records backup) includes them, and your recovery phrase restores them from it. Hide amounts does not hide them.",
    "es": "Las notas se guardan en este teléfono y no se envían a ningún sitio. Se eliminan cuando se borra la billetera. Una copia de los registros (Ajustes → Copia de seguridad de los registros) las incluye, y tu frase de recuperación las restaura desde ella. Ocultar importes no las oculta."
@@ -3025,6 +3427,72 @@
    "id": "src/screens/ActivityScreen.tsx › NoteEditor › activity.note.privacy #1",
    "en": "Notes are kept on this phone and are not sent anywhere. They are deleted when the wallet is wiped. A records backup (Settings → Records backup) includes them, and your recovery phrase restores them from it. Hide amounts does not hide them.",
    "es": "Las notas se guardan en este teléfono y no se envían a ningún sitio. Se eliminan cuando se borra la billetera. Una copia de los registros (Ajustes → Copia de seguridad de los registros) las incluye, y tu frase de recuperación las restaura desde ella. Ocultar importes no las oculta."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ApprovalsScreen.tsx › load › when accountIndex !== null and nfts.status === 'unconfigured' › notes.push (a note of the scan, kept in the screen's state and shown as it is) › approvals.note.nftIndexerMissing #1",
+   "en": "NFT collections are not checked: configure an NFT indexer in Settings → NFT indexer to include collection-wide (operator) approvals.",
+   "es": "No se comprueban las colecciones de NFT: configura un indexador de NFT en Ajustes → Indexador de NFT para incluir las aprobaciones de toda una colección (de operador)."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ApprovalsScreen.tsx › ApprovalsScreen › when (phase === 'confirm' || phase === 'sending') && revoke && quotedFrom and item.kind === 'erc20' › approvals.revokeErc20Note #1",
+   "en": "Revoking sets this allowance to zero with approve(spender, 0). That works even on tokens that require an allowance to be zeroed before it can be changed.",
+   "es": "Revocar pone esta autorización a cero con approve(spender, 0). Eso funciona incluso con tokens que exigen poner una autorización a cero antes de poder cambiarla."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ApprovalsScreen.tsx › ApprovalsScreen › when (phase === 'confirm' || phase === 'sending') && revoke && quotedFrom and not item.kind === 'erc20' › approvals.revokeOperatorNote #1",
+   "en": "Revoking calls setApprovalForAll(operator, false): the operator can no longer move any item in this collection.",
+   "es": "Revocar llama a setApprovalForAll(operator, false): el operador ya no puede mover ningún elemento de esta colección."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ApprovalsScreen.tsx › ApprovalsScreen › approvals.intro #1",
+   "en": "An approval lets a contract (or another address) move your tokens without asking you again — every later transfer it makes happens without a confirmation from you. Revoking an approval is an ordinary transaction and costs a normal network fee.",
+   "es": "Una aprobación permite que un contrato (u otra dirección) mueva tus tokens sin volver a preguntarte: cada transferencia posterior que haga se realiza sin ninguna confirmación tuya. Revocar una aprobación es una transacción normal y cuesta una comisión de red normal."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ApprovalsScreen.tsx › ApprovalsScreen › when state.status !== 'ok' and state.status === 'no-endpoint' › approvals.noEndpoint #1",
+   "en": "Approvals cannot be checked: no RPC endpoint is configured for this network.",
+   "es": "No se pueden comprobar las aprobaciones: no hay ningún endpoint RPC configurado para esta red."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ApprovalsScreen.tsx › ApprovalsScreen › when refused && alternateAvailable && !state.scan.exhausted and not extending › <Button title> › approvals.searchElsewhere #1",
+   "en": "Search older with another endpoint",
+   "es": "Buscar más antiguos con otro endpoint"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ApproveRecoveryScreen.tsx › ApproveRecoveryScreen › when heir › <WarningBox> › inherit.risk #1",
+   "en": "Read this first: your heir can sign messages AS THIS ACCOUNT from the moment you add them — not after the delay. Those signatures can move your tokens: with one signature the heir can give itself an allowance on this account’s USDC (USDC’s permit accepts the account’s signatures) or move any token you have approved to Permit2, and then take it. They also work for sign-in requests and off-chain orders. The delay and your veto protect only the change of owner, never these signatures. Add as heir only someone you would trust with everything in this account today.",
+   "es": "Lee esto primero: tu heredero puede firmar mensajes COMO ESTA CUENTA desde el momento en que lo añades, no después de la demora. Esas firmas pueden mover tus tokens: con una sola firma el heredero puede concederse una autorización sobre los USDC de esta cuenta (el permit de USDC acepta las firmas de la cuenta) o mover cualquier token para el que hayas dado una aprobación a Permit2, y después quedárselo. También sirven para solicitudes de inicio de sesión y órdenes fuera de la cadena. La demora y tu veto protegen solo el cambio de propietario, nunca estas firmas. Añade como heredero solo a alguien a quien hoy confiarías todo lo que hay en esta cuenta."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ApproveRecoveryScreen.tsx › ApproveRecoveryScreen › when heir › inherit.heirSide #1",
+   "en": "Inheritance (demonstration): you are the heir. The takeover uses the guardian recovery steps: start the request from the account that should become the new owner, approve it with your heir address, wait out the delay, then submit it with your heir address. The current owner can veto it until it executes.",
+   "es": "Herencia (demostración): tú eres el heredero. La toma de control usa los pasos de la recuperación con guardianes: inicia la solicitud desde la cuenta que debe pasar a ser la nueva propietaria, apruébala con tu dirección de heredero, espera a que pase la demora y después envíala con tu dirección de heredero. El propietario actual puede vetarla hasta que se ejecute."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ApproveRecoveryScreen.tsx › ApproveRecoveryScreen › when (phase === 'submit-confirm' || phase === 'sending') && submission && review › <WarningBox> › approveRec.warning #1",
+   "en": "Approving hands control of this account to the new owner shown below. Only approve if the account holder asked you in person or on a channel you trust, and you have checked the new owner address with them character by character. Never approve a request you did not expect.",
+   "es": "Aprobar entrega el control de esta cuenta al nuevo propietario que se muestra abajo. Aprueba solo si el titular de la cuenta te lo pidió en persona o por un canal en el que confíes, y has comprobado con él la dirección del nuevo propietario carácter por carácter. Nunca apruebes una solicitud que no esperabas."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ApproveRecoveryScreen.tsx › ApproveRecoveryScreen › when phase === 'review' && review › <WarningBox> › approveRec.warning #1",
+   "en": "Approving hands control of this account to the new owner shown below. Only approve if the account holder asked you in person or on a channel you trust, and you have checked the new owner address with them character by character. Never approve a request you did not expect.",
+   "es": "Aprobar entrega el control de esta cuenta al nuevo propietario que se muestra abajo. Aprueba solo si el titular de la cuenta te lo pidió en persona o por un canal en el que confíes, y has comprobado con él la dirección del nuevo propietario carácter por carácter. Nunca apruebes una solicitud que no esperabas."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/ApproveRecoveryScreen.tsx › ApproveRecoveryScreen › when phase === 'review' && review and canSubmit › recover.guardianSubmits #1",
+   "en": "The final recovery operation must be signed by one of the guardians (the guardian contract accepts it only with a guardian’s signature), so a guardian submits it from their wallet: “Approve a recovery” → scan the request → Submit. The account pays that operation’s gas from its own balance.",
+   "es": "La operación final de recuperación debe firmarla uno de los guardianes (el contrato de guardianes solo la acepta con la firma de un guardián), así que un guardián la envía desde su billetera: «Aprobar una recuperación» → escanear la solicitud → Enviar. La cuenta paga el gas de esa operación con su propio saldo."
   },
   {
    "section": "screen",
@@ -3268,6 +3736,114 @@
   },
   {
    "section": "screen",
+   "id": "src/screens/GuardiansScreen.tsx › onReview › when !evmChain.testnet && !mainnetAck › setFormError (the state shown only as <WarningBox>{formError}</WarningBox>) › guardians.mainnetCondition #1",
+   "en": "Mainnet: real funds. The project has not cleared Kernel for mainnet funds yet (conditions C1–C3: an audit of the shipped version, bug-bounty coverage, a support horizon), and these guardian modules are unaudited. Use guardians on mainnet only if you accept that.",
+   "es": "Red principal: fondos reales. El proyecto aún no ha aprobado Kernel para fondos de la red principal (condiciones C1–C3: una auditoría de la versión distribuida, la cobertura de un programa de recompensas por errores y un horizonte de soporte), y estos módulos de guardianes no están auditados. Usa guardianes en la red principal solo si lo aceptas."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/GuardiansScreen.tsx › GuardiansScreen › when resolution?.ok and resolution.kind === 'recovered' › <InfoRow sub> › receive.recovered.note #1",
+   "en": "Recovered account: the wallet cannot compute its address from your recovery phrase, so keep its recovery record backed up — a wallet restored from your phrase needs the record (or the address) to find it again.",
+   "es": "Cuenta recuperada: la billetera no puede calcular su dirección a partir de tu frase de recuperación, así que guarda una copia de seguridad de su registro de recuperación: una billetera restaurada desde tu frase necesita el registro (o la dirección) para volver a encontrarla."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/GuardiansScreen.tsx › GuardiansScreen › when phase === 'backup' && entry › guardians.recordNote #1",
+   "en": "This record contains no secrets. It lists the account address, how it was created, every owner it has had and its guardians. Once an owner has changed, the address cannot be computed from any recovery phrase, so keep this record somewhere other than this phone (a file in your cloud storage, a printout of the QR code, or with your guardians).",
+   "es": "Este registro no contiene secretos. Incluye la dirección de la cuenta, cómo se creó, todos los propietarios que ha tenido y sus guardianes. Una vez que el propietario ha cambiado, la dirección no se puede calcular a partir de ninguna frase de recuperación, así que guarda este registro en algún sitio que no sea este teléfono (un archivo en tu almacenamiento en la nube, una copia impresa del código QR o con tus guardianes)."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/GuardiansScreen.tsx › GuardiansScreen › when (phase === 'confirm' || phase === 'sending') && operation and operation.set › guardians.auditNote #1",
+   "en": "The guardian modules (ZeroDev WeightedECDSAValidator 0.0.3 and RecoveryAction for Kernel v3) have no published audit of the deployed versions: the published Kalos reports cover the Kernel v2 plugins, and the v3.1 incremental audit covers a different contract. ZeroDev’s own npm package lists the validator for Kernel 0.3.0–0.3.1, while its repository says 0.3.0–0.3.3.",
+   "es": "Los módulos de guardianes (WeightedECDSAValidator 0.0.3 de ZeroDev y RecoveryAction para Kernel v3) no tienen ninguna auditoría publicada de las versiones desplegadas: los informes publicados de Kalos cubren los plugins de Kernel v2, y la auditoría incremental de v3.1 cubre un contrato distinto. El propio paquete npm de ZeroDev indica el validador para Kernel 0.3.0–0.3.1, mientras que su repositorio dice 0.3.0–0.3.3."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/GuardiansScreen.tsx › GuardiansScreen › when (phase === 'confirm' || phase === 'sending') && operation and operation.set and !evmChain.testnet › <WarningBox> › guardians.mainnetCondition #1",
+   "en": "Mainnet: real funds. The project has not cleared Kernel for mainnet funds yet (conditions C1–C3: an audit of the shipped version, bug-bounty coverage, a support horizon), and these guardian modules are unaudited. Use guardians on mainnet only if you accept that.",
+   "es": "Red principal: fondos reales. El proyecto aún no ha aprobado Kernel para fondos de la red principal (condiciones C1–C3: una auditoría de la versión distribuida, la cobertura de un programa de recompensas por errores y un horizonte de soporte), y estos módulos de guardianes no están auditados. Usa guardianes en la red principal solo si lo aceptas."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/GuardiansScreen.tsx › GuardiansScreen › when (phase === 'form' || phase === 'quoting') && account › recovery.tradeOff #1",
+   "en": "Guardians are a trade-off, not a safety guarantee. They let people you choose replace the key that controls this account if you lose your recovery phrase — which also means that, together, they could take the account without you.",
+   "es": "Los guardianes son un compromiso, no una garantía de seguridad. Permiten que personas que eliges reemplacen la clave que controla esta cuenta si pierdes tu frase de recuperación, lo que también significa que, juntos, podrían quedarse con la cuenta sin ti."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/GuardiansScreen.tsx › GuardiansScreen › when (phase === 'form' || phase === 'quoting') && account and delaySeconds === 0 › guardians.noVetoAck #1",
+   "en": "No delay means enough guardians can replace your key in a single operation, and you cannot veto it. I understand there will be no veto.",
+   "es": "Sin demora, suficientes guardianes pueden reemplazar tu clave en una sola operación, y no puedes vetarlo. Entiendo que no habrá veto."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/GuardiansScreen.tsx › GuardiansScreen › when (phase === 'form' || phase === 'quoting') && account and delaySeconds === 0 › <Switch accessibilityLabel> › guardians.noVetoAck #1",
+   "en": "No delay means enough guardians can replace your key in a single operation, and you cannot veto it. I understand there will be no veto.",
+   "es": "Sin demora, suficientes guardianes pueden reemplazar tu clave en una sola operación, y no puedes vetarlo. Entiendo que no habrá veto."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/GuardiansScreen.tsx › GuardiansScreen › when (phase === 'form' || phase === 'quoting') && account › guardians.auditNote #1",
+   "en": "The guardian modules (ZeroDev WeightedECDSAValidator 0.0.3 and RecoveryAction for Kernel v3) have no published audit of the deployed versions: the published Kalos reports cover the Kernel v2 plugins, and the v3.1 incremental audit covers a different contract. ZeroDev’s own npm package lists the validator for Kernel 0.3.0–0.3.1, while its repository says 0.3.0–0.3.3.",
+   "es": "Los módulos de guardianes (WeightedECDSAValidator 0.0.3 de ZeroDev y RecoveryAction para Kernel v3) no tienen ninguna auditoría publicada de las versiones desplegadas: los informes publicados de Kalos cubren los plugins de Kernel v2, y la auditoría incremental de v3.1 cubre un contrato distinto. El propio paquete npm de ZeroDev indica el validador para Kernel 0.3.0–0.3.1, mientras que su repositorio dice 0.3.0–0.3.3."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/GuardiansScreen.tsx › GuardiansScreen › when (phase === 'form' || phase === 'quoting') && account and !evmChain.testnet › <WarningBox> › guardians.mainnetCondition #1",
+   "en": "Mainnet: real funds. The project has not cleared Kernel for mainnet funds yet (conditions C1–C3: an audit of the shipped version, bug-bounty coverage, a support horizon), and these guardian modules are unaudited. Use guardians on mainnet only if you accept that.",
+   "es": "Red principal: fondos reales. El proyecto aún no ha aprobado Kernel para fondos de la red principal (condiciones C1–C3: una auditoría de la versión distribuida, la cobertura de un programa de recompensas por errores y un horizonte de soporte), y estos módulos de guardianes no están auditados. Usa guardianes en la red principal solo si lo aceptas."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/GuardiansScreen.tsx › GuardiansScreen › when (phase === 'form' || phase === 'quoting') && account and !evmChain.testnet › guardians.mainnetAck #1",
+   "en": "I understand the guardian modules are unaudited and that mainnet use is at my own risk.",
+   "es": "Entiendo que los módulos de guardianes no están auditados y que usarlos en la red principal es bajo mi propio riesgo."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/GuardiansScreen.tsx › GuardiansScreen › when (phase === 'form' || phase === 'quoting') && account and !evmChain.testnet › <Switch accessibilityLabel> › guardians.mainnetAck #1",
+   "en": "I understand the guardian modules are unaudited and that mainnet use is at my own risk.",
+   "es": "Entiendo que los módulos de guardianes no están auditados y que usarlos en la red principal es bajo mi propio riesgo."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/GuardiansScreen.tsx › GuardiansScreen › when resolution?.ok and status && !configured › recovery.tradeOff #1",
+   "en": "Guardians are a trade-off, not a safety guarantee. They let people you choose replace the key that controls this account if you lose your recovery phrase — which also means that, together, they could take the account without you.",
+   "es": "Los guardianes son un compromiso, no una garantía de seguridad. Permiten que personas que eliges reemplacen la clave que controla esta cuenta si pierdes tu frase de recuperación, lo que también significa que, juntos, podrían quedarse con la cuenta sin ti."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/GuardiansScreen.tsx › GuardiansScreen › when resolution?.ok and status && configured && set and isHeirRecord(entry) › <WarningBox> › inherit.risk #1",
+   "en": "Read this first: your heir can sign messages AS THIS ACCOUNT from the moment you add them — not after the delay. Those signatures can move your tokens: with one signature the heir can give itself an allowance on this account’s USDC (USDC’s permit accepts the account’s signatures) or move any token you have approved to Permit2, and then take it. They also work for sign-in requests and off-chain orders. The delay and your veto protect only the change of owner, never these signatures. Add as heir only someone you would trust with everything in this account today.",
+   "es": "Lee esto primero: tu heredero puede firmar mensajes COMO ESTA CUENTA desde el momento en que lo añades, no después de la demora. Esas firmas pueden mover tus tokens: con una sola firma el heredero puede concederse una autorización sobre los USDC de esta cuenta (el permit de USDC acepta las firmas de la cuenta) o mover cualquier token para el que hayas dado una aprobación a Permit2, y después quedárselo. También sirven para solicitudes de inicio de sesión y órdenes fuera de la cadena. La demora y tu veto protegen solo el cambio de propietario, nunca estas firmas. Añade como heredero solo a alguien a quien hoy confiarías todo lo que hay en esta cuenta."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/GuardiansScreen.tsx › GuardiansScreen › when resolution?.ok and status && configured && set and isHeirRecord(entry) › inherit.heirsOnGuardians #1",
+   "en": "These are heirs, set up on the Inheritance (demonstration) screen. Manage them there.",
+   "es": "Estos son herederos, configurados en la pantalla Herencia (demostración). Gestiónalos allí."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/GuardiansScreen.tsx › GuardiansScreen › when resolution?.ok and status && configured && set and not isHeirRecord(entry) › guardians.auditNote #1",
+   "en": "The guardian modules (ZeroDev WeightedECDSAValidator 0.0.3 and RecoveryAction for Kernel v3) have no published audit of the deployed versions: the published Kalos reports cover the Kernel v2 plugins, and the v3.1 incremental audit covers a different contract. ZeroDev’s own npm package lists the validator for Kernel 0.3.0–0.3.1, while its repository says 0.3.0–0.3.3.",
+   "es": "Los módulos de guardianes (WeightedECDSAValidator 0.0.3 de ZeroDev y RecoveryAction para Kernel v3) no tienen ninguna auditoría publicada de las versiones desplegadas: los informes publicados de Kalos cubren los plugins de Kernel v2, y la auditoría incremental de v3.1 cubre un contrato distinto. El propio paquete npm de ZeroDev indica el validador para Kernel 0.3.0–0.3.1, mientras que su repositorio dice 0.3.0–0.3.3."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/GuardiansScreen.tsx › GuardiansScreen › when resolution?.ok › guardians.discovery #1",
+   "en": "The guardian contract does not announce approvals on-chain, so this wallet cannot find recovery proposals by itself. Ask your guardians to tell you whenever someone asks them to approve a recovery, and add the request (or its proposal id) here: the wallet then shows its status, the time left before it can execute, and a Veto button.",
+   "es": "El contrato de guardianes no anuncia las aprobaciones en la cadena, así que esta billetera no puede encontrar por sí sola las propuestas de recuperación. Pide a tus guardianes que te avisen siempre que alguien les pida aprobar una recuperación, y añade aquí la solicitud (o el id. de su propuesta): la billetera muestra entonces su estado, el tiempo que falta para que pueda ejecutarse y un botón Vetar."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/GuardiansScreen.tsx › GuardiansScreen › when resolution?.ok › guardians.recordNote #1",
+   "en": "This record contains no secrets. It lists the account address, how it was created, every owner it has had and its guardians. Once an owner has changed, the address cannot be computed from any recovery phrase, so keep this record somewhere other than this phone (a file in your cloud storage, a printout of the QR code, or with your guardians).",
+   "es": "Este registro no contiene secretos. Incluye la dirección de la cuenta, cómo se creó, todos los propietarios que ha tenido y sus guardianes. Una vez que el propietario ha cambiado, la dirección no se puede calcular a partir de ninguna frase de recuperación, así que guarda este registro en algún sitio que no sea este teléfono (un archivo en tu almacenamiento en la nube, una copia impresa del código QR o con tus guardianes)."
+  },
+  {
+   "section": "screen",
    "id": "src/screens/HomeScreen.tsx › renderChainCard › when watchOnly && isEvm › cardLink hint › home.link.coldSign.hint #1",
    "en": "Prepares a send for this watched address that an off-line signer holding its key signs",
    "es": "Prepara un envío para esta dirección vigilada que firma un firmante sin conexión que tiene su clave"
@@ -3385,6 +3961,78 @@
    "id": "src/screens/InboxScreen.tsx › InboxScreen › when loaded && loadFailure === null && entries.length === 0 › inbox.empty #1",
    "en": "Nothing yet. Reminders, alerts, requests from connected apps that the wallet sent, and speed-ups and cancellations will be listed here.",
    "es": "Todavía no hay nada. Aquí aparecerán los recordatorios, las alertas, las solicitudes de apps conectadas que la billetera envió y las aceleraciones y cancelaciones."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/InheritanceScreen.tsx › InheritanceScreen › the screen title (navigation.setOptions) › readiness.inheritance.title #1",
+   "en": "Inheritance (demonstration)",
+   "es": "Herencia (demostración)"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/InheritanceScreen.tsx › InheritanceScreen › <WarningBox> › inherit.risk #1",
+   "en": "Read this first: your heir can sign messages AS THIS ACCOUNT from the moment you add them — not after the delay. Those signatures can move your tokens: with one signature the heir can give itself an allowance on this account’s USDC (USDC’s permit accepts the account’s signatures) or move any token you have approved to Permit2, and then take it. They also work for sign-in requests and off-chain orders. The delay and your veto protect only the change of owner, never these signatures. Add as heir only someone you would trust with everything in this account today.",
+   "es": "Lee esto primero: tu heredero puede firmar mensajes COMO ESTA CUENTA desde el momento en que lo añades, no después de la demora. Esas firmas pueden mover tus tokens: con una sola firma el heredero puede concederse una autorización sobre los USDC de esta cuenta (el permit de USDC acepta las firmas de la cuenta) o mover cualquier token para el que hayas dado una aprobación a Permit2, y después quedárselo. También sirven para solicitudes de inicio de sesión y órdenes fuera de la cadena. La demora y tu veto protegen solo el cambio de propietario, nunca estas firmas. Añade como heredero solo a alguien a quien hoy confiarías todo lo que hay en esta cuenta."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/InheritanceScreen.tsx › InheritanceScreen › when resolution?.ok and resolution.kind === 'recovered' › <InfoRow sub> › receive.recovered.note #1",
+   "en": "Recovered account: the wallet cannot compute its address from your recovery phrase, so keep its recovery record backed up — a wallet restored from your phrase needs the record (or the address) to find it again.",
+   "es": "Cuenta recuperada: la billetera no puede calcular su dirección a partir de tu frase de recuperación, así que guarda una copia de seguridad de su registro de recuperación: una billetera restaurada desde tu frase necesita el registro (o la dirección) para volver a encontrarla."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/InheritanceScreen.tsx › InheritanceScreen › when (phase === 'confirm' || phase === 'sending') && operation and operation.set › guardians.auditNote #1",
+   "en": "The guardian modules (ZeroDev WeightedECDSAValidator 0.0.3 and RecoveryAction for Kernel v3) have no published audit of the deployed versions: the published Kalos reports cover the Kernel v2 plugins, and the v3.1 incremental audit covers a different contract. ZeroDev’s own npm package lists the validator for Kernel 0.3.0–0.3.1, while its repository says 0.3.0–0.3.3.",
+   "es": "Los módulos de guardianes (WeightedECDSAValidator 0.0.3 de ZeroDev y RecoveryAction para Kernel v3) no tienen ninguna auditoría publicada de las versiones desplegadas: los informes publicados de Kalos cubren los plugins de Kernel v2, y la auditoría incremental de v3.1 cubre un contrato distinto. El propio paquete npm de ZeroDev indica el validador para Kernel 0.3.0–0.3.1, mientras que su repositorio dice 0.3.0–0.3.3."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/InheritanceScreen.tsx › InheritanceScreen › when (phase === 'confirm' || phase === 'sending') && operation and operation.kind === 'remove' › inherit.removeNote #1",
+   "en": "Removing the heirs also vetoes every takeover this wallet knows about that is still pending, in the same operation. A takeover this wallet has not found stays approved: if you ever add the same heir again, it comes back to life.",
+   "es": "Quitar a los herederos también veta, en la misma operación, todas las tomas de control pendientes que esta billetera conoce. Una toma de control que esta billetera no ha encontrado sigue aprobada: si alguna vez vuelves a añadir al mismo heredero, vuelve a tener efecto."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/InheritanceScreen.tsx › InheritanceScreen › when (phase === 'form' || phase === 'quoting') && account › guardians.auditNote #1",
+   "en": "The guardian modules (ZeroDev WeightedECDSAValidator 0.0.3 and RecoveryAction for Kernel v3) have no published audit of the deployed versions: the published Kalos reports cover the Kernel v2 plugins, and the v3.1 incremental audit covers a different contract. ZeroDev’s own npm package lists the validator for Kernel 0.3.0–0.3.1, while its repository says 0.3.0–0.3.3.",
+   "es": "Los módulos de guardianes (WeightedECDSAValidator 0.0.3 de ZeroDev y RecoveryAction para Kernel v3) no tienen ninguna auditoría publicada de las versiones desplegadas: los informes publicados de Kalos cubren los plugins de Kernel v2, y la auditoría incremental de v3.1 cubre un contrato distinto. El propio paquete npm de ZeroDev indica el validador para Kernel 0.3.0–0.3.1, mientras que su repositorio dice 0.3.0–0.3.3."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/InheritanceScreen.tsx › InheritanceScreen › when (phase === 'form' || phase === 'quoting') && account › inherit.ack #1",
+   "en": "I understand that my heir can sign as this account from today, including token permits, and that a takeover I do not see in time cannot be stopped.",
+   "es": "Entiendo que mi heredero puede firmar como esta cuenta desde hoy, incluidos los permisos de tokens, y que una toma de control que no vea a tiempo no se puede detener."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/InheritanceScreen.tsx › InheritanceScreen › when (phase === 'form' || phase === 'quoting') && account › <Switch accessibilityLabel> › inherit.ack #1",
+   "en": "I understand that my heir can sign as this account from today, including token permits, and that a takeover I do not see in time cannot be stopped.",
+   "es": "Entiendo que mi heredero puede firmar como esta cuenta desde hoy, incluidos los permisos de tokens, y que una toma de control que no vea a tiempo no se puede detener."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/InheritanceScreen.tsx › InheritanceScreen › when !evmChain.testnet › <WarningBox> › inherit.testnetOnly #1",
+   "en": "Inheritance is a test-network demonstration only: the deployed modules let an heir sign as the account immediately and give the owner no reliable way to see a takeover coming, so it is not offered with real funds. Nothing was signed.",
+   "es": "La herencia es solo una demostración en redes de prueba: los módulos desplegados permiten que un heredero firme como la cuenta de inmediato y no dan al propietario ninguna forma fiable de ver venir una toma de control, así que no se ofrece con fondos reales. No se firmó nada."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/InheritanceScreen.tsx › InheritanceScreen › when resolution?.ok and heirsInstalled && set › inherit.removeNote #1",
+   "en": "Removing the heirs also vetoes every takeover this wallet knows about that is still pending, in the same operation. A takeover this wallet has not found stays approved: if you ever add the same heir again, it comes back to life.",
+   "es": "Quitar a los herederos también veta, en la misma operación, todas las tomas de control pendientes que esta billetera conoce. Una toma de control que esta billetera no ha encontrado sigue aprobada: si alguna vez vuelves a añadir al mismo heredero, vuelve a tener efecto."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/InheritanceScreen.tsx › InheritanceScreen › inherit.productionNeeds #1",
+   "en": "A production inheritance switch would need modules that do not exist in audited, deployed form for this account today: an heir validator that refuses every message signature (so the heir has no power before the takeover), approvals that emit events (so the owner’s wallet can always see a takeover coming), and a claim that expires whenever the owner uses the account (a real proof of life).",
+   "es": "Un mecanismo de herencia para producción necesitaría módulos que hoy no existen en forma auditada y desplegada para esta cuenta: un validador de herederos que rechace toda firma de mensajes (para que el heredero no tenga ningún poder antes de la toma de control), aprobaciones que emitan eventos (para que la billetera del propietario siempre pueda ver venir una toma de control) y una reclamación que caduque cada vez que el propietario use la cuenta (una verdadera prueba de vida)."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/InheritanceScreen.tsx › InheritanceScreen › guardians.auditNote #1",
+   "en": "The guardian modules (ZeroDev WeightedECDSAValidator 0.0.3 and RecoveryAction for Kernel v3) have no published audit of the deployed versions: the published Kalos reports cover the Kernel v2 plugins, and the v3.1 incremental audit covers a different contract. ZeroDev’s own npm package lists the validator for Kernel 0.3.0–0.3.1, while its repository says 0.3.0–0.3.3.",
+   "es": "Los módulos de guardianes (WeightedECDSAValidator 0.0.3 de ZeroDev y RecoveryAction para Kernel v3) no tienen ninguna auditoría publicada de las versiones desplegadas: los informes publicados de Kalos cubren los plugins de Kernel v2, y la auditoría incremental de v3.1 cubre un contrato distinto. El propio paquete npm de ZeroDev indica el validador para Kernel 0.3.0–0.3.1, mientras que su repositorio dice 0.3.0–0.3.3."
   },
   {
    "section": "screen",
@@ -3556,6 +4204,24 @@
   },
   {
    "section": "screen",
+   "id": "src/screens/OwnerRotationScreen.tsx › OwnerRotationScreen › when resolution?.ok and resolution.kind === 'recovered' › <InfoRow sub> › receive.recovered.note #1",
+   "en": "Recovered account: the wallet cannot compute its address from your recovery phrase, so keep its recovery record backed up — a wallet restored from your phrase needs the record (or the address) to find it again.",
+   "es": "Cuenta recuperada: la billetera no puede calcular su dirección a partir de tu frase de recuperación, así que guarda una copia de seguridad de su registro de recuperación: una billetera restaurada desde tu frase necesita el registro (o la dirección) para volver a encontrarla."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/OwnerRotationScreen.tsx › OwnerRotationScreen › when backupMeta › guardians.recordNote #1",
+   "en": "This record contains no secrets. It lists the account address, how it was created, every owner it has had and its guardians. Once an owner has changed, the address cannot be computed from any recovery phrase, so keep this record somewhere other than this phone (a file in your cloud storage, a printout of the QR code, or with your guardians).",
+   "es": "Este registro no contiene secretos. Incluye la dirección de la cuenta, cómo se creó, todos los propietarios que ha tenido y sus guardianes. Una vez que el propietario ha cambiado, la dirección no se puede calcular a partir de ninguna frase de recuperación, así que guarda este registro en algún sitio que no sea este teléfono (un archivo en tu almacenamiento en la nube, una copia impresa del código QR o con tus guardianes)."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/OwnerRotationScreen.tsx › OwnerRotationScreen › when (phase === 'confirm' || phase === 'sending') && rotation › <WarningBox> › rotation.warning #1",
+   "en": "The current owner key stops working for this account immediately: once the change is included, operations signed by it are refused. Nobody can undo this except the new owner (by changing the owner again) or enough guardians (by a recovery).",
+   "es": "La clave del propietario actual deja de funcionar para esta cuenta de inmediato: una vez incluido el cambio, se rechazan las operaciones firmadas con ella. Nadie puede deshacerlo salvo el nuevo propietario (cambiando de nuevo el propietario) o suficientes guardianes (mediante una recuperación)."
+  },
+  {
+   "section": "screen",
    "id": "src/screens/PriceAlertsScreen.tsx › PriceAlertsScreen › priceAlerts.intro #1",
    "en": "Follow the price of a coin and, if you like, set an alert for when it goes above or below a price you choose. Prices come from CoinGecko in US dollars, the same source as the rest of the wallet; nothing else leaves this phone. Alerts are advisory: the wallet never buys, sells or sends anything because of one.",
    "es": "Sigue el precio de una moneda y, si quieres, crea una alerta para cuando suba o baje de un precio que elijas. Los precios vienen de CoinGecko en dólares estadounidenses, la misma fuente que el resto de la billetera; nada más sale de este teléfono. Las alertas son solo informativas: la billetera nunca compra, vende ni envía nada por una alerta."
@@ -3628,6 +4294,12 @@
   },
   {
    "section": "screen",
+   "id": "src/screens/ReceiveScreen.tsx › ReceiveScreen › when recovery.recoveredAccount › receive.recovered.note #1",
+   "en": "Recovered account: the wallet cannot compute its address from your recovery phrase, so keep its recovery record backed up — a wallet restored from your phrase needs the record (or the address) to find it again.",
+   "es": "Cuenta recuperada: la billetera no puede calcular su dirección a partir de tu frase de recuperación, así que guarda una copia de seguridad de su registro de recuperación: una billetera restaurada desde tu frase necesita el registro (o la dirección) para volver a encontrarla."
+  },
+  {
+   "section": "screen",
    "id": "src/screens/RecordsBackupSection.tsx › onImport › Alert.alert title › recordsBackup.confirmTitle #1",
    "en": "Restore records from this backup?",
    "es": "¿Restaurar los registros de esta copia de seguridad?"
@@ -3685,6 +4357,96 @@
    "id": "src/screens/RecordsBackupSection.tsx › RecordsBackupSection › when not busy === 'import' › <Button title> › recordsBackup.import #1",
    "en": "Restore from a records backup",
    "es": "Restaurar desde una copia de seguridad de los registros"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/RecoverAccountScreen.tsx › RecoverAccountScreen › when heir › <WarningBox> › inherit.risk #1",
+   "en": "Read this first: your heir can sign messages AS THIS ACCOUNT from the moment you add them — not after the delay. Those signatures can move your tokens: with one signature the heir can give itself an allowance on this account’s USDC (USDC’s permit accepts the account’s signatures) or move any token you have approved to Permit2, and then take it. They also work for sign-in requests and off-chain orders. The delay and your veto protect only the change of owner, never these signatures. Add as heir only someone you would trust with everything in this account today.",
+   "es": "Lee esto primero: tu heredero puede firmar mensajes COMO ESTA CUENTA desde el momento en que lo añades, no después de la demora. Esas firmas pueden mover tus tokens: con una sola firma el heredero puede concederse una autorización sobre los USDC de esta cuenta (el permit de USDC acepta las firmas de la cuenta) o mover cualquier token para el que hayas dado una aprobación a Permit2, y después quedárselo. También sirven para solicitudes de inicio de sesión y órdenes fuera de la cadena. La demora y tu veto protegen solo el cambio de propietario, nunca estas firmas. Añade como heredero solo a alguien a quien hoy confiarías todo lo que hay en esta cuenta."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/RecoverAccountScreen.tsx › RecoverAccountScreen › when heir › inherit.heirSide #1",
+   "en": "Inheritance (demonstration): you are the heir. The takeover uses the guardian recovery steps: start the request from the account that should become the new owner, approve it with your heir address, wait out the delay, then submit it with your heir address. The current owner can veto it until it executes.",
+   "es": "Herencia (demostración): tú eres el heredero. La toma de control usa los pasos de la recuperación con guardianes: inicia la solicitud desde la cuenta que debe pasar a ser la nueva propietaria, apruébala con tu dirección de heredero, espera a que pase la demora y después envíala con tu dirección de heredero. El propietario actual puede vetarla hasta que se ejecute."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/RecoverAccountScreen.tsx › RecoverAccountScreen › when heir › inherit.heirNewOwner #1",
+   "en": "The new owner must be an account other than your heir address: the wallet refuses a guardian or heir as the new owner.",
+   "es": "El nuevo propietario debe ser una cuenta distinta de tu dirección de heredero: la billetera rechaza a un guardián o a un heredero como nuevo propietario."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/RecoverAccountScreen.tsx › RecoverAccountScreen › when phase === 'attached' › <WarningBox> › receive.recovered.note #1",
+   "en": "Recovered account: the wallet cannot compute its address from your recovery phrase, so keep its recovery record backed up — a wallet restored from your phrase needs the record (or the address) to find it again.",
+   "es": "Cuenta recuperada: la billetera no puede calcular su dirección a partir de tu frase de recuperación, así que guarda una copia de seguridad de su registro de recuperación: una billetera restaurada desde tu frase necesita el registro (o la dirección) para volver a encontrarla."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/RecoverAccountScreen.tsx › RecoverAccountScreen › when (phase === 'approve-confirm' || phase === 'sending') && approveQuote › recover.newWalletPays #1",
+   "en": "Anyone may send the guardians’ approvals to the guardian contract; the wallet sends them from this account’s own address, so this account pays the network fee in ETH (it needs a little ETH first). No key of the recovered account is involved.",
+   "es": "Cualquiera puede enviar las aprobaciones de los guardianes al contrato de guardianes; la billetera las envía desde la dirección propia de esta cuenta, así que esta cuenta paga la comisión de red en ETH (primero necesita un poco de ETH). No interviene ninguna clave de la cuenta recuperada."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/RecoverAccountScreen.tsx › RecoverAccountScreen › when phase === 'progress' && progress?.request && progress.set and stage?.kind === 'ready-to-approve' › recover.newWalletPays #1",
+   "en": "Anyone may send the guardians’ approvals to the guardian contract; the wallet sends them from this account’s own address, so this account pays the network fee in ETH (it needs a little ETH first). No key of the recovered account is involved.",
+   "es": "Cualquiera puede enviar las aprobaciones de los guardianes al contrato de guardianes; la billetera las envía desde la dirección propia de esta cuenta, así que esta cuenta paga la comisión de red en ETH (primero necesita un poco de ETH). No interviene ninguna clave de la cuenta recuperada."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/RecoverAccountScreen.tsx › RecoverAccountScreen › when phase === 'progress' && progress?.request && progress.set and stage?.kind === 'ready-to-submit' › recover.guardianSubmits #1",
+   "en": "The final recovery operation must be signed by one of the guardians (the guardian contract accepts it only with a guardian’s signature), so a guardian submits it from their wallet: “Approve a recovery” → scan the request → Submit. The account pays that operation’s gas from its own balance.",
+   "es": "La operación final de recuperación debe firmarla uno de los guardianes (el contrato de guardianes solo la acepta con la firma de un guardián), así que un guardián la envía desde su billetera: «Aprobar una recuperación» → escanear la solicitud → Enviar. La cuenta paga el gas de esa operación con su propio saldo."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/RecoverAccountScreen.tsx › RecoverAccountScreen › when phase === 'import-review' && importReview and importReview.needsAttach › <WarningBox> › receive.recovered.note #1",
+   "en": "Recovered account: the wallet cannot compute its address from your recovery phrase, so keep its recovery record backed up — a wallet restored from your phrase needs the record (or the address) to find it again.",
+   "es": "Cuenta recuperada: la billetera no puede calcular su dirección a partir de tu frase de recuperación, así que guarda una copia de seguridad de su registro de recuperación: una billetera restaurada desde tu frase necesita el registro (o la dirección) para volver a encontrarla."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/RecoverAccountScreen.tsx › RecoverAccountScreen › when phase === 'candidate' && candidate › <WarningBox> › receive.recovered.note #1",
+   "en": "Recovered account: the wallet cannot compute its address from your recovery phrase, so keep its recovery record backed up — a wallet restored from your phrase needs the record (or the address) to find it again.",
+   "es": "Cuenta recuperada: la billetera no puede calcular su dirección a partir de tu frase de recuperación, así que guarda una copia de seguridad de su registro de recuperación: una billetera restaurada desde tu frase necesita el registro (o la dirección) para volver a encontrarla."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SpendingLimitsScreen.tsx › SpendingLimitsScreen › <WarningBox> › settings.spending.honesty #1",
+   "en": "Enforced by this app only. Anyone with your recovery phrase, and keys used outside this app, are not limited.",
+   "es": "Lo impone solo esta app. Quien tenga tu frase de recuperación, y las claves usadas fuera de esta app, no tienen límite."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SpendingLimitsScreen.tsx › SpendingLimitsScreen › limits.screenExplainer #1",
+   "en": "A limit covers what leaves this account on this network: your own address and its smart account. Amounts come from the balance-change preview when the network supports it, otherwise from the transaction itself. Network fees count only if you switch that on for the network’s own coin. Only sends made in this app while a limit exists are counted. Bitcoin and Dogecoin are not covered; Solana tokens have their own section below.",
+   "es": "Un límite cubre lo que sale de esta cuenta en esta red: tu propia dirección y su cuenta inteligente. Los importes salen de la vista previa de cambios de saldo cuando la red la admite y, si no, de la propia transacción. Las comisiones de red solo cuentan si lo activas para la moneda propia de la red. Solo se cuentan los envíos hechos en esta aplicación mientras existe un límite. Bitcoin y Dogecoin no están cubiertos; los tokens de Solana tienen su propia sección más abajo."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SpendingLimitsScreen.tsx › SpendingLimitsScreen › limits.noOnchain #1",
+   "en": "Limits enforced by the blockchain are not offered: no audited module that works with this wallet’s smart accounts exists today, and the account’s own key could bypass one anyway.",
+   "es": "No se ofrecen límites aplicados por la blockchain: hoy no existe ningún módulo auditado que funcione con las cuentas inteligentes de esta billetera, y la propia clave de la cuenta podría saltárselo de todos modos."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SpendingLimitsScreen.tsx › SpendingLimitsScreen › limits.notCountedBefore #1",
+   "en": "Sends made before a limit existed are not counted.",
+   "es": "No se cuentan los envíos hechos antes de que existiera un límite."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SpendingLimitsScreen.tsx › SpendingLimitsScreen › when formOpen › settings.spending.honesty #1",
+   "en": "Enforced by this app only. Anyone with your recovery phrase, and keys used outside this app, are not limited.",
+   "es": "Lo impone solo esta app. Quien tenga tu frase de recuperación, y las claves usadas fuera de esta app, no tienen límite."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/SpendingLimitsScreen.tsx › SolanaLimitsSection › when formOpen && chosen › settings.spending.honesty #1",
+   "en": "Enforced by this app only. Anyone with your recovery phrase, and keys used outside this app, are not limited.",
+   "es": "Lo impone solo esta app. Quien tenga tu frase de recuperación, y las claves usadas fuera de esta app, no tienen límite."
   },
   {
    "section": "screen",
@@ -3781,6 +4543,24 @@
    "id": "src/screens/settings/MultisigSection.tsx › MultisigSection › settings.multisig.blurb #1",
    "en": "Accounts that need several signers for every operation: this wallet’s account plus co-signers on other phones. Transactions only: a multi-signature account never signs messages, logins or token permits. Test networks only; the signer module has no published audit.",
    "es": "Cuentas que necesitan varios firmantes para cada operación: la cuenta de esta billetera más cofirmantes en otros teléfonos. Solo transacciones: una cuenta de firma múltiple nunca firma mensajes, inicios de sesión ni permisos de tokens. Solo redes de prueba; el módulo firmante no tiene ninguna auditoría publicada."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/SpendingLimitsSection.tsx › SpendingLimitsSection › settings.section.spending #1",
+   "en": "Spending limits (this app only)",
+   "es": "Límites de gasto (solo en esta app)"
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/SpendingLimitsSection.tsx › SpendingLimitsSection › settings.spending.hint #1",
+   "en": "Set a maximum per token over a time window (for example 0.1 ETH per 24 hours) for this account on this network. The app checks it before it signs a send, swap, smart-account operation or WalletConnect transaction.",
+   "es": "Fija un máximo por token en un intervalo de tiempo (por ejemplo, 0.1 ETH cada 24 horas) para esta cuenta en esta red. La app lo comprueba antes de firmar un envío, un intercambio, una operación de cuenta inteligente o una transacción de WalletConnect."
+  },
+  {
+   "section": "screen",
+   "id": "src/screens/settings/SpendingLimitsSection.tsx › SpendingLimitsSection › settings.spending.honesty #1",
+   "en": "Enforced by this app only. Anyone with your recovery phrase, and keys used outside this app, are not limited.",
+   "es": "Lo impone solo esta app. Quien tenga tu frase de recuperación, y las claves usadas fuera de esta app, no tienen límite."
   }
  ]
 }

@@ -28,10 +28,7 @@ import { formatUnits } from '../wallet/balances';
 import { EVM_CHAIN_ID, describeSendError } from '../wallet/send';
 import { isBroadcastOutcomeUnknown } from '../wallet/broadcast-outcome';
 import {
-  GUARDIAN_SUBMITS_NOTE,
-  NEW_WALLET_PAYS_NOTE,
   QR_MAX_BYTES,
-  RECOVERED_NOT_DERIVABLE_NOTE,
   addApprovalToProgress,
   applyRecordImport,
   attachRecoveredAccount,
@@ -63,7 +60,6 @@ import {
   type RecoveryStage,
   RECOVERY_IMPORTED_OWNER_REFUSAL,
 } from '../wallet/recovery';
-import { HEIR_NEW_OWNER_NOTE, HEIR_SIDE_NOTE, INHERITANCE_RISK_STATEMENT } from '../wallet/inheritance';
 import { t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
@@ -88,7 +84,7 @@ type Phase = 'start' | 'checking' | 'candidate' | 'import-review' | 'progress' |
  *  3. with a delay, this wallet sends the approvals on-chain
  *     (approveWithSig — anyone may; this account pays) and counts down;
  *  4. a guardian submits the final operation (the contract requires a
- *     guardian's signature on it; GUARDIAN_SUBMITS_NOTE);
+ *     guardian's signature on it, as the screen explains);
  *  5. once the chain shows the new owner, "Use this recovered account"
  *     attaches it — only after verifyKernelAccountForOwner — and appends the
  *     owner change to the account's recovery record.
@@ -119,9 +115,9 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
       {readiness ? <TestNetworksOnlyCard feature={readiness.feature} hint={readiness.hint} style={cardStyle(recoveryCard)} titleStyle={styles.ok} bodyStyle={styles.hint} hintStyle={styles.hint} /> : null}
       {heir ? (
         <>
-          <WarningBox>{INHERITANCE_RISK_STATEMENT}</WarningBox>
-          <Text style={[styles.hint, { color: theme.text }]}><T>{HEIR_SIDE_NOTE}</T></Text>
-          <Text style={[styles.hint, { color: theme.textMuted }]}><T>{HEIR_NEW_OWNER_NOTE}</T></Text>
+          <WarningBox>{t('inherit.risk')}</WarningBox>
+          <Text style={[styles.hint, { color: theme.text }]}>{t('inherit.heirSide')}</Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}>{t('inherit.heirNewOwner')}</Text>
         </>
       ) : null}
     </>
@@ -494,7 +490,7 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
     return (
       <Screen style={screenStyle(theme)} layout={recoveryContent}>
         <Text accessibilityRole="header" style={[styles.title, { color: theme.success }]}><T>Recovered account attached</T></Text>
-        <WarningBox>{RECOVERED_NOT_DERIVABLE_NOTE}</WarningBox>
+        <WarningBox>{t('receive.recovered.note')}</WarningBox>
         {exp ? (
           <>
             <Text style={[styles.hint, { color: theme.text }]}>
@@ -524,7 +520,7 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
       <Screen style={screenStyle(theme)} layout={recoveryContent}>
         <RecoveryNetworkBadge label={evmChain.label} testnet={evmChain.testnet} />
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Send the guardians’ approvals on-chain?</T></Text>
-        <Text style={[styles.hint, { color: theme.text }]}><T>{NEW_WALLET_PAYS_NOTE}</T></Text>
+        <Text style={[styles.hint, { color: theme.text }]}>{t('recover.newWalletPays')}</Text>
         <InfoRow label="From (pays the fee)" value={ownerName} sub={approveQuote.from} />
         <InfoRow label="To (guardian contract)" value={approveQuote.to} monoValue />
         <InfoRow
@@ -621,7 +617,7 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
         {stage?.kind === 'ready-to-approve' ? (
           <>
             <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>3. Send the approvals on-chain</T></Text>
-            <Text style={[styles.hint, { color: theme.textMuted }]}><T>{NEW_WALLET_PAYS_NOTE}</T></Text>
+            <Text style={[styles.hint, { color: theme.textMuted }]}>{t('recover.newWalletPays')}</Text>
             <Button title="Review the approval transaction" onPress={() => void onApproveQuote()} disabled={readiness !== null} />
           </>
         ) : null}
@@ -631,7 +627,7 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
             <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}>
               {t('recover.submitTitle', { step: progress.set.delaySeconds > 0 ? '4.' : '3.' })}
             </Text>
-            <Text style={[styles.hint, { color: theme.text }]}><T>{GUARDIAN_SUBMITS_NOTE}</T></Text>
+            <Text style={[styles.hint, { color: theme.text }]}>{t('recover.guardianSubmits')}</Text>
             {progress.set.delaySeconds === 0 && p.possibleSubmitters.length > 0 ? (
               <Text style={[styles.hint, { color: theme.textMuted }]}>
                 {t('recover.canSubmitNow', { names: p.possibleSubmitters.map((g) => labelFor(g.address) ?? g.address).join(', ') })}
@@ -670,7 +666,7 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
         ) : (
           <WarningBox>{t('recover.recordDiffers', { problems: importReview.verification.problems.join('; ') })}</WarningBox>
         )}
-        {importReview.needsAttach ? <WarningBox>{RECOVERED_NOT_DERIVABLE_NOTE}</WarningBox> : null}
+        {importReview.needsAttach ? <WarningBox>{t('receive.recovered.note')}</WarningBox> : null}
         <Button
           title={importReview.needsAttach ? 'Use this recovered account' : 'Save the record'}
           onPress={() => void onApplyImport()}
@@ -732,7 +728,7 @@ export function RecoverAccountScreen({ navigation, route }: Props) {
             ? t('recover.stepsDelay', { delay: formatDuration(candidate.set.delaySeconds) })
             : tx('Steps: your guardians approve; then a guardian submits the change. With no delay it takes effect at once.')}
         </Text>
-        <WarningBox>{RECOVERED_NOT_DERIVABLE_NOTE}</WarningBox>
+        <WarningBox>{t('receive.recovered.note')}</WarningBox>
         {!candidateMeta ? (
           <Text style={[styles.hint, { color: theme.textMuted }]}>
             <T>No recovery record was given, so the account’s history cannot be recorded. If you have its record (or the

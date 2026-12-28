@@ -32,7 +32,6 @@ import { SOLANA_DEVNET_NETWORK } from '../config/defaults';
 import { useAccountDelegation } from '../wallet/useDelegation';
 import { delegationLabelSuffix } from '../wallet/delegation';
 import { useRecoveryInfo } from '../wallet/useRecoveryInfo';
-import { RECOVERED_NOT_DERIVABLE_NOTE } from '../wallet/recovery';
 import { usePrefs } from '../wallet/PrefsContext';
 import { getEndpoint } from '../config/networks';
 import {
@@ -272,7 +271,7 @@ export function ReceiveScreen({ route, navigation }: Props) {
           <Text selectable style={[styles.address, { color: theme.text }]}>
             {recovery.recoveredAccount}
           </Text>
-          <Text style={[styles.note, { color: theme.textMuted }]}><T>{RECOVERED_NOT_DERIVABLE_NOTE}</T></Text>
+          <Text style={[styles.note, { color: theme.textMuted }]}>{t('receive.recovered.note')}</Text>
         </View>
       ) : null}
       {/*

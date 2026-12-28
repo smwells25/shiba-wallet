@@ -6,10 +6,6 @@ import { maskedSpokenProps, spokenMaskedText } from '../a11y';
 import { usePrefs } from '../wallet/PrefsContext';
 import { requireLocalAuth } from '../wallet/biometric';
 import {
-  SPENDING_HONESTY_SENTENCE,
-  SPENDING_REVIEW_CHECKED_NOTE,
-  SPENDING_SECTION_TITLE,
-  SPENDING_UNREADABLE_TITLE,
   evaluateBeforeSigning,
   evaluateSolanaTokenSend,
   overLimitPreviewLines,
@@ -73,7 +69,7 @@ export async function spendingGateForQuote(args: {
       ...(args.quoteOutflows ? { quoteOutflows: args.quoteOutflows } : {}),
     });
   } catch (e) {
-    Alert.alert(localize(SPENDING_UNREADABLE_TITLE), t('limits.checkFailed', { reason: e instanceof Error ? e.message : String(e) }));
+    Alert.alert(t('limits.unreadable.title'), t('limits.checkFailed', { reason: e instanceof Error ? e.message : String(e) }));
     return false;
   }
   return confirmSpendingCheck(check, { authenticateOverride: args.authenticateOverride === true });
@@ -204,7 +200,7 @@ export function SpendingPolicyNotice({
   if (!owner || (!damaged && (!readouts || readouts.length === 0))) return null;
   return (
     <Card layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
-      <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{localize(SPENDING_SECTION_TITLE)}</Text>
+      <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{t('settings.section.spending')}</Text>
       {damaged ? (
         <Text style={[styles.line, { color: theme.danger }]}>
           <T>Your spending limits could not be read; this send will not be signed until they are reset in Settings.</T>
@@ -232,7 +228,7 @@ export function SpendingPolicyNotice({
           ))
         : null}
       <Text style={[styles.muted, { color: theme.textMuted }]}>
-        {localize(SPENDING_REVIEW_CHECKED_NOTE)} {localize(SPENDING_HONESTY_SENTENCE)}
+        {t('limits.reviewChecked')} {t('settings.spending.honesty')}
       </Text>
     </Card>
   );
@@ -294,7 +290,7 @@ export function SolanaSpendingPolicyNotice({
   }
   return (
     <Card layout={CARD} style={{ backgroundColor: theme.card, borderColor: theme.border }}>
-      <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{localize(SPENDING_SECTION_TITLE)}</Text>
+      <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{t('settings.section.spending')}</Text>
       {damaged ? (
         <Text style={[styles.line, { color: theme.danger }]}>{t('spendingSol.confirm.unreadable')}</Text>
       ) : (
@@ -321,7 +317,7 @@ export function SolanaSpendingPolicyNotice({
         : null}
       <Text style={[styles.muted, { color: theme.textMuted }]}>{splSpendingFeeNote(chain)}</Text>
       <Text style={[styles.muted, { color: theme.textMuted }]}>
-        {localize(SPENDING_REVIEW_CHECKED_NOTE)} {localize(SPENDING_HONESTY_SENTENCE)}
+        {t('limits.reviewChecked')} {t('settings.spending.honesty')}
       </Text>
     </Card>
   );

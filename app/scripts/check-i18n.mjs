@@ -76,7 +76,6 @@ import * as pin from '../src/wallet/pin.ts';
 import * as sp from '../src/wallet/screen-protection.ts';
 import * as ids from '../src/wallet/account-ids.ts';
 import * as wo from '../src/wallet/watch-only.ts';
-import { RECOVERED_NOT_DERIVABLE_NOTE } from '../src/wallet/recovery.ts';
 import * as aa from '../src/wallet/aa.ts';
 import { REBASING_TOKEN_NOTE } from '../src/wallet/tokens.ts';
 import { COLD_SIGN_HOME_LINK } from '../src/wallet/cold-signing.ts';
@@ -98,7 +97,6 @@ import { activityRowSpokenLead, sendLinkHint, spokenLinkText } from '../src/a11y
 import * as cnets from '../src/wallet/custom-networks.ts';
 import { INSECURE_ENDPOINT_MESSAGE } from '../src/config/endpoint-url.ts';
 import * as passkeys from '../src/wallet/passkeys.ts';
-import { SPENDING_HONESTY_SENTENCE, SPENDING_SETTINGS_HINT } from '../src/wallet/spending-policy.ts';
 import { MINIMUM_FEE_REHEARSAL_HINT, MINIMUM_FEE_REHEARSAL_SWITCH_LABEL } from '../src/wallet/send.ts';
 import * as ppc from '../src/wallet/phrase-protection-copy.ts';
 import * as wcm from '../src/wallet/walletconnect.ts';
@@ -1817,33 +1815,11 @@ const P29K_CONSTANTS = {};
 for (const [id, mod, name] of P29K_CONSTANT_SOURCES) P29K_CONSTANTS[id] = (await import(`../src/${mod}`))[name];
 // Slice p29-L: the same for the entries that slice added (an exported wallet constant built by concatenation).
 const P29L_CONSTANT_SOURCES = [
-  ['inherit.removeNote', 'wallet/inheritance.ts', 'INHERITANCE_REMOVE_NOTE'],
-  ['inherit.ack', 'wallet/inheritance.ts', 'INHERITANCE_ACK_TEXT'],
-  ['inherit.testnetOnly', 'wallet/inheritance.ts', 'INHERITANCE_TESTNET_ONLY'],
-  ['inherit.productionNeeds', 'wallet/inheritance.ts', 'INHERITANCE_PRODUCTION_NEEDS'],
-  ['rotation.warning', 'wallet/recovery.ts', 'OWNER_ROTATION_OLD_KEY_WARNING'],
-  ['guardians.recordNote', 'wallet/recovery.ts', 'RECOVERY_RECORD_NOTE'],
-  ['guardians.auditNote', 'wallet/recovery.ts', 'GUARDIANS_AUDIT_NOTE'],
-  ['guardians.mainnetCondition', 'wallet/recovery.ts', 'GUARDIANS_MAINNET_CONDITION'],
-  ['guardians.mainnetAck', 'wallet/recovery.ts', 'GUARDIANS_MAINNET_ACK'],
-  ['guardians.noVetoAck', 'wallet/recovery.ts', 'NO_VETO_ACK_TEXT'],
-  ['inherit.heirsOnGuardians', 'wallet/inheritance.ts', 'HEIRS_ON_GUARDIANS_NOTE'],
-  ['guardians.discovery', 'wallet/recovery.ts', 'PROPOSAL_DISCOVERY_NOTE'],
   ['guardians.importedNotOffered', 'wallet/recovery.ts', 'OWNER_ROTATION_IMPORTED_NOT_OFFERED'],
-  ['approveRec.warning', 'wallet/recovery.ts', 'APPROVER_WARNING'],
-  ['inherit.risk', 'wallet/inheritance.ts', 'INHERITANCE_RISK_STATEMENT'],
-  ['inherit.heirSide', 'wallet/inheritance.ts', 'HEIR_SIDE_NOTE'],
-  ['inherit.heirNewOwner', 'wallet/inheritance.ts', 'HEIR_NEW_OWNER_NOTE'],
-  ['recover.newWalletPays', 'wallet/recovery.ts', 'NEW_WALLET_PAYS_NOTE'],
-  ['recover.guardianSubmits', 'wallet/recovery.ts', 'GUARDIAN_SUBMITS_NOTE'],
-  ['recovery.tradeOff', 'wallet/recovery.ts', 'GUARDIANS_TRADE_OFF'],
   ['recovery.trust.anyKey', 'wallet/recovery.ts', 'GUARDIANS_TRUST_LINES.0'],
   ['recovery.trust.signMessages', 'wallet/recovery.ts', 'GUARDIANS_TRUST_LINES.1'],
   ['recovery.trust.choose', 'wallet/recovery.ts', 'GUARDIANS_TRUST_LINES.2'],
   ['wc.perm.erc7715Note', 'wallet/sessions.ts', 'ERC7715_LIMITATION_NOTE'],
-  ['approvals.intro', 'wallet/approvals.ts', 'APPROVALS_EXPLAINER'],
-  ['approvals.revokeErc20Note', 'wallet/approvals.ts', 'REVOKE_ERC20_NOTE'],
-  ['approvals.revokeOperatorNote', 'wallet/approvals.ts', 'REVOKE_OPERATOR_NOTE'],
   ['sessions.recurring.startsWhen', 'wallet/recurring.ts', 'RECURRING_START_NOTE'],
   ['sessions.subscription.startsWhen', 'wallet/subscriptions.ts', 'SUBSCRIPTION_START_NOTE'],
   ['sessions.recurring.audit', 'wallet/recurring.ts', 'RECURRING_AUDIT_NOTE'],
@@ -1870,7 +1846,6 @@ for (const [id, mod, name] of P29L_CONSTANT_SOURCES) {
 
 // Slice p29-M: the entries whose English a screen shows from an exported constant of a wallet or config module.
 const P29M_CONSTANT_SOURCES = [
-  ['approvals.note.nftIndexerMissing', 'wallet/approvals.ts', 'NFT_UNCONFIGURED_NOTE'],
   ['network.failure.noAnswerSentence', 'config/endpoint-probe.ts', 'NO_ANSWER_SENTENCE'],
   ['network.failure.endpointErrorAnswer', 'config/endpoint-probe.ts', 'ENDPOINT_ERROR_ANSWER_SENTENCE'],
 ];
@@ -1881,8 +1856,6 @@ for (const [id, mod, name] of P29M_CONSTANT_SOURCES) P29M_CONSTANTS[id] = (await
 // (a name of the form NAME.N is element N of an exported array). A screen file cannot be imported under Node, so its
 // constant is read from the source: the string literals of its `export const` joined as the source joins them.
 const P29N_CONSTANT_SOURCES = [
-  ['approvals.scope.testnetChecked', 'wallet/approvals.ts', 'TESTNET_APPROVALS_SCOPE_NOTE'],
-  ['approvals.scope.trackedOnly', 'wallet/approvals.ts', 'APPROVALS_SCOPE_NOTE'],
   ['risk.age.uncheckedLine', 'wallet/risk.ts', 'CONTRACT_AGE_UNKNOWN_LINE'],
   ['risk.first.noneFound', 'wallet/risk.ts', 'FIRST_INTERACTION_NONE_FOUND'],
   ['multisig.refusal.messageSigningOff', 'wallet/multisig.ts', 'MULTISIG_ERC1271_REFUSAL'],
@@ -1995,7 +1968,6 @@ const CONSTANTS = {
   'settings.screenProtection.off': sp.describeScreenProtectionStatus({ state: 'off' }),
   'notice.importedKey': ids.IMPORTED_KEY_NOT_BACKED_UP, 'notice.watchOnly': ids.WATCH_ONLY_NOTICE,
   'home.noChain.imported': ids.IMPORTED_KEY_NO_CHAIN, 'home.noChain.watchOnly': ids.WATCH_ONLY_NO_CHAIN, 'home.noChain.multisig': ids.MULTISIG_NO_CHAIN,
-  'receive.recovered.note': RECOVERED_NOT_DERIVABLE_NOTE,
   'receive.smart.notDeployed': aa.SMART_ACCOUNT_NOT_DEPLOYED_NOTE, 'receive.smart.deployed': aa.SMART_ACCOUNT_DEPLOYED_NOTE,
   'receive.smart.label.recovered': aa.smartAccountAddressLabel({ recovered: true, accountType: 'kernel-v3.3' }),
   'receive.smart.label.kernel': aa.smartAccountAddressLabel({ accountType: 'kernel-v3.3' }),
@@ -2025,7 +1997,6 @@ const CONSTANTS = {
   'settings.custom.readOnly': cnets.customNetworksReadOnlyMessage(),
   'settings.insecureEndpoint': INSECURE_ENDPOINT_MESSAGE,
   'settings.passkey.explanation': passkeys.PASSKEY_EXPLANATION, 'settings.passkey.risk': passkeys.PASSKEY_SELF_CALL_RISK, 'settings.passkey.audit': passkeys.PASSKEY_AUDIT_NOTE,
-  'settings.spending.hint': SPENDING_SETTINGS_HINT, 'settings.spending.honesty': SPENDING_HONESTY_SENTENCE,
   'settings.dev.minFee.switch': MINIMUM_FEE_REHEARSAL_SWITCH_LABEL, 'settings.dev.minFee.hint': MINIMUM_FEE_REHEARSAL_HINT,
   'settings.protect.title': ppc.PROTECT_CONFIRM_TITLE, 'settings.protect.titleButton': ppc.PROTECT_BUTTON_TITLE, 'settings.protect.message': ppc.PROTECT_CONFIRM_MESSAGE,
   'settings.protect.cancelled': ppc.CANCELLED_TEXT, 'settings.protect.notAttempted': ppc.NOT_ATTEMPTED_TEXT, 'settings.protect.noStrongBiometrics': ppc.NO_STRONG_BIOMETRICS_TEXT,
@@ -2123,12 +2094,7 @@ const CONSTANTS = {
   'accounts.backupHint.imported': ikeys.accountsBackupHint(true), 'sessions.holder.merchant': subsMod.SUBSCRIPTION_KEY_HOLDER_TEXT,
   'sessions.holder.phoneOnly': recMod.RECURRING_KEY_HOLDER_TEXT, 'settings.pinCost.button': PCOST.PIN_COST_BUTTON,
   'settings.pinCost.stop': PCOST.PIN_COST_STOP_BUTTON, 'settings.pinCost.nativeStop': PCOST.PIN_COST_NATIVE_STOP_NOTE,
-  // Phase 28 item 5: the spending-limit, preview and Solana constants the modules export (the screens localize them).
-  'limits.blockTitle': SPP.SPENDING_BLOCK_TITLE, 'limits.unreadable.title': SPP.SPENDING_UNREADABLE_TITLE,
-  'limits.unreadable.message': SPP.SPENDING_UNREADABLE_MESSAGE, 'limits.override.allowed': SPP.SPENDING_OVERRIDE_ALLOWED_SENTENCE,
-  'limits.override.off': SPP.SPENDING_OVERRIDE_OFF_SENTENCE, 'limits.quoteBasis': SPP.SPENDING_QUOTE_BASIS_NOTE,
-  'limits.reviewChecked': SPP.SPENDING_REVIEW_CHECKED_NOTE, 'limits.notCountedBefore': SPP.SPENDING_NOT_COUNTED_BEFORE_NOTE,
-  'limits.screenExplainer': SPP.SPENDING_SCREEN_EXPLAINER, 'limits.noOnchain': SPP.SPENDING_NO_ONCHAIN_NOTE,
+  // Phase 28 item 5: the preview and Solana constants the modules export (the screens localize them).
   'preview.title': SIMM.PREVIEW_TITLE, 'preview.unsupported': SIMM.PREVIEW_UNSUPPORTED_NOTE, 'preview.malformed': SIMM.PREVIEW_MALFORMED_NOTE,
   'preview.noEndpoint': SIMM.PREVIEW_NO_ENDPOINT_NOTE, 'preview.noChanges': SIMM.PREVIEW_NO_CHANGES, 'preview.footnote': SIMM.PREVIEW_FOOTNOTE,
   'preview.aaNote': SIMM.PREVIEW_AA_NOTE, 'preview.unreachable': SIMM.PREVIEW_UNREACHABLE_NOTE,
@@ -2359,9 +2325,8 @@ const isEntryOrDecorated = (text) => I.idOfEnglish(text) !== null || I.localizeI
     picks.length === 4 && ['AUTO_LOCK_HINT_WITH_PASSPHRASE', 'AUTO_LOCK_WITH_PASSPHRASE_NOTE', 'SCREEN_PROTECTION_WITH_PASSPHRASE_NOTE', 'NOTIFICATIONS_OFF_WITH_PASSPHRASE']
       .every((n) => picks.some(([, v]) => v.includes(`? ${n} :`))) && inboxPick);
   check('…mutant caught (polish): a pair whose passphrase branch is a PIN constant', !lockKindPick("settingsLockKind === 'phr' ? AUTO_LOCK_HINT_WITH_PIN : AUTO_LOCK_HINT_WITH_PIN"));
-  const { SPENDING_SECTION_TITLE } = await import('../src/wallet/spending-policy.ts');
-  check('…and each of those constants is an entry with the same English (the spending title too)',
-    [...exportedNames.values()].every((id) => id in en && (CONSTANTS[id] === undefined || CONSTANTS[id] === en[id])) && SPENDING_SECTION_TITLE === en['settings.section.spending']);
+  check('…and each of those constants is an entry with the same English',
+    [...exportedNames.values()].every((id) => id in en && (CONSTANTS[id] === undefined || CONSTANTS[id] === en[id])));
   const outside = app.flatMap((s) => s.tOutsideText.map((l) => `${s.f}:${l}`));
   check('every <T> sits inside a <Text> (it renders a bare string)', outside.length === 0, outside.join(', '));
   const sample = (body) => scanFile({ f: 'sample.tsx', src: `const a = (\n${body}\n);` }).tOutsideText;
@@ -3856,7 +3821,7 @@ const sameInSpanishM = (c) => c.fn === 'firedAlertText' || (c.fn === 'takeoverSt
   check('slice p29-M: a proposal whose state cannot be read says "Status unknown: …" as before, and in Spanish "Estado desconocido: …" with the error\'s own text',
     viewEn.text === `Status unknown: ${viewEn.error}` && viewEs.text === `Estado desconocido: ${viewEs.error}` && viewEn.error === viewEs.error && viewEn.state === null);
   const apSrc = read('src/screens/ApprovalsScreen.tsx');
-  const approvalsNotesOk = (src) => src.includes('notes.push(localize(NFT_UNCONFIGURED_NOTE));') &&
+  const approvalsNotesOk = (src) => src.includes("notes.push(t('approvals.note.nftIndexerMissing'));") &&
     src.includes("t(fromNfts.spamSkipped === 1 ? 'approvals.note.spamCollectionSkipped' : 'approvals.note.spamCollectionsSkipped', {") &&
     src.includes("notes.push(t('approvals.note.firstGalleryPageOnly'));") &&
     src.includes("notes.push(t('approvals.note.nftListUnloaded', { detail: why.detail.replace(/\\.$/, '') }));") &&
@@ -4057,7 +4022,7 @@ const sameInSpanishN = (c) => (c.fn === 'refusedNote' || c.fn === 'lidoHonestyLi
   const screensOk = (s) => (s.app.replace(" options={{ title: tx('Contacts') }}", '').match(/options=\{\{ title: tx\('/g) ?? []).length === 26 &&
     s.sw.includes("{anyMultisig ? ` ${t('settings.multisig.listHint')}` : ''}") && s.sw.includes("{t('switcher.scroll.moreBelow')}") &&
     s.note.includes('<T>Note (private, this phone only)</T>') && s.note.includes("{t('activity.note.privacy')}") &&
-    s.mv.includes('{localize(MULTISIG_ERC1271_REFUSAL)}') && (s.inh.match(/• \{localize\(line\)\}/g) ?? []).length === 3 && s.inh.includes('setOptions({ title: localize(INHERITANCE_TITLE) })') &&
+    s.mv.includes('{localize(MULTISIG_ERC1271_REFUSAL)}') && (s.inh.match(/• \{localize\(line\)\}/g) ?? []).length === 3 && s.inh.includes("setOptions({ title: t('readiness.inheritance.title') })") &&
     (s.set.match(/\{localize\(network\.note\)\}/g) ?? []).length === 2 && s.up.includes('{upgradeExplanationText()}') &&
     s.conn.includes('setOptions({ title: localize(CONNECTIONS_SCREEN_TITLE) })') && s.conn.includes('<T>Connect a dApp with WalletConnect</T>') && s.conn.includes('<T>WalletConnect connections</T>') &&
     s.cold.includes("setOptions({ title: t('home.link.coldSign') })") &&

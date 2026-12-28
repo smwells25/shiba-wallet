@@ -1361,9 +1361,14 @@ console.log('check-bridge: the screen, the route gates, Home and the navigator (
       screen.includes('}, [trackingOn, chainIdDecimal, url]);') &&
       screen.includes('<TransactionNoteField network={sentNetwork} txid={result.txid} userOpHash={null} />') &&
       screen.includes('setInterval(tick, BRIDGE_TRACK_INTERVAL_MS)'));
-  check('the screen loads the stored transfers when it opens, and offers "Reset the transfer list" with the read-only sentence when the list is damaged',
-    screen.includes('loadBridgeTransfers().then(') && screen.includes("<WarningBox>{t('bridge.records.readOnly')}</WarningBox>") &&
-      screen.includes('<Button title="Reset the transfer list" variant="secondary" onPress={onResetTransfers} />') && screen.includes('resetBridgeTransfers(AsyncStorage)'));
+  // The read-only sentence is shown in two places (the form and the card of a sent transfer); both are counted.
+  const READ_ONLY_BOX = "<WarningBox>{t('bridge.records.readOnly')}</WarningBox>";
+  const transfersPinOk = (src) => src.includes('loadBridgeTransfers().then(') && src.split(READ_ONLY_BOX).length - 1 === 2 &&
+    src.includes('<Button title="Reset the transfer list" variant="secondary" onPress={onResetTransfers} />') && src.includes('resetBridgeTransfers(AsyncStorage)');
+  check('the screen loads the stored transfers when it opens, and offers "Reset the transfer list" with the read-only sentence when the list is damaged (in both places)',
+    transfersPinOk(screen));
+  check('MUTANT (one of the two read-only sentences shows the records note instead) is caught by the source pin',
+    screen.includes(READ_ONLY_BOX) && !transfersPinOk(screen.replace(READ_ONLY_BOX, "<WarningBox>{t('bridge.records.note')}</WarningBox>")));
   check('a smart-account operation that reverted is stored as failed (it carries the time it was learned)',
     /updateBridgeTransfer\(record\.id, \{\n\s+sourceTxHash: summary\.txHash,\n\s+checkedAt: Date\.now\(\),\n\s+status: \{ state: 'failed'/.test(screen));
   const walletCtx = source('src/wallet/WalletContext.tsx');

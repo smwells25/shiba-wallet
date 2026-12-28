@@ -38,9 +38,6 @@ import { GasStandInNote, PrePromptCheckNote, usePrePromptGuard } from '../compon
 import { afterDeviceApproval, type PrePromptStep } from '../wallet/pre-prompt-guard';
 import {
   OWNER_ROTATION_EXPLANATION,
-  OWNER_ROTATION_OLD_KEY_WARNING,
-  RECOVERED_NOT_DERIVABLE_NOTE,
-  RECOVERY_RECORD_NOTE,
   checkOwnerRotationTarget,
   evmAccountPath,
   finalizeOwnerRotation,
@@ -58,7 +55,7 @@ import {
   type PendingOwnerRotation,
   type WalletOwnerAccount,
 } from '../wallet/recovery';
-import { localize, t, tx } from '../i18n/index';
+import { t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
 import { Screen } from '../ui/Screen';
@@ -333,7 +330,7 @@ export function OwnerRotationScreen({ navigation }: Props) {
         <InfoRow
           label={resolution.kind === 'recovered' ? 'Recovered Kernel account (address stays the same)' : 'Kernel smart account (address stays the same)'}
           value={resolution.account}
-          sub={resolution.kind === 'recovered' ? localize(RECOVERED_NOT_DERIVABLE_NOTE) : null}
+          sub={resolution.kind === 'recovered' ? t('receive.recovered.note') : null}
           monoValue
         />
       ) : null}
@@ -345,7 +342,7 @@ export function OwnerRotationScreen({ navigation }: Props) {
     return (
       <Screen style={screenStyle(theme)} layout={recoveryContent}>
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}><T>Back up the updated recovery record</T></Text>
-        <Text style={[styles.hint, { color: theme.text }]}><T>{RECOVERY_RECORD_NOTE}</T></Text>
+        <Text style={[styles.hint, { color: theme.text }]}>{t('guardians.recordNote')}</Text>
         <PayloadQr value={exp.qrValue} caption={t('guardians.recordCaptionFor', { account: backupMeta.account, bytes: exp.bytes })} />
         <RecordFileExportButton metadata={backupMeta} />
         <ShareActions text={exp.shareText} shareTitle="Recovery record" />
@@ -464,7 +461,7 @@ export function OwnerRotationScreen({ navigation }: Props) {
           sub={`${rotation.newOwner.name} · ${rotation.newOwner.path}`}
           monoValue
         />
-        <WarningBox>{OWNER_ROTATION_OLD_KEY_WARNING}</WarningBox>
+        <WarningBox>{t('rotation.warning')}</WarningBox>
         {rotation.removeGuardians ? (
           <Text style={[styles.hint, { color: theme.text }]}>
             <T>The guardians are removed in the same operation: afterwards nobody can recover this account with guardians,

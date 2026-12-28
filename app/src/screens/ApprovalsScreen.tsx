@@ -42,12 +42,6 @@ import { listContacts, type Contact } from '../wallet/contacts';
 import { classifyAddresses, type AddressTag } from '../wallet/risk';
 import { BalanceChangePreview } from '../components/BalanceChangePreview';
 import {
-  APPROVALS_EXPLAINER,
-  NFT_UNCONFIGURED_NOTE,
-  NO_ENDPOINT_NOTE,
-  REVOKE_ERC20_NOTE,
-  REVOKE_OPERATOR_NOTE,
-  SEARCH_OLDER_ELSEWHERE_TITLE,
   alternateSearchNote,
   approvalTokensForChain,
   approvalsScopeNote,
@@ -192,7 +186,7 @@ export function ApprovalsScreen({ navigation }: Props) {
           });
           if (nfts.status === 'unconfigured') {
             nftIndexerConfigured = false;
-            notes.push(localize(NFT_UNCONFIGURED_NOTE));
+            notes.push(t('approvals.note.nftIndexerMissing'));
           } else {
             const fromNfts = collectionsFromNfts(nfts.nfts);
             collections = fromNfts.collections;
@@ -539,7 +533,7 @@ export function ApprovalsScreen({ navigation }: Props) {
         />
         <Row label="Current approval" value={describeApprovalAmount(item, hideAmounts)} theme={theme} />
         <Text style={[styles.hint, { color: theme.textMuted }]}>
-          {item.kind === 'erc20' ? localize(REVOKE_ERC20_NOTE) : localize(REVOKE_OPERATOR_NOTE)}
+          {item.kind === 'erc20' ? t('approvals.revokeErc20Note') : t('approvals.revokeOperatorNote')}
         </Text>
         {zeroFirst ? <Text style={[styles.hint, { color: theme.textMuted }]}>{zeroFirst}</Text> : null}
         <Row
@@ -605,7 +599,7 @@ export function ApprovalsScreen({ navigation }: Props) {
         {activeAccount ? ` · ${activeAccount.name}` : ''}
       </Text>
       <OfflineNotice />
-      <Text style={[styles.body, { color: theme.text }]}><T>{APPROVALS_EXPLAINER}</T></Text>
+      <Text style={[styles.body, { color: theme.text }]}>{t('approvals.intro')}</Text>
       <Text style={[styles.hint, { color: theme.textMuted }]}>{approvalsScopeNote(evmChain.testnet)}</Text>
     </View>
   );
@@ -640,7 +634,7 @@ export function ApprovalsScreen({ navigation }: Props) {
         {header}
         {state.status === 'no-endpoint' ? (
           <>
-            <Text style={[styles.body, { color: theme.text }]}><T>{NO_ENDPOINT_NOTE}</T></Text>
+            <Text style={[styles.body, { color: theme.text }]}>{t('approvals.noEndpoint')}</Text>
             <Button
               title="Open network endpoint settings"
               onPress={() => navigation.navigate('Settings', { section: 'network-endpoints' })}
@@ -747,7 +741,7 @@ export function ApprovalsScreen({ navigation }: Props) {
       ) : null}
       {refused && alternateAvailable && !state.scan.exhausted ? (
         <Button
-          title={extending ? 'Searching…' : SEARCH_OLDER_ELSEWHERE_TITLE}
+          title={extending ? 'Searching…' : t('approvals.searchElsewhere')}
           variant="secondary"
           disabled={extending}
           accessibilityHint="Searches the refused older blocks through another built-in endpoint for this network"

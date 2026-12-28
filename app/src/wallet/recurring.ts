@@ -44,8 +44,6 @@ import {
   type SubscriptionTokenChoice,
 } from './subscriptions.ts';
 import {
-  SPENDING_BLOCK_TITLE,
-  SPENDING_HONESTY_SENTENCE,
   evaluateBeforeSigning,
   overLimitSentence,
   recordAcceptedSpend,
@@ -57,7 +55,7 @@ import { assertFeatureAllowed, isFeatureAllowed } from '../config/readiness.ts';
 import { NO_ANSWER_SENTENCE, sanitizeEndpointMessage } from '../config/endpoint-probe.ts';
 import { broadcastOutcomeReasonOf, isBroadcastOutcomeUnknown } from './broadcast-outcome.ts';
 import { BROADCAST_TIMEOUT_MS } from '@shiba-wallet/chains-evm';
-import { localize, t } from '../i18n/index.ts';
+import { localize, t, translateIn } from '../i18n/index.ts';
 import { periodText } from './period-text.ts';
 
 /**
@@ -966,10 +964,10 @@ export async function payRecurringPayment(args: {
   if (check.status === 'blocked') {
     const lines = check.results.filter((r) => r.entry.exceeds).map((r) => overLimitSentence(r.policy, r.entry));
     throw new RecurringSpendingError(
-      SPENDING_BLOCK_TITLE,
+      translateIn('en', 'limits.blockTitle'),
       [
         ...lines,
-        SPENDING_HONESTY_SENTENCE,
+        translateIn('en', 'settings.spending.honesty'),
         'Recurring payments are never sent over a limit. Raise or remove the limit in Settings → Spending ' +
           'limits (this app only), or revoke the recurring payment. Nothing was sent.',
       ].join('\n\n'),
