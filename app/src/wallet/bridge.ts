@@ -76,6 +76,7 @@ import { isEndpointFailure, sanitizeEndpointMessage } from '../config/endpoint-p
 // adapter details, fee descriptions, notes) stay as the engine wrote them.
 import { localize, t, translateIn, type Params, type StringId } from '../i18n/index.ts';
 import { spokenShortAddress } from '../a11y.ts';
+import { ethGetBlockByNumber, ethGetTransactionReceipt } from './node-reads.ts';
 
 /**
  * Bridge glue (feature 35, phase 21 item 1, the in-app slice). The
@@ -976,10 +977,7 @@ export function circleIrisReader(fetchImpl?: typeof fetch): CctpAttestationFetch
 /** The source receipt reader: eth_getTransactionReceipt on the source chain. */
 export function sourceReceiptReader(readers: BridgeReaders): BridgeReceiptLogReader {
   return async ({ chainId, txHash }) => {
-    const receipt = (await readers.transportFor(chainId)('eth_getTransactionReceipt', [txHash])) as {
-      status?: unknown;
-      logs?: unknown;
-    } | null;
+    const receipt = await ethGetTransactionReceipt<{ status?: unknown; logs?: unknown }>(readers.transportFor(chainId), txHash);
     if (receipt === null || receipt === undefined) return null;
     if (typeof receipt !== 'object' || !Array.isArray(receipt.logs)) throw new Error('The node answered the receipt request in an unexpected shape.');
     const status = receipt.status === '0x1' ? 'success' : receipt.status === '0x0' ? 'reverted' : null;
@@ -1057,7 +1055,7 @@ export function blockHeaderReader(readers: BridgeReaders): BridgeBlockReader {
       if (cached !== undefined) return { number: block, timestamp: cached };
     }
     const tag = block === 'latest' ? 'latest' : `0x${block.toString(16)}`;
-    const answer = (await readers.transportFor(chainId)('eth_getBlockByNumber', [tag, false])) as { number?: unknown; timestamp?: unknown } | null;
+    const answer = await ethGetBlockByNumber<{ number?: unknown; timestamp?: unknown }>(readers.transportFor(chainId), tag, false);
     const hex = (v: unknown) => typeof v === 'string' && /^0x[0-9a-fA-F]+$/.test(v);
     if (answer === null || typeof answer !== 'object' || !hex(answer.number) || !hex(answer.timestamp)) {
       throw new Error(`The node did not return block ${block === 'latest' ? 'latest' : block.toString()}.`);

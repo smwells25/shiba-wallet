@@ -79,6 +79,7 @@ import { suggestFeesRetryingOnce } from './fee-read.ts';
 import { floorWithStatedMinimum, statedFeeMinimumFor } from './stated-fee-minimum.ts';
 import { describeEndpointAccessRefusal } from '../config/endpoint-probe.ts';
 import { t } from '../i18n/index.ts';
+import { ethChainId } from './node-reads.ts';
 
 /**
  * Paying a smart-account send's network fee in USDC (phase 13 item 2, app
@@ -899,7 +900,7 @@ async function checkErc7677TokenGas(
       return { ok: false, reason: `The endpoint serves chain id ${chainId}, not ${chainCaip2}, so ${name} was not checked.` };
     }
     asking = 'bundler';
-    const bundlerChain = BigInt((await bundler('eth_chainId', [])) as string);
+    const bundlerChain = await ethChainId(bundler);
     if (bundlerChain !== chainId) {
       return { ok: false, reason: `The saved bundler serves chain id ${bundlerChain}, not ${chainId}, so ${name} was not asked.` };
     }

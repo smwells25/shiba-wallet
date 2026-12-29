@@ -38,6 +38,8 @@
  * it under plain Node (explicit .ts specifiers elsewhere for the same reason).
  */
 
+import { ethGetUserOperationReceipt } from './node-reads.ts';
+
 /** A JSON-RPC transport to a bundler, as the wallet's readers use it. */
 export type OperationTransport = (method: string, params: unknown[]) => Promise<unknown>;
 
@@ -85,7 +87,7 @@ export async function readOperationInclusion(
   record: OperationRecordRef,
   options: OperationInclusionOptions = {},
 ): Promise<OperationInclusion> {
-  const receipt = (await bundler('eth_getUserOperationReceipt', [record.userOpHash])) as Record<string, unknown> | null;
+  const receipt = await ethGetUserOperationReceipt(bundler, record.userOpHash);
   if (receipt && typeof receipt === 'object') {
     const inner = receipt.receipt as Record<string, unknown> | undefined;
     const txHash = inner && typeof inner.transactionHash === 'string' && HASH32.test(inner.transactionHash) ? inner.transactionHash : null;

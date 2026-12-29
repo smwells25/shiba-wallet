@@ -100,6 +100,7 @@ import {
   spendAccepted,
   type BroadcastSpend,
 } from './broadcast-spend.ts';
+import { ethGetBlockByNumber } from './node-reads.ts';
 
 /**
  * Send-flow engine glue: recipient validation, fee quoting, max-amount
@@ -528,7 +529,7 @@ export function minimumFeeRehearsalFeeLine(quote: {
 /** The latest block's base fee, with fee-read.ts's single same-endpoint retry on HTTP 400. */
 async function readLatestBaseFee(transport: JsonRpcTransport): Promise<bigint> {
   const read = async () => {
-    const block = (await transport('eth_getBlockByNumber', ['latest', false])) as { baseFeePerGas?: string } | null;
+    const block = await ethGetBlockByNumber<{ baseFeePerGas?: string }>(transport, 'latest', false);
     if (!block?.baseFeePerGas) throw new Error('Node returned no baseFeePerGas; chain may not support EIP-1559');
     return BigInt(block.baseFeePerGas);
   };

@@ -74,6 +74,7 @@ import { evmProfileByCaip2 } from '../config/evm-chain.ts';
 // operation's summary and shared with the co-signers), the device prompt
 // titles, and the engine's own sentences.
 import { localize, t, translateIn } from '../i18n/index.ts';
+import { ethGetCode } from './node-reads.ts';
 
 /**
  * Multi-signature accounts in the app (feature 24, phase 17 item 1), built
@@ -991,7 +992,7 @@ export async function checkMultisigNetwork(node: JsonRpcTransport, chain: string
   if (actual !== expected) {
     return [`The network endpoint answers chain id ${actual}, not ${expected}. Check the RPC endpoint in Settings.`];
   }
-  const code = (await node('eth_getCode', [MULTISIG_DEPLOYMENT.weightedValidator, 'latest'])) as string;
+  const code = await ethGetCode(node, MULTISIG_DEPLOYMENT.weightedValidator, 'latest');
   if (typeof code !== 'string' || code === '0x' || code === '0x0') {
     problems.push(`The weighted signer module ${MULTISIG_DEPLOYMENT.weightedValidator} has no code on this network.`);
   }
@@ -1332,7 +1333,7 @@ function hasAccountCode(code: unknown): boolean {
 }
 
 export async function readMultisigOnChain(node: JsonRpcTransport, record: MultisigRecord): Promise<MultisigChainState> {
-  const code = (await node('eth_getCode', [record.address, 'latest'])) as string;
+  const code = await ethGetCode(node, record.address, 'latest');
   const deployed = hasAccountCode(code);
   if (!deployed) return { deployed: false, problems: [] };
   const problems: string[] = [];

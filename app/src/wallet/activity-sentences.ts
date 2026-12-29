@@ -37,6 +37,7 @@ import { smartAccountSaltFor } from './account-ids.ts';
 // value import back would be a require cycle, which Metro warns about. The
 // lookup itself (risk.ts stakingContractAt) is passed in by the screen.
 import type { PinnedStakingContract } from './risk.ts';
+import { ethGetTransactionByHash, ethGetTransactionReceipt } from './node-reads.ts';
 
 /**
  * Human-readable Activity rows (phase 11 item 4): app glue around the
@@ -1016,7 +1017,7 @@ export async function bridgeSendForDescription(
   const pool = stargateNativePoolOn(chainCaip2);
   if (!pool || call.to.toLowerCase() !== pool.toLowerCase()) return null;
   try {
-    const tx = (await transport('eth_getTransactionByHash', [description.hash])) as { input?: unknown; to?: unknown; value?: unknown } | null;
+    const tx = await ethGetTransactionByHash<{ input?: unknown; to?: unknown; value?: unknown }>(transport, description.hash);
     if (!tx || typeof tx.input !== 'string' || typeof tx.to !== 'string' || typeof tx.value !== 'string') return null;
     if (tx.to.toLowerCase() !== pool.toLowerCase() || BigInt(tx.value) !== call.value) return null;
     return decodeBridgeSendCall(chainCaip2, { to: tx.to, input: tx.input, value: call.value });
@@ -1137,14 +1138,14 @@ export async function ensRenewalForDescription(
   const registrar = ENS_V2_SEPOLIA.ethRegistrar;
   try {
     if (isEnsRenewCall(description.call)) {
-      const tx = (await transport('eth_getTransactionByHash', [description.hash])) as { input?: unknown; to?: unknown } | null;
+      const tx = await ethGetTransactionByHash<{ input?: unknown; to?: unknown }>(transport, description.hash);
       if (!tx || typeof tx.input !== 'string' || typeof tx.to !== 'string' || tx.to.toLowerCase() !== registrar.toLowerCase()) return null;
       const decoded = decodeEnsRenewCalldata(tx.input);
       return decoded ? { registrar, label: decoded.label, duration: decoded.duration, source: 'calldata' } : null;
     }
     const inner = description.userOps.flatMap((op) => (op.success ? (op.calls ?? []) : [])).filter((c) => isEnsRenewCall(c.decoded));
     if (inner.length !== 1) return null;
-    const receipt = (await transport('eth_getTransactionReceipt', [description.hash])) as { logs?: unknown } | null;
+    const receipt = await ethGetTransactionReceipt<{ logs?: unknown }>(transport, description.hash);
     if (!receipt || !Array.isArray(receipt.logs)) return null;
     const renewed = decodeEnsNameRenewedLogs(receipt.logs as { address: string; topics: string[]; data: string }[]);
     if (renewed.length !== 1) return null;

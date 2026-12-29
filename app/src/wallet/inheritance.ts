@@ -38,6 +38,7 @@ import {
   type RecoveryRecordEntry,
 } from './recovery.ts';
 import type { KeyValueStore } from './tokens.ts';
+import { ethBlockNumber } from './node-reads.ts';
 
 /**
  * Inheritance switch (feature 48), phase 14 item 4 — a TEST-NETWORK
@@ -517,7 +518,7 @@ export async function checkTakeoverAttempts(args: {
   const now = args.now ?? Date.now();
   const perCheck = BigInt(Math.max(1, Math.min(args.blocksPerCheck ?? INHERITANCE_SCAN_BLOCKS_PER_CHECK, MAX_GUARDIAN_APPROVAL_SCAN_BLOCKS)));
   const entry = await getRecoveryRecord(args.chain, args.account, store);
-  const head = BigInt((await args.node('eth_blockNumber', [])) as string);
+  const head = await ethBlockNumber(args.node);
   let state = await getTakeoverScanState(args.chain, args.account, store);
   if (!state) {
     const install = await installBlockOf(args.node, entry);

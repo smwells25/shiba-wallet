@@ -307,6 +307,20 @@ const CHANGED_TEXT = {
         'return `Approve sending ${exactAmountText(quote.amount, decimals)} ${symbol}`;'],
     ],
   },
+  prepareAaCalls: {
+    why: 'reads the authority\'s nonce, twice, through the typed read of node-reads.ts, which sends the same request and answers BigInt of the same answer',
+    edits: [
+      ["await ethGetTransactionCount(bundle.node, sender, 'pending'))", "BigInt((await bundle.node('eth_getTransactionCount', [sender, 'pending'])) as string))"],
+      ["await ethGetTransactionCount(bundle.node, sender, 'pending'))", "BigInt((await bundle.node('eth_getTransactionCount', [sender, 'pending'])) as string))"],
+    ],
+  },
+  verifyAaFactory: {
+    why: 'reads the two codes through the typed read of node-reads.ts, which sends the same request and hands on the same answer',
+    edits: [
+      ["const factoryCode = await ethGetCode(node, factory, 'latest');", "const factoryCode = (await node('eth_getCode', [factory, 'latest'])) as string;"],
+      ["const implCode = await ethGetCode(node, implementation, 'latest');", "const implCode = (await node('eth_getCode', [implementation, 'latest'])) as string;"],
+    ],
+  },
 };
 /**
  * Declarations removed after the move: name → the file that declared it and
@@ -325,6 +339,8 @@ const REMOVED_DECLARATIONS = {
 /** Names the family imports that aa.ts did not import before: local name → the export it is (importTargets) and why. */
 const ADDED_IMPORTS = {
   translateIn: { target: 'src/i18n/index.ts#translateIn', why: 'the sentences of the removed constants are read from the string table in English' },
+  ethGetTransactionCount: { target: 'src/wallet/node-reads.ts#ethGetTransactionCount', why: 'prepareAaCalls reads the authority\'s nonce through the typed read' },
+  ethGetCode: { target: 'src/wallet/node-reads.ts#ethGetCode', why: 'verifyAaFactory reads the two codes through the typed read' },
 };
 /** Names aa.ts imported before that no file of the family imports any more: local name → why. */
 const REMOVED_IMPORTS = {
@@ -1206,12 +1222,18 @@ console.log('check-aa-split: the order of evaluation under Node, and the bundle\
   // evaluates it just before inclusion.ts.
   const ENVELOPE = 'src/wallet/stored-envelope.ts';
   expected.splice(expected.indexOf('src/wallet/inclusion.ts'), 0, ENVELOPE);
+  // The typed reads of a node's answers (node-reads.ts) were added after the
+  // record. They import nothing and only define functions, so evaluating them
+  // changes nothing for any other file; balances.ts is the first file to load
+  // them, and Node evaluates them just before balances.ts.
+  const NODE_READS = 'src/wallet/node-reads.ts';
+  expected.splice(expected.indexOf('src/wallet/balances.ts'), 0, NODE_READS);
   const orderProblems = (overrides) => {
     const now = evaluationOrder(APP_ROOT, AA, overrides);
     return same(now, expected) ? [] : [`order now: ${now.join(', ')}`];
   };
   const o = guarded(() => orderProblems(null));
-  check(`Node evaluates the same ${BEFORE.evaluationOrder.length} app files in the same order as before when it loads aa.ts, with ${NEW_FILES.map(base).join(', ')} added just before aa.ts in that order, and ${base(ENVELOPE)} just before inclusion.ts`, o.length === 0, o.join('; '));
+  check(`Node evaluates the same ${BEFORE.evaluationOrder.length} app files in the same order as before when it loads aa.ts, with ${NEW_FILES.map(base).join(', ')} added just before aa.ts in that order, ${base(ENVELOPE)} just before inclusion.ts, and ${base(NODE_READS)} just before balances.ts`, o.length === 0, o.join('; '));
   {
     const PENDING = 'src/wallet/pending-transactions.ts';
     const text = appSource.text(PENDING);

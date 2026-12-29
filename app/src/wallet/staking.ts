@@ -55,6 +55,7 @@ import { formatUnits } from './balances.ts';
 import { assertFeatureAllowed } from '../config/readiness.ts';
 import { evmProfileByCaip2, isBuiltInEvmChain } from '../config/evm-chain.ts';
 import { t, translateIn, type Params, type StringId } from '../i18n/index.ts';
+import { ethChainId } from './node-reads.ts';
 
 /**
  * Staking glue (features 57 and 58, phase 18 item 2; design in
@@ -522,7 +523,7 @@ export async function planStakingAction(
   nativeSymbol: string,
 ): Promise<StakingPlan> {
   assertFeatureAllowed('staking', caip2);
-  const chainId = BigInt((await node('eth_chainId', [])) as string);
+  const chainId = await ethChainId(node);
   if (`eip155:${chainId}` !== caip2) {
     throw new StakingRefusal(`The endpoint is chain id ${chainId}, not the network this screen is on. Nothing was quoted.`);
   }

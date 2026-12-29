@@ -121,6 +121,7 @@ import {
 } from './account-ids.ts';
 import { suggestFeesRetryingOnce } from './fee-read.ts';
 import { readInclusion, waitForInclusion } from './inclusion.ts';
+import { ethBlockNumber, ethGetCode, ethGetLogs } from './node-reads.ts';
 
 // Re-exported for the screens and check scripts that import them from this module.
 export { describeGuardianExposure, formatDuration, proposalStatusText } from './recovery-text.ts';
@@ -1031,7 +1032,7 @@ export async function resolveGuardianAccount(
   } catch (e) {
     return { ok: false, reason: message(e) };
   }
-  const code = (await bundle.node('eth_getCode', [account, 'latest'])) as string;
+  const code = await ethGetCode(bundle.node, account, 'latest');
   if (!code || code === '0x' || code === '0x0') return { ok: false, reason: GUARDIAN_UNDEPLOYED_REFUSAL };
   if (code.toLowerCase().startsWith('0xef0100')) return { ok: false, reason: GUARDIAN_7702_REFUSAL };
   let owner: KernelOwnerState;
@@ -1449,7 +1450,7 @@ export async function readAtInclusionBlock<T>(
   for (;;) {
     let head: bigint | null = null;
     try {
-      head = BigInt((await node('eth_blockNumber', [])) as string);
+      head = await ethBlockNumber(node);
     } catch {
       head = null;
     }
@@ -2805,17 +2806,15 @@ export async function findRecoveryTransaction(
   newOwner: string,
   options: { lookbackBlocks?: number; ecdsaValidator?: string } = {},
 ): Promise<{ txHash: string; blockNumber: string } | null> {
-  const latest = BigInt((await node('eth_blockNumber', [])) as string);
+  const latest = await ethBlockNumber(node);
   const lookback = BigInt(options.lookbackBlocks ?? 9_000);
   const from = latest > lookback ? latest - lookback : 0n;
-  const logs = (await node('eth_getLogs', [
-    {
-      address: options.ecdsaValidator ?? KERNEL_V3_3.ecdsaValidator,
-      fromBlock: '0x' + from.toString(16),
-      toBlock: '0x' + latest.toString(16),
-      topics: [ECDSA_OWNER_REGISTERED_TOPIC, topicFor(account), topicFor(newOwner)],
-    },
-  ])) as { transactionHash?: string; blockNumber?: string }[] | null;
+  const logs = await ethGetLogs<{ transactionHash?: string; blockNumber?: string }>(node, {
+    address: options.ecdsaValidator ?? KERNEL_V3_3.ecdsaValidator,
+    fromBlock: '0x' + from.toString(16),
+    toBlock: '0x' + latest.toString(16),
+    topics: [ECDSA_OWNER_REGISTERED_TOPIC, topicFor(account), topicFor(newOwner)],
+  });
   const last = (logs ?? []).filter((l) => typeof l.transactionHash === 'string' && HASH32.test(l.transactionHash)).pop();
   if (!last) return null;
   return {
@@ -2987,7 +2986,7 @@ export async function searchOwnedKernelAccounts(
   owner: string,
   lookbackBlocks = 9_000,
 ): Promise<{ verified: string[]; rejected: KernelAccountOwnershipCheck[] }> {
-  const latest = BigInt((await node('eth_blockNumber', [])) as string);
+  const latest = await ethBlockNumber(node);
   const lookback = BigInt(lookbackBlocks);
   return findKernelAccountsByOwner(node, owner, { fromBlock: latest > lookback ? latest - lookback : 0n, toBlock: latest });
 }

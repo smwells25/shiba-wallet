@@ -57,6 +57,7 @@ import { isFeatureAllowed, readinessRefusal } from '../config/readiness.ts';
 import { evmProfileByCaip2 } from '../config/evm-chain.ts';
 import { t } from '../i18n/index.ts';
 import { spokenShortAddress, withShortAddresses } from '../a11y.ts';
+import { ethChainId, ethGetBlockByNumber, ethGetTransactionReceipt } from './node-reads.ts';
 
 /**
  * A wallet handle (phase 23 item 6, feature 75; docs/WALLET_HANDLES.md): an
@@ -274,7 +275,7 @@ export function describeHandleError(e: unknown, name = ''): string {
 
 /** The latest block (number and timestamp) on `node` — the clock the wait is measured on. */
 export async function readLatestBlock(node: JsonRpcTransport): Promise<{ number: bigint; timestamp: bigint }> {
-  const block = (await node('eth_getBlockByNumber', ['latest', false])) as { number?: unknown; timestamp?: unknown } | null;
+  const block = await ethGetBlockByNumber<{ number?: unknown; timestamp?: unknown }>(node, 'latest', false);
   if (!block || typeof block.number !== 'string' || typeof block.timestamp !== 'string') {
     throw new HandleRefusal(t('handle.refusal.noBlock'));
   }
@@ -608,7 +609,7 @@ export type HandleProgress =
  * through.
  */
 export async function readHandleProgress(node: JsonRpcTransport, record: PendingHandle): Promise<HandleProgress> {
-  const chainId = BigInt((await node('eth_chainId', [])) as string);
+  const chainId = await ethChainId(node);
   if (chainId !== HANDLE_CHAIN_ID) throw new HandleRefusal(t('handle.refusal.wrongChain', { detail: `chain ${chainId.toString()}` }));
   const state = await readEnsNameState(node, record.label);
   if (state.status === 2) {
@@ -1435,7 +1436,7 @@ export interface HandleRenewalOutcome {
  * whether it is at least, and exactly, the planned one).
  */
 export async function readHandleRenewalResult(node: JsonRpcTransport, plan: Pick<EnsRenewalPlan, 'label' | 'newExpiry'>, txHash: string): Promise<HandleRenewalOutcome> {
-  const receipt = (await node('eth_getTransactionReceipt', [txHash])) as { logs?: unknown } | null;
+  const receipt = await ethGetTransactionReceipt<{ logs?: unknown }>(node, txHash);
   const logs = receipt && Array.isArray(receipt.logs) ? (receipt.logs as { address: string; topics: string[]; data: string }[]) : [];
   const logged = decodeEnsNameRenewedLogs(logs).find((l) => l.label === plan.label) ?? null;
   const result = await readEnsRenewalResult(node, plan);

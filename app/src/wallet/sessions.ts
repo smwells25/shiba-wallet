@@ -95,6 +95,7 @@ import type { KeyValueStore } from './tokens.ts';
 import { assertFeatureAllowed, eip155Caip2 } from '../config/readiness.ts';
 import { isEndpointFailure, sanitizeEndpointMessage } from '../config/endpoint-probe.ts';
 import { suggestFeesRetryingOnce } from './fee-read.ts';
+import { ethGetCode } from './node-reads.ts';
 
 /**
  * Session keys for the app (phase 8 item 2, app half), on the engine's
@@ -765,7 +766,7 @@ export async function resolveSessionAccount(
     return { ok: true, account: toChecksumAddress(toBytes(ownerAddress.toLowerCase())), kind: 'kernel-7702' };
   }
   const account = await resolveAaSender(bundle, ownerAddress);
-  const code = (await bundle.node('eth_getCode', [account, 'latest'])) as string;
+  const code = await ethGetCode(bundle.node, account, 'latest');
   if (!code || code === '0x' || code === '0x0') return { ok: false, reason: SESSION_UNDEPLOYED_REFUSAL };
   return { ok: true, account, kind: 'kernel-v3.3' };
 }
@@ -1013,7 +1014,7 @@ export async function prepareSessionInstall(
   if (reported !== bundle.chainId) {
     throw new Error(`Endpoint is chain id ${reported}, expected ${bundle.chainId}. Check the RPC endpoint in Settings.`);
   }
-  const code = (await bundle.node('eth_getCode', [account, 'latest'])) as string;
+  const code = await ethGetCode(bundle.node, account, 'latest');
   if (!code || code === '0x' || code === '0x0') throw new Error(SESSION_UNDEPLOYED_REFUSAL);
   const install = await prepareKernelPermissionInstall(bundle.node, grant, {
     chainId: bundle.chainId,
@@ -2284,7 +2285,7 @@ export async function checkDirectSessionRevoke(record: SessionRecord, checks: Di
   // 4: a deployed Kernel v3.3 smart account only.
   if (record.accountKind === 'kernel-7702' || checks.accountType === 'kernel-7702') refuse('eip7702', t('sessions.direct.refuse.eip7702'));
   if (checks.accountType === 'simple') refuse('simple-account', t('sessions.direct.refuse.simple'));
-  const code = (await checks.node('eth_getCode', [record.account, 'latest'])) as unknown;
+  const code: unknown = await ethGetCode(checks.node, record.account, 'latest');
   if (typeof code === 'string' && EIP7702_DESIGNATOR.test(code)) refuse('eip7702', t('sessions.direct.refuse.eip7702'));
   if (typeof code !== 'string' || code === '0x' || code === '0x0' || code === '') {
     refuse('not-deployed', t('sessions.direct.refuse.notDeployed', { account: record.account }));

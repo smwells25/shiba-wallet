@@ -30,6 +30,8 @@
  * it under plain Node (explicit .ts specifiers elsewhere for the same reason).
  */
 
+import { ethGetTransactionByHash, ethGetTransactionReceipt } from './node-reads.ts';
+
 /** A JSON-RPC transport as the wallet's readers use it. */
 export type InclusionTransport = (method: string, params: unknown[]) => Promise<unknown>;
 
@@ -65,7 +67,7 @@ export interface TransactionReceiptRead {
  * receipt) is no receipt; a block number that is not a hex quantity throws.
  */
 export async function readTransactionReceipt(transport: InclusionTransport, hash: string): Promise<TransactionReceiptRead | null> {
-  const r = (await transport('eth_getTransactionReceipt', [hash])) as Record<string, unknown> | null;
+  const r = await ethGetTransactionReceipt(transport, hash);
   if (r === null || r === undefined) return null;
   if (typeof r !== 'object') throw new Error('Malformed receipt from the endpoint.');
   if (r.blockNumber === null || r.blockNumber === undefined) return null;
@@ -80,7 +82,7 @@ export function nodeReader(transport: InclusionTransport): ChainReader {
       return r === null ? null : { blockNumber: r.blockNumber, success: r.success };
     },
     async transaction(hash) {
-      const t = (await transport('eth_getTransactionByHash', [hash])) as Record<string, unknown> | null;
+      const t = await ethGetTransactionByHash(transport, hash);
       if (t === null || t === undefined) return null;
       if (typeof t !== 'object') throw new Error('Malformed transaction from the endpoint.');
       return { blockNumber: t.blockNumber === null || t.blockNumber === undefined ? null : quantity(t.blockNumber, 'block number') };

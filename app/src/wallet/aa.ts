@@ -52,6 +52,7 @@ import { ROOT_LANE_KEY, availableAfterReservation, laneEligible } from './lanes.
 // Slice p33-13b: a module with no app imports of its own (only a type from
 // here), so no cycle.
 import { rememberStatedFeeMinimum, type StatedFeeMinimumScope } from './stated-fee-minimum.ts';
+import { ethGetTransactionCount } from './node-reads.ts';
 // Slice p33-13c: a module with no imports at all.
 // Imported here only so that the modules are evaluated in the order they
 // were; ./aa-client.ts uses it.
@@ -723,7 +724,7 @@ export async function prepareAaCalls(
       ? stubEip7702Authorization(
           bundle.chainId,
           eip7702.delegate,
-          BigInt((await bundle.node('eth_getTransactionCount', [sender, 'pending'])) as string),
+          await ethGetTransactionCount(bundle.node, sender, 'pending'),
         )
       : undefined;
   // The stub-signed operation the bundler estimates: shaped exactly like
@@ -988,7 +989,7 @@ export async function prepareAaCalls(
         ? stubEip7702Authorization(
             bundle.chainId,
             eip7702.delegate,
-            BigInt((await bundle.node('eth_getTransactionCount', [sender, 'pending'])) as string),
+            await ethGetTransactionCount(bundle.node, sender, 'pending'),
           )
         : undefined;
     const stubNow = stubOpFor(finalCalls, nonceNow, deployedNow ? undefined : factoryArgs, authNow);

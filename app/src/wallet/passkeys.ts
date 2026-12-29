@@ -73,6 +73,7 @@ import { PASSKEY_RP_ID_PLACEHOLDER, PASSKEY_RP_NAME } from '../config/passkey.ts
 import { assertFeatureAllowed, eip155Caip2 } from '../config/readiness.ts';
 // The string accessor (phase 29 item 5, slice p29-M): the status line is shown on the Passkey screen only.
 import { t, translateIn } from '../i18n/index.ts';
+import { ethGetCode } from './node-reads.ts';
 
 /**
  * Passkey signer for the app (phase 8 item 3, app half), on the engine's
@@ -1027,7 +1028,7 @@ export async function resolvePasskeyAccount(bundle: AaClientBundle, ownerAddress
   } catch (e) {
     return { ok: false, reason: e instanceof Error ? e.message : String(e) };
   }
-  const code = (await bundle.node('eth_getCode', [account, 'latest'])) as string;
+  const code = await ethGetCode(bundle.node, account, 'latest');
   if (!code || code === '0x' || code === '0x0') return { ok: false, reason: PASSKEY_UNDEPLOYED_REFUSAL };
   if (code.toLowerCase().startsWith('0xef0100')) return { ok: false, reason: PASSKEY_7702_REFUSAL };
   try {

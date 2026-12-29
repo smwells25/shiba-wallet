@@ -226,7 +226,7 @@ const MUTATIONS = [
     'lane: false, a failed lane read'],
   ['M10 a lane answer that is merely truthy taken as moved past', [['if (used === true)', 'if (used)']],
     'lane: false, a failed lane read'],
-  ['M11 a failed receipt read counted as no receipt', [["[record.userOpHash])) as Record", "[record.userOpHash]).catch(() => null)) as Record"]],
+  ['M11 a failed receipt read counted as no receipt', [['ethGetUserOperationReceipt(bundler, record.userOpHash);', 'ethGetUserOperationReceipt(bundler, record.userOpHash).catch(() => null);']],
     'receipt: a failed receipt read is thrown'],
   ['M12 the receipt\'s "0x1" not read', [["if (flag === '0x1') return true;", "if (flag === '0x1') return null;"]],
     'receipt: the success flag'],

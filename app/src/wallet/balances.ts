@@ -2,6 +2,7 @@ import { httpTransport as evmHttpTransport } from '@shiba-wallet/chains-evm';
 import { blockbookTransport, esploraTransport } from '@shiba-wallet/chains-utxo';
 import { SolanaRpcClient, httpTransport as solanaHttpTransport } from '@shiba-wallet/chains-solana';
 import type { NetworkKind } from '../config/defaults';
+import { ethGetBalance } from './node-reads.ts';
 
 /**
  * Native-coin balance fetching over the engine's injected transports.
@@ -21,8 +22,7 @@ import type { NetworkKind } from '../config/defaults';
  */
 async function fetchEvmBalance(url: string, address: string): Promise<bigint> {
   const transport = evmHttpTransport(url);
-  const result = (await transport('eth_getBalance', [address, 'latest'])) as string;
-  return BigInt(result);
+  return ethGetBalance(transport, address, 'latest');
 }
 
 /**

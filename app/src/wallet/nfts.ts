@@ -23,6 +23,7 @@ import { STRIPPED_NAME_CHARS } from './names.ts';
 import { keccak_256 } from '@noble/hashes/sha3.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import { t } from '../i18n/index.ts';
+import { ethBlockNumber, ethGetBlockByNumber } from './node-reads.ts';
 
 /**
  * NFT gallery glue (phase 7 item 4): the NFT-indexer configuration store,
@@ -135,12 +136,9 @@ export async function confirmIndexerChain(
   node: JsonRpcTransport,
   chainLabel: string,
 ): Promise<void> {
-  const block = (await node('eth_getBlockByNumber', [
-    '0x' + validAt.blockNumber.toString(16),
-    false,
-  ])) as { hash?: unknown; timestamp?: unknown } | null;
+  const block = await ethGetBlockByNumber<{ hash?: unknown; timestamp?: unknown }>(node, '0x' + validAt.blockNumber.toString(16), false);
   if (!block) {
-    const head = BigInt((await node('eth_blockNumber', [])) as string);
+    const head = await ethBlockNumber(node);
     // Within a few minutes of blocks the indexer may simply be ahead of the
     // node; far beyond the node's head it is another network.
     if (validAt.blockNumber > head + 64n) {

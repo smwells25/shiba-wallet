@@ -33,6 +33,7 @@ import { suggestFeesRetryingOnce } from './fee-read.ts';
 import { ensNameTokenLabel, isEnsNameRegistry } from './nfts.ts';
 import { evmProfileByCaip2 } from '../config/evm-chain.ts';
 import { t } from '../i18n/index.ts';
+import { ethChainId } from './node-reads.ts';
 
 /**
  * NFT send flow (phase 7 item 4): quoting and sign+broadcast for ERC-721
@@ -393,7 +394,7 @@ const ENS_NAME_REGISTRY_CHAIN_ID = ENS_V2_SEPOLIA.chainId;
  * be read rather than guessing it.
  */
 export async function readEnsNameTokenState(transport: JsonRpcTransport, tokenId: bigint): Promise<EnsNameTokenState> {
-  const chainId = BigInt((await transport('eth_chainId', [])) as string);
+  const chainId = await ethChainId(transport);
   if (chainId !== ENS_NAME_REGISTRY_CHAIN_ID) {
     throw new Error(`The endpoint serves chain ${chainId.toString()}, not Ethereum Sepolia (${ENS_NAME_REGISTRY_CHAIN_ID.toString()}).`);
   }

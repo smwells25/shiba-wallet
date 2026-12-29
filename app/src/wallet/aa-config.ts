@@ -61,6 +61,7 @@ import {
 } from '../config/readiness.ts';
 import { evmProfileByCaip2, isBuiltInEvmChain } from '../config/evm-chain.ts';
 import { ethCall } from './aa-submit.ts';
+import { ethGetCode } from './node-reads.ts';
 
 const AA_CONFIG_KEY = STORE_KEYS.aaConfig.name;
 
@@ -661,13 +662,13 @@ export async function verifyAaFactory(
   node: JsonRpcTransport,
   factory: string,
 ): Promise<FactoryVerification> {
-  const factoryCode = (await node('eth_getCode', [factory, 'latest'])) as string;
+  const factoryCode = await ethGetCode(node, factory, 'latest');
   if (!factoryCode || factoryCode === '0x') {
     throw new Error(`Factory ${factory} has no code on this chain`);
   }
   const implWord = await ethCall(node, factory, encodeFunctionCall('accountImplementation()', []));
   const implementation = wordToAddress(implWord);
-  const implCode = (await node('eth_getCode', [implementation, 'latest'])) as string;
+  const implCode = await ethGetCode(node, implementation, 'latest');
   if (!implCode || implCode === '0x') {
     throw new Error(`accountImplementation() ${implementation} has no code`);
   }
