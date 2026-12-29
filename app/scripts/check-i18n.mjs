@@ -150,7 +150,7 @@ import * as P29P_ENGINE from '@shiba-wallet/chains-evm';
 import * as P29Q_AR from '../src/i18n/article.ts';
 import * as P29Q_INS from '../src/wallet/insights.ts';
 import * as P29Q_NFT from '../src/wallet/nfts.ts';
-import { memoryStore, valueReexportSpecifiers } from './harness.mjs';
+import { checkFailuresOnStdout as check, failed, memoryStore, passed, valueReexportSpecifiers } from './harness.mjs';
 import { appSource } from './source-query.mjs';
 
 // The English of a string-table entry (src/i18n/en.ts read by structure), with its placeholders filled:
@@ -167,18 +167,6 @@ import { partsText, readScreen, screenParts } from './screen-parts.mjs';
 // above formats a date at import time; the zone check in the fourth pass
 // proves both.
 process.env.TZ = 'UTC';
-
-let passed = 0;
-let failed = 0;
-function check(name, ok, detail = '') {
-  if (ok) {
-    passed++;
-    console.log(`  ok   ${name}`);
-  } else {
-    failed++;
-    console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ''}`);
-  }
-}
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const APP = join(HERE, '..');
