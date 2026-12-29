@@ -23,6 +23,12 @@
 //      entry holds "de el" or "a el", and neither does the session key's
 //      holder line ('sessions.grant.keyHeldBy') joined with any of the
 //      holder entries ('sessions.holder.*').
+//   5. A Spanish sentence that names a control or a screen without quotation
+//      marks does not name it in English. After a Spanish noun for a control
+//      or a screen (CONTROL_NOUNS: botón, pestaña, pantalla and the others),
+//      a capitalised phrase may not begin with the English text of an entry
+//      whose Spanish differs (a name the app shows translated). A name in
+//      quotation marks is rule 1's.
 //   4. Where the product's name is written. The name ("Shiba Wallet", and
 //      "Shiba" in the name of the app's own navigation-bar module) is
 //      written in a known set of places, listed in NAME_PLACES by file and
@@ -75,6 +81,9 @@ const QUOTED_NAMES = [
   ['insights.source.pending', [['pending.title', '«', '»', 1]]],
   ['insights.pending.summary', [['pending.title', '«', '»', 1]]],
   ['settings.apps.note', [['settings.connectedApps', '"', '"', 1], ['browser.manageConnections', '"', '"', 1]]],
+  // The Multisig screen's title (App.tsx, tx('Multi-signature accounts'): the entry readiness.multisig.title).
+  ['settings.multisig.listHint', [['readiness.multisig.title', '«', '»', 1]]],
+  ['accounts.multisig.listHint', [['readiness.multisig.title', '«', '»', 1]]],
 ];
 
 /** Quotes in a Spanish entry that stay English, each with its reason. */
@@ -122,6 +131,40 @@ function allowedQuoteProblems(ES) {
 }
 
 const seedPhraseProblems = (ES) => Object.entries(ES).filter(([, text]) => /frase semilla/i.test(text)).map(([id]) => `${id} says «frase semilla»`);
+
+// ---------------------------------------------------------------------------
+// 5. Names of controls and screens written without quotation marks
+// ---------------------------------------------------------------------------
+
+/**
+ * The Spanish nouns for a control or a screen after which a sentence writes
+ * the control's or the screen's name (in the singular and the plural). A
+ * fixed list of words of the language, not of names.
+ */
+const CONTROL_NOUNS = ['botón', 'botones', 'pestaña', 'pestañas', 'interruptor', 'opción', 'enlace', 'pantalla', 'sección', 'menú', 'casilla', 'tarjeta', 'campo'];
+const NOUN_SOURCE = CONTROL_NOUNS.map((n) => `[${n[0]}${n[0].toUpperCase()}]${n.slice(1)}`).join('|');
+/** A noun of CONTROL_NOUNS, then a space and a phrase that begins with a capital letter, up to the next punctuation. */
+const AFTER_NOUN = new RegExp(`(?:^|[^\\p{L}])(${NOUN_SOURCE}) (\\p{Lu}[^.,;:()"“”«»]*)`, 'gu');
+
+function unquotedNameProblems(EN, ES) {
+  // The names the app shows translated: English entries without a placeholder,
+  // short, beginning with a capital letter, whose Spanish differs.
+  const names = new Map();
+  for (const [id, text] of Object.entries(EN)) {
+    if (/[{}]/.test(text) || text.length > 40 || !/^\p{Lu}/u.test(text)) continue;
+    if (typeof ES[id] !== 'string' || ES[id] === text || names.has(text)) continue;
+    names.set(text, id);
+  }
+  const out = [];
+  for (const [id, text] of Object.entries(ES)) {
+    for (const m of text.matchAll(AFTER_NOUN)) {
+      for (const [name, nameId] of names) {
+        if (m[2] === name || m[2].startsWith(`${name} `)) out.push(`${id}: "${m[1]} ${m[2].trim()}" names ${JSON.stringify(name)}, the English of ${nameId} (Spanish: ${JSON.stringify(ES[nameId])})`);
+      }
+    }
+  }
+  return out;
+}
 
 // ---------------------------------------------------------------------------
 // 2. Titles without a full stop
@@ -303,6 +346,7 @@ const all = (EN, ES) => ({
   seed: seedPhraseProblems(ES),
   titles: titleProblems(EN, ES),
   contraction: contractionProblems(ES),
+  unquoted: unquotedNameProblems(EN, ES),
 });
 const now = all(en, es);
 
@@ -311,6 +355,23 @@ check(`each of the ${QUOTED_NAMES.length} Spanish entries that quote a name quot
 check('no Spanish entry quotes a text that is an English entry with another Spanish text (one quote allowed, with its reason)', now.english.length === 0, now.english.join('; '));
 check('each allowed English quote is still in its entry', now.allowed.length === 0, now.allowed.join('; '));
 check('the Spanish table never says «frase semilla»', now.seed.length === 0, now.seed.join('; '));
+
+console.log('check-word-rules: names of controls and screens without quotation marks');
+const afterNoun = Object.values(es).reduce((n, text) => n + [...text.matchAll(AFTER_NOUN)].length, 0);
+check(`no Spanish sentence names a control or a screen, after one of ${CONTROL_NOUNS.length} nouns and without quotation marks, by the English of an entry Spanish translates (${afterNoun} such places read)`,
+  now.unquoted.length === 0 && afterNoun > 20, now.unquoted.join('; '));
+// Controls: what the rule leaves alone (the planted change adds no problem to those of the table).
+check('…control: a name after a noun that Spanish keeps in English (Spanish equal to English) is not flagged',
+  (() => {
+    const ES = { ...es, 'home.link.multisig': en['home.link.multisig'] };
+    ES['accounts.multisig.listHint'] = es['accounts.multisig.listHint'].replace(`«${es['readiness.multisig.title']}»`, en['home.link.multisig']);
+    return ES['accounts.multisig.listHint'] !== es['accounts.multisig.listHint'] && unquotedNameProblems(en, ES).length === now.unquoted.length;
+  })());
+check('…control: a capitalised word after a noun that is no English entry is not flagged',
+  (() => {
+    const ES = { ...es, 'settings.apps.note': es['settings.apps.note'].replace('botón Conexión', 'botón Zorblat') };
+    return ES['settings.apps.note'] !== es['settings.apps.note'] && unquotedNameProblems(en, ES).length === now.unquoted.length;
+  })());
 
 console.log('check-word-rules: titles');
 const titleCount = Object.keys(en).filter(isTitle).length;
@@ -349,6 +410,11 @@ mutant('a full stop back on a Spanish title (aa.lanes.reservedTitle)', 'titles',
 mutant('a full stop on a title of the ".title" form (pending.title)', 'titles', (EN, ES) => { ES['pending.title'] = `${es['pending.title']}.`; return !es['pending.title'].endsWith('.'); });
 mutant('a title listed as keeping its full stop that has lost it', 'titles', (EN) => { EN['broadcast.open.title'] = en['broadcast.open.title'].replace(/\.$/, ''); return en['broadcast.open.title'].endsWith('.'); });
 mutant('the merchant holder back to "el comercio" (joined: "en poder de el comercio")', 'contraction', (EN, ES) => { if (!es['sessions.holder.merchant'].startsWith('ese comercio')) return false; ES['sessions.holder.merchant'] = es['sessions.holder.merchant'].replace(/^ese comercio/, 'el comercio'); return true; });
+mutant('the browser bar\'s button named "Connection" again in settings.apps.note ("botón Connection")', 'unquoted', (EN, ES) => swap(ES, 'settings.apps.note', 'botón Conexión', 'botón Connection'));
+mutant('the Multisig screen named "Multisig" again, unquoted, in accounts.multisig.listHint', 'unquoted', (EN, ES) => swap(ES, 'accounts.multisig.listHint', `pantalla «${es['readiness.multisig.title']}»`, 'pantalla Multisig'));
+mutant('the Multisig screen named "Multisig" again, unquoted, at the end of settings.multisig.listHint', 'unquoted', (EN, ES) => swap(ES, 'settings.multisig.listHint', `pantalla «${es['readiness.multisig.title']}».`, 'pantalla Multisig.'));
+mutant('a sentence that begins with the noun ("Pestaña Activity")', 'unquoted', (EN, ES) => { if (en['home.link.activity'] === undefined || es['home.link.activity'] === en['home.link.activity']) return false; ES['accounts.multisig.listHint'] = `Pestaña ${en['home.link.activity']}. ${es['accounts.multisig.listHint']}`; return true; });
+mutant('accounts.multisig.listHint quoting the English title «Multi-signature accounts»', 'quoted', (EN, ES) => swap(ES, 'accounts.multisig.listHint', `«${es['readiness.multisig.title']}»`, `«${en['readiness.multisig.title']}»`));
 mutant('"de el" written in an entry', 'contraction', (EN, ES) => swap(ES, 'sessions.handover.body', 'el comercio', 'la clave de el comercio'));
 
 console.log('check-word-rules: where the product\'s name is written');

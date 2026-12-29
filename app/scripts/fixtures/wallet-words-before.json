@@ -904,7 +904,7 @@
    "key": "accounts.multisig.listHint",
    "params": null,
    "en": "Listed here for reference only. They are managed on the Multisig screen (Settings → Multi-signature accounts) and cannot be hidden here.",
-   "es": "Se muestran aquí solo como referencia. Se gestionan en la pantalla Multisig (Ajustes → Cuentas de firma múltiple) y no se pueden ocultar aquí."
+   "es": "Se muestran aquí solo como referencia. Se gestionan en la pantalla «Cuentas de firma múltiple» (Ajustes → Cuentas de firma múltiple) y no se pueden ocultar aquí."
   },
   "MULTISIG_DEPLOYED_MATCH_NOTE": {
    "key": "multisig.chain.match",
@@ -1108,7 +1108,7 @@
    "key": "settings.multisig.listHint",
    "params": null,
    "en": "Multi-signature accounts have no key of their own: this wallet holds one of their signers, a recovery-phrase account, and every operation also needs the co-signers. On another phone, add one again from its record on the Multisig screen.",
-   "es": "Las cuentas de firma múltiple no tienen clave propia: esta billetera tiene uno de sus firmantes, una cuenta de la frase de recuperación, y cada operación necesita además a los cofirmantes. En otro teléfono, vuelve a añadir una a partir de su registro en la pantalla Multisig."
+   "es": "Las cuentas de firma múltiple no tienen clave propia: esta billetera tiene uno de sus firmantes, una cuenta de la frase de recuperación, y cada operación necesita además a los cofirmantes. En otro teléfono, vuelve a añadir una a partir de su registro en la pantalla «Cuentas de firma múltiple»."
   },
   "MULTISIG_OPEN_SCREEN_BUTTON": {
    "key": "multisig.openScreen",
@@ -5796,7 +5796,7 @@
    "section": "screen",
    "id": "src/components/AccountSwitcher.tsx › AccountSwitcher › when introOpen and anyMultisig › in a longer text › settings.multisig.listHint #1",
    "en": "Multi-signature accounts have no key of their own: this wallet holds one of their signers, a recovery-phrase account, and every operation also needs the co-signers. On another phone, add one again from its record on the Multisig screen.",
-   "es": "Las cuentas de firma múltiple no tienen clave propia: esta billetera tiene uno de sus firmantes, una cuenta de la frase de recuperación, y cada operación necesita además a los cofirmantes. En otro teléfono, vuelve a añadir una a partir de su registro en la pantalla Multisig."
+   "es": "Las cuentas de firma múltiple no tienen clave propia: esta billetera tiene uno de sus firmantes, una cuenta de la frase de recuperación, y cada operación necesita además a los cofirmantes. En otro teléfono, vuelve a añadir una a partir de su registro en la pantalla «Cuentas de firma múltiple»."
   },
   {
    "section": "screen",
@@ -5886,7 +5886,7 @@
    "section": "screen",
    "id": "src/components/AccountsSection.tsx › AccountsSection › when multisigAccounts.length > 0 › accounts.multisig.listHint #1",
    "en": "Listed here for reference only. They are managed on the Multisig screen (Settings → Multi-signature accounts) and cannot be hidden here.",
-   "es": "Se muestran aquí solo como referencia. Se gestionan en la pantalla Multisig (Ajustes → Cuentas de firma múltiple) y no se pueden ocultar aquí."
+   "es": "Se muestran aquí solo como referencia. Se gestionan en la pantalla «Cuentas de firma múltiple» (Ajustes → Cuentas de firma múltiple) y no se pueden ocultar aquí."
   },
   {
    "section": "screen",
@@ -7848,7 +7848,7 @@
    "section": "screen",
    "id": "src/screens/settings/BackupSection.tsx › BackupSection › when multisigAccounts.length > 0 › settings.multisig.listHint #1",
    "en": "Multi-signature accounts have no key of their own: this wallet holds one of their signers, a recovery-phrase account, and every operation also needs the co-signers. On another phone, add one again from its record on the Multisig screen.",
-   "es": "Las cuentas de firma múltiple no tienen clave propia: esta billetera tiene uno de sus firmantes, una cuenta de la frase de recuperación, y cada operación necesita además a los cofirmantes. En otro teléfono, vuelve a añadir una a partir de su registro en la pantalla Multisig."
+   "es": "Las cuentas de firma múltiple no tienen clave propia: esta billetera tiene uno de sus firmantes, una cuenta de la frase de recuperación, y cada operación necesita además a los cofirmantes. En otro teléfono, vuelve a añadir una a partir de su registro en la pantalla «Cuentas de firma múltiple»."
   },
   {
    "section": "screen",

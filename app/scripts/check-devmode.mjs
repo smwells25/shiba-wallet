@@ -1305,6 +1305,7 @@ console.log('theme contrast (D1):');
     ['dark "test networks only" chip and TESTNET badge', darkTheme.onTestnetFill, darkTheme.testnetFill],
     ['dark secondary button label (accent on background)', darkTheme.accent, darkTheme.background],
     ['dark secondary button label (accent on card)', darkTheme.accent, darkTheme.card],
+    ['dark Mainnet badge text (onDangerSurface on dangerSurface)', darkTheme.onDangerSurface, darkTheme.dangerSurface],
   ];
   for (const [name, fg, bg] of pairs) {
     const ratio = contrastRatio(fg, bg);
@@ -1360,18 +1361,30 @@ console.log('theme contrast (light mode, phase 12 item 4):');
 }
 
 // The token for text on the danger surface (the main-network badge's text).
-// It was added with the value of `danger` in both palettes, so nothing drawn
-// changed. In the dark palette that pair is below 4.5:1 (#ef5350 on #3a1f1f,
-// about 4.32:1); a value of its own for the dark palette is a separate
-// decision. Until it is made, the token keeps `danger`'s value and the
-// shortfall is stated here, so a change of either value is seen.
+// In the light palette it is `danger` (4.92:1 on the light danger surface).
+// In the dark palette `danger` on the danger surface is about 4.32:1, below
+// 4.5:1, so the token has a lighter red of its own there (#f26d6a, about
+// 5.14:1). The rules are asked of the palettes and of altered copies of them.
 console.log('theme contrast (the main-network badge text token):');
 {
-  check('onDangerSurface has the value of danger in both palettes (no colour changed when the token was added)',
-    lightTheme.onDangerSurface === lightTheme.danger && darkTheme.onDangerSurface === darkTheme.danger,
-    `${lightTheme.onDangerSurface} / ${darkTheme.onDangerSurface}`);
-  const dark = contrastRatio(darkTheme.onDangerSurface, darkTheme.dangerSurface);
-  check('dark Mainnet badge text (onDangerSurface on dangerSurface) is the known 4.32:1, below 4.5:1 (open)', Math.abs(dark - 4.32) < 0.005, `${dark.toFixed(2)}:1`);
+  /** The token's rules for a light and a dark palette: [what, holds, detail]. */
+  const tokenRules = (light, dark) => {
+    const ratio = contrastRatio(dark.onDangerSurface, dark.dangerSurface);
+    return [
+      ['light onDangerSurface has the value of danger', light.onDangerSurface === light.danger, `${light.onDangerSurface} / ${light.danger}`],
+      ['dark onDangerSurface on dangerSurface >= 4.5:1', ratio >= 4.5, `${dark.onDangerSurface} on ${dark.dangerSurface}: ${ratio.toFixed(2)}:1`],
+    ];
+  };
+  for (const [what, holds, detail] of tokenRules(lightTheme, darkTheme)) check(what, holds, detail);
+  const caught = (light, dark) => tokenRules(light, dark).some(([, holds]) => !holds);
+  check('…mutant caught: the light token given a colour other than danger',
+    caught({ ...lightTheme, onDangerSurface: '#b71c1c' }, darkTheme));
+  check('…mutant caught: the dark token back at danger\'s value (#ef5350, about 4.32:1)',
+    caught(lightTheme, { ...darkTheme, onDangerSurface: '#ef5350' }));
+  check('…mutant caught: the dark token on a lighter danger surface that brings it below 4.5:1',
+    caught(lightTheme, { ...darkTheme, dangerSurface: '#5a2a2a' }));
+  check('…mutant caught: the dark pair of the list above fails for the old value (#ef5350 on the dark danger surface is below 4.5:1)',
+    contrastRatio('#ef5350', darkTheme.dangerSurface) < 4.5);
 }
 
 // The TESTNET badges and network lines take their colours from the theme
