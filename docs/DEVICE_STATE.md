@@ -74,6 +74,17 @@ the old state moves into the history below.
   one payment of 0.25 test USDC from Account 1's smart account to the
   dev EOA (docs/phases/phase-35.md, p35-emu6). The development build was
   not touched and still holds no wallet; nothing listens on port 8082.
+- PASS p36-emu3 WAS RUNNING WHEN THIS WAS WRITTEN (2026-12-29): it
+  drives the development build, which a second Metro on port 8082 serves
+  from the scratchpad worktree wt-app52 at b9814fc, and made a NEW
+  THROWAWAY WALLET in it at 03:38 UTC (regular account
+  0xBc79b8a898a066354768a3c0E41b04b76a6719eC; no smart account, a new
+  wallet having no bundler address). The real wallet in Expo Go and its
+  Metro on 8081 are not part of the pass. The pass ends by sending the
+  wallet's test coins back to the dev EOA and by a completed wipe of
+  that wallet; until its entry (docs/phases/phase-36.md, p36-emu3) says
+  what it left, read the device before relying on the sentences above
+  and below about the development build and port 8082.
 - THE ANDROID SYSTEM OF THE AVD RESTARTED BY ITSELF on 2026-12-27 at
   01:42 UTC, before that pass and while nobody drove the emulator (its
   system process failed; a stable start followed at about 02:30 UTC).
@@ -116,11 +127,12 @@ the old state moves into the history below.
 
 | Account | Holds | As of |
 |---|---|---|
-| The dev EOA | 23.372600 test USDC and 0.031107 test ETH | block 12427413, two public nodes, after p35-emu6 |
+| The dev EOA | 23.372600 test USDC (as after p35-emu6, not read again) and 0.027106 test ETH (27106366714496305 wei) | the ETH on two public nodes after block 12434156, in which it sent 0.004 test ETH to the throwaway wallet of pass p36-emu3 |
 | Account 1's smart account | 16.884804 test USDC; an EntryPoint deposit of 0.000470469279622900 test ETH | after p35-emu6; the USDC, the deposit and the nonce (72) read on two public nodes |
 | Account 1's regular account 0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F | 57.852201 test USDC; no code | after p33-22b |
 | The mock company 0x3C62e97A58Ffd2937eC9f5f17C05022C99907dDb | a little under 0.005 test ETH; 0.80 test USDC | after p33-22d; the USDC as recorded in phase 34's running status |
 | The development build's former throwaway account 0x6a4A70e6E77F203a1A144169642D400B126D1F3b | nothing; its wallet was wiped | p35-emu2 |
+| The throwaway wallet of pass p36-emu3, 0xBc79b8a898a066354768a3c0E41b04b76a6719eC | 0.004 test ETH, sent by the dev EOA with scripts/testnet/fund.mjs in block 12434156 (fee 0.000000230449368600 test ETH for 204,600 gas: the 21,000 of a transfer and the 183,600 that a new account costs on Ethereum Sepolia since Glamsterdam, EIP-8037's 120 state bytes at 1,530 gas each, the constants of packages/chains-evm/src/eip7702.ts; a transfer to an account that exists is estimated at 21,000 by two public nodes). What is left goes back to the dev EOA at the end of the pass. | 2026-12-29, two public nodes, before the pass spent any |
 | The mandate prototype's owner 0x815a818355b8E6395Fe141eFbb363b2241a27D8a and agent 0x0bE9150C1e3BfDB2094907c1fAE2C48f8D85d6b3 | less than 0.000001 test ETH each; they can no longer sign (their key files were deleted) | 2026-12-26 |
 | The mandate accounts of index 0, 1 and 2 (index 2: 0xe7b7bf9D3647FB79aB80333915aA5a60eEB79D19) | empty; no executor installed | 2026-12-26 |
 

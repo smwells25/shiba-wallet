@@ -5894,3 +5894,225 @@ section with a saved project id, its clear button and dialog (the real
 wallet has none saved, and none may be saved there); the PIN screens of
 the lock; the connected-app sheet for a smart account, the two repairs
 and slice 36-47.
+
+### The tenth push of phase 36 (2026-12-29)
+
+Under the same answer (H-05), the CTO pushed `5e2b94a..b9814fc` at 03:31
+UTC on 2026-12-29: eight commits, 84df0a7 (slice 36-6), e85864d (the
+records of the ninth push and of slice 36-6), 6fadfd3 (slice 36-45),
+f38d719 (slice 36-7), 3644bf0 (slice 36-10), 7f3764f (slice 36-45b),
+08d6187 (slice 36-7b) and b9814fc (the records of the five slices and of
+the emulator pass p36-emu2). The checks before the push, all on b9814fc:
+the whole offline runner in the main checkout, read before the push, ALL
+GREEN (engine 1,833; app 19,559 across 103 suites, 2 live-only skipped;
+repository suites 3,693 across 21; engine types 0 errors across 5
+packages; 138 steps passed, 2 skipped; 571.7 s, a builder's suites and
+the CTO's mutants of slice 36-21 running on the same machine); the
+secret scan of each of the eight trees, clean (898 files in the first
+two, 900, 902, 907 and 909 in the three last, 7 binary files skipped);
+the CTO's own search of the 18,866 added lines and the 389 message
+lines, with nothing found but 526 lines that hold a value of 64 or more
+hexadecimal digits, each looked at (368 in
+app/scripts/fixtures/node-read-sites.tsv and 154 in
+app/scripts/fixtures/handle-trace-before.json: stand-in values of one
+byte repeated, encoded calls with their arguments, a stand-in signature,
+one public event topic; 4 in this record: the SHA-256 of three fixtures
+and of one table of evidence), and ten addresses of a block explorer
+with a stand-in hash; the search for the private matter of H-04,
+nothing; no commit from before the history of 2026-12-26 was rebuilt
+reachable from main. CI on b9814fc: "completed, success", read at 03:46
+UTC through .local/helpers/ci-check.sh.
+
+### p36-s20b (2026-12-29): check-i18n onto the shared harness (stage 3, slice 36-20, second batch; commit ccf439f)
+
+Built by the builder of slices 36-4 to 36-7, now that no other slice
+edits that suite (C-65). The patch, made against the commit of slice
+36-7b (08d6187), applies unchanged on the commit of the tenth push's
+records and is committed there (patch id
+39754793bb09c24223100c71096692d5d9a70f49; one file, 1 line added and 13
+removed).
+
+What it does. app/scripts/check-i18n.mjs defined its own check function
+and its own two counters. It now imports them from
+app/scripts/harness.mjs: `checkFailuresOnStdout`, the export the first
+batch added for suites that always printed a failure on standard output,
+under the name `check`, and the harness's `passed` and `failed`, which
+the suite's closing line and its exit read as live bindings. No rule,
+block or wording of the suite changes; nothing under app/src changes.
+
+WHAT A USER SEES: nothing; a suite's plumbing.
+
+THE BUILDER STOPPED TO ASK, AND THE CTO CHOSE. Captured before and
+after, a green run and three planted failures (a plain check, a mutant
+not caught, a mutant that cannot be built) give the same standard output
+and the same exit code. In the third, which ends on an uncaught error,
+Node's own stack trace on standard error names lines of check-i18n.mjs
+twelve lower than before (3422 becomes 3410, 3437 becomes 3425), because
+the file is twelve lines shorter; the message, the quoted source line
+and the frames' names are unchanged. The choices were the plain move,
+twelve lines of padding to keep the numbers, or leaving the suite as it
+is. The CTO chose the plain move: the numbers are printed by Node and
+not by the suite, and every slice that adds a block above that line
+shifts them already.
+
+What the CTO verified:
+
+- The two check functions read side by side: the counter moves before
+  the line, the detail is printed when truthy, the line has the same
+  form, a failure goes to standard output.
+- A green run and a run with a failure of the CTO's own (one Spanish
+  entry emptied: two FAIL lines, exit 1), each captured on the tree
+  before and on the tree with the patch: standard output byte for byte;
+  standard error equal but for the process id in a warning of Node.
+- The staged secret scan clean; the search for the private matter of
+  H-04 nothing; the whole offline runner, alone, on the tree committed:
+  ALL GREEN, engine 1,833; app 19,559 across 103 suites (2 live-only
+  skipped); repository suites 3,693 across 21; 138 steps passed, 2
+  skipped; 727.9 s. The tree on main equals the one the runner ran on.
+
+LEFT (C-65, which this closes as far as it can be closed without
+changing what a suite prints): fifteen suites under app/scripts still
+define their own check function, the eleven of the first batch and
+check-browser, check-simulation, check-spending-policy and
+test-units.mjs. By the builder's reading check-browser differs from the
+harness only in how it tests for a detail (`detail !== undefined` where
+the harness tests truthiness), so it would print differently only for a
+detail that is defined and falsy; whether any of its calls passes one
+was not counted, and it was not moved. Scripts outside app/scripts with
+a check function of their own (under scripts/ci, scripts/githooks,
+scripts/prototypes and scripts/testnet) were not assessed: the harness
+is the app's file.
+
+Not established: failing output was compared for four planted failures
+in all; any other failure rests on the two functions being equal by
+reading.
+
+### p36-s21 (2026-12-29): the clipboard and the file system behind one wrapper each (stage 3, slice 36-21; commit 9f4dc40)
+
+Built by the builder of slices 36-45 and 36-45b. It answers C-77:
+expo-clipboard was loaded by nine files and expo-file-system by three,
+both carry sensitive data (a revealed imported key, a subscription key,
+the records backup), and slice p35-3b had only pinned the two sets as
+they were. The patch, made against the commit of the tenth push's
+records (b9814fc), applies unchanged on the commit of the second batch
+of slice 36-20 (ccf439f) and is committed there (patch id
+04709595c0eb097edd35325dfae47e7d03729680; 19 files, 1,601 lines added
+and 28 removed, of which 947 are the tracer and 246 the record).
+
+What it does. Two new files under app/src/wallet: clipboard.ts
+re-exports `getStringAsync` and `setStringAsync` of expo-clipboard
+57.0.2, and file-system.ts re-exports `File`, `Directory` and `Paths` of
+expo-file-system 57.0.7, each unchanged, so that the callers get the
+package's own functions and classes and nothing is added. Eleven files
+change their import line and nothing else: the components
+AccountsSection, ImportedKeyReveal, PaymentRequestViews,
+RecordFileActions, RecoveryViews and SubscriptionKeyHandover, and the
+screens ImportKeyScreen, ProveOwnershipScreen, ReceiveScreen,
+RecordsBackupSection and SendScreen. A new use of the clipboard or of
+the file system therefore shows up as a new importer of a wrapper.
+
+WHAT A USER SEES: nothing; the same calls reach the same packages.
+
+The checks it brings. A new suite, app/scripts/check-device-wrappers.mjs
+(61 checks), with its tracer app/scripts/device-call-trace.mjs (a
+helper, not a suite). The tracer reads each of the eleven files with the
+TypeScript parser, takes every unit that uses the clipboard or the file
+system (a function, or for a component the statement of its body that
+does; named by the file and the names around it, never by a line
+number), and runs it under Node with recording stand-ins of the two
+packages: in every world (the clipboard answers or fails, the directory
+exists or not, the platform, sharing available or failing, the document
+picker returning a file or cancelled) and with each device call failing
+in turn. On the two views that copy a key (the imported key's reveal and
+the subscription key's hand-over) it runs seven sessions on a fake
+clock: copied and sixty seconds pass; copied and the view closes; copied
+twice; the copy fails; the overwrite at sixty seconds fails; the
+overwrite on closing fails; a second copy fails after a first succeeded.
+The record, one row per unit and world, must equal
+app/scripts/fixtures/device-calls.tsv (242 rows, SHA-256
+ab8f091a7c7d6a996bf70ccde5a7dac6a11b13894ba59906d44f869d50459d59), which
+was taken on the tree before the wrappers, when each file imported its
+package itself. The suite also requires that the trace covers every file
+that loads a wrapper or a package, that each wrapper loads its package
+and nothing else and exports only the names the app uses, and it plants
+23 mutants in the wrappers and the call sites, each of which must change
+the record. In check-key-import (413 to 414 checks) and
+check-records-backup (154 to 155) the pinned sets of nine and of three
+files become the rule that only the wrapper loads its package, each with
+a new mutant: a caller loading the package itself again.
+
+What the CTO verified:
+
+- The source change read whole: eleven import lines and the two
+  wrappers. The installed versions are the ones the comments name
+  (expo-clipboard 57.0.2, expo-file-system 57.0.7), and of
+  expo-clipboard the app uses only the two functions the wrapper gives.
+- THE RECORD IS THE ONE FROM BEFORE THE WRAPPERS: taken by the CTO on a
+  fresh tree at b9814fc with the patch's tracer and the builder's
+  recording script, 242 rows, byte-identical to the fixture.
+- The CTO's own 24 mutants in the app's code, by a script of the CTO's
+  (three in the wrappers: the read handed out as the write, an empty
+  string never written, the cache directory swapped for the documents
+  directory; nineteen in the call sites: a copied address changed, a
+  copy made twice, an overwrite that never reaches the clipboard, a key
+  file never deleted or its deletion never scheduled, an export left
+  after the share, a picked copy not deleted, among others; two in the
+  helper that clears a copied key: the overwrite writes a space, the
+  delay is thirty seconds longer), each run with check-device-wrappers,
+  check-key-import and check-records-backup: 24 of 24 fail a named line,
+  each in check-device-wrappers.
+- The staged secret scan clean; the search for the private matter of
+  H-04 nothing; the whole offline runner, alone, on the tree committed:
+  ALL GREEN, engine 1,833; app 19,622 across 104 suites (2 live-only
+  skipped); repository suites 3,693 across 21; engine types 0 errors
+  across 5 packages; 139 steps passed, 2 skipped; 932.4 s (the CTO's
+  mutants and two builders' suites running on the same machine). The
+  tree on main equals the one the runner ran on.
+
+FOUND BY THE BUILDER AND NOT CHANGED, the slice leaving behaviour as it
+is (C-123; the record holds each as it is today):
+
+1. SEVERAL COPIES HAVE NO HANDLING OF A FAILURE: the two copies on
+   Receive, the copy of the smart account's address on Send, the copy of
+   a payment request, the copy of an ownership proof and the copy in the
+   recovery views. A copy that fails leaves a rejection nobody handles,
+   and the user is told nothing.
+2. The paste on the ownership-proof screen turns a failed read into an
+   empty string and so clears the field in silence.
+3. THE COPIED KEY'S CLEARING (`createClipboardAutoClear` in
+   app/src/wallet/subscriptions.ts, used by the imported key's reveal
+   and the subscription key's hand-over). (a) An overwrite that fails,
+   at sixty seconds or on closing, still removes the "Copied" mark;
+   nothing tries again and the user is not told, so the key may still be
+   on the clipboard while the view says nothing. (b) A second copy that
+   fails after a first succeeded cancels the first copy's timer and sets
+   none: the key of the first copy stays on the clipboard until the view
+   closes.
+4. Only a timer and the view's closing overwrite a copied key: if the
+   app is killed in between, nothing overwrites it.
+5. The Import key screen leaves a pasted key on the clipboard unless
+   "Clear clipboard" is pressed; that is its design.
+6. The subscription key is written in plain text to a file in the app's
+   cache directory to be handed to the share sheet, and deleted ten
+   seconds after the sheet closes, or at once on a failure. If the app
+   is killed before that, the file stays until the next sweep of that
+   folder. Whether Expo Go puts the cache directory elsewhere was not
+   checked.
+7. A half-made file stays when its creation or its write throws.
+8. In the two functions that read a picked file, the file object is made
+   outside the `try`, so a failure there is not caught by it.
+
+(3) is put to the Chairperson as Q-63, with (1) and (2): a repair
+changes a flow that handles keys, so it is asked first, and nothing of
+it is built.
+
+Not established: the record is stand-ins under Node; the re-export of a
+package was bundled for Android by the runner's export step and was not
+run under Hermes (the app has ten re-exports of its own modules, five of
+them in app/src/components.tsx; none of a package before this slice),
+and nothing was seen on a device. Owed to an emulator pass (added to
+C-106): a copy of an address on Receive and on Send; on a throwaway
+wallet the paste and the clearing on Import key, the copy of a revealed
+key and its clearing after sixty seconds, the hand-over of a
+subscription key by share and by copy, a record file's export and
+import, and the records backup's export and restore.

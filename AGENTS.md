@@ -273,7 +273,7 @@ sources, are in docs/OPEN_ITEMS.md, part 3. These must not be missed:
 - PUSHING: the verified commits of phases 32 to 36 may be pushed after
   the pre-push checks recorded with every push (phase 36: "approved for
   phase 36 assuming all pre-push checks are complete", 2026-12-28;
-  pushed up to 5e2b94a). No answer names a later phase: a later
+  pushed up to b9814fc). No answer names a later phase: a later
   phase's commits stay local until the Chairperson says they may be
   pushed.
 - The mandate feature is APPROVED FOR ETHEREUM SEPOLIA, a test
@@ -340,14 +340,15 @@ by the runner before and after and by mutations; the key vault is not
 restructured (H-24); no dependency upgrade; nothing cited as evidence is
 removed. THE CUT IS C (H-27): Home, "Pay from" and the first run and
 backup go to a phase 38 after the mandate; the rest of the amended plan
-is the phase. DONE (commits: phase-36.md): 36-1 to 36-10, 36-16, 36-18,
-36-19, 36-26, 36-45, the first batch of 36-20, the repairs 36-43, 36-44,
-36-46 and 36-47, the emulator passes p36-emu1 and p36-emu2 on the real
-wallet. IN WORK: 36-11 (Bridge's flow), 36-21 (the clipboard and file
-wrappers), the second batch of 36-20. NEXT, never two on one file: the
-flow slices 36-12 on (C-105 lists them). OWED: the emulator pass on a
-throwaway wallet (C-106). WAITING FOR THE CHAIRPERSON: the five status
-words (Q-02), a SOL send under Pending (Q-61), Handle refusing a changed
-account (Q-62). No agent uses `git stash`. For new code:
-docs/CONTRIBUTING.md. Counts: engine 1,833; app 19,559 across 103
+is the phase. DONE (commits: phase-36.md): 36-1 to 36-10, 36-16, 36-18
+to 36-21, 36-26, 36-45, the repairs 36-43, 36-44, 36-46 and 36-47, the
+emulator passes p36-emu1 and p36-emu2 on the real wallet. IN WORK: 36-11
+(Bridge's flow), 36-17 (a removed network's data), 36-23 (words), the
+emulator pass p36-emu3 on a throwaway wallet. NEXT, never two on one
+file: the flow slices 36-12 on (C-105 lists them). OWED: a third
+emulator pass, for a smart account and a connected app (C-106). WAITING
+FOR THE CHAIRPERSON: the five status words (Q-02), a SOL send under
+Pending (Q-61), Handle refusing a changed account (Q-62), a copied key's
+clearing (Q-63). No agent uses `git stash`. For new code:
+docs/CONTRIBUTING.md. Counts: engine 1,833; app 19,622 across 104
 suites; repo suites 3,693 across 21. What is open: docs/OPEN_ITEMS.md.
