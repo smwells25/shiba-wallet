@@ -338,6 +338,46 @@ await screenMutant("the smart account's receipt not kept on the record",
   HOOK_FILE, [['      if (patch) updateBridgeTransfer(record.id, patch);\n', '      void patch;\n']], ['smart: the operation reverted on-chain']);
 await screenMutant('a receipt found shown as none found in time',
   HOOK_FILE, [["? { ...prev, receiptState: 'found', success: summary.success,", "? { ...prev, receiptState: 'timeout', success: summary.success,"]], [SMART_DONE]);
+// Slice 36-11b: the scenarios added for the mutants that no scenario reached before.
+const TWO_OPERATIONS = 'smart: two operations, the first receipt arrives while the second is shown';
+await screenMutant("the first operation's receipt shown on the second operation's result",
+  HOOK_FILE, [["prev && prev.userOpHash === userOpHash ? { ...prev, receiptState: 'found'", "prev ? { ...prev, receiptState: 'found'"]], [TWO_OPERATIONS]);
+// The readiness gate's refusal is its own sentence wherever the screen meets it.
+const NOT_ALLOWED = " || name === 'FeatureNotAllowedError'";
+for (const name of [
+  'form: Get quotes, the feature is not allowed',
+  'form: Get quotes from the smart account, the feature is not allowed',
+  'regular: the feature is not allowed at the review',
+  'smart: the feature is not allowed at the review',
+  'mint: the feature is not allowed at the preparation',
+]) {
+  await screenMutant(`the readiness gate's refusal described as a failed send (${name})`, HOOK_FILE, [[NOT_ALLOWED, '']], [name]);
+}
+// The smart account's session follows the endpoint: when the endpoint moves, the session is made again for it.
+const MOVED_SMART = 'smart: the endpoint moved after the session was made, then Get quotes, review and send';
+const MOVED_USDC = 'approve: USDC to the smart account after the endpoint moved';
+const AA_MEMO_DEPS = '  }, [active, url, aaConfig, accountIndex, ownerAddress, chainIdDecimal]);';
+await screenMutant('the smart-account session not made again when the endpoint moves (the smart account pays)',
+  SCREEN_FILE, [[AA_MEMO_DEPS, '  }, [active, aaConfig, accountIndex, ownerAddress, chainIdDecimal]);']], [MOVED_SMART]);
+await screenMutant('the smart-account session not made again when the endpoint moves (the smart account receives USDC)',
+  SCREEN_FILE, [[AA_MEMO_DEPS, '  }, [active, aaConfig, accountIndex, ownerAddress, chainIdDecimal]);']], [MOVED_USDC]);
+await screenMutant("the smart-account session's endpoint not handed with it",
+  SCREEN_FILE, [['      return { bundle, url, error: null };', '      return { bundle, url: null, error: null };']], [MOVED_SMART]);
+{
+  // The session's endpoint handed as the screen's own (`bundleUrl: url` for `bundleUrl: aa.url`) is an equivalent
+  // mutant: useBridgeAaBundle builds the session from the screen's `url` in the same render and lists `url` among its
+  // memo's inputs, so aa.url is the screen's url whenever aa.bundle is a session, and null only when aa.bundle is null;
+  // bridge-flow.ts reads bundleUrl only after it has refused a missing session (reviewTransfer throws when the bundle
+  // is missing, sendFromSmartAccount returns before reading it). No scenario can tell the two apart, and none should:
+  // this line turns red if one day one can, so that the mutant is then planted as a catch. With that mutant in the
+  // screen, the mutant above that hands no endpoint with the session survives (its line fails): the suite holds that
+  // the screen hands the session's own endpoint, though no behaviour depends on which of the two equal values it is.
+  const text = applyPairs(SCREEN_FILE, readApp(SCREEN_FILE), [['    bundleUrl: aa.url,', '    bundleUrl: url,']]);
+  const names = [MOVED_SMART, MOVED_USDC, SMART_DONE, 'smart: the endpoint changed before the send', 'smart: the session is gone at the review'];
+  const diffs = text.text === null ? [text.why] : await differing({ [SCREEN_FILE]: text.text }, names);
+  check("the smart-account session's endpoint and the screen's are the same wherever a session exists (the mutant `bundleUrl: url` is equivalent)",
+    diffs.length === 0, diffs[0]);
+}
 await screenMutant('Done keeping the amount typed', HOOK_FILE, [["    setAmountText('');\n", '']], [REGULAR_DONE]);
 await screenMutant('the prepare of a destination step not shown as busy', HOOK_FILE, [['    setBusy(true);\n    const outcome = await prepareRecordStep(', '    const outcome = await prepareRecordStep(']], [MINT_AT_MOUNT]);
 await screenMutant('Back on the mint panel keeping its quote', HOOK_FILE, [['  const back = () => {\n    setQuote(null);\n', '  const back = () => {\n']], [MINT_AT_MOUNT]);

@@ -266,6 +266,9 @@ const BRIDGE_RUNS = new Map();
 /**
  * One scenario of bridge-trace.mjs run, without its drawn views; `overlay` replaces the text of a part (a mutant) and
  * `world` replaces fields of the scenario's world (a variant of it). A run of the tree as it is is kept for reuse.
+ * When a run of the tree as it is stops early (a button it presses is not drawn, a step throws), that is a named FAIL
+ * line here, and the checks that read the run then fail on what is missing, instead of the suite ending with an
+ * uncaught error; a run under a mutant or of a variant throws, and its check counts the mutant as not caught.
  */
 async function bridgeRun(name, overlay = null, world = null) {
   const scenario = bridgeScenarios()[name];
@@ -275,8 +278,11 @@ async function bridgeRun(name, overlay = null, world = null) {
   const run = world === null ? scenario : { ...scenario, world: { ...scenario.world, ...world } };
   const trace = (await runBridgeScenario(run, { overlay })).filter((e) => e[0] !== 'drawn');
   const bad = trace.find((e) => e[0] === 'error');
-  if (bad) throw new Error(`the scenario "${name}" did not run: ${JSON.stringify(bad)}`);
-  if (plain) BRIDGE_RUNS.set(name, trace);
+  if (bad && !plain) throw new Error(`the scenario "${name}" stopped early: ${JSON.stringify(bad)}`);
+  if (plain) {
+    if (bad) check(`bridge-trace: the scenario "${name}" runs to its end on the tree as it is`, false, JSON.stringify(bad).slice(0, 300));
+    BRIDGE_RUNS.set(name, trace);
+  }
   return trace;
 }
 /** The calls of a trace named in `names`, each as [name, ...arguments]. */
@@ -1331,7 +1337,7 @@ console.log('check-bridge: a smart-account transfer resolved from the bundler’
     }
     return problems.join('; ');
   };
-  const bundlerFound = await bundlerProblem(null);
+  const bundlerFound = await bundlerProblem(null).catch((e) => `threw: ${e.message}`);
   check('the screen: the bundler reader is built from aa.ts fetchUserOpReceipt with the sending network’s configured bundler, and the timer and "Check now" include a transfer known only by its operation (behaviour)',
     bundlerFound === '' && screen.includes('{bridgeRecordTrackable(r) ? (') && !screen.includes('r.sourceTxHash !== null ? ('), bundlerFound);
   await caughtByBehaviour('MUTANT (the timer skipping transfers without a source hash, as before) is caught', bundlerProblem,
@@ -1447,7 +1453,7 @@ console.log('check-bridge: the screen, the route gates, Home and the navigator (
       same(regular.recipient, BW.OWNER) && regular.recipientKind === 'regular' && same(fromSmart.recipient, BW.OWNER) && fromSmart.recipientKind === 'regular';
     return ok ? '' : `the quotes asked for (recipient, kind, sender): ${JSON.stringify([toSmart, regular, fromSmart].map((q) => [q.recipient, q.recipientKind, q.sender]))}`;
   };
-  const recipientFound = await recipientProblem(null);
+  const recipientFound = await recipientProblem(null).catch((e) => `threw: ${e.message}`);
   check('the recipient: the regular account, or the smart account only when chosen for USDC on a verified network (both paths pass it with its kind) (behaviour)',
     recipientFound === '' &&
       screen.includes("const smartRecipientPossible = asset === 'usdc' && aaOffered && aaType === 'kernel-v3.3';") &&
@@ -1467,16 +1473,16 @@ console.log('check-bridge: the screen, the route gates, Home and the navigator (
     const auth = callAt(after, 'requireLocalAuth');
     const wait = callAt(after, 'waitForAllowance');
     const burn = callAt(after, 'prepareBridgeSend');
-    if (auth < 0 || after[auth][2][0] !== approveTitle) problems.push('the approval was not asked with its own prompt');
-    if (wait < auth || JSON.stringify(after[wait][2]) !== JSON.stringify([BW.NODE_URL, BW.USDC, BW.OWNER, BW.TOKEN_MESSENGER, `${BW.USDC_AMOUNT}n`])) problems.push(`the allowance wait: ${JSON.stringify(after[wait]?.[2])}`);
-    if (burn < wait || after[burn][2][0] !== BW.NODE_URL || !same(after[burn][2][1], BW.OWNER)) problems.push('the burn was not quoted after the allowance was in place');
+    if (auth < 0 || after[auth]?.[2]?.[0] !== approveTitle) problems.push('the approval was not asked with its own prompt');
+    if (wait < 0 || wait < auth || JSON.stringify(after[wait]?.[2]) !== JSON.stringify([BW.NODE_URL, BW.USDC, BW.OWNER, BW.TOKEN_MESSENGER, `${BW.USDC_AMOUNT}n`])) problems.push(`the allowance wait: ${JSON.stringify(after[wait]?.[2])}`);
+    if (burn < 0 || burn < wait || after[burn]?.[2]?.[0] !== BW.NODE_URL || !same(after[burn]?.[2]?.[1], BW.OWNER)) problems.push('the burn was not quoted after the allowance was in place');
     const inPlace = await bridgeRun('approve: an approval already in place, the burn at once', overlay);
     if (callAt(inPlace, 'bridgeNeedsApproval') < 0 || callAt(inPlace, 'prepareBridgeApprove') >= 0 || callAt(inPlace, 'prepareBridgeSend') < 0) problems.push('an approval in place did not lead to the burn at once');
     const late = await bridgeRun('approve: the allowance not confirmed in time', overlay);
     if (callAt(afterPress(late, approveTitle), 'prepareBridgeSend') >= 0) problems.push('the burn was quoted although the allowance was not confirmed');
     return problems.join('; ');
   };
-  const usdcPathFound = await usdcPathProblem(null);
+  const usdcPathFound = await usdcPathProblem(null).catch((e) => `threw: ${e.message}`);
   check('the USDC regular path: the allowance read, step 1 the exact approval with its own prompt, the burn quoted only once the allowance is in place (behaviour)',
     usdcPathFound === '', usdcPathFound);
   check('the asset chips render every asset; changing the asset clears the destination, the provider and the recipient choice',
@@ -1500,7 +1506,7 @@ console.log('check-bridge: the screen, the route gates, Home and the navigator (
       patches.every((p) => JSON.stringify(Object.keys(p).sort()) === '["attested","checkError","checkedAt","status"]' && p.checkError === null && p.checkedAt === BW.NOW_MS);
     return ok ? '' : `the stored patches: ${JSON.stringify(patches).slice(0, 200)}`;
   };
-  const trackedFound = await trackedProblem(null);
+  const trackedFound = await trackedProblem(null).catch((e) => `threw: ${e.message}`);
   check('tracking stores the status with trackedPatch (a CCTP transfer’s attested message kept for a restart) (behaviour)', trackedFound === '', trackedFound);
   await caughtByBehaviour('MUTANT (tracking stores the status without trackedPatch, so the attested message is not kept) is caught', trackedProblem,
     ['updateBridgeTransfer, trackedPatch, bridgeCheckErrorText, now:',
@@ -1544,7 +1550,7 @@ console.log('check-bridge: the screen, the route gates, Home and the navigator (
     const ok = patch?.status?.state === 'failed' && patch.checkedAt === BW.NOW_MS && patch.sourceTxHash === BW.BUNDLE_TX_HASH && patch.status.detail === BRIDGE_USEROP_REVERTED;
     return ok ? '' : `the stored patch: ${JSON.stringify(patch)}`;
   };
-  const revertFound = await revertProblem(null);
+  const revertFound = await revertProblem(null).catch((e) => `threw: ${e.message}`);
   check('a smart-account operation that reverted is stored as failed (it carries the time it was learned) (behaviour)', revertFound === '', revertFound);
   await caughtByBehaviour('MUTANT (a reverted operation stored as not known yet) is caught', revertProblem,
     ["status: { state: 'failed', detail: revertedDetail }", "status: { state: 'unknown', detail: revertedDetail }"]);
@@ -2833,7 +2839,7 @@ console.log('check-bridge: pass p23-cctp-recheck — usedNonces decides the mint
     const kept = callsNamed(tr, ['updateBridgeTransfer']).map((c) => c[2]).find((p) => typeof p.checkError === 'string');
     return kept?.checkError === BRIDGE_LOG_TOO_OLD_CCTP ? '' : `the check error stored: ${JSON.stringify(kept?.checkError)}`;
   };
-  const checkErrorFound = await checkErrorProblem(null);
+  const checkErrorFound = await checkErrorProblem(null).catch((e) => `threw: ${e.message}`);
   check('the screen stores bridgeCheckErrorText(e) as the check error and no longer passes it through sanitizeEndpointMessage (behaviour)', checkErrorFound === '', checkErrorFound);
   // The runs stand in for endpoint-probe.ts's sanitizer with the identity (bridge-trace.mjs), so the mutant cuts the
   // check error to its first sentence itself, as sanitizeEndpointMessage does.
@@ -3146,7 +3152,7 @@ console.log('check-bridge: pass p23-cctp-recheck — usedNonces decides the mint
     }
     return problems.join('; ');
   };
-  const markFound = await markProblem(null);
+  const markFound = await markProblem(null).catch((e) => `threw: ${e.message}`);
   check('finding 5: checkBridgeRecord sets the mark before awaiting the tracking and clears it in finally (behaviour)', markFound === '', markFound);
   await caughtByBehaviour('MUTANT (finding 5: the mark not taken down in finally) is caught', markProblem,
     ['    inFlight.delete(record.id);\n    busy(record.id, false);\n', '    inFlight.delete(record.id);\n']);
@@ -3336,7 +3342,7 @@ console.log('check-bridge: pass p23-cctp-recheck — usedNonces decides the mint
     if (setsOf(rows, 'rowQuotes').at(-1)?.byProvider?.['layerzero-oft'] !== TIMEOUT_LINE || setsOf(rows, 'quoting').at(-1) !== false) problems.push('the Get quotes row was not ended by the deadline');
     return problems.join('; ');
   };
-  const boundFound = await boundProblem(null);
+  const boundFound = await boundProblem(null).catch((e) => `threw: ${e.message}`);
   check('p28-emu3 (behaviour): the form keeps taps while the keyboard is open, Review (both paths) and each Get quotes row are bounded, the quote is used only from the bound, and the line sits right above Get quotes',
     pinsOk(scr) && boundFound === '', boundFound);
   check('MUTANT (the form back on the default tap handling) is caught by the source pin', !pinsOk(scr.replace(FORM_SCROLL, FORM_SCROLL.replace(' keyboardShouldPersistTaps="handled"', ''))));

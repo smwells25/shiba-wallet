@@ -115,6 +115,10 @@ const MOVED_URL = 'https://moved.example/rpc';
 const FAILOVER_URL = 'https://failover.example/rpc';
 const BUNDLER_URL = 'https://bundler.example/rpc';
 const USER_OP_HASH = `0x${'0e'.repeat(32)}`;
+/** The operation of a second smart-account send in one run. */
+const SECOND_USER_OP_HASH = `0x${'0f'.repeat(32)}`;
+/** The readiness gate's refusal as the scenarios throw it (two sentences, so that a cut to the first one shows). */
+const NOT_ALLOWED_SENTENCE = 'Bridging is for test networks. Nothing was sent.';
 const BUNDLE_TX_HASH = `0x${'7a'.repeat(32)}`;
 const SOURCE_TX_HASH = `0x${'5c'.repeat(32)}`;
 const MINTED_TX_HASH = `0x${'3d'.repeat(32)}`;
@@ -150,7 +154,7 @@ const DATA = Object.freeze({
 export const WORLD_CONSTANTS = Object.freeze({
   SEPOLIA, ARBITRUM_SEPOLIA, BASE_SEPOLIA, OP_SEPOLIA, MAINNET, OWNER, OTHER_OWNER, SMART, OTHER_SMART, POOL, DESTINATION_POOL, USDC, TOKEN_MESSENGER,
   MESSAGE_TRANSMITTER, NODE_URL, MOVED_URL, FAILOVER_URL, BUNDLER_URL, USER_OP_HASH, BUNDLE_TX_HASH, SOURCE_TX_HASH, MINTED_TX_HASH, NATIVE_AMOUNT, USDC_AMOUNT,
-  MESSAGING_FEE, DATA, SENT_AT, NOW_MS,
+  MESSAGING_FEE, DATA, SENT_AT, NOW_MS, SECOND_USER_OP_HASH, NOT_ALLOWED_SENTENCE,
 });
 
 /** A transaction id per send, numbered in the order of the run. */
@@ -217,6 +221,10 @@ function recordOf({ usdc = true, source = SEPOLIA, destination = usdc ? BASE_SEP
  *   refuse       { function name: [messages] }: the next call throws a BridgeRefusal
  *   silent       { function name: calls }: that many of the next calls are recorded and never
  *                answered (a node that does not answer), so that a deadline's timer can end the wait
+ *   notAllowed   { function name: [messages] }: the next call throws the readiness gate's refusal
+ *                (an Error named FeatureNotAllowedError, as config/readiness.ts throws it)
+ *   holdReceipts the number of smart-account receipts (waitForAaReceipt) held back, in order;
+ *                releaseReceipts: how many of the held ones have been answered (a step raises it)
  *   receipt      what the receipt of a UserOperation says: { success, txHash }
  *   languageAtReceipt  the app's language set just before that receipt is answered ('en' or 'es';
  *                unchanged unless given), so that a check can tell a sentence the screen stores
@@ -257,6 +265,11 @@ function makeStandIns(world, env) {
       if (e) {
         push(['call', name, args.map((a) => shown(a))]);
         throw e;
+      }
+      const gate = world.notAllowed?.[name];
+      if (Array.isArray(gate) && gate.length > 0) {
+        push(['call', name, args.map((a) => shown(a))]);
+        throw Object.assign(new Error(gate.shift()), { name: 'FeatureNotAllowedError' });
       }
       if (world.silent?.[name] > 0) {
         world.silent[name] -= 1;
@@ -429,8 +442,23 @@ function makeStandIns(world, env) {
       resolveAaSender: async_('resolveAaSender', () => SMART),
       sendAa: async_('sendAa', () => ({ userOpHash: USER_OP_HASH })),
       waitForAaReceipt: async_('waitForAaReceipt', () => {
-        if (world.languageAtReceipt) I18N.setActiveLanguage(world.languageAtReceipt);
-        return { raw: { __tag: 'receipt' }, summary: { success: true, txHash: BUNDLE_TX_HASH, ...(world.receipt ?? {}) } };
+        const answer = () => {
+          if (world.languageAtReceipt) I18N.setActiveLanguage(world.languageAtReceipt);
+          return { raw: { __tag: 'receipt' }, summary: { success: true, txHash: BUNDLE_TX_HASH, ...(world.receipt ?? {}) } };
+        };
+        if (!(world.holdReceipts > 0)) return answer();
+        // Held: answered once a step has released this many receipts (or never, when the run ends first).
+        world.holdReceipts -= 1;
+        world.receiptsHeld = (world.receiptsHeld ?? 0) + 1;
+        const place = world.receiptsHeld;
+        return new Promise((resolve) => {
+          const poll = () => {
+            if (world.runOver) return;
+            if ((world.releaseReceipts ?? 0) >= place) resolve(answer());
+            else setImmediate(poll);
+          };
+          poll();
+        });
       }),
     },
     'src/wallet/bridge.ts': {
@@ -718,6 +746,8 @@ async function withTimeStandIns(run) {
     globalThis.setInterval = real.setInterval;
     globalThis.clearInterval = real.clearInterval;
     Date.now = real.now;
+    // A receipt still held is never answered after its run (waitForAaReceipt's stand-in stops waiting).
+    if (CURRENT_WORLD) CURRENT_WORLD.runOver = true;
     CURRENT_WORLD = null;
   }
 }
@@ -979,6 +1009,34 @@ export function scenarios() {
     'sent now: a USDC transfer, tracked to attested, then minted from its record': {
       world: { needsApproval: false },
       steps: [...usdcReview(), { press: T.sendUsdc }, { world: { returns: { trackBridgeTransfer: [STATUS.attested] } }, press: T.checkNow }, { press: T.done }, { press: T.switchTo(BASE_SEPOLIA) }, { press: T.mint() }, { press: T.mint() }],
+    },
+
+    // Added by slice 36-11b, recorded on the tree before the flow was separated (9f4dc40).
+    // Two operations from the smart account: the first one's receipt arrives while the second one's result is shown.
+    'smart: two operations, the first receipt arrives while the second is shown': {
+      world: { aa: true, holdReceipts: 2, returns: { sendAa: [{ userOpHash: USER_OP_HASH }, { userOpHash: SECOND_USER_OP_HASH }] } },
+      steps: [
+        smartOn, ...nativeReview(), { press: T.sendNativeSmart }, { press: T.done },
+        ...nativeReview(), { press: T.sendNativeSmart },
+        { world: { releaseReceipts: 1 } }, { world: { releaseReceipts: 2 } },
+      ],
+    },
+    // The readiness gate's refusal (FeatureNotAllowedError) where the screen can meet it.
+    'form: Get quotes, the feature is not allowed': { world: { notAllowed: { quoteBridge: [NOT_ALLOWED_SENTENCE] } }, steps: [...nativeForm(), { press: T.getQuotes }] },
+    'form: Get quotes from the smart account, the feature is not allowed': {
+      world: { aa: true, notAllowed: { quoteBridge: [NOT_ALLOWED_SENTENCE] } }, steps: [smartOn, ...nativeForm(), { press: T.getQuotes }],
+    },
+    'regular: the feature is not allowed at the review': { world: { notAllowed: { quoteBridge: [NOT_ALLOWED_SENTENCE] } }, steps: nativeReview() },
+    'smart: the feature is not allowed at the review': { world: { aa: true, notAllowed: { quoteBridge: [NOT_ALLOWED_SENTENCE] } }, steps: [smartOn, ...nativeReview()] },
+    'mint: the feature is not allowed at the preparation': {
+      world: { chain: BASE_SEPOLIA, records: [ATTESTED()], notAllowed: { prepareBridgeMint: [NOT_ALLOWED_SENTENCE] } }, steps: [{ press: T.mint() }],
+    },
+    // The endpoint moved after the smart account's session was made: the session is made again for the new endpoint.
+    'smart: the endpoint moved after the session was made, then Get quotes, review and send': {
+      world: { aa: true }, steps: [smartOn, ...nativeForm(), { world: { url: MOVED_URL }, press: T.getQuotes }, { press: T.review }, { press: T.sendNativeSmart }],
+    },
+    'approve: USDC to the smart account after the endpoint moved': {
+      world: { aa: true }, steps: [{ press: T.usdc }, { press: T.receiveSmart }, { press: T.chooseCctp }, { type: 'amount', text: USDC_TYPED }, { world: { url: MOVED_URL }, press: T.review }, { press: T.approve }, { press: T.sendUsdc }],
     },
   };
   return s;
