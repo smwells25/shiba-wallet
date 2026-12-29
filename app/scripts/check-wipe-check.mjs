@@ -26,10 +26,13 @@
 //      sentence; the device check calls requireLocalAuth with the reason it
 //      is given and the flow's target; and neither the refusal handler nor
 //      the flow can reach a function that writes or removes stored data;
-//      the wipe step hides the revealed recovery phrase, then calls the
-//      wallet's wipe, and does nothing else; each import is read as the file
-//      it resolves to, so a part written anywhere in the screen's folder (a
-//      sub-screen of its own) is held to the same modules;
+//      each import is read as the file it resolves to, so a part written
+//      anywhere in the screen's folder (a sub-screen of its own) is held to
+//      the same modules;
+//   3b. the wipe step calls the wallet's wipe and does nothing else: the
+//      revealed recovery phrase is the state of the Accounts and backup
+//      sub-screen alone, and the Danger zone's route is opened only by the
+//      index, so that sub-screen is unmounted before the wipe can be reached;
 //   3d. the dialogs, by structure over the same parts: every call of the flow
 //      is the onPress of the destructive "Wipe wallet" button of the "Are you
 //      absolutely sure?" dialog, which is opened only by the destructive
@@ -42,6 +45,12 @@
 //      member taken; wipeBothWallets and deleteMnemonic are called only in
 //      the wallet context's wipe, and removePhrase and the imported keys'
 //      removeAll only in their listed places;
+//   3e. the sub-screens: the wipe is taken from useWallet() only by the
+//      Danger zone's sub-screen, the recovery phrase only by the Accounts and
+//      backup sub-screen and the app lock's section; the reveal's capture
+//      block, its dialog and its device check; every Settings route is
+//      registered in the branch App.tsx draws while a wallet exists; and no
+//      route or navigator sets getId or UNSTABLE_routeNamesChangeBehavior;
 //   4. the reason sentence and the refusal's sentences, in English and in
 //      the Spanish draft.
 //
@@ -49,8 +58,8 @@
 // prompt's result not read, a second path to the wipe without the prompt,
 // the cancelled case removing a stored item, the device check faked, the
 // reason sentence swapped, the target that opens the phrase, the flow or the
-// device check taken from another module, and each dialog skipped, renamed or
-// left without its cancel button.
+// device check taken from another module, each dialog skipped, renamed or
+// left without its cancel button, and each rule of the sub-screens broken.
 //
 //   export PATH="$HOME/.nvm/versions/node/v24.21.0/bin:$PATH"
 //   node scripts/check-wipe-check.mjs
@@ -59,7 +68,7 @@ import { posix } from 'node:path';
 import ts from 'typescript';
 import { check, failed, mutantLoader, memoryStore, passed } from './harness.mjs';
 import { APP_ROOT, appSource, blindSpotKey, reachAudit } from './source-query.mjs';
-import { functionIn, isScreenPart, mutantCaught, partHolding, screenParts } from './screen-parts.mjs';
+import { functionIn, isScreenPart, mutantCaught, partHolding, removed, screenParts, subScreens } from './screen-parts.mjs';
 import { runWipeList, wipeCallOrder, wipeMemStore } from './wipe-harness.mjs';
 import * as flow from '../src/screens/settings/wipe-flow.ts';
 import { createKeyVault } from '../src/wallet/storage.ts';
@@ -582,31 +591,79 @@ console.log('check-wipe-check: Settings reaches the wipe only through the device
 }
 
 // ---------------------------------------------------------------------------
-// 3b. The wipe step: the revealed phrase is hidden first, then the wallet's wipe
+// 3b. The wipe step: the wallet's wipe and nothing else. It no longer hides the
+// revealed recovery phrase first, because the phrase's state lives in a
+// sub-screen that is unmounted before the Danger zone can be opened from the
+// index: the reveal's state is declared once, in the Accounts and backup
+// sub-screen; the Danger zone's sub-screen declares none; and the Danger
+// zone's route is opened only by the index, never from Accounts and backup.
 // ---------------------------------------------------------------------------
 
-/** Problems with Settings' wipe step (empty when it hides the revealed phrase, then calls the wallet's wipe, and does nothing else). */
+const ACCOUNTS_SUB = 'src/screens/settings/SettingsAccountsScreen.tsx';
+const DANGER_SUB = 'src/screens/settings/SettingsDangerScreen.tsx';
+const DANGER_ROUTE = 'SettingsDanger';
+
+/** The nearest function declaration around a node (a screen's own function), or null. */
+function declaredFunctionAround(node) {
+  for (let p = node.parent; p; p = p.parent) if (ts.isFunctionDeclaration(p) && p.name) return p.name.text;
+  return null;
+}
+
+/**
+ * Every place in the app's code (src, App.tsx, index.ts) that writes the Danger zone's route name as a string, as
+ * '<file> <what>': the route's registration ('App.tsx Stack.Screen name'), an entry of a list ('<file> list'), or a
+ * navigate or push call ('<file> <function> navigate'); anything else as '<file>:<line> <the text around it>'.
+ */
+function dangerRouteNamings(q) {
+  const out = [];
+  for (const rel of [...q.scanTree('src'), ...['App.tsx', 'index.ts'].filter((f) => q.exists(f))]) {
+    const sf = q.parse(rel);
+    const visit = (n) => {
+      if (ts.isStringLiteralLike(n) && n.text === DANGER_ROUTE) {
+        const p = n.parent;
+        if (ts.isJsxAttribute(p) && p.name.getText(sf) === 'name' && p.parent.parent.tagName.getText(sf) === 'Stack.Screen') out.push(`${rel} Stack.Screen name`);
+        else if (ts.isArrayLiteralExpression(p)) out.push(`${rel} list`);
+        else if (ts.isCallExpression(p) && p.arguments[0] === n && /\.(navigate|push)$/.test(p.expression.getText(sf))) out.push(`${rel} ${declaredFunctionAround(p)} ${p.expression.getText(sf).split('.').pop()}`);
+        else out.push(`${rel}:${q.lineOf(n)} ${p.getText(sf).replace(/\s+/g, ' ').slice(0, 60)}`);
+      }
+      ts.forEachChild(n, visit);
+    };
+    visit(sf);
+  }
+  return out.sort();
+}
+const DANGER_ROUTE_NAMINGS = [
+  'App.tsx Stack.Screen name',
+  'src/screens/SettingsScreen.tsx SettingsScreen navigate',
+  'src/wallet/watch-only.ts list',
+  'src/wallet/watch-only.ts list',
+];
+
+/** Problems with Settings' wipe step and the reveal's state it no longer touches (empty when every rule holds). */
 function wipeStepProblems(q) {
   const problems = [];
   const parts = screenParts(q, 'Settings');
-  // The phrase on screen is the `revealed` state; setRevealed is its one setter.
-  let pairs = 0;
+  // The phrase on screen is the `revealed` state; setRevealed is its one setter, declared in Accounts and backup only.
+  const pairs = [];
   for (const rel of parts) {
     const sf = q.parse(rel);
     const visit = (n) => {
       if (ts.isVariableDeclaration(n) && ts.isArrayBindingPattern(n.name) && n.initializer && ts.isCallExpression(n.initializer)) {
         const names = n.name.elements.map((e) => (ts.isBindingElement(e) ? e.name.getText(sf) : ''));
-        if (names.includes('setRevealed')) {
-          if (names[0] === 'revealed' && names[1] === 'setRevealed' && /^useState\b/.test(n.initializer.expression.getText(sf))) pairs += 1;
-          else problems.push(`setRevealed is declared as ${n.getText(sf).slice(0, 80)}`);
+        if (names.includes('setRevealed') || names.includes('revealed')) {
+          if (names[0] === 'revealed' && names[1] === 'setRevealed' && /^useState\b/.test(n.initializer.expression.getText(sf))) pairs.push(`${rel} ${declaredFunctionAround(n)}`);
+          else problems.push(`the revealed state is declared as ${n.getText(sf).slice(0, 80)} in ${rel}`);
         }
       }
       ts.forEachChild(n, visit);
     };
     visit(sf);
   }
-  if (pairs !== 1) problems.push(`the revealed phrase's state ([revealed, setRevealed] = useState) is declared ${pairs} times (expected once)`);
+  if (JSON.stringify(pairs) !== JSON.stringify([`${ACCOUNTS_SUB} SettingsAccountsScreen`])) {
+    problems.push(`the revealed phrase's state ([revealed, setRevealed] = useState) is declared in ${JSON.stringify(pairs)} (expected once, in ${ACCOUNTS_SUB} SettingsAccountsScreen)`);
+  }
   const def = functionIn(q, parts, 'wipeNow');
+  if (def.rel !== DANGER_SUB) problems.push(`wipeNow is written in ${def.rel}, not ${DANGER_SUB}`);
   const fn = def.node;
   const sf = fn.getSourceFile();
   if (!fn.body || !ts.isBlock(fn.body)) {
@@ -614,13 +671,17 @@ function wipeStepProblems(q) {
     return problems;
   }
   const statements = fn.body.statements.map((s) => s.getText(sf).replace(/\s+/g, ' '));
-  const want = ['setRevealed(null);', 'await wipe();'];
-  if (JSON.stringify(statements) !== JSON.stringify(want)) problems.push(`wipeNow's statements are ${JSON.stringify(statements)}, not ${JSON.stringify(want)} (the revealed phrase hidden first, then the wallet's wipe, nothing else)`);
+  const want = ['await wipe();'];
+  if (JSON.stringify(statements) !== JSON.stringify(want)) problems.push(`wipeNow's statements are ${JSON.stringify(statements)}, not ${JSON.stringify(want)} (the wallet's wipe, nothing else)`);
   if ((fn.parameters ?? []).length !== 0) problems.push('wipeNow takes parameters');
+  // The Danger zone's route: opened by the index alone (Accounts and backup never opens it).
+  const namings = dangerRouteNamings(q);
+  if (JSON.stringify(namings) !== JSON.stringify(DANGER_ROUTE_NAMINGS)) problems.push(`the Danger zone's route is written at ${JSON.stringify(namings)}, not only ${JSON.stringify(DANGER_ROUTE_NAMINGS)}`);
+  if (namings.some((x) => x.startsWith(ACCOUNTS_SUB))) problems.push('Accounts and backup names the Danger zone\'s route');
   return problems;
 }
 
-console.log('check-wipe-check: the wipe step hides the revealed recovery phrase, then calls the wallet\'s wipe, and does nothing else');
+console.log('check-wipe-check: the wipe step calls the wallet\'s wipe and nothing else; the recovery phrase it no longer hides is the state of the Accounts and backup sub-screen, unmounted before the index can open the Danger zone');
 {
   const q = appSource;
   let problems;
@@ -629,18 +690,17 @@ console.log('check-wipe-check: the wipe step hides the revealed recovery phrase,
   } catch (e) {
     problems = [`the rule threw: ${e && e.message}`];
   }
-  check('the step handed to the flow as `wipe` (wipeNow) is exactly: setRevealed(null), then await wipe(); setRevealed is the setter of the revealed phrase\'s state',
+  check('the step handed to the flow as `wipe` (wipeNow, in the Danger zone sub-screen) is exactly: await wipe(); the revealed phrase\'s state is declared once, in the Accounts and backup sub-screen, none in the Danger zone sub-screen; only the index opens the Danger zone\'s route',
     problems.length === 0, problems.join('; '));
   const stepCaught = (t) => wipeStepProblems(t).length > 0;
-  const S = (from, to) => [partHolding(q, screenParts(q, 'Settings'), from), from, to];
-  const STEP = '  const wipeNow = async () => {\n    setRevealed(null);\n    await wipe();\n  };';
-  for (const [name, to] of [
-    ['MW1 the revealed phrase no longer hidden before the wipe (the line dropped)', '  const wipeNow = async () => {\n    await wipe();\n  };'],
-    ['MW2 the revealed phrase hidden only after the wipe (the line moved)', '  const wipeNow = async () => {\n    await wipe();\n    setRevealed(null);\n  };'],
-    ['MW3 the wipe step does something else as well (a stored record removed first)', '  const wipeNow = async () => {\n    setRevealed(null);\n    await AsyncStorage.removeItem(\'shiba-wallet.contacts.v1\');\n    await wipe();\n  };'],
-    ['MW4 the wipe step does not wait for the wipe', '  const wipeNow = async () => {\n    setRevealed(null);\n    void wipe();\n  };'],
+  const STEP = '  const wipeNow = async () => {\n    await wipe();\n  };';
+  for (const [name, edits] of [
+    ['MW1 the revealed state declared in the Danger zone sub-screen too', [[DANGER_SUB, '  const { appPinOn } = usePrefs();\n', '  const { appPinOn } = usePrefs();\n  const [revealed, setRevealed] = React.useState<string | null>(null);\n  void revealed;\n  void setRevealed;\n']]],
+    ['MW2 Accounts and backup navigates to the Danger zone\'s route', [[ACCOUNTS_SUB, "onImportKey={() => navigation.navigate('ImportKey')}", "onImportKey={() => navigation.navigate('SettingsDanger')}"]]],
+    ['MW3 the wipe step does something else as well (a stored record removed first)', [[DANGER_SUB, STEP, '  const wipeNow = async () => {\n    await AsyncStorage.removeItem(\'shiba-wallet.contacts.v1\');\n    await wipe();\n  };']]],
+    ['MW4 the wipe step does not wait for the wipe', [[DANGER_SUB, STEP, '  const wipeNow = async () => {\n    void wipe();\n  };']]],
   ]) {
-    check(`${name}: caught`, ...mutantCaught(q, [S(STEP, to)], stepCaught));
+    check(`${name}: caught`, ...mutantCaught(q, edits, stepCaught));
   }
 }
 
@@ -937,6 +997,188 @@ console.log('check-wipe-check: across the app, Settings is the only file that ta
     }]],
   ]) {
     check(`${name}: caught`, ...mutantCaught(q, edits, routeCaught));
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 3e. The sub-screens of Settings: who takes the wipe and the phrase, the
+// reveal, and how the routes are registered
+// ---------------------------------------------------------------------------
+
+// The functions that take each member from useWallet(), as '<file> <function>'. The wipe has one taker, the Danger
+// zone's sub-screen; the recovery phrase has two, the Accounts and backup sub-screen (the reveal) and the app lock's
+// section (its check of the phrase before an app PIN or passphrase is set).
+const TAKERS = {
+  wipe: [`${DANGER_SUB} SettingsDangerScreen`],
+  revealMnemonic: ['src/screens/settings/AppPinSection.tsx AppPinSection', `${ACCOUNTS_SUB} SettingsAccountsScreen`],
+};
+// The screen-capture block of the revealed phrase, as the Accounts and backup sub-screen writes it: set while a phrase
+// is revealed, released by the effect's cleanup when it is hidden or the sub-screen unmounts.
+const CAPTURE_EFFECT = "useEffect(() => { if (revealed) { preventScreenCaptureAsync('seed-reveal').catch(() => { }); return () => { allowScreenCaptureAsync('seed-reveal').catch(() => { }); }; } return undefined; }, [revealed])";
+// The reveal's dialog and the first two statements of its "Show it" button: the device check on the phrase, and the
+// return when it was refused.
+const REVEAL_DIALOG = { title: "tx('Show recovery phrase?')", button: "tx('Show it')", cancel: "tx('Cancel')" };
+const REVEAL_GATE = [
+  "const auth = await requireLocalAuth(t('prompt.phrase.reveal'), { kind: 'phrase' });",
+  "if (!auth.ok) { Alert.alert(tx('Not revealed'), auth.message); return; }",
+];
+// Names that would let the navigator keep a screen of the wallet once the wallet is gone (a route's own id, or the
+// navigator's handling of route names that change), which the routes below rely on not being there.
+const NAVIGATOR_KEEPERS = ['getId', 'UNSTABLE_routeNamesChangeBehavior'];
+
+/** Problems with the sub-screens' rules, by rule (each list empty when its rule holds). */
+function subScreenProblems(q) {
+  const out = { takers: [], capture: [], reveal: [], branch: [], keepers: [] };
+  const files = [...q.scanTree('src'), ...['App.tsx', 'index.ts'].filter((f) => q.exists(f))];
+  const taken = Object.fromEntries(Object.keys(TAKERS).map((k) => [k, []]));
+  for (const rel of files) {
+    const sf = q.parse(rel);
+    const visit = (n) => {
+      if (ts.isBindingElement(n) && ts.isObjectBindingPattern(n.parent)) {
+        const key = (n.propertyName ?? n.name).getText(sf).replace(/^['"]|['"]$/g, '');
+        const decl = n.parent.parent;
+        if (Object.hasOwn(TAKERS, key) && ts.isVariableDeclaration(decl) && decl.initializer?.getText(sf) === 'useWallet()') taken[key].push(`${rel} ${declaredFunctionAround(n)}`);
+      }
+      // The phrase's member is read only by the wallet provider's own files.
+      if (ts.isPropertyAccessExpression(n) && n.name.text === 'revealMnemonic' && !rel.startsWith('src/wallet/wallet-provider/') && rel !== 'src/wallet/WalletContext.tsx') {
+        out.takers.push(`${rel}:${q.lineOf(n)} reads ${n.getText(sf)}`);
+      }
+      if (ts.isIdentifier(n) && NAVIGATOR_KEEPERS.includes(n.text)) out.keepers.push(`${rel}:${q.lineOf(n)} ${n.text}`);
+      ts.forEachChild(n, visit);
+    };
+    visit(sf);
+  }
+  for (const [key, want] of Object.entries(TAKERS)) {
+    const got = [...taken[key]].sort();
+    if (JSON.stringify(got) !== JSON.stringify(want)) out.takers.push(`${key} is taken from useWallet() in ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
+  }
+  // The capture block: one effect of Accounts and backup's function, exactly as written above, its two calls taken
+  // from expo-screen-capture.
+  const accounts = functionIn(q, [ACCOUNTS_SUB], 'SettingsAccountsScreen').node;
+  const effects = [];
+  const visitEffects = (n) => {
+    if (ts.isCallExpression(n) && n.expression.getText() === 'useEffect' && n.getText().includes('ScreenCaptureAsync')) effects.push(q.normalized(n));
+    ts.forEachChild(n, visitEffects);
+  };
+  visitEffects(accounts);
+  if (JSON.stringify(effects) !== JSON.stringify([CAPTURE_EFFECT])) out.capture.push(`the capture effects of Accounts and backup are ${JSON.stringify(effects)}, not [${CAPTURE_EFFECT}]`);
+  for (const name of ['preventScreenCaptureAsync', 'allowScreenCaptureAsync']) {
+    if (importedFrom(q, ACCOUNTS_SUB, name) !== 'expo-screen-capture') out.capture.push(`${name} comes from ${importedFrom(q, ACCOUNTS_SUB, name)}`);
+  }
+  // The reveal: Accounts and backup calls revealMnemonic once, as the "Show it" button of the reveal's dialog, after
+  // the device check on the phrase; the dialog has a cancel button that does nothing.
+  const reveals = plainCalls(q.parse(ACCOUNTS_SUB), 'revealMnemonic');
+  if (reveals.length !== 1) out.reveal.push(`revealMnemonic is called ${reveals.length} times in ${ACCOUNTS_SUB} (once expected)`);
+  for (const call of reveals) {
+    let fn = call.parent;
+    while (fn && !ts.isFunctionLike(fn)) fn = fn.parent;
+    const at = buttonAround(fn);
+    if (!at) {
+      out.reveal.push(`${ACCOUNTS_SUB}:${q.lineOf(call)} the reveal is not the onPress of a button of an Alert.alert dialog`);
+      continue;
+    }
+    if (q.normalized(at.dialog.arguments[0]) !== REVEAL_DIALOG.title) out.reveal.push(`the reveal is opened from the dialog ${q.normalized(at.dialog.arguments[0])}, not ${REVEAL_DIALOG.title}`);
+    if (buttonProperty(at.button, 'text') !== REVEAL_DIALOG.button || buttonProperty(at.button, 'style') !== "'destructive'") {
+      out.reveal.push(`the reveal is opened by the button ${buttonProperty(at.button, 'text')} (style ${buttonProperty(at.button, 'style')}), not the destructive ${REVEAL_DIALOG.button}`);
+    }
+    const cancels = at.dialog.arguments[2].elements.filter((b) => ts.isObjectLiteralExpression(b) && buttonProperty(b, 'style') === "'cancel'");
+    if (cancels.length !== 1 || buttonProperty(cancels[0], 'text') !== REVEAL_DIALOG.cancel || buttonProperty(cancels[0], 'onPress') !== null) {
+      out.reveal.push(`the dialog ${REVEAL_DIALOG.title} has no cancel button ${REVEAL_DIALOG.cancel} that does nothing`);
+    }
+    const first = fn.body && ts.isBlock(fn.body) ? fn.body.statements.slice(0, 2).map((st) => q.normalized(st)) : [];
+    if (JSON.stringify(first) !== JSON.stringify(REVEAL_GATE)) out.reveal.push(`the "Show it" button begins with ${JSON.stringify(first)}, not the device check on the phrase ${JSON.stringify(REVEAL_GATE)}`);
+  }
+  // The routes: Settings and each of its sub-screens is registered in the branch App.tsx draws while a wallet exists
+  // (the other side of `status === 'no-wallet' ? … : …`), so a completed wipe, which sets 'no-wallet', removes every one.
+  const app = q.parse('App.tsx');
+  const branches = [];
+  const visitApp = (n) => {
+    if (ts.isConditionalExpression(n) && q.normalized(n.condition) === "status === 'no-wallet'") branches.push(n);
+    ts.forEachChild(n, visitApp);
+  };
+  visitApp(app);
+  const settingsRoutes = ['Settings', ...subScreens(q, 'Settings').map((x) => x.route)];
+  if (branches.length !== 1) out.branch.push(`App.tsx has ${branches.length} conditions status === 'no-wallet' (one expected)`);
+  else {
+    const inWalletBranch = [];
+    const visitBranch = (n) => {
+      if (ts.isJsxAttribute(n) && n.name.getText(app) === 'name' && n.initializer && ts.isStringLiteral(n.initializer) && n.parent.parent.tagName.getText(app) === 'Stack.Screen') inWalletBranch.push(n.initializer.text);
+      ts.forEachChild(n, visitBranch);
+    };
+    visitBranch(branches[0].whenFalse);
+    const outside = settingsRoutes.filter((r) => !inWalletBranch.includes(r));
+    if (outside.length > 0) out.branch.push(`registered outside the branch drawn while a wallet exists: ${outside.join(', ')}`);
+    if (subScreens(q, 'Settings').length !== 11) out.branch.push(`Settings has ${subScreens(q, 'Settings').length} sub-screens registered (11 expected)`);
+    const everywhere = [];
+    const visitAll = (n) => {
+      if (ts.isJsxAttribute(n) && n.name.getText(app) === 'name' && n.initializer && ts.isStringLiteral(n.initializer) && settingsRoutes.includes(n.initializer.text)) everywhere.push(n.initializer.text);
+      ts.forEachChild(n, visitAll);
+    };
+    visitAll(app);
+    if (everywhere.length !== settingsRoutes.length) out.branch.push(`the Settings routes are registered ${everywhere.length} times in App.tsx (${settingsRoutes.length} expected, each once)`);
+  }
+  return out;
+}
+
+console.log('check-wipe-check: the sub-screens of Settings (who takes the wipe and the phrase, the reveal, the routes)');
+{
+  const q = appSource;
+  let problems;
+  try {
+    problems = subScreenProblems(q);
+  } catch (e) {
+    const threw = [`the rule threw: ${e && e.message}`];
+    problems = { takers: threw, capture: threw, reveal: threw, branch: threw, keepers: threw };
+  }
+  check('the wallet\'s wipe is taken from useWallet() only by the Danger zone sub-screen\'s function; the recovery phrase (revealMnemonic) only by the Accounts and backup sub-screen\'s function and the app lock\'s section, and no other file reads it as a member',
+    problems.takers.length === 0, problems.takers.join('; '));
+  check('the revealed phrase\'s screen-capture block is the one effect of Accounts and backup on [revealed]: set while a phrase is revealed, released by its cleanup (when it is hidden or the sub-screen unmounts)',
+    problems.capture.length === 0, problems.capture.join('; '));
+  check('Accounts and backup reveals the phrase only from the destructive "Show it" button of the "Show recovery phrase?" dialog, which has a cancel button that does nothing, and only after the device check on the phrase passed',
+    problems.reveal.length === 0, problems.reveal.join('; '));
+  check('Settings and each of its 11 sub-screens is registered once, in the branch App.tsx draws while a wallet exists, so the wipe (status \'no-wallet\') removes them all',
+    problems.branch.length === 0, problems.branch.join('; '));
+  check('no route and no navigator of the app sets getId or UNSTABLE_routeNamesChangeBehavior (either could keep a screen of the wallet after the wipe)',
+    problems.keepers.length === 0, problems.keepers.join('; '));
+
+  const caughtBy = (rule) => (t) => subScreenProblems(t)[rule].length > 0;
+  const INDEX = 'src/screens/SettingsScreen.tsx';
+  const DANGER_LINE = "            <Stack.Screen name=\"SettingsDanger\" component={SettingsDangerScreen} options={{ title: tx('Danger zone') }} />\n";
+  const revealCall = (t) => plainCalls(t.parse(ACCOUNTS_SUB), 'revealMnemonic')[0] ?? null;
+  const revealButton = (t) => {
+    let fn = revealCall(t)?.parent;
+    while (fn && !ts.isFunctionLike(fn)) fn = fn.parent;
+    return fn ? { fn, at: buttonAround(fn) } : null;
+  };
+  for (const [name, rule, edits] of [
+    ['MT1 the index takes `wipe` as well', 'takers', [[INDEX, '  const { activeAccount, accountListUnreadable } = useWallet();', '  const { activeAccount, accountListUnreadable, wipe } = useWallet();\n  void wipe;']]],
+    ['MT2 the index takes `wipe` instead of the Danger zone sub-screen', 'takers', [
+      [INDEX, '  const { activeAccount, accountListUnreadable } = useWallet();', '  const { activeAccount, accountListUnreadable, wipe } = useWallet();\n  void wipe;'],
+      [DANGER_SUB, '  const { wipe, accountList } = useWallet();', '  const { accountList } = useWallet();'],
+    ]],
+    ['MT3 the Danger zone sub-screen takes the recovery phrase', 'takers', [[DANGER_SUB, '  const { wipe, accountList } = useWallet();', '  const { wipe, accountList, revealMnemonic } = useWallet();\n  void revealMnemonic;']]],
+    ['MT4 the capture block not released (the cleanup dropped)', 'capture', [[ACCOUNTS_SUB, "      preventScreenCaptureAsync('seed-reveal').catch(() => {});\n      return () => {\n        allowScreenCaptureAsync('seed-reveal').catch(() => {});\n      };\n", "      preventScreenCaptureAsync('seed-reveal').catch(() => {});\n"]]],
+    ['MT5 the capture block not set', 'capture', [[ACCOUNTS_SUB, "      preventScreenCaptureAsync('seed-reveal').catch(() => {});\n      return () => {", '      return () => {']]],
+    ['MT6 the capture block not following the revealed phrase (its dependency dropped)', 'capture', [[ACCOUNTS_SUB, '    return undefined;\n  }, [revealed]);', '    return undefined;\n  }, []);']]],
+    ['MT7 the reveal\'s dialog skipped (its "Show it" action run at once)', 'reveal', [{
+      node: (t) => revealButton(t)?.at?.dialog ?? null,
+      to: (_old, n) => `void (${n.arguments[2].elements[1].properties.find((p) => p.name.getText() === 'onPress').initializer.getText()})()`,
+      what: 'the reveal\'s dialog',
+    }]],
+    ['MT8 the reveal\'s dialog without its cancel button', 'reveal', [{
+      node: (t) => revealButton(t)?.at?.dialog.arguments[2].elements.find((b) => ts.isObjectLiteralExpression(b) && b.getText().includes("style: 'cancel'")) ?? null,
+      to: "{ text: tx('Cancel'), style: 'default', onPress: () => undefined }", what: 'the cancel button of the reveal\'s dialog',
+    }]],
+    ['MT9 the reveal\'s device check skipped', 'reveal', [{ node: (t) => (revealButton(t)?.fn.body.statements.slice(0, 2) ?? []), to: removed, what: 'the device check of the "Show it" button' }]],
+    ['MT10 the Danger zone registered in the branch drawn with no wallet', 'branch', [
+      ['App.tsx', DANGER_LINE, ''],
+      ['App.tsx', "              options={{ title: tx('Import') }}\n            />\n          </>\n", `              options={{ title: tx('Import') }}\n            />\n${DANGER_LINE}          </>\n`],
+    ]],
+    ['MT11 a sub-screen registered twice (once more after the branches)', 'branch', [['App.tsx', '        </Stack.Navigator>', `        ${DANGER_LINE.trim()}\n        </Stack.Navigator>`]]],
+    ['MT12 the Danger zone\'s route given its own id', 'keepers', [['App.tsx', DANGER_LINE, DANGER_LINE.replace(' />\n', ' getId={() => \'danger\'} />\n')]]],
+    ['MT13 the navigator given UNSTABLE_routeNamesChangeBehavior', 'keepers', [['App.tsx', '<Stack.Navigator screenLayout={watchOnlyScreenLayout}>', '<Stack.Navigator screenLayout={watchOnlyScreenLayout} UNSTABLE_routeNamesChangeBehavior="lastUnhandled">']]],
+  ]) {
+    check(`${name}: caught`, ...mutantCaught(q, edits, caughtBy(rule)));
   }
 }
 

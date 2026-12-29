@@ -33,6 +33,17 @@ import { SendScreen } from './src/screens/SendScreen';
 import { ActivityScreen } from './src/screens/ActivityScreen';
 import { SwapScreen } from './src/screens/SwapScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
+import { SettingsAccountsScreen } from './src/screens/settings/SettingsAccountsScreen';
+import { SettingsPrivacyScreen } from './src/screens/settings/SettingsPrivacyScreen';
+import { SettingsNetworksScreen } from './src/screens/settings/SettingsNetworksScreen';
+import { SettingsSmartAccountScreen } from './src/screens/settings/SettingsSmartAccountScreen';
+import { SettingsConnectionsScreen } from './src/screens/settings/SettingsConnectionsScreen';
+import { SettingsTokensScreen } from './src/screens/settings/SettingsTokensScreen';
+import { SettingsPricesScreen } from './src/screens/settings/SettingsPricesScreen';
+import { SettingsLanguageScreen } from './src/screens/settings/SettingsLanguageScreen';
+import { SettingsReadinessScreen } from './src/screens/settings/SettingsReadinessScreen';
+import { SettingsDeveloperScreen } from './src/screens/settings/SettingsDeveloperScreen';
+import { SettingsDangerScreen } from './src/screens/settings/SettingsDangerScreen';
 import { TokensScreen } from './src/screens/TokensScreen';
 import { ConnectionsScreen } from './src/screens/ConnectionsScreen';
 import { ContactsScreen } from './src/screens/ContactsScreen';
@@ -364,6 +375,18 @@ function Root() {
             <Stack.Screen name="Activity" component={ActivityScreen} />
             <Stack.Screen name="Swap" component={SwapScreen} />
             <Stack.Screen name="Settings" component={SettingsScreen} />
+            {/* The sub-screens of Settings, one per row of its index. */}
+            <Stack.Screen name="SettingsAccounts" component={SettingsAccountsScreen} options={{ title: tx('Accounts and backup') }} />
+            <Stack.Screen name="SettingsPrivacy" component={SettingsPrivacyScreen} options={{ title: tx('Privacy & security') }} />
+            <Stack.Screen name="SettingsNetworks" component={SettingsNetworksScreen} options={{ title: tx('Networks') }} />
+            <Stack.Screen name="SettingsSmartAccount" component={SettingsSmartAccountScreen} options={{ title: tx('Smart account') }} />
+            <Stack.Screen name="SettingsConnections" component={SettingsConnectionsScreen} options={{ title: tx('Connections') }} />
+            <Stack.Screen name="SettingsTokens" component={SettingsTokensScreen} options={{ title: tx('Tokens and contacts') }} />
+            <Stack.Screen name="SettingsPrices" component={SettingsPricesScreen} options={{ title: tx('Prices and swaps') }} />
+            <Stack.Screen name="SettingsLanguage" component={SettingsLanguageScreen} options={{ title: tx('Language') }} />
+            <Stack.Screen name="SettingsReadiness" component={SettingsReadinessScreen} options={{ title: tx('Mainnet readiness') }} />
+            <Stack.Screen name="SettingsDeveloper" component={SettingsDeveloperScreen} options={{ title: tx('Developer') }} />
+            <Stack.Screen name="SettingsDanger" component={SettingsDangerScreen} options={{ title: tx('Danger zone') }} />
             <Stack.Screen name="Tokens" component={TokensScreen} />
             <Stack.Screen
               name="Connections"

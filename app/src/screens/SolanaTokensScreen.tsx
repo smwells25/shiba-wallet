@@ -142,7 +142,7 @@ export function SolanaTokensScreen({ navigation }: Props) {
       setPreview(value);
     } catch (e) {
       if (e instanceof NoEndpointError) {
-        setError({ message: tx('No Solana endpoint is configured. Set one in Settings first.'), technical: null });
+        setError({ message: tx('No Solana endpoint is configured. Set one in Settings → Networks → Network endpoints first.'), technical: null });
       } else if (e instanceof Error && e.name === 'SplTokenRefusal') {
         setError({ message: e.message, technical: null });
       } else {

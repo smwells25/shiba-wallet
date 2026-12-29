@@ -41,7 +41,7 @@ const LINK_ROUTES: Record<InsightLink, keyof RootStackParamList> = {
   Portfolio: 'Portfolio',
   Approvals: 'Approvals',
   Activity: 'Activity',
-  Endpoints: 'Settings',
+  Endpoints: 'SettingsNetworks',
   SpendingLimits: 'SpendingLimits',
   PriceAlerts: 'PriceAlerts',
 };
@@ -186,7 +186,7 @@ export function InsightsScreen({ navigation }: Props) {
     PriceAlerts: t('insights.link.alerts'),
   };
   const open = (link: InsightLink) => {
-    if (link === 'Endpoints') navigation.navigate('Settings', { section: 'network-endpoints' });
+    if (link === 'Endpoints') navigation.navigate('SettingsNetworks', { section: 'network-endpoints' });
     else if (link === 'Activity') navigation.navigate('Activity', { chainId: EVM_CHAIN_ID });
     else if (link === 'Portfolio') navigation.navigate('Portfolio');
     else if (link === 'Approvals') navigation.navigate('Approvals');

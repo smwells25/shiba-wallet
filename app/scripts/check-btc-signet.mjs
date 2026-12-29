@@ -321,7 +321,7 @@ console.log('check-btc-signet: the risk overview and the strings');
   check('the texts that carry a claim, English exact',
     en['banner.btcSignet'] === 'TESTNET — Bitcoin signet is on. Amounts are test BTC, not real funds.' &&
       en['pnl.btcSignet'] === 'Profit and loss for BTC is not offered while Bitcoin signet is on: signet BTC has no price.' &&
-      en['send.btc.mainnetNote'] === 'This send is on Bitcoin mainnet, with real funds. The TESTNET banner at the bottom of the screen is about the Ethereum network chosen in Settings → Developer, not about this send.' &&
+      en['send.btc.mainnetNote'] === 'This send is on Bitcoin mainnet, with real funds. The TESTNET banner at the bottom of the screen is about the Ethereum network chosen in Settings → Networks, not about this send.' &&
       en['settings.btcSignet.onNote'].includes("m/84'/1'/N'/0/0") && en['home.btcSignet.pending'].includes('Nothing is signed.'));
   check('the device prompt title, in English, names what it is for (its entry; a Spanish draft beside it)', en['prompt.signet.derive'] === 'Work out your Bitcoin signet addresses' && typeof es['prompt.signet.derive'] === 'string' && es['prompt.signet.derive'] !== en['prompt.signet.derive'] && !('BITCOIN_SIGNET_DERIVE_PROMPT' in SIG));
 }

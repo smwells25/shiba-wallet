@@ -161,7 +161,7 @@ export function TokensScreen({ navigation }: Props) {
       setManualName('');
     } catch (e) {
       if (e instanceof NoEndpointError) {
-        setLookupError(tx('No Ethereum RPC endpoint configured. Set one in Settings first.'));
+        setLookupError(tx('No Ethereum RPC endpoint configured. Set one in Settings → Networks → Network endpoints first.'));
       } else {
         const { title, detail, technical } = describeNetworkError(e, 'the token details');
         setLookupError(`${title}\n${detail}`);

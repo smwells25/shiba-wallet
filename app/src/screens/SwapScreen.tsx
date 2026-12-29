@@ -386,11 +386,11 @@ export function SwapScreen({ navigation }: Props) {
           <T>Swapping trades one asset for another directly from this wallet,
           priced by the 0x aggregator. It is off because no 0x API key is
           configured. Create a free key at dashboard.0x.org, then save it
-          under Settings → Swaps — saving verifies the key with one live
+          under Settings → Prices and swaps → Swaps — saving verifies the key with one live
           quote request. The key is stored only on this device and sent
           only to api.0x.org.</T>
         </Text>
-        <Button title="Open Settings" onPress={() => navigation.navigate('Settings')} />
+        <Button title="Open Settings" onPress={() => navigation.navigate('SettingsPrices', { section: 'swaps' })} />
       </Screen>
     );
   }
@@ -1203,7 +1203,7 @@ export function SwapScreen({ navigation }: Props) {
 
       <Text style={[styles.hint, { color: theme.textMuted }]}>
         <T>Quotes come from the 0x aggregator using your API key (Settings →
-        Swaps). Nothing is signed or sent until you confirm on the next
+        Prices and swaps → Swaps). Nothing is signed or sent until you confirm on the next
         screens; a quote older than a minute is refreshed before anything
         executes.</T>
       </Text>

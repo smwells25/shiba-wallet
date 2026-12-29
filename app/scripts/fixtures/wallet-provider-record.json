@@ -8,7 +8,7 @@
   ["cold start, protected storage, every account in the cache", 82, "275e5035216f332e37c4b517d7d6fd392e584f4e333150a998402e9c2af3b16e"],
   ["cold start, protected storage, one account missing from the cache", 54, "6cca3c2aa3543bc6416db6e68aa82d350fcf79a0fee57bd96edf6175a8c827ad"],
   ["cold start, protected storage, one account missing and the prompt cancelled", 74, "7d7232b57fc9ec6e33f910907b5a7d560fc695f2cbf330c8b8c04dba15dddbb8"],
-  ["cold start with an account list this version cannot read", 83, "d74af1eef63c5138d8aa0eb228726f7123614f7322a81b9f3f9f63c3684c3e89"],
+  ["cold start with an account list this version cannot read", 83, "979c06ad3c17480576d30ce42f20e8a3b04667f9f151c0b0f831dfa58a9f1d2a"],
   ["imported keys and watch-only accounts", 164, "2ef9b0e2d2689d9df92ddb333b0c97ce025f28d5ea2b4c5bce9bfcfb6a80ec19"],
   ["a multisig account, then its record removed (the refresh)", 76, "5be46976dd68c8440ab747992a2cbe215fb1cfed040258fbea7f2eac5540e623"],
   ["create a wallet, then import one", 89, "a3d69c122f3aa096d1c0a24436b4c0b75c1e75aa7b2962a4458b7c669dab5b2b"],
@@ -65,6 +65,6 @@
  ],
  "whole": [
   5654,
-  "ae38127df11bd06ed6cc40faf597ebae0bfd7a158c9f383d0a1ef362f3bbf14b"
+  "c1d579e85110f39f1df1a39f81f6823706197db4d8916d6456553f773f994f7a"
  ]
 }

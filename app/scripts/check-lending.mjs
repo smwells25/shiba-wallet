@@ -242,7 +242,7 @@ console.log('check-lending: who may lend');
   check('…SimpleAccount is refused (exact)', smart('simple', true) === 'A SimpleAccount smart account is not offered for lending in this version; only a Kernel v3.3 smart account is.');
   check('…a multisig account type is refused with the multisig sentence', smart('kernel-multisig', true) === L.lendingAccountRefusal({ watchOnly: false, multisig: true }));
   check('…none set up (or not configured) is refused (exact)', smart(null, false) === smart('kernel-v3.3', false) &&
-    smart(null, false) === 'Lending from a smart account needs a Kernel v3.3 smart account set up for this network in Settings; the regular account can lend without one.');
+    smart(null, false) === 'Lending from a smart account needs a Kernel v3.3 smart account set up for this network in Settings → Smart account; the regular account can lend without one.');
   check('…a profile without verified Kernel contracts (Hoodi) is refused first', smart('kernel-v3.3', true, 'eip155:560048') ===
     'Lending from a smart account is offered only where the wallet has verified the Kernel smart-account contracts.');
 }

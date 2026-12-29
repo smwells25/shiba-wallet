@@ -619,7 +619,7 @@ export function OwnerRotationScreen({ navigation }: Props) {
           })}
           {walletOwners.length < 2 ? (
             <Text style={[styles.hint, { color: theme.textMuted }]}>
-              <T>This wallet has only one account. Add another account (Settings → Accounts) to hand this account to it.</T>
+              <T>This wallet has only one account. Add another account (Settings → Accounts and backup) to hand this account to it.</T>
             </Text>
           ) : null}
           {guardiansPresent ? (

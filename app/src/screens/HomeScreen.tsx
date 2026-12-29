@@ -1086,7 +1086,7 @@ export function HomeScreen({ navigation }: Props) {
             {/* Account switcher (phase 6 item 3): active account name and
                 short EVM address; opens the account list. */}
             <AccountSwitcher
-              onManage={() => navigation.navigate('Settings')}
+              onManage={() => navigation.navigate('SettingsAccounts')}
               onImportKey={() => navigation.navigate('ImportKey')}
             />
             {/* Feature 12 (ADR D9): an imported account says, every time it is

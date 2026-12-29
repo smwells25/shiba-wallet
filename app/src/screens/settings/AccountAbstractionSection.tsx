@@ -332,7 +332,7 @@ export function AccountAbstractionSection({
         </Text>
         <Text style={[styles.hint, { color: theme.warningText }]}>
           <T>Smart accounts, their modules and gas sponsorship are limited to test networks (see
-          Mainnet readiness above): on a main network these settings cannot be saved and the
+          Settings → Mainnet readiness): on a main network these settings cannot be saved and the
           smart-account options do not appear on the Send, Swap and WalletConnect screens.
           Clearing a setting saved earlier still works.</T>
         </Text>

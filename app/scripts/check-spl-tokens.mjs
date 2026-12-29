@@ -525,7 +525,7 @@ console.log('check-spl-tokens: the readiness gate (test networks only, enforced)
     SPL.quoteSplSend(chain.client, { caip2: SOLANA_MAINNET_CAIP2, url: 'https://x', owner: ALICE.address, recipient: BOB.address, token: usdcMainnet, amountText: '1' }));
   check('on Solana mainnet the quote is refused with the readiness reason and the devnet hint, before any request',
     e?.name === 'SplSendNotAllowedError' && e.message === `${READINESS.readinessReason('spl-tokens')} ${EN_TABLE['spl.devnetHint']}` && chain.log.length === 0);
-  check('the refusal sentence: Settings → Developer → Solana devnet', EN_TABLE['spl.devnetHint'] === 'Turn on Solana devnet in Settings → Developer to send Solana tokens.');
+  check('the refusal sentence: Settings → Developer → Solana devnet', EN_TABLE['spl.devnetHint'] === 'Turn on Solana devnet in Settings → Networks to send Solana tokens.');
   let auths = 0;
   let signs = 0;
   const e2 = await rejection(() =>
@@ -1190,7 +1190,7 @@ const aliceSigns = async (_c, _a, fn) => fn(ALICE);
     JSON.stringify(r));
   check('…exactly the ten fields of the strict parser, and it parses back', Object.keys(r).length === 10 && PENDING.validateRecord(r) !== null);
   check('the sentences the confirm and the outcome use, exact',
-    SPL.splSpendingUncoveredNote('USDC', DEVNET) === 'No spending limit (Settings → Spending limits) is set for USDC on Solana devnet for this account, so this send is not counted against any limit.' &&
+    SPL.splSpendingUncoveredNote('USDC', DEVNET) === 'No spending limit (Settings → Privacy & security → Spending limits) is set for USDC on Solana devnet for this account, so this send is not counted against any limit.' &&
       SPL.splSpendingFeeNote(DEVNET) === 'The network fee and any rent for a new token account are paid in test SOL and are not counted against a token limit.' &&
       SPL.splOutcomeUnknownSentence(true) ===
         'No usable answer came back from the network endpoint, so this wallet does not know whether the transaction was sent. It is listed under Pending on this phone, which checks it every 15 seconds; do not send it again until that list says what happened.');
@@ -1898,7 +1898,7 @@ console.log('check-spl-tokens: phase 26 item 3b — a Solana token send checked 
       SPL.runSplSend({ requireAuth: async () => ((auths += 1), { ok: true }), signWith: aliceSigns, client: c7.client, second: null, notifyAccepted: () => {}, pending: pendingStub(), spending: { check: async () => { throw new Error('boom'); }, record: async () => 'none', release: async () => {}, accepted: async () => {} } }, await quoteOn(c7, { amountText: '0.5' })),
     );
     check('…and a gate that throws is treated the same way (refused, nothing signed)',
-      e2?.name === 'SplSpendingLimitError' && e2.detail === 'Spending limits could not be checked, so nothing was signed. Try again; if it keeps happening, open Settings → Spending limits (this app only) and reset them.' && auths === 0);
+      e2?.name === 'SplSpendingLimitError' && e2.detail === 'Spending limits could not be checked, so nothing was signed. Try again; if it keeps happening, open Settings → Privacy & security → Spending limits (this app only) and reset them.' && auths === 0);
   }
   // Without the gate (older call sites): nothing is checked or counted — the screen always passes it (pinned above).
   {

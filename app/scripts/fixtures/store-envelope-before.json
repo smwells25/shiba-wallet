@@ -8478,7 +8478,7 @@
       "addAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{},
        "calls":[
@@ -8491,7 +8491,7 @@
       "renameAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{},
        "calls":[
@@ -8544,7 +8544,7 @@
       "addAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{
         "shiba-wallet.accounts.v1":""
@@ -8559,7 +8559,7 @@
       "renameAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{
         "shiba-wallet.accounts.v1":""
@@ -8615,7 +8615,7 @@
       "addAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{
         "shiba-wallet.accounts.v1":"{\"version\":1,"
@@ -8630,7 +8630,7 @@
       "renameAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{
         "shiba-wallet.accounts.v1":"{\"version\":1,"
@@ -8686,7 +8686,7 @@
       "addAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{
         "shiba-wallet.accounts.v1":"\ufeff{\"version\":1,\"accounts\":[{\"index\":0,\"name\":\"Account 1\",\"hidden\":false},{\"index\":1,\"name\":\"Savings\",\"hidden\":false}],\"activeIndex\":0,\"nextIndex\":2}"
@@ -8701,7 +8701,7 @@
       "renameAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{
         "shiba-wallet.accounts.v1":"\ufeff{\"version\":1,\"accounts\":[{\"index\":0,\"name\":\"Account 1\",\"hidden\":false},{\"index\":1,\"name\":\"Savings\",\"hidden\":false}],\"activeIndex\":0,\"nextIndex\":2}"
@@ -8757,7 +8757,7 @@
       "addAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{
         "shiba-wallet.accounts.v1":"null"
@@ -8772,7 +8772,7 @@
       "renameAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{
         "shiba-wallet.accounts.v1":"null"
@@ -8828,7 +8828,7 @@
       "addAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{
         "shiba-wallet.accounts.v1":"[{\"version\":1,\"accounts\":[{\"index\":0,\"name\":\"Account 1\",\"hidden\":false},{\"index\":1,\"name\":\"Savings\",\"hidden\":false}],\"activeIndex\":0,\"nextIndex\":2}]"
@@ -8843,7 +8843,7 @@
       "renameAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{
         "shiba-wallet.accounts.v1":"[{\"version\":1,\"accounts\":[{\"index\":0,\"name\":\"Account 1\",\"hidden\":false},{\"index\":1,\"name\":\"Savings\",\"hidden\":false}],\"activeIndex\":0,\"nextIndex\":2}]"
@@ -8899,7 +8899,7 @@
       "addAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{
         "shiba-wallet.accounts.v1":"\"{\\\"version\\\":1,\\\"accounts\\\":[{\\\"index\\\":0,\\\"name\\\":\\\"Account 1\\\",\\\"hidden\\\":false},{\\\"index\\\":1,\\\"name\\\":\\\"Savings\\\",\\\"hidden\\\":false}],\\\"activeIndex\\\":0,\\\"nextIndex\\\":2}\""
@@ -8914,7 +8914,7 @@
       "renameAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{
         "shiba-wallet.accounts.v1":"\"{\\\"version\\\":1,\\\"accounts\\\":[{\\\"index\\\":0,\\\"name\\\":\\\"Account 1\\\",\\\"hidden\\\":false},{\\\"index\\\":1,\\\"name\\\":\\\"Savings\\\",\\\"hidden\\\":false}],\\\"activeIndex\\\":0,\\\"nextIndex\\\":2}\""
@@ -8970,7 +8970,7 @@
       "addAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{
         "shiba-wallet.accounts.v1":"1"
@@ -8985,7 +8985,7 @@
       "renameAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{
         "shiba-wallet.accounts.v1":"1"
@@ -9041,7 +9041,7 @@
       "addAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{
         "shiba-wallet.accounts.v1":"{\"version\":0,\"accounts\":[{\"index\":0,\"name\":\"Account 1\",\"hidden\":false},{\"index\":1,\"name\":\"Savings\",\"hidden\":false}],\"activeIndex\":0,\"nextIndex\":2}"
@@ -9056,7 +9056,7 @@
       "renameAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{
         "shiba-wallet.accounts.v1":"{\"version\":0,\"accounts\":[{\"index\":0,\"name\":\"Account 1\",\"hidden\":false},{\"index\":1,\"name\":\"Savings\",\"hidden\":false}],\"activeIndex\":0,\"nextIndex\":2}"
@@ -9112,7 +9112,7 @@
       "addAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{
         "shiba-wallet.accounts.v1":"{\"version\":2,\"accounts\":[{\"index\":0,\"name\":\"Account 1\",\"hidden\":false},{\"index\":1,\"name\":\"Savings\",\"hidden\":false}],\"activeIndex\":0,\"nextIndex\":2}"
@@ -9127,7 +9127,7 @@
       "renameAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{
         "shiba-wallet.accounts.v1":"{\"version\":2,\"accounts\":[{\"index\":0,\"name\":\"Account 1\",\"hidden\":false},{\"index\":1,\"name\":\"Savings\",\"hidden\":false}],\"activeIndex\":0,\"nextIndex\":2}"
@@ -9183,7 +9183,7 @@
       "addAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{
         "shiba-wallet.accounts.v1":"{\"version\":\"1\",\"accounts\":[{\"index\":0,\"name\":\"Account 1\",\"hidden\":false},{\"index\":1,\"name\":\"Savings\",\"hidden\":false}],\"activeIndex\":0,\"nextIndex\":2}"
@@ -9198,7 +9198,7 @@
       "renameAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{
         "shiba-wallet.accounts.v1":"{\"version\":\"1\",\"accounts\":[{\"index\":0,\"name\":\"Account 1\",\"hidden\":false},{\"index\":1,\"name\":\"Savings\",\"hidden\":false}],\"activeIndex\":0,\"nextIndex\":2}"
@@ -9254,7 +9254,7 @@
       "addAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{
         "shiba-wallet.accounts.v1":"{\"accounts\":[{\"index\":0,\"name\":\"Account 1\",\"hidden\":false},{\"index\":1,\"name\":\"Savings\",\"hidden\":false}],\"activeIndex\":0,\"nextIndex\":2}"
@@ -9269,7 +9269,7 @@
       "renameAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{
         "shiba-wallet.accounts.v1":"{\"accounts\":[{\"index\":0,\"name\":\"Account 1\",\"hidden\":false},{\"index\":1,\"name\":\"Savings\",\"hidden\":false}],\"activeIndex\":0,\"nextIndex\":2}"
@@ -9325,7 +9325,7 @@
       "addAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{
         "shiba-wallet.accounts.v1":"{\"version\":null,\"accounts\":[{\"index\":0,\"name\":\"Account 1\",\"hidden\":false},{\"index\":1,\"name\":\"Savings\",\"hidden\":false}],\"activeIndex\":0,\"nextIndex\":2}"
@@ -9340,7 +9340,7 @@
       "renameAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{
         "shiba-wallet.accounts.v1":"{\"version\":null,\"accounts\":[{\"index\":0,\"name\":\"Account 1\",\"hidden\":false},{\"index\":1,\"name\":\"Savings\",\"hidden\":false}],\"activeIndex\":0,\"nextIndex\":2}"
@@ -9396,7 +9396,7 @@
       "addAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{
         "shiba-wallet.accounts.v1":"{\"v\":1,\"accounts\":[{\"index\":0,\"name\":\"Account 1\",\"hidden\":false},{\"index\":1,\"name\":\"Savings\",\"hidden\":false}],\"activeIndex\":0,\"nextIndex\":2}"
@@ -9411,7 +9411,7 @@
       "renameAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{
         "shiba-wallet.accounts.v1":"{\"v\":1,\"accounts\":[{\"index\":0,\"name\":\"Account 1\",\"hidden\":false},{\"index\":1,\"name\":\"Savings\",\"hidden\":false}],\"activeIndex\":0,\"nextIndex\":2}"
@@ -9701,7 +9701,7 @@
       "addAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{
         "shiba-wallet.accounts.v1":"{\"version\":1,\"accounts\":\"wrong\",\"activeIndex\":0,\"nextIndex\":2}"
@@ -9716,7 +9716,7 @@
       "renameAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{
         "shiba-wallet.accounts.v1":"{\"version\":1,\"accounts\":\"wrong\",\"activeIndex\":0,\"nextIndex\":2}"
@@ -9772,7 +9772,7 @@
       "addAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{
         "shiba-wallet.accounts.v1":"{\"version\":1,\"activeIndex\":0,\"nextIndex\":2}"
@@ -9787,7 +9787,7 @@
       "renameAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{
         "shiba-wallet.accounts.v1":"{\"version\":1,\"activeIndex\":0,\"nextIndex\":2}"
@@ -10311,7 +10311,7 @@
       "addAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{
         "shiba-wallet.accounts.v1":"{\"version\":1,\"accounts\":{},\"activeIndex\":0,\"nextIndex\":2}"
@@ -10326,7 +10326,7 @@
       "renameAccount":{
        "threw":{
         "error":"Error",
-        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+        "message":"The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
        },
        "after":{
         "shiba-wallet.accounts.v1":"{\"version\":1,\"accounts\":{},\"activeIndex\":0,\"nextIndex\":2}"

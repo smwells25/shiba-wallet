@@ -142,10 +142,10 @@ export function ConnectionsScreen({ navigation }: Props) {
           <T>Connecting to dApps uses the WalletConnect relay network, which
           requires a project id. Create one for free at dashboard.reown.com
           (no personal data from this wallet is involved — the id only
-          identifies the app to the relay), then save it in Settings under
-          &quot;WalletConnect&quot;.</T>
+          identifies the app to the relay), then save it in Settings →
+          Connections → WalletConnect.</T>
         </Text>
-        <Button title="Open Settings" onPress={() => navigation.navigate('Settings')} />
+        <Button title="Open Settings" onPress={() => navigation.navigate('SettingsConnections')} />
       </Screen>
     );
   }
@@ -172,8 +172,8 @@ export function ConnectionsScreen({ navigation }: Props) {
       {wc.initError ? (
         <>
           <WarningBox>
-            WalletConnect could not start. Check the project id in Settings and
-            the network connection, then try again. If you changed the project
+            WalletConnect could not start. Check the project id in Settings →
+            Connections and the network connection, then try again. If you changed the project
             id, restart the app.
           </WarningBox>
           {/* WalletConnectContext keeps only the error's message; it gets

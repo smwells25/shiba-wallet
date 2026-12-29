@@ -1,32 +1,47 @@
 // Entirely OFFLINE: the Settings screen was split into section components
-// (src/screens/settings/<Name>Section.tsx and a few shared files), and the
-// route component src/screens/SettingsScreen.tsx draws them in its one
-// scroll. The split is meant to be a move and nothing else: nothing a user
-// sees or hears changes. This suite shows it against a record of the screen
-// taken before the move (fixtures/settings-split-before.json), asked over
-// every part of the screen (screen-parts.mjs).
+// (src/screens/settings/<Name>Section.tsx and a few shared files), and then
+// made an index: the route component src/screens/SettingsScreen.tsx draws one
+// row per group, and each row opens a sub-screen of its own (a route written
+// under src/screens/settings/, the sub-screens of screen-parts.mjs) that draws
+// the group's sections. Both steps are meant to move code and nothing else:
+// every section a user saw is still drawn, once, with the same props from the
+// same sources. This suite shows it against a record of the one scroll taken
+// before the move (fixtures/settings-split-before.json), asked over every
+// part of the screen (screen-parts.mjs).
 //
-// Settings may become an index of sub-screens: each a route of its own,
-// written under src/screens/settings/, that draws some of the sections (the
-// sub-screens of screen-parts.mjs). The PLACES that draw sections are the
-// route component's scroll and the element each sub-screen returns; today the
-// scroll is the only place. Rules 1', 7, 7', 7'' and 8 are asked over the
-// places, so they hold for an index as for the one scroll; rule 1 pins the
-// one scroll and is marked as wiring, which a rebuild of the screen may drop.
+// The PLACES that draw sections are the route component's scroll (the index)
+// and the element each sub-screen returns. The rules:
 //
-//   1. (wiring) the scroll: the root ScrollView's children, with each NEW
-//      section component's element replaced by the JSX that section returns,
-//      are the children of the scroll before, one for one, in the same order
-//      and with the same attributes and children (as source text);
+//   1. the index: the route component's scroll draws the rows of INDEX_ROWS,
+//      in two blocks and in that order, each opening its route with a navigate
+//      call naming it as a string and drawing its title from the entry listed
+//      (the Danger zone's row drawn as dangerous), then the line under the
+//      sections from before; and each sub-screen of GROUPS is the route its
+//      row opens, its root is the scroll listed in ROOTS, and it draws exactly
+//      the children GROUPS lists, in that order (a section moved to another
+//      group, dropped or drawn twice fails here by name);
 //   1'. every child of the scroll before is drawn exactly once by the places
 //      together, a new section's element read as the JSX it returns: none is
-//      lost, none is drawn twice, in one place or in two, and none changed;
+//      lost, none is drawn twice, in one place or in two, and none changed
+//      (the split of DeveloperSection is read as the one child it was, see
+//      SPLIT below);
 //   2. every other JSX element of the screen (in the rows, the PIN section,
 //      the custom networks section and the rest) exists once, in the function
 //      of the same name, with the same text;
 //   3. every named function and handler that existed before has its text from
-//      before, and the route component's statements before its return are
-//      the same: nothing was renamed, so no name differs;
+//      before (the handlers of the route component from before now stand in
+//      the place that draws their readers: each is found in at least one
+//      place, and in more than one only where COPIES lists it), and nothing
+//      new is defined but the section components and the places;
+//   3'. the statements of the places before their return are the route
+//      component's statements from before: each statement of a place is one
+//      of them, as it was, or a narrowing of one (`const { a, b } = e;` where
+//      the statement before took more names from the same e), or is listed in
+//      NEW_STATEMENTS or CHANGED_STATEMENTS; every statement from before is in
+//      some place (a destructuring by the names it bound, each taken in some
+//      place or listed in NAMES_LEFT); the statements of a place keep the
+//      order they had; a statement in more than one place is listed in
+//      COPIES; and each statement FOCUS lists stands in its place;
 //   4. every style of the stylesheet exists once, with the same properties;
 //      a font size or weight named by a step of the type scale
 //      (`typeScale.<step>.fontSize` or `.fontWeight`, imported from
@@ -38,7 +53,11 @@
 //      holds the list and its rows to their rules); a weight named so must be
 //      the weight from before;
 //   5. every string written in the screen (each string id, sentence and
-//      value) is still written, as often as before; only import paths differ;
+//      value) is still written, as often as before; only import paths differ,
+//      and the strings of what rules 1 and 3' hold by their exact text are
+//      not counted again (the index's rows, the roots of the places, the
+//      listed new statements and each further copy of a statement or
+//      handler from before);
 //   6. the wallet's wipe is taken from useWallet() once, as before;
 //   7. each component the scroll drew before (the section components, the
 //      account list, the records backup, the language and app lock sections)
@@ -63,20 +82,43 @@
 //      that hands on the entry's English with translateIn('en', …) shows the
 //      constant's value itself in both).
 //
+// Beside the rules over the record, the suite holds what the index adds:
+// each section anchor is laid out once, on the sub-screen whose route takes
+// it (ANCHORS); every caller that opens a screen of Settings opens what
+// CALLERS says, one check per caller; every route the index opens is on
+// both allow lists of wallet/watch-only.ts; every "Settings → …" path in the
+// string tables names an index row and, after it, what that row's
+// sub-screen draws (PATH_EXCEPTIONS names the entries that still hold an
+// old path, each with its reason); the sentences that send the user to
+// Settings carry their path (SENT_TO_SETTINGS); and the row component
+// (src/ui/ListRow.tsx) is read by a screen reader as a button with its title
+// and value.
+//
 // The differences the suite allows, and nothing else:
 //
 //   - spacing and line breaks (each run of white space is read as one space);
 //   - import declarations (a moved file imports from its new folder);
 //   - `export` in front of a function that moved to a file of its own;
-//   - the new section components themselves (their element in the scroll,
+//   - the new section components themselves (their element in a place,
 //     the parameter list, the type of their props, `const theme =
 //     useTheme();` and `const { … } = useI18n();` before their return);
+//   - the places themselves: the index's rows and its own statements
+//     (NEW_STATEMENTS), each sub-screen's function, parameters, props type
+//     and root (ROOTS), and the anchor marker GROUPS lists;
 //   - a string that is a type (the route name in the type of the screen's
 //     navigation prop, which a section's props now name as well);
 //   - a section that was drawn under a condition in the scroll returns that
 //     same conditional expression (`{c ? <View>…</View> : null}`) and is drawn
 //     without one;
 //   - where code stands: in which file, and where in a file;
+//   - DeveloperSection split in two (SPLIT): NetworkChoiceSection draws the
+//     network part on the Networks sub-screen, DeveloperSection keeps the rest;
+//     read together, in the order SPLIT gives, they are the one child before;
+//   - a text the grouping made false, changed in a section and written back
+//     as it was before the rules read the tree (TEXT_CHANGES: the sessions
+//     section's title and a path that said "above");
+//   - the step of the wipe that hid the revealed phrase, which is gone with
+//     the phrase's state from the Danger zone's place (CHANGED_STATEMENTS);
 //   - a font size or weight of the stylesheet named by a step of the type
 //     scale, under the conditions of rule 4 (it also counts, for rule 5, as
 //     the weight string it replaced);
@@ -103,12 +145,9 @@
 //     back as it was, with the constant's declaration where the screen
 //     declared it.
 //
-// Each rule is shown to catch a planted mutant. A mutant that cannot be built
-// (its anchor is gone) is a FAIL line, never a silent pass. The rules over
-// places are also asked of a made-up index, built in memory from today's tree
-// with two sections moved into a sub-screen: they must pass for it, and fail
-// for a section drawn in two sub-screens, a section in none, a sub-screen that
-// cannot be opened or is no route, and a prop from another source there.
+// Each rule is shown to catch a planted mutant, planted in the tree as it is
+// (in memory; nothing is written). A mutant that cannot be built (its anchor
+// is gone) is a FAIL line, never a silent pass.
 //
 //   export PATH="$HOME/.nvm/versions/node/v24.21.0/bin:$PATH"
 //   node scripts/check-settings-split.mjs
@@ -119,16 +158,19 @@
 // commit gives the same file. The record of the props and their sources was
 // taken, the same way, from the tree of one scroll with the section components:
 //   node scripts/check-settings-split.mjs --record-sections <the app folder of that tree>
+// and amended by name where the index changed what it records: DeveloperSection
+// split in two, and the Danger zone's wipe step without the revealed phrase.
 
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { check, failed, passed } from './harness.mjs';
 import { appSource, createSourceQuery } from './source-query.mjs';
-import { functionIn, mutantCaught, readScreen, removed, screenParts, subScreens, subScreensReached } from './screen-parts.mjs';
+import { callSites, functionIn, mutantCaught, removed, screenParts, subScreens, subScreensReached } from './screen-parts.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+const APP_DIR = join(HERE, '..');
 const FIXTURE_FILE = join(HERE, 'fixtures', 'settings-split-before.json');
 const SECTIONS_FILE = join(HERE, 'fixtures', 'settings-sections-before.json');
 /** The components the scroll drew before Settings has sub-screens, with the sources of each prop (rule 7'). */
@@ -209,11 +251,31 @@ const STRING_TABLE_MOVES = [
   ['src/screens/settings/ScreenProtectionSection.tsx', "{settingsLockKind === 'phr' ? t('settings.notifications.offWithPassphrase') : t('settings.notifications.offWithPin')}",
     "<T>{settingsLockKind === 'phr' ? NOTIFICATIONS_OFF_WITH_PASSPHRASE : NOTIFICATIONS_OFF_WITH_PIN}</T>", ['NOTIFICATIONS_OFF_WITH_PASSPHRASE', 'NOTIFICATIONS_OFF_WITH_PIN']],
   ['src/screens/settings/PhraseProtectionSection.tsx', "title={protecting ? 'Protecting…' : t('settings.protect.titleButton')}", "title={protecting ? 'Protecting…' : PROTECT_BUTTON_TITLE}", 'PROTECT_BUTTON_TITLE'],
-  ['src/screens/SettingsScreen.tsx', "// The protect message, extended when imported keys move too.\n    Alert.alert(t('settings.protect.title'), ",
+  ['src/screens/settings/SettingsAccountsScreen.tsx', "// The protect message, extended when imported keys move too.\n    Alert.alert(t('settings.protect.title'), ",
     '// PROTECT_CONFIRM_MESSAGE, extended when imported keys move too.\n    Alert.alert(localize(PROTECT_CONFIRM_TITLE), ', 'PROTECT_CONFIRM_TITLE',
     // onProtect is handed to PhraseProtectionSection, and the props rule reads where each name it reads came from.
-    "import { PROTECT_CONFIRM_TITLE } from '../wallet/phrase-protection-copy';"],
+    "import { PROTECT_CONFIRM_TITLE } from '../../wallet/phrase-protection-copy';"],
 ];
+
+/**
+ * Tree `q` with each text of `changes` (TEXT_CHANGES) written back as it was
+ * before: { q, problems }. A text not found exactly once in its file is a
+ * problem and is left as it is, so the other rules see it as well.
+ */
+function textChangesWrittenBack(q, changes) {
+  const problems = [];
+  const texts = new Map();
+  for (const [rel, now, was] of changes) {
+    const text = texts.get(rel) ?? q.text(rel);
+    const found = text.split(now).length - 1;
+    if (found !== 1) {
+      problems.push(`${rel}: the changed text ${JSON.stringify(now)} is found ${found} times, not once`);
+      continue;
+    }
+    texts.set(rel, text.replace(now, was));
+  }
+  return { q: texts.size === 0 ? q : q.withOverlay(Object.fromEntries(texts)), problems };
+}
 
 /**
  * Tree `q` with each place of `moves` written back as it was: { q, problems }.
@@ -271,7 +333,7 @@ function movesWrittenBack(q, before, moves, record, { translateIn, localizeIn } 
  * app's language, so only its English is held to the text before.
  */
 const DEVICE_PROMPT_MOVES = [
-  ['src/screens/SettingsScreen.tsx', "requireLocalAuth(t('prompt.phrase.reveal'), { kind: 'phrase' })", "requireLocalAuth('Reveal recovery phrase', { kind: 'phrase' })", 'Reveal recovery phrase'],
+  ['src/screens/settings/SettingsAccountsScreen.tsx', "requireLocalAuth(t('prompt.phrase.reveal'), { kind: 'phrase' })", "requireLocalAuth('Reveal recovery phrase', { kind: 'phrase' })", 'Reveal recovery phrase'],
   ['src/screens/settings/CustomNetworksSection.tsx', "requireLocalAuth(t('prompt.customNetwork.remove'))", "requireLocalAuth('Remove the network and its spending limits')", 'Remove the network and its spending limits'],
   // The constant was an export of wallet/duress.ts, which the record does not hold; the prompt sweep of the slice
   // recorded its value as the English the device showed.
@@ -317,12 +379,15 @@ function promptMovesWrittenBack(q, before, moves, { translateIn } = LANGUAGE) {
 }
 
 /**
- * The state several places share: the name the screen declares, and the
- * sections it must be handed to. The screen's own handlers that read or write
- * the same state (the wipe step and the reveal for `revealed`, the wipe
- * dialog for appPinOn, settingsLockKind and importedNames, the scroll to a
- * section for onSectionLayout) stay in the screen, where the other rules of
- * this suite and check-wipe-check.mjs read them.
+ * The state several sections share: the name a place declares, and the
+ * sections it must be handed to; each reader's place must declare it once.
+ * The places' own handlers that read or write the same state (the reveal for
+ * `revealed` in the Accounts and backup sub-screen, the wipe dialog for
+ * appPinOn, settingsLockKind and importedNames in the Danger zone's, the
+ * scroll to a section for onSectionLayout in the Networks and the Prices and
+ * swaps sub-screens) stay in their places, where the other rules of this
+ * suite and check-wipe-check.mjs read them. evmChain is read in three places
+ * (Tokens and contacts, Networks, Developer), each taking it from usePrefs().
  */
 const COUPLINGS = [
   ['revealed', ['BackupSection']],
@@ -337,9 +402,184 @@ const COUPLINGS = [
   ['onSectionLayout', ['NetworkEndpointsSection', 'HistoryIndexerSection', 'NftIndexerSection']],
   ['accounts', ['NetworkEndpointsSection', 'HistoryIndexerSection', 'NftIndexerSection', 'SwapsSection']],
   ['evmEndpoints', ['HistoryIndexerSection', 'NftIndexerSection', 'AccountAbstractionSection']],
-  ['evmChain', ['TokensSection', 'DeveloperSection']],
-  ['testNetwork', ['DeveloperSection']],
-  ['setTestNetwork', ['DeveloperSection']],
+  ['evmChain', ['TokensSection', 'DeveloperSection', 'NetworkChoiceSection']],
+  ['testNetwork', ['NetworkChoiceSection']],
+  ['setTestNetwork', ['NetworkChoiceSection']],
+];
+
+/**
+ * The index's rows, in two blocks, in the order drawn: [the string id of the
+ * row's title, the route the row opens, the value drawn on the row (the
+ * expression handed as `value`, or null for none), drawn as dangerous].
+ */
+const INDEX_ROWS = [
+  [
+    ['settings.group.accounts', 'SettingsAccounts', 'accountsValue', false],
+    ['settings.section.privacySecurity', 'SettingsPrivacy', 'lockValue', false],
+    ['settings.group.networks', 'SettingsNetworks', 'evmChain.label', false],
+    ['receive.smart.label', 'SettingsSmartAccount', null, false],
+    ['settings.group.connections', 'SettingsConnections', null, false],
+    ['settings.group.tokens', 'SettingsTokens', null, false],
+    ['settings.group.prices', 'SettingsPrices', 'pricesValue', false],
+    ['settings.language.title', 'SettingsLanguage', 'languageValue', false],
+  ],
+  [
+    ['settings.section.readiness', 'SettingsReadiness', null, false],
+    ['settings.section.developer', 'SettingsDeveloper', null, false],
+    ['settings.section.danger', 'SettingsDanger', null, true],
+  ],
+];
+/** The index's rows as one list. */
+const INDEX_ROUTES = INDEX_ROWS.flat().map(([, route]) => route);
+/** The last child of the index: the line under the sections from before (the last child of the scroll before). */
+const INDEX_FOOT = 30;
+
+/**
+ * The sub-screens, in the order of the index's rows: [route, component, the
+ * children its scroll draws, in order]. A child is a component's tag, or a
+ * marker { tag, code } that the place draws itself (held by its code, comments
+ * left out): the empty view whose layout is the anchor of the Swaps section.
+ * The mandate's place in the Smart account sub-screen is a comment only.
+ */
+const SWAPS_ANCHOR_CODE = "<View style={{ marginTop: -styles.content.gap }} onLayout={(e) => onSectionLayout('swaps', e.nativeEvent.layout.y + styles.content.gap)} />";
+const GROUPS = [
+  ['SettingsAccounts', 'SettingsAccountsScreen', ['AccountsSection', 'BackupSection', 'RecordsBackupSection', 'PhraseProtectionSection', 'ProveOwnershipSection']],
+  ['SettingsPrivacy', 'SettingsPrivacyScreen', ['PrivacySection', 'ScreenProtectionSection', 'AppPinSection', 'SpendingLimitsSection']],
+  ['SettingsNetworks', 'SettingsNetworksScreen', ['NetworkChoiceSection', 'NetworkEndpointsSection', 'HistoryIndexerSection', 'NftIndexerSection']],
+  ['SettingsSmartAccount', 'SettingsSmartAccountScreen', ['AccountAbstractionSection', 'UpgradeAccountSection', 'SessionKeysSection', 'GuardiansSection', 'PasskeySection', 'MultisigSection']],
+  ['SettingsConnections', 'SettingsConnectionsScreen', ['WalletConnectSection', 'AppsSection']],
+  ['SettingsTokens', 'SettingsTokensScreen', ['TokensSection', 'TokenApprovalsSection', 'ContactsSection']],
+  ['SettingsPrices', 'SettingsPricesScreen', ['PricesSection', { tag: 'View', code: SWAPS_ANCHOR_CODE }, 'SwapsSection']],
+  ['SettingsLanguage', 'SettingsLanguageScreen', ['LanguageSection']],
+  ['SettingsReadiness', 'SettingsReadinessScreen', ['ReadinessSection']],
+  ['SettingsDeveloper', 'SettingsDeveloperScreen', ['DeveloperSection']],
+  ['SettingsDanger', 'SettingsDangerScreen', ['DangerZoneSection']],
+];
+
+/**
+ * The opening tag of each place's scroll (its code, comments left out). The
+ * scroll before was the first; a sub-screen with a section anchor keeps it
+ * whole, one whose sections have text fields keeps all but the anchor's
+ * parts (and the ref where a section scrolls it), and the others take the
+ * plain scroll.
+ */
+const SCROLL_BEFORE = '<ScrollView ref={scrollRef} style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets onScrollBeginDrag={() => { pendingSection.current = null; }} >';
+const SCROLL_FIELDS = '<ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets >';
+const SCROLL_FIELDS_REF = '<ScrollView ref={scrollRef} style={screenStyle(theme)} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets >';
+const SCROLL_PLAIN = '<ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>';
+const ROOTS = {
+  SettingsScreen: SCROLL_PLAIN,
+  SettingsAccountsScreen: SCROLL_FIELDS,
+  SettingsPrivacyScreen: SCROLL_FIELDS_REF,
+  SettingsNetworksScreen: SCROLL_BEFORE,
+  SettingsSmartAccountScreen: SCROLL_FIELDS,
+  SettingsConnectionsScreen: SCROLL_FIELDS,
+  SettingsTokensScreen: SCROLL_PLAIN,
+  SettingsPricesScreen: SCROLL_BEFORE,
+  SettingsLanguageScreen: SCROLL_PLAIN,
+  SettingsReadinessScreen: SCROLL_PLAIN,
+  SettingsDeveloperScreen: SCROLL_PLAIN,
+  SettingsDangerScreen: SCROLL_PLAIN,
+};
+
+/**
+ * DeveloperSection split in two: NetworkChoiceSection draws the network part
+ * on the Networks sub-screen, DeveloperSection the rest on the Developer
+ * sub-screen. Read together they are the one child before: DeveloperSection's
+ * element (its first child the title "Developer"), then NetworkChoiceSection's
+ * children up to and including the first that names `until` (the layer-1
+ * cost note), then DeveloperSection's other children, then the rest of
+ * NetworkChoiceSection's.
+ */
+const SPLIT = { whole: 'DeveloperSection', network: 'NetworkChoiceSection', until: 'l1CostInGas' };
+
+/**
+ * Texts the grouping made false, changed in a section and written back as
+ * they were before the rules read the tree: [file, the text now, the text
+ * before, why].
+ */
+const TEXT_CHANGES = [
+  ['src/screens/settings/SessionKeysSection.tsx', '<T>Sessions</T>', '<T>Session keys</T>', 'the one name for sessions, as the screen it opens and Home call it'],
+  ['src/screens/settings/AccountAbstractionSection.tsx', '(see\n          Settings → Mainnet readiness)', '(see\n          Mainnet readiness above)', 'Mainnet readiness is on a sub-screen of its own, no longer above this section'],
+];
+
+/**
+ * Statements and handlers from before that stand in more than one place:
+ * [the first name the statement binds (a handler's name), or `code:` and the
+ * start of the statement's text where it binds none; the places]. Each copy
+ * has the text from before; each place keeps the state its sections read
+ * (the anchors in the two sub-screens with anchored sections, the endpoints
+ * where the indexers and Account Abstraction read them, the phrase's
+ * protection where the reveal and the readiness list read it), and the index
+ * keeps the screen-protection retry, the lock's kind, the device check's
+ * availability and the swap key's state for its row values.
+ */
+const PLACES_WITH_ANCHORS = ['SettingsNetworksScreen', 'SettingsPricesScreen'];
+const COPIES = [
+  ['theme', ['SettingsScreen', 'SettingsAccountsScreen', 'SettingsPrivacyScreen', 'SettingsNetworksScreen', 'SettingsSmartAccountScreen', 'SettingsConnectionsScreen',
+    'SettingsTokensScreen', 'SettingsPricesScreen', 'SettingsLanguageScreen', 'SettingsReadinessScreen', 'SettingsDeveloperScreen', 'SettingsDangerScreen']],
+  ['scrollRef', [...PLACES_WITH_ANCHORS, 'SettingsPrivacyScreen']],
+  ['scrollToSection', [...PLACES_WITH_ANCHORS, 'SettingsPrivacyScreen']],
+  ['pendingSection', PLACES_WITH_ANCHORS],
+  ['requestedSection', PLACES_WITH_ANCHORS],
+  ['sectionOffsets', PLACES_WITH_ANCHORS],
+  ['code:useEffect(() => { pendingSection.current = requestedSection;', PLACES_WITH_ANCHORS],
+  ['onSectionLayout', PLACES_WITH_ANCHORS],
+  ['importedAccounts', ['SettingsAccountsScreen', 'SettingsDangerScreen']],
+  ['importedNames', ['SettingsAccountsScreen', 'SettingsDangerScreen']],
+  ['settingsLockKind', ['SettingsScreen', 'SettingsPrivacyScreen', 'SettingsDangerScreen']],
+  ['code:useFocusEffect( useCallback(() => { void appScreenProtection().retryIfFailed();', ['SettingsScreen', 'SettingsPrivacyScreen']],
+  ['authAvailable', ['SettingsScreen', 'SettingsPrivacyScreen']],
+  ['code:useEffect(() => { let cancelled = false; localAuthAvailable()', ['SettingsScreen', 'SettingsPrivacyScreen']],
+  ['endpoints', ['SettingsNetworksScreen', 'SettingsSmartAccountScreen']],
+  ['reloadEndpoints', ['SettingsNetworksScreen', 'SettingsSmartAccountScreen']],
+  ['code:useEffect(() => { reloadEndpoints(); }, [reloadEndpoints, testNetwork]);', ['SettingsNetworksScreen', 'SettingsSmartAccountScreen']],
+  ['evmEndpoints', ['SettingsNetworksScreen', 'SettingsSmartAccountScreen']],
+  ['swapConfig', ['SettingsScreen', 'SettingsPricesScreen']],
+  ['reloadSwapConfig', ['SettingsScreen', 'SettingsPricesScreen']],
+  ['protection', ['SettingsAccountsScreen', 'SettingsReadinessScreen']],
+  ['reloadProtection', ['SettingsAccountsScreen', 'SettingsReadinessScreen']],
+  ['code:useFocusEffect(reloadProtection);', ['SettingsAccountsScreen', 'SettingsReadinessScreen']],
+];
+/** The places COPIES lists for a statement's or a handler's key, or null. */
+function copiesOf(key) {
+  const row = COPIES.find(([m]) => (m.startsWith('code:') ? key.startsWith(m.slice(5)) : key === m));
+  return row ? row[1] : null;
+}
+
+/** The places' own statements, which the scroll before did not have: [place, the statement's code]. */
+const NEW_STATEMENTS = [
+  // The index's row values (Accounts and backup, Privacy & security, Prices and swaps, Language).
+  ['SettingsScreen', 'const { activeAccount, accountListUnreadable } = useWallet();'],
+  // The swap key is read again whenever the index comes back into view, so that its row follows a key saved on the
+  // Prices and swaps sub-screen (before, the one screen held both and read it once).
+  ['SettingsScreen', 'useFocusEffect(reloadSwapConfig);'],
+  ['SettingsScreen', 'const languageChoice = React.useSyncExternalStore(appLanguage().subscribe, appLanguage().choice, appLanguage().choice);'],
+  ['SettingsScreen', "const accountsValue = accountListUnreadable ? t('settings.index.accounts.unreadable') : (activeAccount?.name ?? null);"],
+  ['SettingsScreen', "const autoLockTime = autoLockMs === 60_000 ? t('settings.autoLock.1min') : autoLockMs === 300_000 ? t('settings.autoLock.5min') : null;"],
+  ['SettingsScreen', "const lockValue = appPinOn ? t(settingsLockKind === 'phr' ? 'settings.index.lock.passphrase' : 'settings.index.lock.pin') : authAvailable !== true ? null : autoLockTime !== null ? t('settings.index.lock.auto', { time: autoLockTime }) : t('settings.index.lock.off');"],
+  ['SettingsScreen', "const pricesValue = [ showFiat ? null : t('settings.index.prices.fiatOff'), swapConfig !== null && !swapConfig.apiKey ? t('settings.index.prices.swapsOff') : null, ].filter((part) => part !== null).join(' · ');"],
+  ['SettingsScreen', "const languageValue = languageChoice === 'system' ? t('settings.index.language.system', { language: t(language === 'es' ? 'settings.language.es' : 'settings.language.en') }) : t(languageChoice === 'es' ? 'settings.language.es' : 'settings.language.en');"],
+];
+
+/** Statements from before whose text the move changed: [place, before, now, why]. */
+const CHANGED_STATEMENTS = [
+  ['SettingsDangerScreen', 'const wipeNow = async () => { setRevealed(null); await wipe(); };', 'const wipeNow = async () => { await wipe(); };',
+    'the revealed phrase lives in the Accounts and backup sub-screen, which is not mounted under the Danger zone opened from the index; this place declares no such state'],
+];
+
+/** Names that a destructuring before bound and no place takes now, each with why. */
+const NAMES_LEFT = {};
+
+/** Statements that must stand in a place (the reads on focus): [place, the statement's code]. */
+const FOCUS = [
+  // The screen protection's retry runs whenever the index comes into view, as it did for the one screen, and whenever
+  // the Privacy & security sub-screen does, which draws the protection's switch and status.
+  ['SettingsScreen', 'useFocusEffect( useCallback(() => { void appScreenProtection().retryIfFailed(); }, []), );'],
+  ['SettingsPrivacyScreen', 'useFocusEffect( useCallback(() => { void appScreenProtection().retryIfFailed(); }, []), );'],
+  // Where the phrase is kept is read on focus where it is shown: the reveal and its protection, and the readiness list.
+  ['SettingsAccountsScreen', 'useFocusEffect(reloadProtection);'],
+  ['SettingsReadinessScreen', 'useFocusEffect(reloadProtection);'],
 ];
 
 // ---------------------------------------------------------------------------
@@ -469,6 +709,34 @@ function styleAsBefore(q, rel, sheet, name, node, list, scale) {
   return { text, weights, problems };
 }
 
+/** The children of a JSX element other than white space, or null for anything else. */
+function elementChildren(e) {
+  return e && ts.isJsxElement(e) ? e.children.filter((c) => !(ts.isJsxText(c) && c.getText().trim() === '')) : null;
+}
+
+/**
+ * The one child that SPLIT's two sections were before, as the text the
+ * drawn rule compares: { text, problem }. text is null when neither part is
+ * drawn (a tree before the split); a problem when only one is, or when the
+ * two cannot be read together as SPLIT says.
+ */
+function splitWhole(sections) {
+  const dev = sections.get(SPLIT.whole);
+  const net = sections.get(SPLIT.network);
+  if (!net) return { text: null, problem: null };
+  if (!dev) return { text: null, problem: `${SPLIT.network} is drawn and ${SPLIT.whole} is not` };
+  const dk = elementChildren(dev.returned);
+  const nk = elementChildren(net.returned);
+  if (!dk || !nk || dk.length === 0) return { text: null, problem: `${SPLIT.whole} or ${SPLIT.network} does not return one element with children` };
+  if (dev.returned.openingElement.getText() !== net.returned.openingElement.getText()) {
+    return { text: null, problem: `${SPLIT.network}'s element is not opened as ${SPLIT.whole}'s is` };
+  }
+  const k = nk.findIndex((c) => c.getText().includes(SPLIT.until));
+  if (k < 0) return { text: null, problem: `${SPLIT.network} draws no child that names ${SPLIT.until}` };
+  const order = [dk[0], ...nk.slice(0, k + 1), ...dk.slice(1), ...nk.slice(k + 1)];
+  return { text: norm(`${dev.returned.openingElement.getText()} ${order.map((c) => c.getText()).join(' ')} ${dev.returned.closingElement.getText()}`), problem: null };
+}
+
 /**
  * The reading of the screen in tree `q`. `before` is the record of the screen
  * before the move (null when recording): a function of the parts whose name
@@ -533,7 +801,7 @@ function readTree(q, before, list = TYPE_SCALE_LIST, scale = SCALE) {
       } else {
         text = norm(child.getText());
       }
-      drawn.push({ place: place.name, text });
+      drawn.push({ place: place.name, text, tag });
       if (place.root === scroll) scrollChildren.push(text);
       // A component of the app (a function of the parts, or imported from a file of the app) drawn here.
       if (tag && /^[A-Z][A-Za-z0-9]*$/.test(tag)) {
@@ -541,6 +809,13 @@ function readTree(q, before, list = TYPE_SCALE_LIST, scale = SCALE) {
         if ((keys.get(tag) ?? []).length > 0 || (imported && q.resolveModule(place.rel, imported.module) !== null)) components.push({ tag, element: child, place });
       }
     }
+  }
+  // DeveloperSection split in two (SPLIT): its two parts are read together as the one child they were.
+  const split = splitWhole(sections);
+  if (split.text !== null) {
+    const at = drawn.filter((d) => d.tag === SPLIT.whole || d.tag === SPLIT.network);
+    for (const d of at) drawn.splice(drawn.indexOf(d), 1);
+    drawn.push({ place: at.map((d) => d.place).join(' + '), text: split.text, tag: SPLIT.whole });
   }
   const inside = (n, outer) => outer && n.getSourceFile() === outer.getSourceFile() && n.getStart() >= outer.getStart() && n.end <= outer.end;
   const jsx = [];
@@ -555,17 +830,21 @@ function readTree(q, before, list = TYPE_SCALE_LIST, scale = SCALE) {
   jsx.sort();
   const functions = {};
   const duplicates = [];
+  const placeNames = new Set(places.map((p) => p.name));
   for (const [key, list] of keys) {
     if (list.length > 1) duplicates.push(`${key} (${list.length} times)`);
-    if (key === COMPONENT || sections.has(key.split('/')[0])) continue;
+    if (placeNames.has(key) || sections.has(key.split('/')[0])) continue;
     functions[key] = functionText(list[0].node);
   }
   const body = functionNode(component.node).body;
   const statements = body.statements.slice(0, -1).map((s) => norm(s.getText()));
+  // Each place's statements before its return, as nodes.
+  const placeStatements = places.map((p) => ({ place: p.name, list: p.fn.body && ts.isBlock(p.fn.body) ? p.fn.body.statements.slice(0, -1) : [] }));
   const styles = {};
   const styleProblems = [];
   let sheets = 0;
   const strings = [];
+  const stringNodes = [];
   let wipeTakers = 0;
   for (const rel of parts) {
     walk(q.parse(rel), (n) => {
@@ -581,7 +860,10 @@ function readTree(q, before, list = TYPE_SCALE_LIST, scale = SCALE) {
         }
       }
       // A string that is a type (the screen's route name in a props type) is not written on screen.
-      if ((ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) && !ts.isLiteralTypeNode(n.parent)) strings.push(n.text);
+      if ((ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) && !ts.isLiteralTypeNode(n.parent)) {
+        strings.push(n.text);
+        stringNodes.push(n);
+      }
       if (ts.isBindingElement(n) && ts.isObjectBindingPattern(n.parent)) {
         const key = n.propertyName ? n.propertyName.getText() : n.name.getText();
         const decl = n.parent.parent;
@@ -591,7 +873,7 @@ function readTree(q, before, list = TYPE_SCALE_LIST, scale = SCALE) {
     });
   }
   strings.sort();
-  return { parts, scroll, places, scrollChildren, drawn, components, sections, sectionUses, jsx, functions, duplicates, statements, styles, styleProblems, sheets, strings, wipeTakers };
+  return { parts, scroll, places, scrollChildren, drawn, components, sections, sectionUses, jsx, functions, duplicates, statements, placeStatements, styles, styleProblems, sheets, strings, stringNodes, wipeTakers, split };
 }
 
 /** What the fixture holds: the reading of the screen before the move. */
@@ -748,16 +1030,114 @@ function listDiff(name, a, b) {
   return out;
 }
 
+/** A statement `const { a, b: c } = e;` as { init: e, names: ['a', 'b: c'] }, or null for any other statement. */
+function destructuringOf(st) {
+  if (!ts.isVariableStatement(st) || st.declarationList.declarations.length !== 1) return null;
+  const d = st.declarationList.declarations[0];
+  if (!ts.isObjectBindingPattern(d.name) || !d.initializer) return null;
+  return { init: norm(d.initializer.getText()), names: d.name.elements.map((el) => norm(el.getText())) };
+}
+/** A statement's key in COPIES, from its text: the first name it binds, or the text itself when it binds none. */
+function statementKey(text) {
+  return /^(?:const|let) (?:\[ ?|\{ ?)?([A-Za-z_$][\w$]*)/.exec(text)?.[1] ?? text;
+}
+/**
+ * The record's statements, each { text, node }: the node is the statement
+ * parsed alone, or null where the record's text (white space read as one
+ * space, so a line comment runs to its end) does not parse back as itself.
+ */
+function recordedStatements(before) {
+  return before.statements.map((text) => {
+    const sf = ts.createSourceFile('record.tsx', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const node = sf.statements.length === 1 && norm(sf.statements[0].getText()) === text ? sf.statements[0] : null;
+    return { text, node };
+  });
+}
+/**
+ * Rule 3': how each statement of each place stands to the route component's
+ * statements before. Each place statement is a copy of one, a narrowing of a
+ * destructuring, a listed change, or a listed new statement, and keeps the
+ * order from before; each statement from before stands in some place (a
+ * destructuring by its names); copies in more than one place are listed in
+ * COPIES; and the listed new, changed and FOCUS statements each stand in
+ * their place once. Also returns, for rule 5, the statements whose strings
+ * are not counted again: { problems, notCounted }.
+ */
+function statementUses(r, before) {
+  const problems = [];
+  const notCounted = [];
+  const recorded = recordedStatements(before);
+  const destructured = recorded.map((x) => (x.node ? destructuringOf(x.node) : null));
+  const uses = new Map();
+  for (const { place, list } of r.placeStatements) {
+    let last = -1;
+    for (const st of list) {
+      const text = norm(st.getText());
+      const code = codeOf(st);
+      const changed = CHANGED_STATEMENTS.find(([pl, , now]) => pl === place && now === code);
+      let at = before.statements.indexOf(changed ? null : text);
+      if (changed) at = recorded.findIndex((x) => x.node !== null && codeOf(x.node) === changed[1]);
+      let kind = 'copy';
+      let names = [];
+      if (at < 0) {
+        const d = destructuringOf(st);
+        const k = d ? destructured.findIndex((b) => b && b.init === d.init && d.names.every((n) => b.names.includes(n))) : -1;
+        if (k >= 0) {
+          at = k;
+          kind = 'narrowing';
+          names = d.names;
+        }
+      }
+      if (at < 0) {
+        if (!NEW_STATEMENTS.some(([pl, c]) => pl === place && c === code)) problems.push(`${place}: a statement that is not from before: ${text.slice(0, 160)}`);
+        notCounted.push(st);
+        continue;
+      }
+      if (at < last) problems.push(`${place}: a statement out of its order from before: ${text.slice(0, 100)}`);
+      last = Math.max(last, at);
+      if (!uses.has(at)) uses.set(at, []);
+      uses.get(at).push({ place, kind, names, st });
+    }
+  }
+  recorded.forEach((x, i) => {
+    const u = uses.get(i) ?? [];
+    const copies = u.filter((y) => y.kind === 'copy');
+    // Each further copy's strings are held by its exact text; rule 5 counts the first.
+    notCounted.push(...copies.slice(1).map((y) => y.st), ...u.filter((y) => y.kind === 'narrowing').map((y) => y.st));
+    if (copies.length === 0) {
+      const d = destructured[i];
+      if (!d) {
+        problems.push(`a statement from before stands in no place: ${x.text.slice(0, 160)}`);
+      } else {
+        const taken = new Set(u.flatMap((y) => y.names));
+        const left = d.names.filter((n) => !taken.has(n) && !(NAMES_LEFT[d.init] ?? {})[n]);
+        if (left.length > 0) problems.push(`names bound before by ${x.text.slice(0, 60)} are taken in no place: ${left.join(', ')}`);
+      }
+    }
+    const places = copies.map((y) => y.place).sort();
+    const key = statementKey(x.text);
+    if (places.length > 1 && !same(places, [...(copiesOf(key) ?? [])].sort())) problems.push(`${key.slice(0, 80)} stands in ${places.join(', ')}; COPIES lists ${(copiesOf(key) ?? ['no copy']).join(', ')}`);
+  });
+  const countIn = (place, code) => (r.placeStatements.find((x) => x.place === place)?.list ?? []).filter((st) => codeOf(st) === code).length;
+  for (const [place, code] of NEW_STATEMENTS) if (countIn(place, code) !== 1) problems.push(`${place}: the new statement ${code.slice(0, 100)} stands there ${countIn(place, code)} times, not once`);
+  for (const [place, , now] of CHANGED_STATEMENTS) if (countIn(place, now) !== 1) problems.push(`${place}: the changed statement ${now.slice(0, 100)} stands there ${countIn(place, now)} times, not once`);
+  for (const [place, code] of FOCUS) if (countIn(place, code) !== 1) problems.push(`${place}: the read ${code.slice(0, 100)} stands there ${countIn(place, code)} times, not once`);
+  return { problems, notCounted };
+}
+const statementProblems = (r, before) => statementUses(r, before).problems;
+
 /** The rules problemsOf answers, in the order the suite reports them. */
-const RULE_KEYS = ['scroll', 'drawn', 'jsx', 'functions', 'statements', 'styles', 'strings', 'wipe', 'sections', 'props', 'places', 'couplings', 'moves'];
+const RULE_KEYS = ['index', 'drawn', 'jsx', 'functions', 'statements', 'styles', 'strings', 'wipe', 'sections', 'props', 'places', 'couplings', 'moves'];
 
 /** Problems with each rule, by rule (RULE_KEYS). `sectionsBefore` is the record of the components the places draw and the sources of their props. */
-function problemsOf(q, before, list = TYPE_SCALE_LIST, scale = SCALE, moves = STRING_TABLE_MOVES, record = WALLET_WORDS_RECORD, language = LANGUAGE, sectionsBefore = SECTIONS_BEFORE, promptMoves = DEVICE_PROMPT_MOVES) {
+function problemsOf(q, before, list = TYPE_SCALE_LIST, scale = SCALE, moves = STRING_TABLE_MOVES, record = WALLET_WORDS_RECORD, language = LANGUAGE, sectionsBefore = SECTIONS_BEFORE, promptMoves = DEVICE_PROMPT_MOVES, textChanges = TEXT_CHANGES) {
   let r;
   let moved;
   let prompted;
+  let texted;
   try {
-    moved = movesWrittenBack(q, before, moves, record, language);
+    texted = textChangesWrittenBack(q, textChanges);
+    moved = movesWrittenBack(texted.q, before, moves, record, language);
     prompted = promptMovesWrittenBack(moved.q, before, promptMoves, language);
     r = readTree(prompted.q, before, list, scale);
   } catch (e) {
@@ -766,13 +1146,50 @@ function problemsOf(q, before, list = TYPE_SCALE_LIST, scale = SCALE, moves = ST
   }
   const p = Object.fromEntries(RULE_KEYS.map((k) => [k, []]));
   p.moves.push(...moved.problems, ...prompted.problems);
-  // 1. The one scroll, as it is today (wiring: an index of sub-screens draws the sections elsewhere).
-  if (r.scrollChildren.length !== before.scroll.length) p.scroll.push(`the scroll draws ${r.scrollChildren.length} children, not ${before.scroll.length}`);
-  for (let i = 0; i < Math.max(r.scrollChildren.length, before.scroll.length); i++) {
-    if (r.scrollChildren[i] !== before.scroll[i]) {
-      p.scroll.push(`child ${i + 1} differs: now ${String(r.scrollChildren[i]).slice(0, 120)}, before ${String(before.scroll[i]).slice(0, 120)}`);
-      break;
+  p.drawn.push(...texted.problems);
+  if (r.split.problem) p.drawn.push(r.split.problem);
+  // 1. The index: its rows in two blocks, then the line under the sections from before.
+  const indexPlace = r.places[0];
+  if (codeOf(indexPlace.root.openingElement) !== ROOTS[COMPONENT]) p.index.push(`the index's scroll is opened as ${codeOf(indexPlace.root.openingElement)}, not as ROOTS says`);
+  const indexKids = elementChildren(indexPlace.root) ?? [];
+  if (indexKids.length !== INDEX_ROWS.length + 1) p.index.push(`the index draws ${indexKids.length} children, not ${INDEX_ROWS.length} blocks of rows and the line under them`);
+  INDEX_ROWS.forEach((rows, b) => {
+    const block = indexKids[b];
+    if (!block || !ts.isJsxElement(block) || block.openingElement.getText() !== '<View style={styles.section}>') {
+      p.index.push(`block ${b + 1} of the index is not a <View style={styles.section}>`);
+      return;
     }
+    const rowElements = elementChildren(block);
+    if (rowElements.length !== rows.length) p.index.push(`block ${b + 1} of the index draws ${rowElements.length} children, not ${rows.length} rows`);
+    rows.forEach(([id, route, value, danger], i) => {
+      const want = `<ListRow title={t('${id}')}${value ? ` value={${value}}` : ''}${danger ? ' danger' : ''} onPress={() => navigation.navigate('${route}')} />`;
+      const got = rowElements[i] ? codeOf(rowElements[i]) : '(nothing)';
+      if (got !== want) p.index.push(`row ${i + 1} of block ${b + 1} of the index is ${got.slice(0, 160)}, not ${want}`);
+    });
+  });
+  const foot = indexKids.at(-1);
+  if (!foot || norm(foot.getText()) !== before.scroll[INDEX_FOOT - 1]) p.index.push(`the index's last child is not the line under the sections from before (child ${INDEX_FOOT} of the scroll before)`);
+  // 1, continued. Each sub-screen: the route its row opens, its scroll, and exactly its children in order.
+  const subRoutes = r.places.slice(1).map((pl) => pl.route);
+  if (!same(subRoutes, GROUPS.map(([route]) => route))) p.index.push(`the sub-screens are [${subRoutes.join(', ')}], not [${GROUPS.map(([route]) => route).join(', ')}]`);
+  for (const [route, component, children] of GROUPS) {
+    const place = r.places.find((pl) => pl.route === route);
+    if (!place) {
+      p.index.push(`no sub-screen is the route ${route}`);
+      continue;
+    }
+    if (place.name !== component) p.index.push(`the route ${route} draws ${place.name}, not ${component}`);
+    if (codeOf(place.root.openingElement) !== ROOTS[component]) p.index.push(`${component}'s scroll is opened as ${codeOf(place.root.openingElement).slice(0, 160)}, not as ROOTS says`);
+    // A JSX comment (the mandate's place) is not a child that draws anything.
+    const kids = (elementChildren(place.root) ?? []).filter((c) => !(ts.isJsxExpression(c) && !c.expression));
+    const want = children.map((c) => (typeof c === 'string' ? c : c.code));
+    const got = kids.map((c) => {
+      const opening = ts.isJsxSelfClosingElement(c) ? c : ts.isJsxElement(c) ? c.openingElement : null;
+      const tag = opening ? opening.tagName.getText() : null;
+      // A component is named by its tag; anything else (the anchor marker) by its code.
+      return tag && /^[A-Z]/.test(tag) && tag !== 'View' ? tag : codeOf(c);
+    });
+    if (!same(got, want)) p.index.push(`${component} draws [${got.map((x) => x.slice(0, 60)).join(', ')}], not [${want.map((x) => x.slice(0, 60)).join(', ')}]`);
   }
   // 1'. Every child of the scroll from before is drawn exactly once by the places together, whichever place draws it.
   const placesOf = (text) => r.drawn.filter((d) => d.text === text).map((d) => d.place);
@@ -785,14 +1202,42 @@ function problemsOf(q, before, list = TYPE_SCALE_LIST, scale = SCALE, moves = ST
   }
   // 2. Every other element.
   p.jsx.push(...listDiff('element', before.jsx, r.jsx));
-  // 3. Functions and handlers.
+  // 3. Functions and handlers. The route component's handlers from before stand in the places now: each is found in
+  // at least one place, with its text from before (or as CHANGED_STATEMENTS changes it), and in more than one only
+  // where COPIES lists it.
+  const placeNames = new Set(r.places.map((pl) => pl.name));
+  const placeOf = (key) => {
+    const [head, ...rest] = key.split('/');
+    return placeNames.has(head) && rest.length > 0 ? { place: head, rest: rest.join('/') } : null;
+  };
+  const functionChange = (place, rest) => {
+    const c = CHANGED_STATEMENTS.find(([pl, was]) => pl === place && was.startsWith(`const ${rest} = `));
+    return c ? { was: norm(c[1].replace(/^const /, '').replace(/;$/, '')), now: norm(c[2].replace(/^const /, '').replace(/;$/, '')) } : null;
+  };
   for (const [key, text] of Object.entries(before.functions)) {
-    if (!(key in r.functions)) p.functions.push(`${key} is gone`);
-    else if (r.functions[key] !== text) p.functions.push(`${key} changed`);
+    if (!key.startsWith(`${COMPONENT}/`)) {
+      if (!(key in r.functions)) p.functions.push(`${key} is gone`);
+      else if (r.functions[key] !== text) p.functions.push(`${key} changed`);
+      continue;
+    }
+    const rest = key.slice(COMPONENT.length + 1);
+    const found = Object.keys(r.functions).filter((k) => placeOf(k)?.rest === rest);
+    if (found.length === 0) p.functions.push(`${key} is gone (no place defines ${rest})`);
+    for (const k of found) {
+      const change = functionChange(placeOf(k).place, rest);
+      const ok = r.functions[k] === text || (change !== null && change.was === text && r.functions[k] === change.now);
+      if (!ok) p.functions.push(`${k} changed (it is ${key} from before)`);
+    }
+    const places = found.map((k) => placeOf(k).place).sort();
+    if (places.length > 1 && !same(places, [...(copiesOf(rest) ?? [])].sort())) p.functions.push(`${rest} is defined in ${places.join(', ')}; COPIES lists ${(copiesOf(rest) ?? ['no copy']).join(', ')}`);
   }
-  for (const key of Object.keys(r.functions)) if (!(key in before.functions)) p.functions.push(`${key} is new and is not a section component drawn in the scroll`);
+  for (const key of Object.keys(r.functions)) {
+    const at = placeOf(key);
+    if (at ? !(`${COMPONENT}/${at.rest}` in before.functions) : !(key in before.functions)) p.functions.push(`${key} is new and is not a section component drawn in a place`);
+  }
   p.functions.push(...r.duplicates.map((d) => `defined more than once: ${d}`));
-  if (!same(r.statements, before.statements)) p.statements.push(...listDiff('statement', before.statements, r.statements), ...(listDiff('s', before.statements, r.statements).length === 0 ? ['the statements are in another order'] : []));
+  // 3'. The places' statements are the route component's statements from before (see the rule at the top).
+  p.statements.push(...statementProblems(r, before));
   // 4. Styles.
   if (r.sheets !== 1) p.styles.push(`${r.sheets} StyleSheet.create calls in the parts (one expected)`);
   p.styles.push(...r.styleProblems);
@@ -801,8 +1246,23 @@ function problemsOf(q, before, list = TYPE_SCALE_LIST, scale = SCALE, moves = ST
     else if (r.styles[name] !== text) p.styles.push(`style ${name} changed: ${r.styles[name]}`);
   }
   for (const name of Object.keys(r.styles)) if (!(name in before.styles)) p.styles.push(`style ${name} is new`);
-  // 5. Strings.
-  p.strings.push(...listDiff('string', before.strings, r.strings));
+  // 5. Strings, each as often as before. What rules 1 and 3' hold by its exact text is not counted again: the
+  // index's rows, each place's scroll tag, the anchor markers, and the statements statementUses names.
+  const notCounted = [
+    ...(elementChildren(r.places[0].root) ?? []).slice(0, -1),
+    // The scroll before is counted once, in the first place that opens its scroll as it did.
+    ...r.places.filter((pl) => pl !== r.places.find((x) => ROOTS[x.name] === SCROLL_BEFORE)).map((pl) => pl.root.openingElement),
+    ...r.places.flatMap((pl) => (elementChildren(pl.root) ?? []).filter((c) => GROUPS.some(([, , kids]) => kids.some((k) => typeof k !== 'string' && k.code === codeOf(c))))),
+    ...statementUses(r, before).notCounted,
+  ];
+  const within = (n) => notCounted.some((o) => n.getSourceFile() === o.getSourceFile() && n.getStart() >= o.getStart() && n.end <= o.end);
+  const counted = [...r.strings];
+  for (const n of r.stringNodes) {
+    if (!within(n)) continue;
+    const i = counted.indexOf(n.text);
+    if (i >= 0) counted.splice(i, 1);
+  }
+  p.strings.push(...listDiff('string', before.strings, counted));
   // 6. The wipe.
   if (r.wipeTakers !== before.wipeTakers || r.wipeTakers !== 1) p.wipe.push(`the wallet's wipe is taken ${r.wipeTakers} times in the parts (before: ${before.wipeTakers})`);
   // 7. Sections: each component the places drew before is drawn by exactly one element in all of the parts, a plain
@@ -939,7 +1399,7 @@ if (sectionsAt >= 0) {
 // ---------------------------------------------------------------------------
 
 const RULES = {
-  scroll: 'wiring: the one scroll draws the same children in the same order, each new section\'s JSX standing where its element is',
+  index: 'the index draws the rows of INDEX_ROWS in two blocks, each opening its route, then the line under the sections; each sub-screen of GROUPS is the route its row opens, with the scroll ROOTS lists, and draws exactly the children GROUPS lists, in order',
   drawn: 'every child of the scroll from before is drawn exactly once by the places together (the route\'s scroll and each sub-screen), each new section\'s JSX read where its element is',
   jsx: 'every other JSX element exists once, in the function of the same name, with the same attributes and children',
   functions: 'every function and handler from before exists once with its text from before; nothing new but the section components',
@@ -966,12 +1426,20 @@ console.log('check-settings-split: planted mutants');
 const parts = (t) => screenParts(t, SCREEN);
 const sectionFn = (t, name) => functionIn(t, parts(t), name).node;
 const returned = (t, name) => returnedExpression(sectionFn(t, name));
-const scrollOf = (t) => readTree(t, before).scroll;
-const scrollElement = (t, tag) => scrollOf(t).children.find((c) => (ts.isJsxSelfClosingElement(c) ? c : ts.isJsxElement(c) ? c.openingElement : { tagName: { getText: () => '' } }).tagName.getText() === tag);
+/** The element of a component drawn as a child of a place (the index or a sub-screen), or null. */
+const placeElement = (t, tag) => {
+  for (const pl of readTree(t, before).places) {
+    for (const c of pl.root.children) {
+      const opening = ts.isJsxSelfClosingElement(c) ? c : ts.isJsxElement(c) ? c.openingElement : null;
+      if (opening && opening.tagName.getText() === tag) return c;
+    }
+  }
+  return null;
+};
 const caughtBy = (rule) => (t) => problemsOf(t, before)[rule].length > 0;
 const firstChildElement = (e) => (ts.isJsxElement(e) ? e.children.filter((c) => isJsx(c)) : []);
 const MUTANTS = [
-  ['an element dropped from a section (Backup\'s first element)', 'scroll', [{ node: (t) => firstChildElement(returned(t, 'BackupSection'))[0], to: removed, what: "Backup's first element" }]],
+  ['an element dropped from a section (Backup\'s first element)', 'drawn', [{ node: (t) => firstChildElement(returned(t, 'BackupSection'))[0], to: removed, what: "Backup's first element" }]],
   ['an element dropped from a row (EndpointRow)', 'jsx', [{
     node: (t) => {
       const e = returnedExpression(sectionFn(t, 'EndpointRow'));
@@ -979,11 +1447,11 @@ const MUTANTS = [
     },
     to: removed, what: "EndpointRow's first element",
   }]],
-  ['two sections swapped in the scroll (Prices and Network endpoints)', 'scroll', [
-    { node: (t) => scrollElement(t, 'PricesSection'), to: (_old, _n) => '<NetworkEndpointsSection onSectionLayout={onSectionLayout} endpoints={endpoints} accounts={accounts} reloadEndpoints={reloadEndpoints} />', what: 'the Prices element' },
-    { node: (t) => scrollElement(t, 'NetworkEndpointsSection'), to: '<PricesSection showFiat={showFiat} setShowFiat={setShowFiat} priceConfig={priceConfig} reloadPriceConfig={reloadPriceConfig} />', what: 'the Network endpoints element' },
+  ['two sections swapped between sub-screens (Prices and Network endpoints)', 'index', [
+    { node: (t) => placeElement(t, 'PricesSection'), to: (_old, _n) => '<NetworkEndpointsSection onSectionLayout={onSectionLayout} endpoints={endpoints} accounts={accounts} reloadEndpoints={reloadEndpoints} />', what: 'the Prices element' },
+    { node: (t) => placeElement(t, 'NetworkEndpointsSection'), to: '<PricesSection showFiat={showFiat} setShowFiat={setShowFiat} priceConfig={priceConfig} reloadPriceConfig={reloadPriceConfig} />', what: 'the Network endpoints element' },
   ]],
-  ['an attribute changed (the wipe button no longer drawn as destructive)', 'scroll', [{
+  ['an attribute changed (the wipe button no longer drawn as destructive)', 'drawn', [{
     node: (t) => {
       let found = null;
       walk(returned(t, 'DangerZoneSection'), (n) => {
@@ -1007,9 +1475,9 @@ const MUTANTS = [
     },
     to: (old) => (old === '1' ? '2' : `${old} + 1`), what: 'the first value of the first style',
   }]],
-  ['a section drawn under a condition it was not under (Prices)', 'scroll', [{ node: (t) => scrollElement(t, 'PricesSection'), to: (old) => `{showFiat ? ${old} : null}`, what: 'the Prices element' }]],
-  ['a section drawn twice', 'scroll', [{ node: (t) => scrollElement(t, 'SwapsSection'), to: (old) => `${old}\n      ${old}`, what: 'the Swaps element' }]],
-  ['a handler\'s body changed (the wipe step no longer hides the revealed phrase)', 'functions', [{
+  ['a section drawn under a condition it was not under (Prices)', 'index', [{ node: (t) => placeElement(t, 'PricesSection'), to: (old) => `{showFiat ? ${old} : null}`, what: 'the Prices element' }]],
+  ['a section drawn twice', 'index', [{ node: (t) => placeElement(t, 'SwapsSection'), to: (old) => `${old}\n      ${old}`, what: 'the Swaps element' }]],
+  ['a handler\'s body changed (the wipe step without its wipe)', 'functions', [{
     node: (t) => {
       const fn = functionIn(t, parts(t), 'wipeNow').node;
       return fn.body.statements[0];
@@ -1030,7 +1498,7 @@ const MUTANTS = [
   }]],
   ['a section that does more before its return', 'sections', [{ node: (t) => sectionFn(t, 'MultisigSection').body.statements[0], to: (old) => `const extra = 1;\n  ${old}`, what: 'the first statement of MultisigSection' }]],
   ['a section handed a value under another name', 'sections', [{
-    node: (t) => scrollElement(t, 'ReadinessSection').attributes.properties[0].initializer,
+    node: (t) => placeElement(t, 'ReadinessSection').attributes.properties[0].initializer,
     to: '{protectionView}', what: "Readiness's phraseState",
   }]],
 ];
@@ -1040,10 +1508,8 @@ for (const [name, rule, edits] of MUTANTS) check(`mutant caught (${rule}): ${nam
 // pattern describes. They are the mutations the scroll's wiring rule caught that an index of sub-screens must
 // still catch, and the props handed from another source, which no rule caught by name before.
 const ROUTE_FILE = 'src/screens/SettingsScreen.tsx';
-const element = (t, tag) => {
-  const e = scrollElement(t, tag);
-  return e ?? null;
-};
+const SUB = (component) => `src/screens/settings/${component}.tsx`;
+const element = (t, tag) => placeElement(t, tag);
 const attribute = (t, tag, name) => {
   const e = element(t, tag);
   const opening = e && (ts.isJsxSelfClosingElement(e) ? e : e.openingElement);
@@ -1056,9 +1522,9 @@ const PLACE_MUTANTS = [
     [{ node: (t) => element(t, 'SwapsSection'), to: removed, what: 'the Swaps element' }]],
   ['…the same, seen by the props rule', 'props', /SwapsSection is drawn by no place/,
     [{ node: (t) => element(t, 'SwapsSection'), to: removed, what: 'the Swaps element' }]],
-  ['a section drawn twice (Swaps)', 'drawn', /2 draws of child 27 of the scroll before \("Swaps"\) \(in SettingsScreen, SettingsScreen\), not 1/,
+  ['a section drawn twice (Swaps)', 'drawn', /2 draws of child 27 of the scroll before \("Swaps"\) \(in SettingsPricesScreen, SettingsPricesScreen\), not 1/,
     [{ node: (t) => element(t, 'SwapsSection'), to: (old) => `${old}\n      ${old}`, what: 'the Swaps element' }]],
-  ['…the same, seen by the sections rule', 'sections', /SwapsSection is drawn by 2 places' children \(SettingsScreen, SettingsScreen\), not by one/,
+  ['…the same, seen by the sections rule', 'sections', /SwapsSection is drawn by 2 places' children \(SettingsPricesScreen, SettingsPricesScreen\), not by one/,
     [{ node: (t) => element(t, 'SwapsSection'), to: (old) => `${old}\n      ${old}`, what: 'the Swaps element' }]],
   ['a component that is not a new section drawn twice (the app lock section)', 'sections', /AppPinSection is drawn by 2 places' children/,
     [{ node: (t) => element(t, 'AppPinSection'), to: (old) => `${old}\n      ${old}`, what: 'the app lock element' }]],
@@ -1068,7 +1534,7 @@ const PLACE_MUTANTS = [
     [{ node: (t) => element(t, 'PricesSection'), to: (old) => `{showFiat ? ${old} : null}`, what: 'the Prices element' }]],
   ['…the same, seen by the sections rule', 'sections', /PricesSection has 1 elements in the parts, 1 of them not a plain child of a place/,
     [{ node: (t) => element(t, 'PricesSection'), to: (old) => `{showFiat ? ${old} : null}`, what: 'the Prices element' }]],
-  ['a section drawn inside another element of the scroll (Swaps in a View)', 'sections', /SwapsSection has 1 elements in the parts, 1 of them not a plain child of a place/,
+  ['a section drawn inside another element of its place (Swaps in a View)', 'sections', /SwapsSection has 1 elements in the parts, 1 of them not a plain child of a place/,
     [{ node: (t) => element(t, 'SwapsSection'), to: (old) => `<View>${old}</View>`, what: 'the Swaps element' }]],
   ['an element dropped from a section (Backup\'s first element)', 'drawn', /no place draws child 2 of the scroll before \("Backup"\), not 1/,
     [{ node: (t) => firstChildElement(returned(t, 'BackupSection'))[0], to: removed, what: "Backup's first element" }]],
@@ -1091,11 +1557,11 @@ const PLACE_MUTANTS = [
   ['a prop handed from another name (Readiness handed protectionView as phraseState)', 'props', /ReadinessSection\.phraseState comes from other sources/,
     [{ node: (t) => attribute(t, 'ReadinessSection', 'phraseState')?.initializer ?? null, to: '{protectionView}', what: "Readiness's phraseState" }]],
   ['a value handed from another source (the indexers given every endpoint, not the EVM ones)', 'props', /HistoryIndexerSection\.evmEndpoints comes from other sources: source missing: evmEndpoints = endpoints\.filter/,
-    [[ROUTE_FILE, "  const evmEndpoints = endpoints.filter((e) => e.network.kind === 'evm-jsonrpc');", '  const evmEndpoints = endpoints;']]],
+    [[SUB('SettingsNetworksScreen'), "  const evmEndpoints = endpoints.filter((e) => e.network.kind === 'evm-jsonrpc');", '  const evmEndpoints = endpoints;']]],
   ['the revealed phrase\'s state started from another value', 'props', /BackupSection\.revealed comes from other sources: source missing: revealed = useState<string \| null>\(null\)\[0\]/,
-    [[ROUTE_FILE, '  const [revealed, setRevealed] = useState<string | null>(null);', "  const [revealed, setRevealed] = useState<string | null>('');"]]],
+    [[SUB('SettingsAccountsScreen'), '  const [revealed, setRevealed] = useState<string | null>(null);', "  const [revealed, setRevealed] = useState<string | null>('');"]]],
   ['a handler changed under the same name (the reveal without its device check)', 'props', /BackupSection\.onReveal comes from other sources/,
-    [[ROUTE_FILE, "            const auth = await requireLocalAuth(t('prompt.phrase.reveal'), { kind: 'phrase' });\n", "            const auth = { ok: true, message: '' };\n"]]],
+    [[SUB('SettingsAccountsScreen'), "            const auth = await requireLocalAuth(t('prompt.phrase.reveal'), { kind: 'phrase' });\n", "            const auth = { ok: true, message: '' };\n"]]],
   ['the app lock section handed another scroll callback', 'props', /AppPinSection\.scrollTo comes from other sources/,
     [{ node: (t) => attribute(t, 'AppPinSection', 'scrollTo')?.initializer ?? null, to: '{(y: number) => scrollRef.current?.scrollTo({ y })}', what: "the app lock section's scrollTo" }]],
   ['the wipe button handed another step (the Danger zone given the records export only)', 'props', /DangerZoneSection\.onWipe comes from other sources/,
@@ -1331,7 +1797,7 @@ promptMovesMutant('a device prompt place whose text before is not in the record'
 for (const [state, readers] of COUPLINGS) {
   check(`mutant caught (couplings): ${state} no longer handed to ${readers[0]}`, ...mutantCaught(appSource, [{
     node: (t) => {
-      const e = scrollElement(t, readers[0]);
+      const e = placeElement(t, readers[0]);
       const opening = ts.isJsxSelfClosingElement(e) ? e : e.openingElement;
       return opening.attributes.properties.find((a) => ts.isJsxAttribute(a) && a.name.getText() === state);
     },
@@ -1340,152 +1806,499 @@ for (const [state, readers] of COUPLINGS) {
 }
 
 // ---------------------------------------------------------------------------
-// A made-up index: the rules over places on a tree in which two sections sit
-// in a sub-screen of their own
+// The index of sub-screens: mutants of the real tree for the rules over the
+// places, then the rules the index adds (the sub-screens' titles, the anchors,
+// the callers, the allow lists, the paths in the string tables, the sentences
+// that send the user to Settings, and the row component), each with its
+// mutants
 // ---------------------------------------------------------------------------
-//
-// The tree is today's with three files changed in memory (nothing is written):
-// Prices and Swaps leave the route's scroll for a sub-screen in
-// src/screens/settings/, which App.tsx registers as a route and the scroll
-// opens with a row. The sub-screen declares what it hands the two sections
-// exactly as the route does. The rules over places must hold for it, and must
-// fail when a section is drawn in two sub-screens, a section is in none, a
-// sub-screen cannot be opened, a sub-screen is not a route, or a prop comes
-// from another source there. The rules that still read the one scroll are
-// printed with what they report, for the builder of the index.
 
-console.log('check-settings-split: a made-up index of sub-screens (in memory)');
-const PRICES_ELEMENT = '      <PricesSection\n        showFiat={showFiat}\n        setShowFiat={setShowFiat}\n        priceConfig={priceConfig}\n        reloadPriceConfig={reloadPriceConfig}\n      />\n';
-const SWAPS_ELEMENT = '      <SwapsSection\n        swapConfig={swapConfig}\n        accounts={accounts}\n        reloadSwapConfig={reloadSwapConfig}\n      />\n';
-const SUB_RANGE = { prices: PRICES_ELEMENT, swaps: SWAPS_ELEMENT };
-/** The text of a sub-screen of Settings that draws the given sections, declaring their state as the route does. */
-function subScreenText(component, route, { draw = ['prices', 'swaps'], accounts = '  const { accounts } = useWallet();\n' } = {}) {
-  return `import React, { useCallback, useEffect, useState } from 'react';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { ScrollView } from '../../components/ScrollView';
-import type { RootStackParamList } from '../../navigation';
-import { screenStyle } from '../../components';
-import { useTheme } from '../../theme';
-import { useWallet } from '../../wallet/WalletContext';
-import { usePrefs } from '../../wallet/PrefsContext';
-import { getSwapConfig, type SwapConfig } from '../../wallet/swap';
-import { getPriceConfig, type PriceConfig } from '../../wallet/prices';
-import { PricesSection } from './PricesSection';
-import { SwapsSection } from './SwapsSection';
-import { styles } from './styles';
+console.log('check-settings-split: the index of sub-screens (mutants planted in the real tree)');
+const RETRY = '  useFocusEffect(\n    useCallback(() => {\n      void appScreenProtection().retryIfFailed();\n    }, []),\n  );\n';
+const PRICES_ELEMENT_TEXT = '<PricesSection showFiat={showFiat} setShowFiat={setShowFiat} priceConfig={priceConfig} reloadPriceConfig={reloadPriceConfig} />';
+const INDEX_MUTANTS = [
+  ['a section drawn on two sub-screens (Prices also on Tokens and contacts)', 'sections', /PricesSection is drawn by 2 places' children \(SettingsTokensScreen, SettingsPricesScreen\), not by one/,
+    [[SUB('SettingsTokensScreen'), '      <ContactsSection navigation={navigation} />\n', `      <ContactsSection navigation={navigation} />\n      ${PRICES_ELEMENT_TEXT}\n`]]],
+  ['…the same, seen by the drawn rule', 'drawn', /2 draws of child 9 of the scroll before \("Prices"\) \(in SettingsTokensScreen, SettingsPricesScreen\), not 1/,
+    [[SUB('SettingsTokensScreen'), '      <ContactsSection navigation={navigation} />\n', `      <ContactsSection navigation={navigation} />\n      ${PRICES_ELEMENT_TEXT}\n`]]],
+  ['…the same, seen by the index rule', 'index', /SettingsTokensScreen draws \[TokensSection, TokenApprovalsSection, ContactsSection, PricesSection\]/,
+    [[SUB('SettingsTokensScreen'), '      <ContactsSection navigation={navigation} />\n', `      <ContactsSection navigation={navigation} />\n      ${PRICES_ELEMENT_TEXT}\n`]]],
+  ['a section moved to another group (Contacts drawn on Connections)', 'index', /SettingsConnectionsScreen draws \[WalletConnectSection, AppsSection, ContactsSection\]/,
+    [[SUB('SettingsTokensScreen'), '\n      <ContactsSection navigation={navigation} />\n', '\n'],
+      [SUB('SettingsConnectionsScreen'), '      <AppsSection navigation={navigation} />\n', '      <AppsSection navigation={navigation} />\n      <ContactsSection navigation={navigation} />\n']]],
+  ['a section dropped from its sub-screen (Swaps), seen by the index rule', 'index', /SettingsPricesScreen draws \[PricesSection, <View style=\{\{ marginTop: -styles\.content\.gap \}\}/,
+    [{ node: (t) => element(t, 'SwapsSection'), to: removed, what: 'the Swaps element' }]],
+  ['a sub-screen whose row is gone (Tokens and contacts)', 'places', /the sub-screen SettingsTokens cannot be opened from Settings/,
+    [[ROUTE_FILE, "        <ListRow title={t('settings.group.tokens')} onPress={() => navigation.navigate('SettingsTokens')} />\n", '']]],
+  ['…the same, seen by the index rule', 'index', /block 1 of the index draws 7 children, not 8 rows/,
+    [[ROUTE_FILE, "        <ListRow title={t('settings.group.tokens')} onPress={() => navigation.navigate('SettingsTokens')} />\n", '']]],
+  ['a sub-screen opened only through a variable is not followed', 'places', /the sub-screen SettingsTokens cannot be opened from Settings/,
+    [[ROUTE_FILE, "onPress={() => navigation.navigate('SettingsTokens')}", 'onPress={() => navigation.navigate(TOKENS_ROUTE as never)}']]],
+  ['a sub-screen that is no route (App.tsx does not register Tokens and contacts), so its sections are in no place', 'drawn', /no place draws child 22 of the scroll before \("Contacts"\), not 1/,
+    [['App.tsx', "            <Stack.Screen name=\"SettingsTokens\" component={SettingsTokensScreen} options={{ title: tx('Tokens and contacts') }} />\n", '']]],
+  ['…the same, seen by the index rule', 'index', /the sub-screens are \[.*\], not \[/,
+    [['App.tsx', "            <Stack.Screen name=\"SettingsTokens\" component={SettingsTokensScreen} options={{ title: tx('Tokens and contacts') }} />\n", '']]],
+  ['a prop from another source in a sub-screen (Swaps handed every account, not the wallet\'s accounts)', 'props', /SwapsSection\.accounts comes from other sources: source missing: accounts = useWallet\(\)\.accounts/,
+    [[SUB('SettingsPricesScreen'), '  const { accounts } = useWallet();', '  const { accountList: accounts } = useWallet();']]],
+  ['the network part dropped from the Networks sub-screen', 'drawn', /no place draws child 28 of the scroll before \("Developer"\), not 1/,
+    [{ node: (t) => element(t, 'NetworkChoiceSection'), to: removed, what: 'the network part\'s element' }]],
+  ['the network part opened otherwise than the Developer part', 'drawn', /NetworkChoiceSection's element is not opened as DeveloperSection's is/,
+    [['src/screens/settings/NetworkChoiceSection.tsx', '      <View style={styles.section}>\n        <Text accessibilityRole="header" style={[styles.toggleLabel', '      <View style={styles.content}>\n        <Text accessibilityRole="header" style={[styles.toggleLabel']]],
+  ['the network part without the layer-1 cost note, so it cannot be read with the Developer part', 'drawn', /NetworkChoiceSection draws no child that names l1CostInGas/,
+    [['src/screens/settings/NetworkChoiceSection.tsx', '        {evmChain.l1CostInGas ? (\n          <Text style={[styles.hint, { color: theme.textMuted }]}>{localize(l1CostInGasNote(evmChain))}</Text>\n        ) : null}\n', '']]],
+  ['a text change made otherwise than listed (the sessions section titled "Session")', 'drawn', /SessionKeysSection\.tsx: the changed text "<T>Sessions<\/T>" is found 0 times, not once/,
+    [['src/screens/settings/SessionKeysSection.tsx', '<T>Sessions</T>', '<T>Session</T>']]],
+  ['a sub-screen\'s scroll opened otherwise (Networks without the drag that ends a pending anchor)', 'index', /SettingsNetworksScreen's scroll is opened as .*, not as ROOTS says/,
+    [[SUB('SettingsNetworksScreen'), '      onScrollBeginDrag={() => {\n        pendingSection.current = null;\n      }}\n', '']]],
+  ['a statement that is not from before in a sub-screen', 'statements', /SettingsTokensScreen: a statement that is not from before: const extra = 1;/,
+    [[SUB('SettingsTokensScreen'), '  const theme = useTheme();\n', '  const theme = useTheme();\n  const extra = 1;\n']]],
+  ['a statement copied where COPIES does not list it (the scroll\'s ref in Tokens and contacts)', 'statements', /scrollRef stands in .*SettingsTokensScreen.*; COPIES lists/,
+    [[SUB('SettingsTokensScreen'), '  const theme = useTheme();\n', '  const theme = useTheme();\n  const scrollRef = useRef<ScrollView>(null);\n']]],
+  ['a copy changed (the readiness list reads the phrase\'s protection without its fallback)', 'functions', /SettingsReadinessScreen\/reloadProtection changed/,
+    [[SUB('SettingsReadinessScreen'), 'storageProtection().then(setProtection, () => setProtection(null));', 'storageProtection().then(setProtection);']]],
+  ['a read on focus turned into a read on mount (the readiness list\'s protection)', 'statements', /SettingsReadinessScreen: the read useFocusEffect\(reloadProtection\); stands there 0 times, not once/,
+    [[SUB('SettingsReadinessScreen'), '  useFocusEffect(reloadProtection);', '  useEffect(reloadProtection, [reloadProtection]);']]],
+  ['the screen protection\'s retry dropped from the index', 'statements', /SettingsScreen: the read useFocusEffect\( useCallback\(\(\) => \{ void appScreenProtection\(\)\.retryIfFailed\(\); \}, \[\]\), \); stands there 0 times/,
+    [[ROUTE_FILE, RETRY, '']]],
+  ['a row that opens another route (the Danger zone\'s row opens Developer)', 'index', /row 3 of block 2 of the index is .*navigate\('SettingsDeveloper'\)/,
+    [[ROUTE_FILE, "onPress={() => navigation.navigate('SettingsDanger')}", "onPress={() => navigation.navigate('SettingsDeveloper')}"]]],
+  ['…the same, seen by the places rule', 'places', /the sub-screen SettingsDanger cannot be opened from Settings/,
+    [[ROUTE_FILE, "onPress={() => navigation.navigate('SettingsDanger')}", "onPress={() => navigation.navigate('SettingsDeveloper')}"]]],
+  ['the Danger zone\'s row not drawn as dangerous', 'index', /row 3 of block 2 of the index is <ListRow title=\{t\('settings\.section\.danger'\)\} onPress/,
+    [[ROUTE_FILE, "title={t('settings.section.danger')} danger onPress", "title={t('settings.section.danger')} onPress"]]],
+  ['a row without its value (Prices and swaps)', 'index', /row 7 of block 1 of the index is <ListRow title=\{t\('settings\.group\.prices'\)\} onPress/,
+    [[ROUTE_FILE, ' value={pricesValue}', '']]],
+  ['two sub-screens in the other order (Tokens and contacts registered before Connections)', 'index', /the sub-screens are \[.*SettingsTokens, SettingsConnections.*\], not \[/,
+    [['App.tsx', "            <Stack.Screen name=\"SettingsConnections\" component={SettingsConnectionsScreen} options={{ title: tx('Connections') }} />\n            <Stack.Screen name=\"SettingsTokens\" component={SettingsTokensScreen} options={{ title: tx('Tokens and contacts') }} />\n",
+      "            <Stack.Screen name=\"SettingsTokens\" component={SettingsTokensScreen} options={{ title: tx('Tokens and contacts') }} />\n            <Stack.Screen name=\"SettingsConnections\" component={SettingsConnectionsScreen} options={{ title: tx('Connections') }} />\n"]]],
+];
+for (const [name, rule, pattern, edits] of INDEX_MUTANTS) check(`mutant caught (${rule}): ${name}`, ...mutantCaught(appSource, edits, caughtAs(rule, pattern)));
 
-type Props = NativeStackScreenProps<RootStackParamList, '${route}'>;
-
-export function ${component}({ navigation }: Props) {
-  const theme = useTheme();
-${accounts}  const { showFiat, setShowFiat } = usePrefs();
-  const [swapConfig, setSwapConfigState] = useState<SwapConfig | null>(null);
-  const reloadSwapConfig = useCallback(() => {
-    getSwapConfig().then(setSwapConfigState, () => setSwapConfigState(null));
-  }, []);
-  useEffect(reloadSwapConfig, [reloadSwapConfig]);
-  const [priceConfig, setPriceConfigState] = useState<PriceConfig | null>(null);
-  const reloadPriceConfig = useCallback(() => {
-    getPriceConfig().then(setPriceConfigState, () => setPriceConfigState(null));
-  }, []);
-  useEffect(reloadPriceConfig, [reloadPriceConfig]);
-  void navigation;
-
-  return (
-    <ScrollView style={screenStyle(theme)} contentContainerStyle={styles.content}>
-${draw.map((k) => SUB_RANGE[k]).join('')}    </ScrollView>
-  );
+// The sub-screens' titles: App.tsx registers each route of GROUPS once, with its component and, as its header's
+// title, the English of its row's title (the header translates it).
+const { en: EN } = await import('../src/i18n/en.ts');
+const { es: ES } = await import('../src/i18n/es.ts');
+const ROW_TITLE = Object.fromEntries(INDEX_ROWS.flat().map(([id, route]) => [route, id]));
+function titleProblems(q, en = EN) {
+  const app = q.text('App.tsx');
+  return GROUPS.flatMap(([route, component]) => {
+    const line = `<Stack.Screen name="${route}" component={${component}} options={{ title: tx('${en[ROW_TITLE[route]]}') }} />`;
+    const n = app.split(line).length - 1;
+    return n === 1 ? [] : [`App.tsx registers ${line} ${n} times, not once`];
+  });
 }
-`;
-}
-const SUB_FILE = 'src/screens/settings/PricesSwapsScreen.tsx';
-const MORE_FILE = 'src/screens/settings/MoreScreen.tsx';
-const ROW = (route) => `      <ListRow title="${route}" onPress={() => navigation.navigate('${route}')} />\n`;
-const SETTINGS_ROUTE_LINE = '            <Stack.Screen name="Settings" component={SettingsScreen} />\n';
-/** The overlay of the made-up index; each option changes it in one way. */
-function madeUpIndex({ rows = [ROW('SettingsPricesSwaps')], registered = ['SettingsPricesSwaps'], sub = subScreenText('SettingsPricesSwapsScreen', 'SettingsPricesSwaps'), more = null } = {}) {
-  const route = appSource.text(ROUTE_FILE);
-  const app = appSource.text('App.tsx');
-  const once = (text, from, rel) => {
-    if (text.split(from).length !== 2) throw new Error(`the made-up index could not be built: ${JSON.stringify(from.slice(0, 60))} is not found once in ${rel}`);
-    return text;
-  };
-  once(route, PRICES_ELEMENT, ROUTE_FILE);
-  once(route, SWAPS_ELEMENT, ROUTE_FILE);
-  once(app, SETTINGS_ROUTE_LINE, 'App.tsx');
-  const overlay = {
-    [ROUTE_FILE]: route.replace(PRICES_ELEMENT, rows.join('')).replace(`\n${SWAPS_ELEMENT}`, ''),
-    'App.tsx': `import { SettingsPricesSwapsScreen } from './src/screens/settings/PricesSwapsScreen';\nimport { SettingsMoreScreen } from './src/screens/settings/MoreScreen';\n${app}`
-      .replace(SETTINGS_ROUTE_LINE, `${SETTINGS_ROUTE_LINE}${registered.map((r) => `            <Stack.Screen name="${r}" component={${r}Screen} />\n`).join('')}`),
-    [SUB_FILE]: sub,
-  };
-  if (more !== null) overlay[MORE_FILE] = more;
-  return appSource.withOverlay(overlay);
-}
-const PLACE_RULES = ['drawn', 'sections', 'props', 'places', 'couplings', 'wipe', 'moves'];
-const placeProblems = (t) => {
-  const all = problemsOf(t, before);
-  return Object.fromEntries(PLACE_RULES.map((k) => [k, all[k]]));
-};
 {
-  let index;
-  let found;
-  try {
-    index = madeUpIndex();
-    found = placeProblems(index);
-  } catch (e) {
-    found = { error: [String(e && e.message)] };
+  const found = titleProblems(appSource);
+  check('each sub-screen is registered once in App.tsx, its header titled with the English of its row\'s title (INDEX_ROWS)', found.length === 0, found.slice(0, 4).join('; '));
+  check('mutant caught (titles): a sub-screen titled otherwise than its row (Tokens and contacts as "Tokens")',
+    ...mutantCaught(appSource, [['App.tsx', "options={{ title: tx('Tokens and contacts') }}", "options={{ title: tx('Tokens') }}"]], (t) => titleProblems(t).some((m) => /SettingsTokens/.test(m))));
+}
+
+// The anchors: a screen may open a sub-screen at a section (the route's param `section`). Each id of
+// SettingsSectionId is laid out (an onSectionLayout call naming it) exactly once, in a section or a place drawn by
+// the sub-screen whose route takes it; the two routes' params are the ones listed; and every call that opens a
+// screen of Settings at a section opens the sub-screen that lays it out.
+const ANCHORS = { 'network-endpoints': 'SettingsNetworks', 'history-indexer': 'SettingsNetworks', 'nft-indexer': 'SettingsNetworks', swaps: 'SettingsPrices' };
+const NAVIGATION_FILE = 'src/navigation.ts';
+const NAVIGATION_LINES = [
+  "export type SettingsSectionId = 'network-endpoints' | 'history-indexer' | 'nft-indexer' | 'swaps';",
+  "  SettingsNetworks: { section?: Exclude<SettingsSectionId, 'swaps'> } | undefined;",
+  "  SettingsPrices: { section?: 'swaps' } | undefined;",
+  '  Settings: undefined;',
+];
+/** Every call in the app that opens a route of Settings by name: { rel, line, route, section, text }. */
+function settingsCalls(q) {
+  const out = [];
+  const files = ['App.tsx'];
+  const walkDir = (dir) => {
+    for (const e of readdirSync(join(APP_DIR, dir), { withFileTypes: true })) {
+      const rel = `${dir}/${e.name}`;
+      if (e.isDirectory()) walkDir(rel);
+      else if (/\.tsx?$/.test(e.name)) files.push(rel);
+    }
+  };
+  walkDir('src');
+  for (const rel of files) {
+    const text = q.text(rel);
+    for (const m of text.matchAll(/\b(?:navigate|push|replace)\(\s*'(Settings[A-Za-z]*)'\s*(?:,\s*\{\s*section:\s*'([^']+)'\s*\})?\s*\)/g)) {
+      out.push({ rel, line: text.slice(0, m.index).split('\n').length, route: m[1], section: m[2] ?? null, text: m[0] });
+    }
   }
-  const bad = Object.entries(found).filter(([, list]) => list.length > 0);
-  check('the made-up index (Prices and Swaps in a sub-screen of their own, opened from the scroll) passes every rule over places: drawn, sections, props, places, couplings, wipe, moves',
-    bad.length === 0, JSON.stringify(bad).slice(0, 600));
-  let subs = [];
-  let reading = '';
+  return out;
+}
+function anchorProblems(q) {
+  const problems = [];
+  const nav = q.text(NAVIGATION_FILE);
+  for (const line of NAVIGATION_LINES) if (nav.split(line).length !== 2) problems.push(`${NAVIGATION_FILE} does not hold once: ${line}`);
+  let r;
   try {
-    subs = subScreens(index, SCREEN);
-    reading = readScreen(index, SCREEN, ROOT);
+    r = readTree(q, before);
   } catch (e) {
-    reading = `threw: ${e && e.message}`;
+    return [`the tree could not be read: ${e && e.message}`];
   }
-  check('…its sub-screen is seen as one (screen-parts.mjs subScreens), and readScreen reads the two sections where the sub-screen draws them',
-    subs.length === 1 && subs[0].route === 'SettingsPricesSwaps' && subs[0].rel === SUB_FILE &&
-      reading.indexOf('export function SettingsPricesSwapsScreen') >= 0 && reading.indexOf('<SwapsSection', reading.indexOf('export function SettingsPricesSwapsScreen')) > 0 &&
-      reading.indexOf('accessibilityRole="header"', reading.indexOf('<SwapsSection', reading.indexOf('export function SettingsPricesSwapsScreen'))) > 0,
-    `${JSON.stringify(subs)} ${reading.slice(0, 80)}`);
-  // What the rules that still read the one scroll report on it: the builder of the index converts or drops each.
-  if (index) {
-    const all = problemsOf(index, before);
-    const left = Object.keys(all).filter((k) => !PLACE_RULES.includes(k) && all[k].length > 0);
-    console.log(`  note: the rules not yet over places that the made-up index fails: ${left.map((k) => `${k} (${all[k].length}: ${all[k][0].slice(0, 90)})`).join('; ')}`);
+  const laid = {};
+  // The places' own onSectionLayout (a section's own member of that name, such as the app lock's, is another thing).
+  for (const c of callSites(q, r.parts, 'onSectionLayout').filter((x) => x.text.startsWith('onSectionLayout('))) {
+    const id = /^'([^']+)'$/.exec(c.args[0] ?? '')?.[1] ?? null;
+    const section = r.sections.get(c.within) ?? null;
+    const place = section ? section.place : r.places.find((pl) => pl.name === c.within) ?? null;
+    if (id === null || !(id in ANCHORS)) {
+      problems.push(`${c.rel}:${c.line} lays out ${c.args[0]}, which is no section id of ANCHORS`);
+      continue;
+    }
+    laid[id] = [...(laid[id] ?? []), place ? place.route : `(${c.within}, in no place)`];
+  }
+  for (const [id, route] of Object.entries(ANCHORS)) {
+    const at = laid[id] ?? [];
+    if (at.length !== 1 || at[0] !== route) problems.push(`the section anchor '${id}' is laid out ${at.length} times${at.length ? ` (on ${at.join(', ')})` : ''}, not once on ${route}`);
+  }
+  for (const c of settingsCalls(q)) {
+    if (c.section !== null && ANCHORS[c.section] !== c.route) problems.push(`${c.rel}:${c.line} opens ${c.route} at '${c.section}', which ${c.section in ANCHORS ? `is laid out on ${ANCHORS[c.section]}` : 'is no section id'}`);
+  }
+  return problems;
+}
+{
+  const found = anchorProblems(appSource);
+  check('each section anchor (ANCHORS) is laid out once, on the sub-screen whose route takes it; navigation.ts gives the two routes those params; every call that opens Settings at a section opens that sub-screen',
+    found.length === 0, found.slice(0, 4).join('; '));
+  const anchorMutant = (name, pattern, edits) => check(`mutant caught (anchors): ${name}`, ...mutantCaught(appSource, edits, (t) => anchorProblems(t).some((m) => pattern.test(m))));
+  anchorMutant('an anchor that scrolls to nothing (the Swaps marker names "swap")', /the section anchor 'swaps' is laid out 0 times, not once on SettingsPrices/,
+    [[SUB('SettingsPricesScreen'), "onSectionLayout('swaps',", "onSectionLayout('swap',"]]);
+  anchorMutant('an anchor laid out on the wrong sub-screen (the NFT indexer\'s section on Prices and swaps)', /the section anchor 'nft-indexer' is laid out 2 times \(on SettingsNetworks, SettingsPrices\)/,
+    [[SUB('SettingsPricesScreen'), "onSectionLayout('swaps',", "onSectionLayout('nft-indexer',"]]);
+  anchorMutant('a caller that opens a sub-screen at a section it does not lay out (the NFTs screen\'s link to Prices and swaps)', /src\/screens\/NftsScreen\.tsx:\d+ opens SettingsPrices at 'nft-indexer'/,
+    [['src/screens/NftsScreen.tsx', "navigation.navigate('SettingsNetworks', { section: 'nft-indexer' })", "navigation.navigate('SettingsPrices', { section: 'nft-indexer' })"]]);
+  anchorMutant('the Networks route taking the Swaps anchor too', /does not hold once: +SettingsNetworks: \{ section\?: Exclude<SettingsSectionId, 'swaps'> \} \| undefined;/,
+    [[NAVIGATION_FILE, "  SettingsNetworks: { section?: Exclude<SettingsSectionId, 'swaps'> } | undefined;", '  SettingsNetworks: { section?: SettingsSectionId } | undefined;']]);
+}
+
+// The callers: every call that opened Settings before opens what the report's table of callers says, one check per
+// caller, and no other call in the app opens a route of Settings by name (the index's own rows aside).
+const CALLERS = [
+  ['App.tsx', "onPress={() => navigation.navigate('Settings')}", 'Home\'s gear opens the index', "onPress={() => navigation.navigate('SettingsAccounts')}"],
+  ['src/screens/HomeScreen.tsx', "onManage={() => navigation.navigate('SettingsAccounts')}", 'the account switcher\'s "Manage accounts" opens Accounts and backup'],
+  ['src/screens/SwapScreen.tsx', "onPress={() => navigation.navigate('SettingsPrices', { section: 'swaps' })}", 'Swap\'s "Open Settings" (no 0x key) opens Prices and swaps at Swaps'],
+  ['src/screens/BrowserScreen.tsx', "onPress={() => navigation.navigate('SettingsNetworks')}", 'the browser\'s "Open Settings" under the network line opens Networks'],
+  ['src/screens/ConnectionsScreen.tsx', "onPress={() => navigation.navigate('SettingsConnections')}", 'Connections\' "Open Settings" (WalletConnect off) opens Connections'],
+  ['src/screens/InsightsScreen.tsx', "if (link === 'Endpoints') navigation.navigate('SettingsNetworks', { section: 'network-endpoints' });", 'the risk overview\'s Endpoints link opens Networks at the network endpoints'],
+  ['src/screens/InsightsScreen.tsx', "Endpoints: 'SettingsNetworks',", 'the risk overview\'s table of link routes names Networks for its Endpoints link', "Endpoints: 'Settings',"],
+  ['src/screens/NftsScreen.tsx', "onPress={() => navigation.navigate('SettingsNetworks', { section: 'nft-indexer' })}", 'the NFTs screen\'s "Open NFT indexer settings" opens Networks at the NFT indexer'],
+  ['src/screens/ApprovalsScreen.tsx', "onPress={() => navigation.navigate('SettingsNetworks', { section: 'network-endpoints' })}", 'Approvals\' "Open network endpoint settings" opens Networks at the network endpoints'],
+];
+/** The text a caller's mutant puts in its place: the same call sent to the index (Home's gear: to Accounts and backup). */
+const toIndex = (text) => text.replace(/'Settings[A-Za-z]+'(, \{ section: '[^']+' \})?/, "'Settings'");
+function callerProblems(q) {
+  const problems = [];
+  for (const [rel, text] of CALLERS) {
+    const n = q.text(rel).split(text).length - 1;
+    if (n !== 1) problems.push(`${rel}: ${text} is found ${n} times, not once`);
+  }
+  for (const c of settingsCalls(q)) {
+    const listed = CALLERS.some(([rel, text]) => rel === c.rel && text.includes(c.text));
+    const row = c.rel === ROUTE_FILE && c.section === null && INDEX_ROUTES.includes(c.route);
+    if (!listed && !row) problems.push(`${c.rel}:${c.line} opens ${c.route}${c.section ? ` at '${c.section}'` : ''}, which no caller of CALLERS is`);
+  }
+  return problems;
+}
+{
+  const found = callerProblems(appSource);
+  for (const [rel, text, why] of CALLERS) {
+    const mine = found.filter((m) => m.startsWith(`${rel}: ${text} `));
+    check(`caller: ${why} (${rel})`, mine.length === 0, mine.join('; '));
+  }
+  const others = found.filter((m) => !CALLERS.some(([rel, text]) => m.startsWith(`${rel}: ${text} `)));
+  check('no other call in the app opens a route of Settings by name (the index\'s own rows aside)', others.length === 0, others.slice(0, 4).join('; '));
+  for (const [rel, text, why, mutated] of CALLERS) {
+    const to = mutated ?? toIndex(text);
+    check(`mutant caught (callers): ${why}, sent ${mutated ? 'elsewhere' : 'to the index'} instead`,
+      ...mutantCaught(appSource, [[rel, text, to]], (t) => callerProblems(t).some((m) => m === `${rel}: ${text} is found 0 times, not once`)));
+  }
+  check('mutant caught (callers): a new call that opens a sub-screen of Settings (Home opens Developer)',
+    ...mutantCaught(appSource, [['src/screens/HomeScreen.tsx', "onManage={() => navigation.navigate('SettingsAccounts')}", "onManage={() => navigation.navigate('SettingsDeveloper')}"]],
+      (t) => callerProblems(t).some((m) => /^src\/screens\/HomeScreen\.tsx:\d+ opens SettingsDeveloper, which no caller of CALLERS is$/.test(m))));
+}
+
+// The allow lists: a watch-only and a multi-signature account reach every sub-screen the index opens, as they
+// reached the one scroll (wallet/watch-only.ts).
+const WATCH_ONLY_FILE = 'src/wallet/watch-only.ts';
+const ALLOW_LISTS = ['WATCH_ONLY_ALLOWED_ROUTES', 'MULTISIG_ALLOWED_ROUTES'];
+/** The string elements of the array a file exports under `name`, or null. */
+function exportedList(q, rel, name) {
+  let out = null;
+  walk(q.parse(rel), (n) => {
+    if (out === null && ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.name.text === name && n.initializer && ts.isArrayLiteralExpression(n.initializer)) {
+      out = n.initializer.elements.filter((e) => ts.isStringLiteral(e)).map((e) => e.text);
+    }
+    return out === null;
+  });
+  return out;
+}
+function allowListProblems(q) {
+  const problems = [];
+  for (const list of ALLOW_LISTS) {
+    const routes = exportedList(q, WATCH_ONLY_FILE, list);
+    if (routes === null) {
+      problems.push(`${WATCH_ONLY_FILE} exports no list ${list}`);
+      continue;
+    }
+    for (const route of [SCREEN, ...INDEX_ROUTES]) if (!routes.includes(route)) problems.push(`${list} does not list ${route}`);
+  }
+  return problems;
+}
+{
+  const found = allowListProblems(appSource);
+  check('both allow lists of wallet/watch-only.ts (WATCH_ONLY_ALLOWED_ROUTES, MULTISIG_ALLOWED_ROUTES) list Settings and every route the index opens', found.length === 0, found.join('; '));
+  for (const [list, route] of [['MULTISIG_ALLOWED_ROUTES', 'SettingsDanger'], ['WATCH_ONLY_ALLOWED_ROUTES', 'SettingsAccounts']]) {
+    check(`mutant caught (allow lists): ${route} left out of ${list}`, ...mutantCaught(appSource, [{
+      node: (t) => {
+        let found = null;
+        walk(t.parse(WATCH_ONLY_FILE), (n) => {
+          if (!found && ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.name.text === list) {
+            found = n.initializer.elements.find((e) => ts.isStringLiteral(e) && e.text === route) ?? null;
+          }
+          return !found;
+        });
+        return found;
+      },
+      to: "'SettingsElsewhere'", what: `${route} in ${list}`,
+    }], (t) => allowListProblems(t).includes(`${list} does not list ${route}`)));
   }
 }
-/** A variant of the made-up index must make the named rule report the problem the pattern describes. */
-const indexVariant = (name, rule, pattern, options) => {
-  let found;
-  try {
-    found = placeProblems(madeUpIndex(options))[rule];
-  } catch (e) {
-    check(`made-up index, caught (${rule}): ${name}`, false, `the variant could not be built or the rule threw: ${e && e.message}`);
-    return;
+
+// The paths in the string tables. A path is "Settings → {row} → {heading} → …" in English and "Ajustes → …" in
+// Spanish (the Spanish table also holds English paths, in the texts made for someone else). {row} must be the
+// title of a row of the index, in the table's language; each further element must be a text that the row's
+// sub-screen draws (a section's title, a sub-heading, a label or a button, read from the sub-screen's file, the
+// files of the sections it draws and the files of src/screens/settings/ those import), whole or without a trailing
+// parenthetical ("Guardians" for "Guardians (social recovery)"). PATH_EXCEPTIONS names the entries that still hold
+// an old path: each keeps it word for word until the literal it pairs with changes with it.
+const PATH_EXCEPTIONS = [
+  ['wc.perm.revokeNote', 'Settings → Session keys', 'Ajustes → Claves de sesión',
+    'its English also stands as a <T> literal in src/components/wc-approval-sheet/PermissionRequestBody.tsx (line 147 on the base), a file this change does not edit; the entry and the literal change together later'],
+  ['multisig.noBundler', 'Settings → Account Abstraction', 'Ajustes → Abstracción de cuentas',
+    'its English is also the error src/wallet/aa-client.ts throws (lines 457 and 475 on the base), a literal outside the tables that changes later with the other literals'],
+  ['spendingSol.confirm.unreadable', 'until they are reset in Settings.', 'hasta que se restablezcan en Ajustes.',
+    'its English also stands as a <T> literal in src/components/SpendingPolicyViews.tsx (line 121 on the base), a file this change does not edit; it is one of the sentences that send the user to Settings (SENT_TO_SETTINGS) and gets its path with that literal'],
+];
+/** The texts the sub-screen of a place draws, in English and in Spanish: { en: Set, es: Set }. */
+function drawnTexts(q, r, place, en, es) {
+  const files = new Set([place.rel]);
+  for (const c of r.components.filter((x) => x.place === place)) {
+    const imported = q.imports(place.rel).find((i) => i.local === c.tag && !i.typeOnly);
+    const rel = imported ? q.resolveModule(place.rel, imported.module) : null;
+    if (rel) files.add(rel);
   }
-  check(`made-up index, caught (${rule}): ${name}`, found.some((m) => pattern.test(m)), `expected ${pattern}; found ${JSON.stringify(found.slice(0, 3))}`);
-};
-const twoSubs = {
-  rows: [ROW('SettingsPricesSwaps'), ROW('SettingsMore')],
-  registered: ['SettingsPricesSwaps', 'SettingsMore'],
-  more: subScreenText('SettingsMoreScreen', 'SettingsMore', { draw: ['prices'] }),
-};
-indexVariant('a section drawn in two sub-screens (Prices)', 'drawn', /2 draws of child 9 of the scroll before \("Prices"\) \(in SettingsPricesSwapsScreen, SettingsMoreScreen\), not 1/, twoSubs);
-indexVariant('…the same, seen by the sections rule', 'sections', /PricesSection is drawn by 2 places' children \(SettingsPricesSwapsScreen, SettingsMoreScreen\), not by one/, twoSubs);
-const noSwaps = { sub: subScreenText('SettingsPricesSwapsScreen', 'SettingsPricesSwaps', { draw: ['prices'] }) };
-indexVariant('a section in no place (Swaps left out of the sub-screen)', 'drawn', /no place draws child 27 of the scroll before \("Swaps"\), not 1/, noSwaps);
-indexVariant('…the same, seen by the sections rule', 'sections', /SwapsSection is drawn by 0 places' children, not by one/, noSwaps);
-indexVariant('a sub-screen that cannot be opened (no row opens it)', 'places', /the sub-screen SettingsPricesSwaps cannot be opened from Settings/, { rows: [] });
-indexVariant('a sub-screen opened only through a variable is not followed (the index names each route in a navigate call)', 'places', /the sub-screen SettingsPricesSwaps cannot be opened from Settings/,
-  { rows: ["      <ListRow title=\"Prices and swaps\" onPress={() => navigation.navigate(GROUPS[0].route as never)} />\n"] });
-indexVariant('a sub-screen that is no route (App.tsx does not register it), so its sections are in no place', 'drawn', /no place draws child 9 of the scroll before \("Prices"\), not 1/, { registered: [] });
-indexVariant('a prop from another source in the sub-screen (Swaps handed every account, not the wallet\'s accounts)', 'props', /SwapsSection\.accounts comes from other sources: source missing: accounts = useWallet\(\)\.accounts/,
-  { sub: subScreenText('SettingsPricesSwapsScreen', 'SettingsPricesSwaps', { accounts: '  const { accountList: accounts } = useWallet();\n' }) });
+  for (const rel of [...files]) {
+    for (const i of q.imports(rel)) {
+      const to = q.resolveModule(rel, i.module);
+      if (to && to.startsWith('src/screens/settings/') && !files.has(to)) files.add(to);
+    }
+  }
+  const idOf = new Map(Object.entries(en).map(([id, text]) => [text, id]));
+  const texts = { en: new Set(), es: new Set() };
+  const add = (english, id = idOf.get(english)) => {
+    if (english) texts.en.add(english);
+    if (id && es[id]) texts.es.add(es[id]);
+  };
+  // A text a file shows from a constant it imports: `export const NAME = '…'` in the file the import resolves to.
+  const constantText = (rel, i) => {
+    const from = q.resolveModule(rel, i.module);
+    if (!from || from.startsWith('node_modules')) return null;
+    let found = null;
+    walk(q.parse(from), (n) => {
+      if (found === null && ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.name.text === i.imported && n.initializer && ts.isStringLiteral(n.initializer)) found = n.initializer.text;
+      return found === null;
+    });
+    return found;
+  };
+  for (const rel of files) {
+    for (const i of q.imports(rel)) {
+      const text = i.typeOnly || !/^[A-Z][A-Z0-9_]+$/.test(i.imported ?? '') ? null : constantText(rel, i);
+      if (text !== null) add(text);
+    }
+    walk(q.parse(rel), (n) => {
+      if (ts.isJsxText(n) && norm(n.getText()) !== '') add(norm(n.getText()));
+      if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) {
+        const call = n.parent;
+        const accessor = ts.isCallExpression(call) && /^(t|translateIn)$/.test(call.expression.getText().split('.').at(-1));
+        if (accessor && Object.hasOwn(en, n.text)) add(en[n.text], n.text);
+        else add(n.text);
+      }
+      return true;
+    });
+  }
+  for (const lang of ['en', 'es']) for (const text of [...texts[lang]]) texts[lang].add(text.replace(/\s*\([^()]*\)$/, ''));
+  return texts;
+}
+function pathProblems(q, en = EN, es = ES) {
+  let r;
+  try {
+    r = readTree(q, before);
+  } catch (e) {
+    return [`the tree could not be read: ${e && e.message}`];
+  }
+  const problems = [];
+  const rows = INDEX_ROWS.flat().map(([id, route]) => ({ route, en: en[id], es: es[id] }));
+  const drawn = new Map();
+  const textsOf = (route) => {
+    if (!drawn.has(route)) drawn.set(route, drawnTexts(q, r, r.places.find((pl) => pl.route === route), en, es));
+    return drawn.get(route);
+  };
+  const boundary = (ch) => ch === undefined || !/[\p{L}\p{N}]/u.test(ch);
+  const longest = (rest, at, names) => names.filter((x) => rest.startsWith(x, at) && boundary(rest[at + x.length])).sort((a, b) => b.length - a.length)[0] ?? null;
+  for (const [table, tableName] of [[en, 'en.ts'], [es, 'es.ts']]) {
+    for (const [id, text] of Object.entries(table)) {
+      const exception = PATH_EXCEPTIONS.find(([x]) => x === id);
+      if (exception) continue;
+      for (const [prefix, lang] of [['Settings → ', 'en'], ['Ajustes → ', 'es']]) {
+        for (let i = text.indexOf(prefix); i >= 0; i = text.indexOf(prefix, i + 1)) {
+          const rest = text.slice(i + prefix.length);
+          const row = longest(rest, 0, rows.map((x) => x[lang]));
+          if (row === null) {
+            problems.push(`${tableName} ${id}: "${prefix}${rest.slice(0, 50)}" names no row of the index`);
+            continue;
+          }
+          const route = rows.find((x) => x[lang] === row).route;
+          let at = row.length;
+          while (rest.startsWith(' → ', at)) {
+            at += 3;
+            const name = longest(rest, at, [...textsOf(route)[lang]]);
+            if (name === null) {
+              problems.push(`${tableName} ${id}: after "${row}", "${rest.slice(at, at + 50)}" names nothing the ${route} sub-screen draws`);
+              break;
+            }
+            at += name.length;
+          }
+        }
+      }
+    }
+  }
+  for (const [id, oldEn, oldEs] of PATH_EXCEPTIONS) {
+    if (!(en[id] ?? '').includes(oldEn) || !(es[id] ?? '').includes(oldEs)) problems.push(`the exception ${id} no longer holds its old text ("${oldEn}", "${oldEs}"): take it off PATH_EXCEPTIONS and hold it to the rule`);
+  }
+  return problems;
+}
+{
+  const found = pathProblems(appSource);
+  check(`every "Settings → …" and "Ajustes → …" path in en.ts and es.ts names a row of the index and then what that row's sub-screen draws; the ${PATH_EXCEPTIONS.length} entries of PATH_EXCEPTIONS (${PATH_EXCEPTIONS.map(([id]) => id).join(', ')}) keep their old path word for word`,
+    found.length === 0, found.slice(0, 6).join('; '));
+  const tableMutant = (name, pattern, change) => {
+    const en = { ...EN };
+    const es = { ...ES };
+    change(en, es);
+    let found2;
+    try {
+      found2 = pathProblems(appSource, en, es);
+    } catch (e) {
+      found2 = [`the rule threw: ${e && e.message}`];
+    }
+    check(`mutant caught (paths): ${name}`, found2.some((m) => pattern.test(m)), `expected ${pattern}; found ${JSON.stringify(found2.slice(0, 3))}`);
+  };
+  tableMutant('a fourth entry with an old path (the NFTs screen\'s indexer sentence back to "Settings → NFT indexer")', /en\.ts nfts\.needIndexer: "Settings → NFT indexer/,
+    (en) => { en['nfts.needIndexer'] = en['nfts.needIndexer'].replace('Settings → Networks → NFT indexer', 'Settings → NFT indexer'); });
+  tableMutant('a Spanish path naming a heading the sub-screen does not draw (Redes → Indexadores)', /es\.ts nfts\.needIndexer: after "Redes", "Indexadores/,
+    (_en, es) => { es['nfts.needIndexer'] = es['nfts.needIndexer'].replace(/Ajustes → Redes → [^.,;)]+/, 'Ajustes → Redes → Indexadores'); });
+  tableMutant('a path whose heading is on another sub-screen (Swaps under Networks)', /en\.ts swap\.off: after "Networks", "Swaps/,
+    (en) => { en['swap.off'] = en['swap.off'].replace('Settings → Prices and swaps → Swaps', 'Settings → Networks → Swaps'); });
+  tableMutant('an exception whose entry changed (it must leave PATH_EXCEPTIONS)', /the exception multisig\.noBundler no longer holds its old text/,
+    (en) => { en['multisig.noBundler'] = en['multisig.noBundler'].replace('Settings → Account Abstraction', 'Settings → Smart account → Account Abstraction'); });
+}
+
+// The sentences that send the user to Settings to act: each names where, by its path, in both languages.
+const SENT_TO_SETTINGS = [
+  ['lend.smart.unavailable', 'in Settings → Smart account;', 'en Ajustes → Cuenta inteligente;'],
+  ['spl.send.noEndpoint', 'in Settings → Networks → Network endpoints first.', 'en Ajustes → Redes → Puntos de conexión de red primero.'],
+  ['tokens.lookup.noEndpoint', 'in Settings → Networks → Network endpoints first.', 'en Ajustes → Redes → Puntos de conexión de red.'],
+  ['connections.wc.offBody', 'in Settings → Connections → WalletConnect.', 'en Ajustes → Conexiones → WalletConnect.'],
+  ['connections.wc.failed', 'in Settings → Connections and', 'en Ajustes → Conexiones y'],
+  // spendingSol.confirm.unreadable is the sixth; it is on PATH_EXCEPTIONS until its literal can change with it.
+];
+function sentProblems(en = EN, es = ES) {
+  const problems = [];
+  for (const [id, inEn, inEs] of SENT_TO_SETTINGS) {
+    if (!(en[id] ?? '').includes(inEn)) problems.push(`en.ts ${id} does not say "${inEn}"`);
+    if (!(es[id] ?? '').includes(inEs)) problems.push(`es.ts ${id} does not say "${inEs}"`);
+  }
+  if (!PATH_EXCEPTIONS.some(([id]) => id === 'spendingSol.confirm.unreadable')) problems.push('spendingSol.confirm.unreadable is neither in SENT_TO_SETTINGS nor in PATH_EXCEPTIONS');
+  return problems;
+}
+{
+  const found = sentProblems();
+  check(`the sentences that send the user to Settings name the place by its path, in English and in Spanish (${SENT_TO_SETTINGS.length}, and the sixth on PATH_EXCEPTIONS)`, found.length === 0, found.join('; '));
+  const en = { ...EN, 'connections.wc.failed': EN['connections.wc.failed'].replace('in Settings → Connections and', 'in Settings and') };
+  check('mutant caught (sent to Settings): WalletConnect\'s failure sends the user to Settings without a path', sentProblems(en).includes('en.ts connections.wc.failed does not say "in Settings → Connections and"'), JSON.stringify(sentProblems(en)));
+}
+
+// The row component: a screen reader hears one button whose label is the title, then the value; the chevron is
+// hidden from it; the row is at least 48 dp high; a row marked danger draws its title in the danger colour.
+const LIST_ROW_FILE = 'src/ui/ListRow.tsx';
+const LIST_ROW_PARTS = [
+  'accessibilityRole="button"',
+  'accessibilityLabel={shown === null ? title : `${title}, ${shown}`}',
+  '<Text importantForAccessibility="no" accessibilityElementsHidden',
+  'minHeight: 48,',
+  'color: danger ? theme.danger : theme.text',
+];
+const listRowProblems = (q) => LIST_ROW_PARTS.filter((part) => q.text(LIST_ROW_FILE).split(part).length !== 2).map((part) => `${LIST_ROW_FILE} does not hold once: ${part}`);
+{
+  const found = listRowProblems(appSource);
+  check('the row component is one button labelled with its title and value, its chevron hidden from a screen reader, at least 48 dp high, its title in the danger colour when marked so', found.length === 0, found.join('; '));
+  check('mutant caught (row): the row\'s label without its value', ...mutantCaught(appSource, [[LIST_ROW_FILE, 'accessibilityLabel={shown === null ? title : `${title}, ${shown}`}', 'accessibilityLabel={title}']],
+    (t) => listRowProblems(t).some((m) => m.includes('accessibilityLabel'))));
+}
+
+// The places that take the plain scroll (the index, and the sub-screens without a text field) draw no text field,
+// not even through a component they draw, so a field added to one of them later cannot escape the keyboard rule
+// that the scroll of a place with fields keeps (keyboardShouldPersistTaps and automaticallyAdjustKeyboardInsets,
+// ROOTS above; check-notes holds the six places with fields to it).
+const FIELD_TAG = /<Text(Input|Field)\b/;
+/** Where a function draws a text field, following the components it draws into the files they come from; null when it draws none. */
+function fieldDrawnBy(q, rel, node, seen = new Set()) {
+  const text = node.getText();
+  if (FIELD_TAG.test(text)) return rel;
+  for (const m of text.matchAll(/<([A-Z]\w*)\b/g)) {
+    const imp = q.imports(rel).find((i) => i.local === m[1] && !i.typeOnly);
+    const target = imp ? q.resolveModule(rel, imp.module) : rel;
+    if (!target || target.startsWith('node_modules')) continue;
+    const name = imp ? imp.imported : m[1];
+    if (seen.has(`${target}#${name}`)) continue;
+    seen.add(`${target}#${name}`);
+    let def;
+    try {
+      def = q.findFunction(target, name);
+    } catch {
+      continue;
+    }
+    const hit = fieldDrawnBy(q, target, def.node, seen);
+    if (hit) return `${m[1]} (${hit})`;
+  }
+  return null;
+}
+const PLAIN_PLACES = [COMPONENT, ...GROUPS.map(([, component]) => component).filter((c) => ROOTS[c] === SCROLL_PLAIN)];
+function plainFieldProblems(q) {
+  const problems = [];
+  const all = screenParts(q, SCREEN);
+  for (const component of PLAIN_PLACES) {
+    const def = functionIn(q, all, component);
+    const hit = fieldDrawnBy(q, def.rel, def.node);
+    if (hit) problems.push(`${component} takes the plain scroll and draws a text field: ${hit}`);
+  }
+  // The finder itself: it finds the fields the Networks sub-screen draws through its sections.
+  const networks = functionIn(q, all, 'SettingsNetworksScreen');
+  if (!fieldDrawnBy(q, networks.rel, networks.node)) problems.push('the field finder finds no field in the Networks sub-screen');
+  return problems;
+}
+{
+  const found = plainFieldProblems(appSource);
+  check(`the index and the sub-screens with the plain scroll (${PLAIN_PLACES.length - 1}) draw no text field, through any component they draw`, found.length === 0, found.join('; '));
+  check('mutant caught (fields): a text field drawn by a sub-screen with the plain scroll (Language)', ...mutantCaught(appSource,
+    [['src/screens/settings/SettingsLanguageScreen.tsx', '      <LanguageSection />\n', '      <LanguageSection />\n      <TextInput />\n']],
+    (t) => plainFieldProblems(t).some((m) => m.startsWith('SettingsLanguageScreen'))));
+  check('mutant caught (fields): a field drawn through a component of a section (the AA field in the Tokens section)', ...mutantCaught(appSource, [
+    ['src/screens/settings/TokensSection.tsx', "import { styles } from './styles';\n", "import { styles } from './styles';\nimport { AaField } from './fields';\n"],
+    ['src/screens/settings/TokensSection.tsx', '      <View style={styles.section}>\n', '      <View style={styles.section}>\n        <AaField label="x" value="" onChangeText={() => undefined} />\n'],
+  ], (t) => plainFieldProblems(t).some((m) => m.startsWith('SettingsTokensScreen'))));
+}
 
 console.log(`\ncheck-settings-split: ${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

@@ -349,11 +349,11 @@
   },
   {
     "id": "accounts.listUnreadable",
-    "en": "The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done."
+    "en": "The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done."
   },
   {
     "id": "accounts.multisig.listHint",
-    "en": "Listed here for reference only. They are managed on the Multisig screen (Settings → Multi-signature accounts) and cannot be hidden here."
+    "en": "Listed here for reference only. They are managed on the Multisig screen (Settings → Smart account → Multi-signature accounts) and cannot be hidden here."
   },
   {
     "id": "accounts.notRemoved",
@@ -601,7 +601,7 @@
   },
   {
     "id": "accounts.watch.privacy",
-    "en": "Watching an address reveals your interest in it to the network endpoints and indexers this wallet uses (Settings → Network endpoints and the history and NFT indexers), because the wallet asks them about this address."
+    "en": "Watching an address reveals your interest in it to the network endpoints and indexers this wallet uses (Settings → Networks: the network endpoints and the history and NFT indexers), because the wallet asks them about this address."
   },
   {
     "id": "accounts.watch.scanRationale",
@@ -765,7 +765,7 @@
   },
   {
     "id": "activity.note.privacy",
-    "en": "Notes are kept on this phone and are not sent anywhere. They are deleted when the wallet is wiped. A records backup (Settings → Records backup) includes them, and your recovery phrase restores them from it. Hide amounts does not hide them."
+    "en": "Notes are kept on this phone and are not sent anywhere. They are deleted when the wallet is wiped. A records backup (Settings → Accounts and backup → Records backup) includes them, and your recovery phrase restores them from it. Hide amounts does not hide them."
   },
   {
     "id": "activity.note.remove",
@@ -937,7 +937,7 @@
   },
   {
     "id": "approvals.empty.mainnetNoIndexer",
-    "en": "There is nothing to check yet: add tokens in Manage tokens, or configure an NFT indexer (Settings → NFT indexer), and the approvals you granted on them will be listed here."
+    "en": "There is nothing to check yet: add tokens in Manage tokens, or configure an NFT indexer (Settings → Networks → NFT indexer), and the approvals you granted on them will be listed here."
   },
   {
     "id": "approvals.empty.mainnetWithIndexer",
@@ -945,7 +945,7 @@
   },
   {
     "id": "approvals.empty.testnetNoIndexer",
-    "en": "There is nothing to check yet: you track no tokens on this test network and the wallet knows none here. Add tokens in Manage tokens, or configure an NFT indexer (Settings → NFT indexer) to include NFT collections."
+    "en": "There is nothing to check yet: you track no tokens on this test network and the wallet knows none here. Add tokens in Manage tokens, or configure an NFT indexer (Settings → Networks → NFT indexer) to include NFT collections."
   },
   {
     "id": "approvals.empty.testnetWithIndexer",
@@ -989,7 +989,7 @@
   },
   {
     "id": "approvals.note.nftIndexerMissing",
-    "en": "NFT collections are not checked: configure an NFT indexer in Settings → NFT indexer to include collection-wide (operator) approvals."
+    "en": "NFT collections are not checked: configure an NFT indexer in Settings → Networks → NFT indexer to include collection-wide (operator) approvals."
   },
   {
     "id": "approvals.note.nftListUnloaded",
@@ -1033,11 +1033,11 @@
   },
   {
     "id": "approvals.refused.adviceAlternate",
-    "en": "you can try the search with another built-in endpoint below, or set an archive-capable endpoint (Settings → Network endpoints) to search further back."
+    "en": "you can try the search with another built-in endpoint below, or set an archive-capable endpoint (Settings → Networks → Network endpoints) to search further back."
   },
   {
     "id": "approvals.refused.adviceArchive",
-    "en": "an archive-capable endpoint (Settings → Network endpoints) can search further back."
+    "en": "an archive-capable endpoint (Settings → Networks → Network endpoints) can search further back."
   },
   {
     "id": "approvals.refused.olderBlocks",
@@ -1373,7 +1373,7 @@
   },
   {
     "id": "backup.importedNote",
-    "en": "They do not back up private keys you import later (Settings → Accounts → Import a private key): an imported account is lost with this phone unless you keep its private key yourself."
+    "en": "They do not back up private keys you import later (Settings → Accounts and backup → Import a private key): an imported account is lost with this phone unless you keep its private key yourself."
   },
   {
     "id": "backup.title",
@@ -2113,11 +2113,11 @@
   },
   {
     "id": "bridge.switch.hint",
-    "en": "Makes {destination} the active test network, as Settings → Developer does; this screen stays open"
+    "en": "Makes {destination} the active test network, as Settings → Networks does; this screen stays open"
   },
   {
     "id": "bridge.switch.sentence",
-    "en": "To send it from this wallet, make {destination} the active network with the button below (the same choice as Settings → Developer → Test network); this screen stays open and this transfer stays listed here."
+    "en": "To send it from this wallet, make {destination} the active network with the button below (the same choice as Settings → Networks → Test network); this screen stays open and this transfer stays listed here."
   },
   {
     "id": "bridge.timeNotPromise",
@@ -2797,11 +2797,11 @@
   },
   {
     "id": "connections.wc.failed",
-    "en": "WalletConnect could not start. Check the project id in Settings and the network connection, then try again. If you changed the project id, restart the app."
+    "en": "WalletConnect could not start. Check the project id in Settings → Connections and the network connection, then try again. If you changed the project id, restart the app."
   },
   {
     "id": "connections.wc.intro",
-    "en": "In the dApp, choose WalletConnect, then scan its QR code — or copy the pairing link (wc:…) and paste it here. The wallet connects on {chain} (the active chain; change it in Settings → Developer). Requests from connected dApps appear on whatever screen you are on. When a smart account is set up for this chain (Settings → Account Abstraction), the connection request lets you connect the smart account instead of the regular account."
+    "en": "In the dApp, choose WalletConnect, then scan its QR code — or copy the pairing link (wc:…) and paste it here. The wallet connects on {chain} (the active chain; change it in Settings → Networks). Requests from connected dApps appear on whatever screen you are on. When a smart account is set up for this chain (Settings → Smart account → Account Abstraction), the connection request lets you connect the smart account instead of the regular account."
   },
   {
     "id": "connections.wc.none",
@@ -2809,7 +2809,7 @@
   },
   {
     "id": "connections.wc.offBody",
-    "en": "Connecting to dApps uses the WalletConnect relay network, which requires a project id. Create one for free at dashboard.reown.com (no personal data from this wallet is involved — the id only identifies the app to the relay), then save it in Settings under \"WalletConnect\"."
+    "en": "Connecting to dApps uses the WalletConnect relay network, which requires a project id. Create one for free at dashboard.reown.com (no personal data from this wallet is involved — the id only identifies the app to the relay), then save it in Settings → Connections → WalletConnect."
   },
   {
     "id": "contacts.add.save",
@@ -2885,7 +2885,7 @@
   },
   {
     "id": "contacts.picker.none",
-    "en": "No saved {network} contacts yet. Add them in Settings → Contacts."
+    "en": "No saved {network} contacts yet. Add them in Settings → Tokens and contacts → Contacts."
   },
   {
     "id": "contacts.picker.title",
@@ -2989,7 +2989,7 @@
   },
   {
     "id": "dca.cardNote",
-    "en": "Sent only while this wallet is open, and only after you confirm each swap; no swap is ever sent in the background. With reminders on (Settings → Privacy → Notifications), this phone can remind you when a swap falls due, even while the wallet is closed; the swap still waits for you."
+    "en": "Sent only while this wallet is open, and only after you confirm each swap; no swap is ever sent in the background. With reminders on (Settings → Privacy & security → Notifications), this phone can remind you when a swap falls due, even while the wallet is closed; the swap still waits for you."
   },
   {
     "id": "dca.completed",
@@ -3309,7 +3309,7 @@
   },
   {
     "id": "guardians.noRecord",
-    "en": "No record for this account on this device. Import it on the Recover screen (Settings → Guardians (social recovery) → Recover an account with guardians)."
+    "en": "No record for this account on this device. Import it on the Recover screen (Settings → Smart account → Guardians → Recover an account with guardians)."
   },
   {
     "id": "guardians.noVetoAck",
@@ -3837,7 +3837,7 @@
   },
   {
     "id": "handle.refusal.network",
-    "en": "Wallet handles are registered only on Ethereum Sepolia in this version, where ENS runs its ENSv2 test contracts; {network} is not offered. Switch to Ethereum Sepolia in Settings → Developer. Nothing was read or sent."
+    "en": "Wallet handles are registered only on Ethereum Sepolia in this version, where ENS runs its ENSv2 test contracts; {network} is not offered. Switch to Ethereum Sepolia in Settings → Networks. Nothing was read or sent."
   },
   {
     "id": "handle.refusal.noAccount",
@@ -4185,7 +4185,7 @@
   },
   {
     "id": "handle.sub.unavailable",
-    "en": "A sub-name for the smart account needs the smart account set up for this network (Settings → Account Abstraction) and a handle owned by the regular account."
+    "en": "A sub-name for the smart account needs the smart account set up for this network (Settings → Smart account → Account Abstraction) and a handle owned by the regular account."
   },
   {
     "id": "handle.success.body",
@@ -4345,7 +4345,7 @@
   },
   {
     "id": "home.dogecoin.noEndpoint",
-    "en": "Sending DOGE needs a Dogecoin Blockbook endpoint: add one under Settings → Network endpoints."
+    "en": "Sending DOGE needs a Dogecoin Blockbook endpoint: add one under Settings → Networks → Network endpoints."
   },
   {
     "id": "home.footer.balances",
@@ -4377,7 +4377,7 @@
   },
   {
     "id": "home.footer.usd",
-    "en": "USD values are indicative prices from CoinGecko (Settings → Prices)."
+    "en": "USD values are indicative prices from CoinGecko (Settings → Prices and swaps)."
   },
   {
     "id": "home.footer.watchOnly",
@@ -5421,7 +5421,7 @@
   },
   {
     "id": "insights.lock.off",
-    "en": "App lock: no app PIN or passphrase is on. When the wallet is locked, this phone’s own unlock prompt opens it, as Settings → Auto-lock describes."
+    "en": "App lock: no app PIN or passphrase is on. When the wallet is locked, this phone’s own unlock prompt opens it, as Settings → Privacy & security → Auto-lock describes."
   },
   {
     "id": "insights.lock.passphrase",
@@ -5577,11 +5577,11 @@
   },
   {
     "id": "insights.source.endpoints",
-    "en": "Source: the last endpoint check in this session, as Settings → Network endpoints shows it."
+    "en": "Source: the last endpoint check in this session, as Settings → Networks → Network endpoints shows it."
   },
   {
     "id": "insights.source.keys",
-    "en": "Source: this phone’s secure storage (as Settings → Recovery phrase protection shows it), the app-lock record and Settings → Auto-lock."
+    "en": "Source: this phone’s secure storage (as Settings → Accounts and backup → Recovery phrase protection shows it), the app-lock record and Settings → Privacy & security → Auto-lock."
   },
   {
     "id": "insights.source.limits",
@@ -5589,7 +5589,7 @@
   },
   {
     "id": "insights.source.network",
-    "en": "Source: Settings → Developer and the wallet’s list of test networks."
+    "en": "Source: Settings → Networks and the wallet’s list of test networks."
   },
   {
     "id": "insights.source.pending",
@@ -5813,7 +5813,7 @@
   },
   {
     "id": "lend.refusal.noEndpoint",
-    "en": "No Ethereum endpoint is configured for this network. Set one in Settings → Network endpoints."
+    "en": "No Ethereum endpoint is configured for this network. Set one in Settings → Networks → Network endpoints."
   },
   {
     "id": "lend.refusal.otherAddress",
@@ -5925,7 +5925,7 @@
   },
   {
     "id": "lend.smart.unavailable",
-    "en": "Lending from a smart account needs a Kernel v3.3 smart account set up for this network in Settings; the regular account can lend without one."
+    "en": "Lending from a smart account needs a Kernel v3.3 smart account set up for this network in Settings → Smart account; the regular account can lend without one."
   },
   {
     "id": "lend.success.waiting",
@@ -6065,7 +6065,7 @@
   },
   {
     "id": "limits.override.off",
-    "en": "To send it, raise or remove the limit in Settings → Spending limits (this app only)."
+    "en": "To send it, raise or remove the limit in Settings → Privacy & security → Spending limits (this app only)."
   },
   {
     "id": "limits.overrideOff",
@@ -6173,7 +6173,7 @@
   },
   {
     "id": "limits.unreadable.message",
-    "en": "Your spending limits could not be read, so this app did not sign anything. Try again; if it keeps happening, open Settings → Spending limits (this app only) and reset them."
+    "en": "Your spending limits could not be read, so this app did not sign anything. Try again; if it keeps happening, open Settings → Privacy & security → Spending limits (this app only) and reset them."
   },
   {
     "id": "limits.unreadable.title",
@@ -6565,7 +6565,7 @@
   },
   {
     "id": "multisig.cosign.otherNetwork",
-    "en": "This request is for {network}, but the active network is {active}. Switch networks first (Settings → Developer)."
+    "en": "This request is for {network}, but the active network is {active}. Switch networks first (Settings → Networks)."
   },
   {
     "id": "multisig.cosign.paste",
@@ -6973,7 +6973,7 @@
   },
   {
     "id": "multisig.import.noOwnSigner",
-    "en": "None of this wallet’s recovery-phrase accounts is a signer of this multisig, so it cannot approve or submit for it. Add the account that is a signer first, or watch the address instead (Settings → Accounts)."
+    "en": "None of this wallet’s recovery-phrase accounts is a signer of this multisig, so it cannot approve or submit for it. Add the account that is a signer first, or watch the address instead (Settings → Accounts and backup)."
   },
   {
     "id": "multisig.import.noRecord",
@@ -6993,7 +6993,7 @@
   },
   {
     "id": "multisig.import.otherChain",
-    "en": "This record is for chain id {chainId}; switch to that network first (Settings → Developer)."
+    "en": "This record is for chain id {chainId}; switch to that network first (Settings → Networks)."
   },
   {
     "id": "multisig.import.otherDeployment",
@@ -7513,7 +7513,7 @@
   },
   {
     "id": "nftDetail.otherMode",
-    "en": "This NFT belongs to the other network mode. Switch Sepolia test mode in Settings → Developer to view it."
+    "en": "This NFT belongs to the other network mode. Switch Sepolia test mode in Settings → Networks to view it."
   },
   {
     "id": "nftDetail.plainText",
@@ -7581,7 +7581,7 @@
   },
   {
     "id": "nfts.needIndexer",
-    "en": "NFTs need an indexer: a standard RPC node cannot list the NFTs an address owns. Add an NFT indexer URL for {network} in Settings → NFT indexer to see your collection here."
+    "en": "NFTs need an indexer: a standard RPC node cannot list the NFTs an address owns. Add an NFT indexer URL for {network} in Settings → Networks → NFT indexer to see your collection here."
   },
   {
     "id": "nfts.none",
@@ -8189,7 +8189,7 @@
   },
   {
     "id": "portfolio.fiatOff",
-    "en": "Show fiat values is off (Settings → Prices), so no prices are requested and no net worth can be shown. The balances below are still read."
+    "en": "Show fiat values is off (Settings → Prices and swaps), so no prices are requested and no net worth can be shown. The balances below are still read."
   },
   {
     "id": "portfolio.gap.evmAddressUnknown",
@@ -8205,11 +8205,11 @@
   },
   {
     "id": "portfolio.gap.noEndpointMany",
-    "en": "{count} balances could not be read because no endpoint is configured for their network (for example Dogecoin, Settings → Network endpoints); not counted."
+    "en": "{count} balances could not be read because no endpoint is configured for their network (for example Dogecoin, Settings → Networks → Network endpoints); not counted."
   },
   {
     "id": "portfolio.gap.noEndpointOne",
-    "en": "{count} balance could not be read because no endpoint is configured for its network (for example Dogecoin, Settings → Network endpoints); not counted."
+    "en": "{count} balance could not be read because no endpoint is configured for its network (for example Dogecoin, Settings → Networks → Network endpoints); not counted."
   },
   {
     "id": "portfolio.gap.noPriceFor",
@@ -8573,7 +8573,7 @@
   },
   {
     "id": "priceAlerts.fiatOff",
-    "en": "Show fiat values is off (Settings → Prices), so no prices are requested and no alert is checked."
+    "en": "Show fiat values is off (Settings → Prices and swaps), so no prices are requested and no alert is checked."
   },
   {
     "id": "priceAlerts.field.alertPriceFor",
@@ -8605,7 +8605,7 @@
   },
   {
     "id": "priceAlerts.how.notifyOff",
-    "en": "Reminders (Settings → Privacy → Notifications) are off, so an alert that fires shows only inside the wallet, as a banner."
+    "en": "Reminders (Settings → Privacy & security → Notifications) are off, so an alert that fires shows only inside the wallet, as a banner."
   },
   {
     "id": "priceAlerts.how.notifyOn",
@@ -9209,7 +9209,7 @@
   },
   {
     "id": "readiness.blockers.unprotected",
-    "en": "your recovery phrase on this phone is not protected by biometrics (Settings → Recovery phrase protection can turn that on where the phone supports it), and the wallet has not yet been tested as a real build on real phones"
+    "en": "your recovery phrase on this phone is not protected by biometrics (Settings → Accounts and backup → Recovery phrase protection can turn that on where the phone supports it), and the wallet has not yet been tested as a real build on real phones"
   },
   {
     "id": "readiness.bridge.reason",
@@ -9301,7 +9301,7 @@
   },
   {
     "id": "readiness.hint",
-    "en": "Turn on a test network ({networks}), or a test network you added, in Settings → Developer to use this feature."
+    "en": "Turn on a test network ({networks}), or a test network you added, in Settings → Networks to use this feature."
   },
   {
     "id": "readiness.imported-key.reason",
@@ -9409,7 +9409,7 @@
   },
   {
     "id": "readiness.solanaDevnet",
-    "en": "Solana token sends work on Solana devnet, which the “Use Solana devnet” switch under Settings → Developer turns on, separately from the Ethereum test network."
+    "en": "Solana token sends work on Solana devnet, which the “Use Solana devnet” switch under Settings → Networks turns on, separately from the Ethereum test network."
   },
   {
     "id": "readiness.spl-tokens.reason",
@@ -9785,11 +9785,11 @@
   },
   {
     "id": "recover.guardianHereMany",
-    "en": "{names} of THIS wallet are guardians. Switch to it and open Settings → Guardians → Approve a recovery to sign as that guardian."
+    "en": "{names} of THIS wallet are guardians. Switch to it and open Settings → Smart account → Guardians → Approve a recovery to sign as that guardian."
   },
   {
     "id": "recover.guardianHereOne",
-    "en": "{names} of THIS wallet is a guardian. Switch to it and open Settings → Guardians → Approve a recovery to sign as that guardian."
+    "en": "{names} of THIS wallet is a guardian. Switch to it and open Settings → Smart account → Guardians → Approve a recovery to sign as that guardian."
   },
   {
     "id": "recover.guardianSubmits",
@@ -10341,7 +10341,7 @@
   },
   {
     "id": "risk.first.whyNoIndexer",
-    "en": "plain ETH transfers need a history indexer (Settings → Ethereum history indexer)"
+    "en": "plain ETH transfers need a history indexer (Settings → Networks → Ethereum history indexer)"
   },
   {
     "id": "risk.first.whyNoTokens",
@@ -10569,7 +10569,7 @@
   },
   {
     "id": "rotation.onlyOne",
-    "en": "This wallet has only one account. Add another account (Settings → Accounts) to hand this account to it."
+    "en": "This wallet has only one account. Add another account (Settings → Accounts and backup) to hand this account to it."
   },
   {
     "id": "rotation.op2",
@@ -10809,7 +10809,7 @@
   },
   {
     "id": "send.btc.mainnetNote",
-    "en": "This send is on Bitcoin mainnet, with real funds. The TESTNET banner at the bottom of the screen is about the Ethereum network chosen in Settings → Developer, not about this send."
+    "en": "This send is on Bitcoin mainnet, with real funds. The TESTNET banner at the bottom of the screen is about the Ethereum network chosen in Settings → Networks, not about this send."
   },
   {
     "id": "send.done",
@@ -10901,7 +10901,7 @@
   },
   {
     "id": "send.nft.otherNetwork",
-    "en": "This NFT belongs to the other network mode. Switch Sepolia test mode in Settings → Developer to send it."
+    "en": "This NFT belongs to the other network mode. Switch Sepolia test mode in Settings → Networks to send it."
   },
   {
     "id": "send.nft.tokenIdWord",
@@ -11081,11 +11081,11 @@
   },
   {
     "id": "send.token.notTracked",
-    "en": "This token is not in your tracked list on {network}. Tokens are tracked per network: switch back to the token's network under Settings → Developer, or add it under Manage tokens."
+    "en": "This token is not in your tracked list on {network}. Tokens are tracked per network: switch back to the token's network under Settings → Networks, or add it under Manage tokens."
   },
   {
     "id": "send.token.otherNetwork",
-    "en": "This token belongs to another network. Switch networks under Settings → Developer to send it."
+    "en": "This token belongs to another network. Switch networks under Settings → Networks to send it."
   },
   {
     "id": "send.tokenGas.toggle",
@@ -11821,7 +11821,7 @@
   },
   {
     "id": "sessions.recurring.cardNote",
-    "en": "Sent only while this wallet is open, and only after you confirm each payment; no payment is ever sent in the background. With reminders on (Settings → Privacy → Notifications), this phone can remind you when a payment falls due, even while the wallet is closed; the payment still waits for you."
+    "en": "Sent only while this wallet is open, and only after you confirm each payment; no payment is ever sent in the background. With reminders on (Settings → Privacy & security → Notifications), this phone can remind you when a payment falls due, even while the wallet is closed; the payment still waits for you."
   },
   {
     "id": "sessions.recurring.completed",
@@ -11845,7 +11845,7 @@
   },
   {
     "id": "sessions.recurring.reminders",
-    "en": "Reminders: with \"Remind me when something is due\" on (Settings → Privacy → Notifications), this phone shows a reminder when a payment falls due, even while the wallet is closed. Reminders need the wallet’s own build of the app; they do not work inside Expo Go. A reminder never sends anything: sending while the wallet is closed would need a decision on whether a payment may ever go out without you confirming it, so this version always asks you first."
+    "en": "Reminders: with \"Remind me when something is due\" on (Settings → Privacy & security → Notifications), this phone shows a reminder when a payment falls due, even while the wallet is closed. Reminders need the wallet’s own build of the app; they do not work inside Expo Go. A reminder never sends anything: sending while the wallet is closed would need a decision on whether a payment may ever go out without you confirming it, so this version always asks you first."
   },
   {
     "id": "sessions.recurring.review.batching",
@@ -12197,7 +12197,7 @@
   },
   {
     "id": "settings.aa.factoryNoEndpoint",
-    "en": "No {network} RPC endpoint is configured; the factory is verified on-chain through it. Configure the endpoint above first."
+    "en": "No {network} RPC endpoint is configured; the factory is verified on-chain through it. Configure it in Settings → Networks → Network endpoints first."
   },
   {
     "id": "settings.aa.incomplete",
@@ -12213,7 +12213,7 @@
   },
   {
     "id": "settings.aa.kernelNoEndpoint",
-    "en": "No {network} RPC endpoint is configured; the Kernel deployment is verified on-chain through it. Configure the endpoint above first."
+    "en": "No {network} RPC endpoint is configured; the Kernel deployment is verified on-chain through it. Configure it in Settings → Networks → Network endpoints first."
   },
   {
     "id": "settings.aa.kernelNote",
@@ -12229,7 +12229,7 @@
   },
   {
     "id": "settings.aa.mainnetLimit",
-    "en": "Smart accounts, their modules and gas sponsorship are limited to test networks (see Mainnet readiness above): on a main network these settings cannot be saved and the smart-account options do not appear on the Send, Swap and WalletConnect screens. Clearing a setting saved earlier still works."
+    "en": "Smart accounts, their modules and gas sponsorship are limited to test networks (see Settings → Mainnet readiness): on a main network these settings cannot be saved and the smart-account options do not appear on the Send, Swap and WalletConnect screens. Clearing a setting saved earlier still works."
   },
   {
     "id": "settings.aa.otherType",
@@ -12801,7 +12801,7 @@
   },
   {
     "id": "settings.custom.readOnly",
-    "en": "The saved custom networks could not be read, so nothing was changed. Use “Reset custom networks” in Settings → Developer to start a fresh list."
+    "en": "The saved custom networks could not be read, so nothing was changed. Use “Reset custom networks” in Settings → Networks to start a fresh list."
   },
   {
     "id": "settings.custom.remove.confirm",
@@ -13176,6 +13176,26 @@
     "en": "Edit the {what}"
   },
   {
+    "id": "settings.group.accounts",
+    "en": "Accounts and backup"
+  },
+  {
+    "id": "settings.group.connections",
+    "en": "Connections"
+  },
+  {
+    "id": "settings.group.networks",
+    "en": "Networks"
+  },
+  {
+    "id": "settings.group.prices",
+    "en": "Prices and swaps"
+  },
+  {
+    "id": "settings.group.tokens",
+    "en": "Tokens and contacts"
+  },
+  {
     "id": "settings.guardians.approve",
     "en": "Approve a recovery (as a guardian)"
   },
@@ -13198,6 +13218,38 @@
   {
     "id": "settings.ignoredUrl",
     "en": "A saved URL is not used: {reason} {hint}"
+  },
+  {
+    "id": "settings.index.accounts.unreadable",
+    "en": "The account list cannot be read"
+  },
+  {
+    "id": "settings.index.language.system",
+    "en": "System: {language}"
+  },
+  {
+    "id": "settings.index.lock.auto",
+    "en": "Auto-lock after {time}"
+  },
+  {
+    "id": "settings.index.lock.off",
+    "en": "Auto-lock off"
+  },
+  {
+    "id": "settings.index.lock.passphrase",
+    "en": "App passphrase on"
+  },
+  {
+    "id": "settings.index.lock.pin",
+    "en": "App PIN on"
+  },
+  {
+    "id": "settings.index.prices.fiatOff",
+    "en": "Fiat values off"
+  },
+  {
+    "id": "settings.index.prices.swapsOff",
+    "en": "Swaps off: no 0x API key"
   },
   {
     "id": "settings.indexer.intro",
@@ -13249,7 +13301,7 @@
   },
   {
     "id": "settings.language.shared",
-    "en": "Texts the wallet prepares for someone else to read, such as a recovery request for your guardians or a multisig signing request, stay in English in every language, and the screens they point to are named in English (for example Settings → Guardians (social recovery))."
+    "en": "Texts the wallet prepares for someone else to read, such as a recovery request for your guardians or a multisig signing request, stay in English in every language, and the screens they point to are named in English (for example Settings → Smart account → Guardians (social recovery))."
   },
   {
     "id": "settings.language.system",
@@ -14029,7 +14081,7 @@
   },
   {
     "id": "settings.wipe.body",
-    "en": "This deletes the recovery phrase from this device. The app returns to onboarding. Session keys and the session list are deleted too, but sessions granted on-chain stay active until they expire — revoke them first (Settings → Session keys) if you still can. Recovery records and recovered-account links are deleted from this device; guardians stay installed on-chain. Passkey details are deleted from this device too, but an installed passkey stays installed in your smart account — remove it first (Settings → Passkey) if you no longer want it."
+    "en": "This deletes the recovery phrase from this device. The app returns to onboarding. Session keys and the session list are deleted too, but sessions granted on-chain stay active until they expire — revoke them first (Settings → Smart account → Sessions) if you still can. Recovery records and recovered-account links are deleted from this device; guardians stay installed on-chain. Passkey details are deleted from this device too, but an installed passkey stays installed in your smart account — remove it first (Settings → Smart account → Passkey) if you no longer want it."
   },
   {
     "id": "settings.wipe.checkReason",
@@ -14069,7 +14121,7 @@
   },
   {
     "id": "settings.wipe.records",
-    "en": "Your contacts, tracked tokens (each network's list returns to its defaults), transaction notes, account names, watched addresses, multi-signature account records, spending limits, price alerts, in-app browser connections, the pending-transaction and bridge-transfer lists, the inbox, any unfinished name registration and the record of which accounts were upgraded with EIP-7702 are deleted from this device too (an upgrade stays on-chain, and after a restore the Upgrade screen offers to use it again). A records backup made first (Settings → Records backup) can bring back the contacts, tracked tokens, notes, smart-account recovery records, multi-signature account records, spending limits, price alerts and bridge transfers. Settings that belong to this phone are kept: preferences, the language, network endpoints and indexers, the smart-account bundler, factory and paymaster settings, networks you added and API keys. WalletConnect connections are kept too — disconnect them first (Settings → WalletConnect → Connected apps) if you no longer want them."
+    "en": "Your contacts, tracked tokens (each network's list returns to its defaults), transaction notes, account names, watched addresses, multi-signature account records, spending limits, price alerts, in-app browser connections, the pending-transaction and bridge-transfer lists, the inbox, any unfinished name registration and the record of which accounts were upgraded with EIP-7702 are deleted from this device too (an upgrade stays on-chain, and after a restore the Upgrade screen offers to use it again). A records backup made first (Settings → Accounts and backup → Records backup) can bring back the contacts, tracked tokens, notes, smart-account recovery records, multi-signature account records, spending limits, price alerts and bridge transfers. Settings that belong to this phone are kept: preferences, the language, network endpoints and indexers, the smart-account bundler, factory and paymaster settings, networks you added and API keys. WalletConnect connections are kept too — disconnect them first (Settings → Connections → Connected apps) if you no longer want them."
   },
   {
     "id": "settings.wipe.sure.body",
@@ -14093,7 +14145,7 @@
   },
   {
     "id": "spendingSol.checkFailed",
-    "en": "Spending limits could not be checked, so nothing was signed. Try again; if it keeps happening, open Settings → Spending limits (this app only) and reset them."
+    "en": "Spending limits could not be checked, so nothing was signed. Try again; if it keeps happening, open Settings → Privacy & security → Spending limits (this app only) and reset them."
   },
   {
     "id": "spendingSol.confirm.feeNote",
@@ -14101,7 +14153,7 @@
   },
   {
     "id": "spendingSol.confirm.uncovered",
-    "en": "No spending limit (Settings → Spending limits) is set for {symbol} on {network} for this account, so this send is not counted against any limit."
+    "en": "No spending limit (Settings → Privacy & security → Spending limits) is set for {symbol} on {network} for this account, so this send is not counted against any limit."
   },
   {
     "id": "spendingSol.confirm.unreadable",
@@ -14109,7 +14161,7 @@
   },
   {
     "id": "spendingSol.devnetOnly",
-    "en": "Limits on Solana tokens can be set while Solana devnet is on (Settings → Developer → Use Solana devnet), because this wallet offers Solana token sends only there."
+    "en": "Limits on Solana tokens can be set while Solana devnet is on (Settings → Networks → Use Solana devnet), because this wallet offers Solana token sends only there."
   },
   {
     "id": "spendingSol.err.fees",
@@ -14189,7 +14241,7 @@
   },
   {
     "id": "spl.devnetHint",
-    "en": "Turn on Solana devnet in Settings → Developer to send Solana tokens."
+    "en": "Turn on Solana devnet in Settings → Networks to send Solana tokens."
   },
   {
     "id": "spl.manage.balance",
@@ -14309,7 +14361,7 @@
   },
   {
     "id": "spl.send.noEndpoint",
-    "en": "No Solana endpoint is configured. Set one in Settings first."
+    "en": "No Solana endpoint is configured. Set one in Settings → Networks → Network endpoints first."
   },
   {
     "id": "spl.send.noExplorer",
@@ -14329,7 +14381,7 @@
   },
   {
     "id": "spl.send.otherNetwork",
-    "en": "This token belongs to {tokenNetwork}, but the Solana row is on {rowNetwork} now. Switch in Settings → Developer first."
+    "en": "This token belongs to {tokenNetwork}, but the Solana row is on {rowNetwork} now. Switch in Settings → Networks first."
   },
   {
     "id": "spl.send.recipientLabel",
@@ -15065,7 +15117,7 @@
   },
   {
     "id": "swap.off",
-    "en": "Swapping trades one asset for another directly from this wallet, priced by the 0x aggregator. It is off because no 0x API key is configured. Create a free key at dashboard.0x.org, then save it under Settings → Swaps — saving verifies the key with one live quote request. The key is stored only on this device and sent only to api.0x.org."
+    "en": "Swapping trades one asset for another directly from this wallet, priced by the 0x aggregator. It is off because no 0x API key is configured. Create a free key at dashboard.0x.org, then save it under Settings → Prices and swaps → Swaps — saving verifies the key with one live quote request. The key is stored only on this device and sent only to api.0x.org."
   },
   {
     "id": "swap.openSettings",
@@ -15077,7 +15129,7 @@
   },
   {
     "id": "swap.quotesNote",
-    "en": "Quotes come from the 0x aggregator using your API key (Settings → Swaps). Nothing is signed or sent until you confirm on the next screens; a quote older than a minute is refreshed before anything executes."
+    "en": "Quotes come from the 0x aggregator using your API key (Settings → Prices and swaps → Swaps). Nothing is signed or sent until you confirm on the next screens; a quote older than a minute is refreshed before anything executes."
   },
   {
     "id": "swap.refreshQuote",
@@ -15261,7 +15313,7 @@
   },
   {
     "id": "tokenGas.erc7677.needsBundler",
-    "en": "On {network}, paying the network fee in USDC goes through {vendor}’s token paymaster, which is reached through the bundler saved in Settings → Account Abstraction. No bundler is saved for this network."
+    "en": "On {network}, paying the network fee in USDC goes through {vendor}’s token paymaster, which is reached through the bundler saved in Settings → Smart account → Account Abstraction. No bundler is saved for this network."
   },
   {
     "id": "tokenGas.erc7677.paymasterLabel",
@@ -15417,7 +15469,7 @@
   },
   {
     "id": "tokens.lookup.noEndpoint",
-    "en": "No Ethereum RPC endpoint configured. Set one in Settings first."
+    "en": "No Ethereum RPC endpoint configured. Set one in Settings → Networks → Network endpoints first."
   },
   {
     "id": "tokens.noEndpoint",
@@ -15513,7 +15565,7 @@
   },
   {
     "id": "upgrade.needsBundler",
-    "en": "Needs a verified bundler for this network (Settings → Account Abstraction)."
+    "en": "Needs a verified bundler for this network (Settings → Smart account → Account Abstraction)."
   },
   {
     "id": "upgrade.noSimulation.revoke",

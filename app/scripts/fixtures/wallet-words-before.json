@@ -579,8 +579,8 @@
   "PRICE_ALERTS_FIAT_OFF_NOTE": {
    "key": "priceAlerts.fiatOff",
    "params": null,
-   "en": "Show fiat values is off (Settings → Prices), so no prices are requested and no alert is checked.",
-   "es": "Mostrar valores en moneda fiduciaria está desactivado (Ajustes → Precios), así que no se piden precios y no se comprueba ninguna alerta."
+   "en": "Show fiat values is off (Settings → Prices and swaps), so no prices are requested and no alert is checked.",
+   "es": "Mostrar valores en moneda fiduciaria está desactivado (Ajustes → Precios e intercambios), así que no se piden precios y no se comprueba ninguna alerta."
   },
   "PRICE_ALERTS_NOTIFY_ON_NOTE": {
    "key": "priceAlerts.how.notifyOn",
@@ -591,8 +591,8 @@
   "PRICE_ALERTS_NOTIFY_OFF_NOTE": {
    "key": "priceAlerts.how.notifyOff",
    "params": null,
-   "en": "Reminders (Settings → Privacy → Notifications) are off, so an alert that fires shows only inside the wallet, as a banner.",
-   "es": "Los recordatorios (Ajustes → Privacidad → Notificaciones) están desactivados, así que una alerta que salta solo se muestra dentro de la billetera, como un aviso."
+   "en": "Reminders (Settings → Privacy & security → Notifications) are off, so an alert that fires shows only inside the wallet, as a banner.",
+   "es": "Los recordatorios (Ajustes → Privacidad y seguridad → Notificaciones) están desactivados, así que una alerta que salta solo se muestra dentro de la billetera, como un aviso."
   },
   "PRICE_ALERTS_EXPO_GO_NOTE": {
    "key": "priceAlerts.how.expoGo",
@@ -729,8 +729,8 @@
   "CUSTOM_NETWORKS_READ_ONLY_MESSAGE": {
    "key": "settings.custom.readOnly",
    "params": null,
-   "en": "The saved custom networks could not be read, so nothing was changed. Use “Reset custom networks” in Settings → Developer to start a fresh list.",
-   "es": "No se pudieron leer las redes personalizadas guardadas, así que no se cambió nada. Usa «Restablecer las redes personalizadas» en Ajustes → Desarrollador para empezar una lista nueva."
+   "en": "The saved custom networks could not be read, so nothing was changed. Use “Reset custom networks” in Settings → Networks to start a fresh list.",
+   "es": "No se pudieron leer las redes personalizadas guardadas, así que no se cambió nada. Usa «Restablecer las redes personalizadas» en Ajustes → Redes para empezar una lista nueva."
   },
   "NATIVE_SYMBOL_NOTE": {
    "key": "settings.custom.symbolNote",
@@ -765,8 +765,8 @@
   "NOTE_PRIVACY_LINE": {
    "key": "activity.note.privacy",
    "params": null,
-   "en": "Notes are kept on this phone and are not sent anywhere. They are deleted when the wallet is wiped. A records backup (Settings → Records backup) includes them, and your recovery phrase restores them from it. Hide amounts does not hide them.",
-   "es": "Las notas se guardan en este teléfono y no se envían a ningún sitio. Se eliminan cuando se borra la billetera. Una copia de los registros (Ajustes → Copia de seguridad de los registros) las incluye, y tu frase de recuperación las restaura desde ella. Ocultar importes no las oculta."
+   "en": "Notes are kept on this phone and are not sent anywhere. They are deleted when the wallet is wiped. A records backup (Settings → Accounts and backup → Records backup) includes them, and your recovery phrase restores them from it. Hide amounts does not hide them.",
+   "es": "Las notas se guardan en este teléfono y no se envían a ningún sitio. Se eliminan cuando se borra la billetera. Una copia de los registros (Ajustes → Cuentas y copia de seguridad → Copia de seguridad de los registros) las incluye, y tu frase de recuperación las restaura desde ella. Ocultar importes no las oculta."
   },
   "FIND_TOKENS_WARNING": {
    "key": "tokens.find.warning",
@@ -903,8 +903,8 @@
   "MULTISIG_ACCOUNTS_LIST_HINT": {
    "key": "accounts.multisig.listHint",
    "params": null,
-   "en": "Listed here for reference only. They are managed on the Multisig screen (Settings → Multi-signature accounts) and cannot be hidden here.",
-   "es": "Se muestran aquí solo como referencia. Se gestionan en la pantalla «Cuentas de firma múltiple» (Ajustes → Cuentas de firma múltiple) y no se pueden ocultar aquí."
+   "en": "Listed here for reference only. They are managed on the Multisig screen (Settings → Smart account → Multi-signature accounts) and cannot be hidden here.",
+   "es": "Se muestran aquí solo como referencia. Se gestionan en la pantalla «Cuentas de firma múltiple» (Ajustes → Cuenta inteligente → Cuentas de firma múltiple) y no se pueden ocultar aquí."
   },
   "MULTISIG_DEPLOYED_MATCH_NOTE": {
    "key": "multisig.chain.match",
@@ -1179,8 +1179,8 @@
   "WATCH_ADDRESS_PRIVACY_NOTE": {
    "key": "accounts.watch.privacy",
    "params": null,
-   "en": "Watching an address reveals your interest in it to the network endpoints and indexers this wallet uses (Settings → Network endpoints and the history and NFT indexers), because the wallet asks them about this address.",
-   "es": "Vigilar una dirección revela tu interés por ella a los puntos de conexión de red y a los indexadores que usa esta billetera (Ajustes → Puntos de conexión de red y los indexadores del historial y de NFT), porque la billetera les pregunta por esta dirección."
+   "en": "Watching an address reveals your interest in it to the network endpoints and indexers this wallet uses (Settings → Networks: the network endpoints and the history and NFT indexers), because the wallet asks them about this address.",
+   "es": "Vigilar una dirección revela tu interés por ella a los puntos de conexión de red y a los indexadores que usa esta billetera (Ajustes → Redes: los puntos de conexión de red y los indexadores del historial y de NFT), porque la billetera les pregunta por esta dirección."
   },
   "WATCH_ONLY_ACCOUNTS_ROW_NOTE": {
    "key": "accounts.watchOnly.rowNote",
@@ -1341,8 +1341,8 @@
   "NFT_UNCONFIGURED_NOTE": {
    "key": "approvals.note.nftIndexerMissing",
    "params": null,
-   "en": "NFT collections are not checked: configure an NFT indexer in Settings → NFT indexer to include collection-wide (operator) approvals.",
-   "es": "No se comprueban las colecciones de NFT: configura un indexador de NFT en Ajustes → Indexador de NFT para incluir las aprobaciones de toda una colección (de operador)."
+   "en": "NFT collections are not checked: configure an NFT indexer in Settings → Networks → NFT indexer to include collection-wide (operator) approvals.",
+   "es": "No se comprueban las colecciones de NFT: configura un indexador de NFT en Ajustes → Redes → Indexador de NFT para incluir las aprobaciones de toda una colección (de operador)."
   },
   "NO_ENDPOINT_NOTE": {
    "key": "approvals.noEndpoint",
@@ -1407,8 +1407,8 @@
   "SPENDING_OVERRIDE_OFF_SENTENCE": {
    "key": "limits.override.off",
    "params": null,
-   "en": "To send it, raise or remove the limit in Settings → Spending limits (this app only).",
-   "es": "Para enviarlo, sube o quita el límite en Ajustes → Límites de gasto (solo en esta aplicación)."
+   "en": "To send it, raise or remove the limit in Settings → Privacy & security → Spending limits (this app only).",
+   "es": "Para enviarlo, sube o quita el límite en Ajustes → Privacidad y seguridad → Límites de gasto (solo en esta aplicación)."
   },
   "SPENDING_QUOTE_BASIS_NOTE": {
    "key": "limits.quoteBasis",
@@ -1443,8 +1443,8 @@
   "SPENDING_UNREADABLE_MESSAGE": {
    "key": "limits.unreadable.message",
    "params": null,
-   "en": "Your spending limits could not be read, so this app did not sign anything. Try again; if it keeps happening, open Settings → Spending limits (this app only) and reset them.",
-   "es": "No se pudieron leer tus límites de gasto, así que esta aplicación no firmó nada. Vuelve a intentarlo; si sigue pasando, abre Ajustes → Límites de gasto (solo en esta aplicación) y restablécelos."
+   "en": "Your spending limits could not be read, so this app did not sign anything. Try again; if it keeps happening, open Settings → Privacy & security → Spending limits (this app only) and reset them.",
+   "es": "No se pudieron leer tus límites de gasto, así que esta aplicación no firmó nada. Vuelve a intentarlo; si sigue pasando, abre Ajustes → Privacidad y seguridad → Límites de gasto (solo en esta aplicación) y restablécelos."
   },
   "SPENDING_UNREADABLE_TITLE": {
    "key": "limits.unreadable.title",
@@ -1461,8 +1461,8 @@
   "DCA_CARD_NOTE": {
    "key": "dca.cardNote",
    "params": null,
-   "en": "Sent only while this wallet is open, and only after you confirm each swap; no swap is ever sent in the background. With reminders on (Settings → Privacy → Notifications), this phone can remind you when a swap falls due, even while the wallet is closed; the swap still waits for you.",
-   "es": "Solo se envía mientras esta billetera está abierta, y solo después de que confirmes cada intercambio; nunca se envía ningún intercambio en segundo plano. Con los recordatorios activados (Ajustes → Privacidad → Notificaciones), este teléfono puede recordarte cuándo vence un intercambio, incluso con la billetera cerrada; el intercambio sigue esperándote."
+   "en": "Sent only while this wallet is open, and only after you confirm each swap; no swap is ever sent in the background. With reminders on (Settings → Privacy & security → Notifications), this phone can remind you when a swap falls due, even while the wallet is closed; the swap still waits for you.",
+   "es": "Solo se envía mientras esta billetera está abierta, y solo después de que confirmes cada intercambio; nunca se envía ningún intercambio en segundo plano. Con los recordatorios activados (Ajustes → Privacidad y seguridad → Notificaciones), este teléfono puede recordarte cuándo vence un intercambio, incluso con la billetera cerrada; el intercambio sigue esperándote."
   },
   "DCA_COMPLETED_TEXT": {
    "key": "dca.completed",
@@ -1539,8 +1539,8 @@
   "RECURRING_CARD_NOTE": {
    "key": "sessions.recurring.cardNote",
    "params": null,
-   "en": "Sent only while this wallet is open, and only after you confirm each payment; no payment is ever sent in the background. With reminders on (Settings → Privacy → Notifications), this phone can remind you when a payment falls due, even while the wallet is closed; the payment still waits for you.",
-   "es": "Solo se envía mientras esta billetera está abierta, y solo después de que confirmes cada pago; nunca se envía ningún pago en segundo plano. Con los recordatorios activados (Ajustes → Privacidad → Notificaciones), este teléfono puede recordarte cuándo vence un pago, incluso con la billetera cerrada; el pago sigue esperándote."
+   "en": "Sent only while this wallet is open, and only after you confirm each payment; no payment is ever sent in the background. With reminders on (Settings → Privacy & security → Notifications), this phone can remind you when a payment falls due, even while the wallet is closed; the payment still waits for you.",
+   "es": "Solo se envía mientras esta billetera está abierta, y solo después de que confirmes cada pago; nunca se envía ningún pago en segundo plano. Con los recordatorios activados (Ajustes → Privacidad y seguridad → Notificaciones), este teléfono puede recordarte cuándo vence un pago, incluso con la billetera cerrada; el pago sigue esperándote."
   },
   "RECURRING_COMPLETED_TEXT": {
    "key": "sessions.recurring.completed",
@@ -1575,8 +1575,8 @@
   "RECURRING_LATER_SLICE_NOTE": {
    "key": "sessions.recurring.reminders",
    "params": null,
-   "en": "Reminders: with \"Remind me when something is due\" on (Settings → Privacy → Notifications), this phone shows a reminder when a payment falls due, even while the wallet is closed. Reminders need the wallet’s own build of the app; they do not work inside Expo Go. A reminder never sends anything: sending while the wallet is closed would need a decision on whether a payment may ever go out without you confirming it, so this version always asks you first.",
-   "es": "Recordatorios: con \"Avisarme cuando algo venza\" activado (Ajustes → Privacidad → Notificaciones), este teléfono muestra un recordatorio cuando vence un pago, incluso con la billetera cerrada. Los recordatorios necesitan la compilación propia de la billetera; no funcionan dentro de Expo Go. Un recordatorio nunca envía nada: enviar con la billetera cerrada exigiría decidir si un pago puede salir alguna vez sin que lo confirmes, así que esta versión siempre te pregunta primero."
+   "en": "Reminders: with \"Remind me when something is due\" on (Settings → Privacy & security → Notifications), this phone shows a reminder when a payment falls due, even while the wallet is closed. Reminders need the wallet’s own build of the app; they do not work inside Expo Go. A reminder never sends anything: sending while the wallet is closed would need a decision on whether a payment may ever go out without you confirming it, so this version always asks you first.",
+   "es": "Recordatorios: con \"Avisarme cuando algo venza\" activado (Ajustes → Privacidad y seguridad → Notificaciones), este teléfono muestra un recordatorio cuando vence un pago, incluso con la billetera cerrada. Los recordatorios necesitan la compilación propia de la billetera; no funcionan dentro de Expo Go. Un recordatorio nunca envía nada: enviar con la billetera cerrada exigiría decidir si un pago puede salir alguna vez sin que lo confirmes, así que esta versión siempre te pregunta primero."
   },
   "RECURRING_PAY_PROMPT_NOTE": {
    "key": "sessions.recurring.payPrompt",
@@ -1743,8 +1743,8 @@
   "PLAIN_BLOCKERS_UNPROTECTED": {
    "key": "readiness.blockers.unprotected",
    "params": null,
-   "en": "your recovery phrase on this phone is not protected by biometrics (Settings → Recovery phrase protection can turn that on where the phone supports it), and the wallet has not yet been tested as a real build on real phones",
-   "es": "tu frase de recuperación no está protegida con biometría en este teléfono (Ajustes → Protección de la frase de recuperación puede activarla donde el teléfono lo admita), y la billetera todavía no se ha probado como una versión real en teléfonos reales"
+   "en": "your recovery phrase on this phone is not protected by biometrics (Settings → Accounts and backup → Recovery phrase protection can turn that on where the phone supports it), and the wallet has not yet been tested as a real build on real phones",
+   "es": "tu frase de recuperación no está protegida con biometría en este teléfono (Ajustes → Cuentas y copia de seguridad → Protección de la frase de recuperación puede activarla donde el teléfono lo admita), y la billetera todavía no se ha probado como una versión real en teléfonos reales"
   },
   "IMPORTED_KEY_NOT_BACKED_UP": {
    "key": "notice.importedKey",
@@ -1833,8 +1833,8 @@
   "PORTFOLIO_FIAT_OFF_NOTE": {
    "key": "portfolio.fiatOff",
    "params": null,
-   "en": "Show fiat values is off (Settings → Prices), so no prices are requested and no net worth can be shown. The balances below are still read.",
-   "es": "Mostrar valores en moneda fiduciaria está desactivado (Ajustes → Precios), así que no se piden precios y no se puede mostrar el patrimonio neto. Los saldos de abajo se siguen leyendo."
+   "en": "Show fiat values is off (Settings → Prices and swaps), so no prices are requested and no net worth can be shown. The balances below are still read.",
+   "es": "Mostrar valores en moneda fiduciaria está desactivado (Ajustes → Precios e intercambios), así que no se piden precios y no se puede mostrar el patrimonio neto. Los saldos de abajo se siguen leyendo."
   },
   "PORTFOLIO_NOT_COUNTED_NOTE": {
    "key": "portfolio.notCounted",
@@ -1941,8 +1941,8 @@
   "SPL_DEVNET_HINT": {
    "key": "spl.devnetHint",
    "params": null,
-   "en": "Turn on Solana devnet in Settings → Developer to send Solana tokens.",
-   "es": "Activa Solana devnet en Ajustes → Desarrollador para enviar tokens de Solana."
+   "en": "Turn on Solana devnet in Settings → Networks to send Solana tokens.",
+   "es": "Activa Solana devnet en Ajustes → Redes para enviar tokens de Solana."
   },
   "SPL_MINT_ADDRESS_INVALID": {
    "key": "spl.mintInvalid",
@@ -3803,14 +3803,14 @@
   {
    "section": "leaving",
    "id": "addCustomNetwork on an unreadable list of custom networks: the refusal's message",
-   "en": "The saved custom networks could not be read, so nothing was changed. Use “Reset custom networks” in Settings → Developer to start a fresh list.",
-   "es": "The saved custom networks could not be read, so nothing was changed. Use “Reset custom networks” in Settings → Developer to start a fresh list."
+   "en": "The saved custom networks could not be read, so nothing was changed. Use “Reset custom networks” in Settings → Networks to start a fresh list.",
+   "es": "The saved custom networks could not be read, so nothing was changed. Use “Reset custom networks” in Settings → Networks to start a fresh list."
   },
   {
    "section": "leaving",
    "id": "removeCustomNetwork on an unreadable list of custom networks: the refusal's message",
-   "en": "The saved custom networks could not be read, so nothing was changed. Use “Reset custom networks” in Settings → Developer to start a fresh list.",
-   "es": "The saved custom networks could not be read, so nothing was changed. Use “Reset custom networks” in Settings → Developer to start a fresh list."
+   "en": "The saved custom networks could not be read, so nothing was changed. Use “Reset custom networks” in Settings → Networks to start a fresh list.",
+   "es": "The saved custom networks could not be read, so nothing was changed. Use “Reset custom networks” in Settings → Networks to start a fresh list."
   },
   {
    "section": "leaving",
@@ -3821,8 +3821,8 @@
   {
    "section": "leaving",
    "id": "importRecordsBackup into an unreadable list of custom networks: the failure of its step",
-   "en": "stopped at custom-networks: The saved custom networks could not be read, so nothing was changed. Use “Reset custom networks” in Settings → Developer to start a fresh list.",
-   "es": "stopped at custom-networks: The saved custom networks could not be read, so nothing was changed. Use “Reset custom networks” in Settings → Developer to start a fresh list."
+   "en": "stopped at custom-networks: The saved custom networks could not be read, so nothing was changed. Use “Reset custom networks” in Settings → Networks to start a fresh list.",
+   "es": "stopped at custom-networks: The saved custom networks could not be read, so nothing was changed. Use “Reset custom networks” in Settings → Networks to start a fresh list."
   },
   {
    "section": "leaving",
@@ -4031,20 +4031,20 @@
   {
    "section": "leaving",
    "id": "evaluateBeforeSigning when the limits cannot be read: the title and message",
-   "en": "unreadable\nSpending limits could not be checked\nYour spending limits could not be read, so this app did not sign anything. Try again; if it keeps happening, open Settings → Spending limits (this app only) and reset them.",
-   "es": "unreadable\nSpending limits could not be checked\nYour spending limits could not be read, so this app did not sign anything. Try again; if it keeps happening, open Settings → Spending limits (this app only) and reset them."
+   "en": "unreadable\nSpending limits could not be checked\nYour spending limits could not be read, so this app did not sign anything. Try again; if it keeps happening, open Settings → Privacy & security → Spending limits (this app only) and reset them.",
+   "es": "unreadable\nSpending limits could not be checked\nYour spending limits could not be read, so this app did not sign anything. Try again; if it keeps happening, open Settings → Privacy & security → Spending limits (this app only) and reset them."
   },
   {
    "section": "leaving",
    "id": "evaluateSolanaTokenSend when the limits cannot be read: the title and message",
-   "en": "unreadable\nSpending limits could not be checked\nYour spending limits could not be read, so this app did not sign anything. Try again; if it keeps happening, open Settings → Spending limits (this app only) and reset them.",
-   "es": "unreadable\nSpending limits could not be checked\nYour spending limits could not be read, so this app did not sign anything. Try again; if it keeps happening, open Settings → Spending limits (this app only) and reset them."
+   "en": "unreadable\nSpending limits could not be checked\nYour spending limits could not be read, so this app did not sign anything. Try again; if it keeps happening, open Settings → Privacy & security → Spending limits (this app only) and reset them.",
+   "es": "unreadable\nSpending limits could not be checked\nYour spending limits could not be read, so this app did not sign anything. Try again; if it keeps happening, open Settings → Privacy & security → Spending limits (this app only) and reset them."
   },
   {
    "section": "leaving",
    "id": "solanaSpendingGate when the check itself fails: the title and message",
-   "en": "unreadable\nSpending limits could not be checked\nYour spending limits could not be read, so this app did not sign anything. Try again; if it keeps happening, open Settings → Spending limits (this app only) and reset them.",
-   "es": "unreadable\nSpending limits could not be checked\nYour spending limits could not be read, so this app did not sign anything. Try again; if it keeps happening, open Settings → Spending limits (this app only) and reset them."
+   "en": "unreadable\nSpending limits could not be checked\nYour spending limits could not be read, so this app did not sign anything. Try again; if it keeps happening, open Settings → Privacy & security → Spending limits (this app only) and reset them.",
+   "es": "unreadable\nSpending limits could not be checked\nYour spending limits could not be read, so this app did not sign anything. Try again; if it keeps happening, open Settings → Privacy & security → Spending limits (this app only) and reset them."
   },
   {
    "section": "leaving",
@@ -4055,14 +4055,14 @@
   {
    "section": "shown",
    "id": "evaluateBeforeSigning over a limit without \"Send anyway\": the message (built in the app's language)",
-   "en": "This send would go over your spending limit for test ETH: 0.00000000000000001 test ETH per 24 hours. Already spent in this window: 0 test ETH; this send: 0.000000000000000011 test ETH.\n\nEnforced by this app only. Anyone with your recovery phrase, and keys used outside this app, are not limited.\n\nTo send it, raise or remove the limit in Settings → Spending limits (this app only).",
-   "es": "Este envío superaría tu límite de gasto para test ETH: 0.00000000000000001 test ETH cada 24 horas. Ya gastado en esta ventana: 0 test ETH; este envío: 0.000000000000000011 test ETH.\n\nLo impone solo esta app. Quien tenga tu frase de recuperación, y las claves usadas fuera de esta app, no tienen límite.\n\nPara enviarlo, sube o quita el límite en Ajustes → Límites de gasto (solo en esta aplicación)."
+   "en": "This send would go over your spending limit for test ETH: 0.00000000000000001 test ETH per 24 hours. Already spent in this window: 0 test ETH; this send: 0.000000000000000011 test ETH.\n\nEnforced by this app only. Anyone with your recovery phrase, and keys used outside this app, are not limited.\n\nTo send it, raise or remove the limit in Settings → Privacy & security → Spending limits (this app only).",
+   "es": "Este envío superaría tu límite de gasto para test ETH: 0.00000000000000001 test ETH cada 24 horas. Ya gastado en esta ventana: 0 test ETH; este envío: 0.000000000000000011 test ETH.\n\nLo impone solo esta app. Quien tenga tu frase de recuperación, y las claves usadas fuera de esta app, no tienen límite.\n\nPara enviarlo, sube o quita el límite en Ajustes → Privacidad y seguridad → Límites de gasto (solo en esta aplicación)."
   },
   {
    "section": "shown",
    "id": "spendingBlockAlertText of the check over a limit without \"Send anyway\": the alert's title and message",
-   "en": "Over your spending limit\nThis send would go over your spending limit for test ETH: 0.00000000000000001 test ETH per 24 hours. Already spent in this window: 0 test ETH; this send: 0.000000000000000011 test ETH.\n\nEnforced by this app only. Anyone with your recovery phrase, and keys used outside this app, are not limited.\n\nTo send it, raise or remove the limit in Settings → Spending limits (this app only).\n\nNothing was signed.",
-   "es": "Por encima de tu límite de gasto\nEste envío superaría tu límite de gasto para test ETH: 0.00000000000000001 test ETH cada 24 horas. Ya gastado en esta ventana: 0 test ETH; este envío: 0.000000000000000011 test ETH.\n\nLo impone solo esta app. Quien tenga tu frase de recuperación, y las claves usadas fuera de esta app, no tienen límite.\n\nPara enviarlo, sube o quita el límite en Ajustes → Límites de gasto (solo en esta aplicación).\n\nNo se firmó nada."
+   "en": "Over your spending limit\nThis send would go over your spending limit for test ETH: 0.00000000000000001 test ETH per 24 hours. Already spent in this window: 0 test ETH; this send: 0.000000000000000011 test ETH.\n\nEnforced by this app only. Anyone with your recovery phrase, and keys used outside this app, are not limited.\n\nTo send it, raise or remove the limit in Settings → Privacy & security → Spending limits (this app only).\n\nNothing was signed.",
+   "es": "Por encima de tu límite de gasto\nEste envío superaría tu límite de gasto para test ETH: 0.00000000000000001 test ETH cada 24 horas. Ya gastado en esta ventana: 0 test ETH; este envío: 0.000000000000000011 test ETH.\n\nLo impone solo esta app. Quien tenga tu frase de recuperación, y las claves usadas fuera de esta app, no tienen límite.\n\nPara enviarlo, sube o quita el límite en Ajustes → Privacidad y seguridad → Límites de gasto (solo en esta aplicación).\n\nNo se firmó nada."
   },
   {
    "section": "leaving",
@@ -4091,14 +4091,14 @@
   {
    "section": "shown",
    "id": "evaluateBeforeSigning over a limit, with calldata the app cannot read and no preview: the message (built in the app's language)",
-   "en": "This send would go over your spending limit for test ETH: 0.00000000000000001 test ETH per 24 hours. Already spent in this window: 0 test ETH; this send: 0.000000000000000011 test ETH.\n\nEnforced by this app only. Anyone with your recovery phrase, and keys used outside this app, are not limited.\n\nThe balance-change preview was not available, so only the amounts this app could read from the transaction itself were counted; tokens a contract call might move were not.\n\nTo send it, raise or remove the limit in Settings → Spending limits (this app only).",
-   "es": "Este envío superaría tu límite de gasto para test ETH: 0.00000000000000001 test ETH cada 24 horas. Ya gastado en esta ventana: 0 test ETH; este envío: 0.000000000000000011 test ETH.\n\nLo impone solo esta app. Quien tenga tu frase de recuperación, y las claves usadas fuera de esta app, no tienen límite.\n\nLa vista previa de cambios de saldo no estaba disponible, así que solo se contaron los importes que esta aplicación pudo leer de la propia transacción; no los tokens que una llamada a un contrato podría mover.\n\nPara enviarlo, sube o quita el límite en Ajustes → Límites de gasto (solo en esta aplicación)."
+   "en": "This send would go over your spending limit for test ETH: 0.00000000000000001 test ETH per 24 hours. Already spent in this window: 0 test ETH; this send: 0.000000000000000011 test ETH.\n\nEnforced by this app only. Anyone with your recovery phrase, and keys used outside this app, are not limited.\n\nThe balance-change preview was not available, so only the amounts this app could read from the transaction itself were counted; tokens a contract call might move were not.\n\nTo send it, raise or remove the limit in Settings → Privacy & security → Spending limits (this app only).",
+   "es": "Este envío superaría tu límite de gasto para test ETH: 0.00000000000000001 test ETH cada 24 horas. Ya gastado en esta ventana: 0 test ETH; este envío: 0.000000000000000011 test ETH.\n\nLo impone solo esta app. Quien tenga tu frase de recuperación, y las claves usadas fuera de esta app, no tienen límite.\n\nLa vista previa de cambios de saldo no estaba disponible, así que solo se contaron los importes que esta aplicación pudo leer de la propia transacción; no los tokens que una llamada a un contrato podría mover.\n\nPara enviarlo, sube o quita el límite en Ajustes → Privacidad y seguridad → Límites de gasto (solo en esta aplicación)."
   },
   {
    "section": "shown",
    "id": "spendingBlockAlertText of the check over a limit, with calldata the app cannot read and no preview: the alert's title and message",
-   "en": "Over your spending limit\nThis send would go over your spending limit for test ETH: 0.00000000000000001 test ETH per 24 hours. Already spent in this window: 0 test ETH; this send: 0.000000000000000011 test ETH.\n\nEnforced by this app only. Anyone with your recovery phrase, and keys used outside this app, are not limited.\n\nThe balance-change preview was not available, so only the amounts this app could read from the transaction itself were counted; tokens a contract call might move were not.\n\nTo send it, raise or remove the limit in Settings → Spending limits (this app only).\n\nNothing was signed.",
-   "es": "Por encima de tu límite de gasto\nEste envío superaría tu límite de gasto para test ETH: 0.00000000000000001 test ETH cada 24 horas. Ya gastado en esta ventana: 0 test ETH; este envío: 0.000000000000000011 test ETH.\n\nLo impone solo esta app. Quien tenga tu frase de recuperación, y las claves usadas fuera de esta app, no tienen límite.\n\nLa vista previa de cambios de saldo no estaba disponible, así que solo se contaron los importes que esta aplicación pudo leer de la propia transacción; no los tokens que una llamada a un contrato podría mover.\n\nPara enviarlo, sube o quita el límite en Ajustes → Límites de gasto (solo en esta aplicación).\n\nNo se firmó nada."
+   "en": "Over your spending limit\nThis send would go over your spending limit for test ETH: 0.00000000000000001 test ETH per 24 hours. Already spent in this window: 0 test ETH; this send: 0.000000000000000011 test ETH.\n\nEnforced by this app only. Anyone with your recovery phrase, and keys used outside this app, are not limited.\n\nThe balance-change preview was not available, so only the amounts this app could read from the transaction itself were counted; tokens a contract call might move were not.\n\nTo send it, raise or remove the limit in Settings → Privacy & security → Spending limits (this app only).\n\nNothing was signed.",
+   "es": "Por encima de tu límite de gasto\nEste envío superaría tu límite de gasto para test ETH: 0.00000000000000001 test ETH cada 24 horas. Ya gastado en esta ventana: 0 test ETH; este envío: 0.000000000000000011 test ETH.\n\nLo impone solo esta app. Quien tenga tu frase de recuperación, y las claves usadas fuera de esta app, no tienen límite.\n\nLa vista previa de cambios de saldo no estaba disponible, así que solo se contaron los importes que esta aplicación pudo leer de la propia transacción; no los tokens que una llamada a un contrato podría mover.\n\nPara enviarlo, sube o quita el límite en Ajustes → Privacidad y seguridad → Límites de gasto (solo en esta aplicación).\n\nNo se firmó nada."
   },
   {
    "section": "shown",
@@ -4115,8 +4115,8 @@
   {
    "section": "shown",
    "id": "evaluateSolanaTokenSend over a limit: the message (built in the app's language)",
-   "en": "This send would go over your spending limit for USDC: 1 USDC per 1 hour. Already spent in this window: 0 USDC; this send: 2 USDC.\n\nEnforced by this app only. Anyone with your recovery phrase, and keys used outside this app, are not limited.\n\nTo send it, raise or remove the limit in Settings → Spending limits (this app only).",
-   "es": "Este envío superaría tu límite de gasto para USDC: 1 USDC cada 1 hora. Ya gastado en esta ventana: 0 USDC; este envío: 2 USDC.\n\nLo impone solo esta app. Quien tenga tu frase de recuperación, y las claves usadas fuera de esta app, no tienen límite.\n\nPara enviarlo, sube o quita el límite en Ajustes → Límites de gasto (solo en esta aplicación)."
+   "en": "This send would go over your spending limit for USDC: 1 USDC per 1 hour. Already spent in this window: 0 USDC; this send: 2 USDC.\n\nEnforced by this app only. Anyone with your recovery phrase, and keys used outside this app, are not limited.\n\nTo send it, raise or remove the limit in Settings → Privacy & security → Spending limits (this app only).",
+   "es": "Este envío superaría tu límite de gasto para USDC: 1 USDC cada 1 hora. Ya gastado en esta ventana: 0 USDC; este envío: 2 USDC.\n\nLo impone solo esta app. Quien tenga tu frase de recuperación, y las claves usadas fuera de esta app, no tienen límite.\n\nPara enviarlo, sube o quita el límite en Ajustes → Privacidad y seguridad → Límites de gasto (solo en esta aplicación)."
   },
   {
    "section": "leaving",
@@ -4289,8 +4289,8 @@
   {
    "section": "leaving",
    "id": "readinessDisplayReason of sending from the regular account, the phrase unprotected",
-   "en": "Sending works on mainnet in this build, but it is not yet cleared for real funds: your recovery phrase on this phone is not protected by biometrics (Settings → Recovery phrase protection can turn that on where the phone supports it), and the wallet has not yet been tested as a real build on real phones.",
-   "es": "Sending works on mainnet in this build, but it is not yet cleared for real funds: your recovery phrase on this phone is not protected by biometrics (Settings → Recovery phrase protection can turn that on where the phone supports it), and the wallet has not yet been tested as a real build on real phones."
+   "en": "Sending works on mainnet in this build, but it is not yet cleared for real funds: your recovery phrase on this phone is not protected by biometrics (Settings → Accounts and backup → Recovery phrase protection can turn that on where the phone supports it), and the wallet has not yet been tested as a real build on real phones.",
+   "es": "Sending works on mainnet in this build, but it is not yet cleared for real funds: your recovery phrase on this phone is not protected by biometrics (Settings → Accounts and backup → Recovery phrase protection can turn that on where the phone supports it), and the wallet has not yet been tested as a real build on real phones."
   },
   {
    "section": "leaving",
@@ -4355,8 +4355,8 @@
   {
    "section": "shown",
    "id": "splSendRefusalText (the refusal of a Solana token send)",
-   "en": "Solana token transfers through this wallet’s token layer have been sent only on Solana devnet (USDC and EURC transfers between two accounts of this wallet, from 2026-11-08 UTC, two of them creating the recipient’s token account), never on Solana mainnet; no Token-2022 token and no token with a non-zero transfer fee has been sent. Token-2022 tokens whose extensions this wallet cannot show honestly (a transfer hook, non-transferable, paused, an adjusted display amount or an unknown extension) are refused by class, and a token with a transfer-fee setting is sent only with the fee shown before you approve. This wallet offers Solana token sends only on Solana devnet. Turn on Solana devnet in Settings → Developer to send Solana tokens.",
-   "es": "Solana token transfers through this wallet’s token layer have been sent only on Solana devnet (USDC and EURC transfers between two accounts of this wallet, from 2026-11-08 UTC, two of them creating the recipient’s token account), never on Solana mainnet; no Token-2022 token and no token with a non-zero transfer fee has been sent. Token-2022 tokens whose extensions this wallet cannot show honestly (a transfer hook, non-transferable, paused, an adjusted display amount or an unknown extension) are refused by class, and a token with a transfer-fee setting is sent only with the fee shown before you approve. This wallet offers Solana token sends only on Solana devnet. Activa Solana devnet en Ajustes → Desarrollador para enviar tokens de Solana."
+   "en": "Solana token transfers through this wallet’s token layer have been sent only on Solana devnet (USDC and EURC transfers between two accounts of this wallet, from 2026-11-08 UTC, two of them creating the recipient’s token account), never on Solana mainnet; no Token-2022 token and no token with a non-zero transfer fee has been sent. Token-2022 tokens whose extensions this wallet cannot show honestly (a transfer hook, non-transferable, paused, an adjusted display amount or an unknown extension) are refused by class, and a token with a transfer-fee setting is sent only with the fee shown before you approve. This wallet offers Solana token sends only on Solana devnet. Turn on Solana devnet in Settings → Networks to send Solana tokens.",
+   "es": "Solana token transfers through this wallet’s token layer have been sent only on Solana devnet (USDC and EURC transfers between two accounts of this wallet, from 2026-11-08 UTC, two of them creating the recipient’s token account), never on Solana mainnet; no Token-2022 token and no token with a non-zero transfer fee has been sent. Token-2022 tokens whose extensions this wallet cannot show honestly (a transfer hook, non-transferable, paused, an adjusted display amount or an unknown extension) are refused by class, and a token with a transfer-fee setting is sent only with the fee shown before you approve. This wallet offers Solana token sends only on Solana devnet. Activa Solana devnet en Ajustes → Redes para enviar tokens de Solana."
   },
   {
    "section": "shown",
@@ -5885,8 +5885,8 @@
   {
    "section": "screen",
    "id": "src/components/AccountsSection.tsx › AccountsSection › when multisigAccounts.length > 0 › accounts.multisig.listHint #1",
-   "en": "Listed here for reference only. They are managed on the Multisig screen (Settings → Multi-signature accounts) and cannot be hidden here.",
-   "es": "Se muestran aquí solo como referencia. Se gestionan en la pantalla «Cuentas de firma múltiple» (Ajustes → Cuentas de firma múltiple) y no se pueden ocultar aquí."
+   "en": "Listed here for reference only. They are managed on the Multisig screen (Settings → Smart account → Multi-signature accounts) and cannot be hidden here.",
+   "es": "Se muestran aquí solo como referencia. Se gestionan en la pantalla «Cuentas de firma múltiple» (Ajustes → Cuenta inteligente → Cuentas de firma múltiple) y no se pueden ocultar aquí."
   },
   {
    "section": "screen",
@@ -5897,8 +5897,8 @@
   {
    "section": "screen",
    "id": "src/components/AccountsSection.tsx › AccountsSection › when watchOpen › accounts.watch.privacy #1",
-   "en": "Watching an address reveals your interest in it to the network endpoints and indexers this wallet uses (Settings → Network endpoints and the history and NFT indexers), because the wallet asks them about this address.",
-   "es": "Vigilar una dirección revela tu interés por ella a los puntos de conexión de red y a los indexadores que usa esta billetera (Ajustes → Puntos de conexión de red y los indexadores del historial y de NFT), porque la billetera les pregunta por esta dirección."
+   "en": "Watching an address reveals your interest in it to the network endpoints and indexers this wallet uses (Settings → Networks: the network endpoints and the history and NFT indexers), because the wallet asks them about this address.",
+   "es": "Vigilar una dirección revela tu interés por ella a los puntos de conexión de red y a los indexadores que usa esta billetera (Ajustes → Redes: los puntos de conexión de red y los indexadores del historial y de NFT), porque la billetera les pregunta por esta dirección."
   },
   {
    "section": "screen",
@@ -6089,8 +6089,8 @@
   {
    "section": "screen",
    "id": "src/components/TransactionNoteField.tsx › TransactionNoteField › activity.note.privacy #1",
-   "en": "Notes are kept on this phone and are not sent anywhere. They are deleted when the wallet is wiped. A records backup (Settings → Records backup) includes them, and your recovery phrase restores them from it. Hide amounts does not hide them.",
-   "es": "Las notas se guardan en este teléfono y no se envían a ningún sitio. Se eliminan cuando se borra la billetera. Una copia de los registros (Ajustes → Copia de seguridad de los registros) las incluye, y tu frase de recuperación las restaura desde ella. Ocultar importes no las oculta."
+   "en": "Notes are kept on this phone and are not sent anywhere. They are deleted when the wallet is wiped. A records backup (Settings → Accounts and backup → Records backup) includes them, and your recovery phrase restores them from it. Hide amounts does not hide them.",
+   "es": "Las notas se guardan en este teléfono y no se envían a ningún sitio. Se eliminan cuando se borra la billetera. Una copia de los registros (Ajustes → Cuentas y copia de seguridad → Copia de seguridad de los registros) las incluye, y tu frase de recuperación las restaura desde ella. Ocultar importes no las oculta."
   },
   {
    "section": "screen",
@@ -6197,8 +6197,8 @@
   {
    "section": "screen",
    "id": "src/screens/ActivityScreen.tsx › NoteEditor › activity.note.privacy #1",
-   "en": "Notes are kept on this phone and are not sent anywhere. They are deleted when the wallet is wiped. A records backup (Settings → Records backup) includes them, and your recovery phrase restores them from it. Hide amounts does not hide them.",
-   "es": "Las notas se guardan en este teléfono y no se envían a ningún sitio. Se eliminan cuando se borra la billetera. Una copia de los registros (Ajustes → Copia de seguridad de los registros) las incluye, y tu frase de recuperación las restaura desde ella. Ocultar importes no las oculta."
+   "en": "Notes are kept on this phone and are not sent anywhere. They are deleted when the wallet is wiped. A records backup (Settings → Accounts and backup → Records backup) includes them, and your recovery phrase restores them from it. Hide amounts does not hide them.",
+   "es": "Las notas se guardan en este teléfono y no se envían a ningún sitio. Se eliminan cuando se borra la billetera. Una copia de los registros (Ajustes → Cuentas y copia de seguridad → Copia de seguridad de los registros) las incluye, y tu frase de recuperación las restaura desde ella. Ocultar importes no las oculta."
   },
   {
    "section": "screen",
@@ -6215,8 +6215,8 @@
   {
    "section": "screen",
    "id": "src/screens/ApprovalsScreen.tsx › load › when accountIndex !== null and nfts.status === 'unconfigured' › notes.push (a note of the scan, kept in the screen's state and shown as it is) › approvals.note.nftIndexerMissing #1",
-   "en": "NFT collections are not checked: configure an NFT indexer in Settings → NFT indexer to include collection-wide (operator) approvals.",
-   "es": "No se comprueban las colecciones de NFT: configura un indexador de NFT en Ajustes → Indexador de NFT para incluir las aprobaciones de toda una colección (de operador)."
+   "en": "NFT collections are not checked: configure an NFT indexer in Settings → Networks → NFT indexer to include collection-wide (operator) approvals.",
+   "es": "No se comprueban las colecciones de NFT: configura un indexador de NFT en Ajustes → Redes → Indexador de NFT para incluir las aprobaciones de toda una colección (de operador)."
   },
   {
    "section": "screen",
@@ -6617,8 +6617,8 @@
   {
    "section": "screen",
    "id": "src/screens/DcaViews.tsx › DcaListHeading › when not count === 0 › dca.cardNote #1",
-   "en": "Sent only while this wallet is open, and only after you confirm each swap; no swap is ever sent in the background. With reminders on (Settings → Privacy → Notifications), this phone can remind you when a swap falls due, even while the wallet is closed; the swap still waits for you.",
-   "es": "Solo se envía mientras esta billetera está abierta, y solo después de que confirmes cada intercambio; nunca se envía ningún intercambio en segundo plano. Con los recordatorios activados (Ajustes → Privacidad → Notificaciones), este teléfono puede recordarte cuándo vence un intercambio, incluso con la billetera cerrada; el intercambio sigue esperándote."
+   "en": "Sent only while this wallet is open, and only after you confirm each swap; no swap is ever sent in the background. With reminders on (Settings → Privacy & security → Notifications), this phone can remind you when a swap falls due, even while the wallet is closed; the swap still waits for you.",
+   "es": "Solo se envía mientras esta billetera está abierta, y solo después de que confirmes cada intercambio; nunca se envía ningún intercambio en segundo plano. Con los recordatorios activados (Ajustes → Privacidad y seguridad → Notificaciones), este teléfono puede recordarte cuándo vence un intercambio, incluso con la billetera cerrada; el intercambio sigue esperándote."
   },
   {
    "section": "screen",
@@ -7193,8 +7193,8 @@
   {
    "section": "screen",
    "id": "src/screens/PortfolioScreen.tsx › PortfolioScreen › when !showFiat › <WarningBox> › portfolio.fiatOff #1",
-   "en": "Show fiat values is off (Settings → Prices), so no prices are requested and no net worth can be shown. The balances below are still read.",
-   "es": "Mostrar valores en moneda fiduciaria está desactivado (Ajustes → Precios), así que no se piden precios y no se puede mostrar el patrimonio neto. Los saldos de abajo se siguen leyendo."
+   "en": "Show fiat values is off (Settings → Prices and swaps), so no prices are requested and no net worth can be shown. The balances below are still read.",
+   "es": "Mostrar valores en moneda fiduciaria está desactivado (Ajustes → Precios e intercambios), así que no se piden precios y no se puede mostrar el patrimonio neto. Los saldos de abajo se siguen leyendo."
   },
   {
    "section": "screen",
@@ -7235,8 +7235,8 @@
   {
    "section": "screen",
    "id": "src/screens/PriceAlertsScreen.tsx › PriceAlertsScreen › when !showFiat › <WarningBox> › priceAlerts.fiatOff #1",
-   "en": "Show fiat values is off (Settings → Prices), so no prices are requested and no alert is checked.",
-   "es": "Mostrar valores en moneda fiduciaria está desactivado (Ajustes → Precios), así que no se piden precios y no se comprueba ninguna alerta."
+   "en": "Show fiat values is off (Settings → Prices and swaps), so no prices are requested and no alert is checked.",
+   "es": "Mostrar valores en moneda fiduciaria está desactivado (Ajustes → Precios e intercambios), así que no se piden precios y no se comprueba ninguna alerta."
   },
   {
    "section": "screen",
@@ -7265,8 +7265,8 @@
   {
    "section": "screen",
    "id": "src/screens/PriceAlertsScreen.tsx › PriceAlertsScreen › when not notifications › priceAlerts.how.notifyOff #1",
-   "en": "Reminders (Settings → Privacy → Notifications) are off, so an alert that fires shows only inside the wallet, as a banner.",
-   "es": "Los recordatorios (Ajustes → Privacidad → Notificaciones) están desactivados, así que una alerta que salta solo se muestra dentro de la billetera, como un aviso."
+   "en": "Reminders (Settings → Privacy & security → Notifications) are off, so an alert that fires shows only inside the wallet, as a banner.",
+   "es": "Los recordatorios (Ajustes → Privacidad y seguridad → Notificaciones) están desactivados, así que una alerta que salta solo se muestra dentro de la billetera, como un aviso."
   },
   {
    "section": "screen",
@@ -7577,8 +7577,8 @@
   {
    "section": "screen",
    "id": "src/screens/SessionsScreen.tsx › SessionsScreen › when (phase === 'sub-form' || phase === 'sub-quoting') && account and recurringForm › sessions.recurring.reminders #1",
-   "en": "Reminders: with \"Remind me when something is due\" on (Settings → Privacy → Notifications), this phone shows a reminder when a payment falls due, even while the wallet is closed. Reminders need the wallet’s own build of the app; they do not work inside Expo Go. A reminder never sends anything: sending while the wallet is closed would need a decision on whether a payment may ever go out without you confirming it, so this version always asks you first.",
-   "es": "Recordatorios: con \"Avisarme cuando algo venza\" activado (Ajustes → Privacidad → Notificaciones), este teléfono muestra un recordatorio cuando vence un pago, incluso con la billetera cerrada. Los recordatorios necesitan la compilación propia de la billetera; no funcionan dentro de Expo Go. Un recordatorio nunca envía nada: enviar con la billetera cerrada exigiría decidir si un pago puede salir alguna vez sin que lo confirmes, así que esta versión siempre te pregunta primero."
+   "en": "Reminders: with \"Remind me when something is due\" on (Settings → Privacy & security → Notifications), this phone shows a reminder when a payment falls due, even while the wallet is closed. Reminders need the wallet’s own build of the app; they do not work inside Expo Go. A reminder never sends anything: sending while the wallet is closed would need a decision on whether a payment may ever go out without you confirming it, so this version always asks you first.",
+   "es": "Recordatorios: con \"Avisarme cuando algo venza\" activado (Ajustes → Privacidad y seguridad → Notificaciones), este teléfono muestra un recordatorio cuando vence un pago, incluso con la billetera cerrada. Los recordatorios necesitan la compilación propia de la billetera; no funcionan dentro de Expo Go. Un recordatorio nunca envía nada: enviar con la billetera cerrada exigiría decidir si un pago puede salir alguna vez sin que lo confirmes, así que esta versión siempre te pregunta primero."
   },
   {
    "section": "screen",
@@ -7601,8 +7601,8 @@
   {
    "section": "screen",
    "id": "src/screens/SessionsScreen.tsx › SessionsScreen › when resolution?.ok and not recurringList.length === 0 › sessions.recurring.cardNote #1",
-   "en": "Sent only while this wallet is open, and only after you confirm each payment; no payment is ever sent in the background. With reminders on (Settings → Privacy → Notifications), this phone can remind you when a payment falls due, even while the wallet is closed; the payment still waits for you.",
-   "es": "Solo se envía mientras esta billetera está abierta, y solo después de que confirmes cada pago; nunca se envía ningún pago en segundo plano. Con los recordatorios activados (Ajustes → Privacidad → Notificaciones), este teléfono puede recordarte cuándo vence un pago, incluso con la billetera cerrada; el pago sigue esperándote."
+   "en": "Sent only while this wallet is open, and only after you confirm each payment; no payment is ever sent in the background. With reminders on (Settings → Privacy & security → Notifications), this phone can remind you when a payment falls due, even while the wallet is closed; the payment still waits for you.",
+   "es": "Solo se envía mientras esta billetera está abierta, y solo después de que confirmes cada pago; nunca se envía ningún pago en segundo plano. Con los recordatorios activados (Ajustes → Privacidad y seguridad → Notificaciones), este teléfono puede recordarte cuándo vence un pago, incluso con la billetera cerrada; el pago sigue esperándote."
   },
   {
    "section": "screen",
@@ -7618,7 +7618,7 @@
   },
   {
    "section": "screen",
-   "id": "src/screens/SettingsScreen.tsx › onProtect › Alert.alert title › settings.protect.title #1",
+   "id": "src/screens/settings/SettingsAccountsScreen.tsx › onProtect › Alert.alert title › settings.protect.title #1",
    "en": "Protect with biometrics?",
    "es": "¿Proteger con biometría?"
   },
@@ -7853,8 +7853,8 @@
   {
    "section": "screen",
    "id": "src/screens/settings/CustomNetworksSection.tsx › CustomNetworksSection › when readOnly › <WarningBox> › settings.custom.readOnly #1",
-   "en": "The saved custom networks could not be read, so nothing was changed. Use “Reset custom networks” in Settings → Developer to start a fresh list.",
-   "es": "No se pudieron leer las redes personalizadas guardadas, así que no se cambió nada. Usa «Restablecer las redes personalizadas» en Ajustes → Desarrollador para empezar una lista nueva."
+   "en": "The saved custom networks could not be read, so nothing was changed. Use “Reset custom networks” in Settings → Networks to start a fresh list.",
+   "es": "No se pudieron leer las redes personalizadas guardadas, así que no se cambió nada. Usa «Restablecer las redes personalizadas» en Ajustes → Redes para empezar una lista nueva."
   },
   {
    "section": "screen",

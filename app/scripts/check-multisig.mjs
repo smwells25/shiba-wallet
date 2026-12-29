@@ -1208,8 +1208,8 @@ console.log('check-multisig: refusals (WalletConnect, browser, ERC-1271, guardia
   check('route allow list for an active multisig: Multisig, Receive and (read-only) Approvals allowed; Send, Swap, Connections, Apps, Sessions, Guardians, Inheritance, Passkey, UpgradeAccount, Staking refused',
     multisigRouteRefusal('Multisig') === null && multisigRouteRefusal('Receive') === null && multisigRouteRefusal('Approvals') === null &&
       ['Send', 'Swap', 'Connections', 'Apps', 'Sessions', 'Guardians', 'Inheritance', 'Passkey', 'UpgradeAccount', 'OwnerRotation', 'ProveOwnership', 'SpendingLimits', 'Staking', 'SomeFutureRoute'].every((r) => multisigRouteRefusal(r) !== null) &&
-      MULTISIG_ALLOWED_ROUTES.length === 15 &&
-      JSON.stringify(MULTISIG_ALLOWED_ROUTES) === JSON.stringify(['Home', 'Activity', 'Nfts', 'NftDetail', 'Tokens', 'Approvals', 'Settings', 'Contacts', 'ImportKey', 'Portfolio', 'PriceAlerts', 'Inbox', 'Insights', 'Receive', 'Multisig']));
+      MULTISIG_ALLOWED_ROUTES.length === 26 &&
+      JSON.stringify(MULTISIG_ALLOWED_ROUTES) === JSON.stringify(['Home', 'Activity', 'Nfts', 'NftDetail', 'Tokens', 'Approvals', 'Settings', 'SettingsAccounts', 'SettingsPrivacy', 'SettingsNetworks', 'SettingsSmartAccount', 'SettingsConnections', 'SettingsTokens', 'SettingsPrices', 'SettingsLanguage', 'SettingsReadiness', 'SettingsDeveloper', 'SettingsDanger', 'Contacts', 'ImportKey', 'Portfolio', 'PriceAlerts', 'Inbox', 'Insights', 'Receive', 'Multisig']));
   check('…and a watch-only account is refused the Multisig screen by name', watchOnlyRouteRefusal('Multisig')?.startsWith('Multi-signature accounts is not available for a watch-only account'));
   check('aaTypeFeatures / aaReadinessBlock: the multisig row first, then Kernel', aaTypeFeatures('kernel-multisig').join() === 'multisig,kernel-smart-account' && aaReadinessBlock(MAINNET, 'kernel-multisig') === 'multisig' && aaReadinessBlock(SEPOLIA, 'kernel-multisig') === null);
 }
@@ -1774,7 +1774,7 @@ console.log('check-multisig: Settings → Accounts lists multisigs read-only (ph
 
   const ADDR = '0x944caA404e389b18b2fe251e969EdD7A220d0d38'; // the emulator's 2-of-3 of 2026-10-10
   check('heading and sentence (exact)', MULTISIG_ACCOUNTS_HEADING === 'Multi-signature accounts' &&
-    MULTISIG_ACCOUNTS_LIST_HINT === 'Listed here for reference only. They are managed on the Multisig screen (Settings → Multi-signature accounts) and cannot be hidden here.');
+    MULTISIG_ACCOUNTS_LIST_HINT === 'Listed here for reference only. They are managed on the Multisig screen (Settings → Smart account → Multi-signature accounts) and cannot be hidden here.');
   check('one line: shape label · short address · network',
     multisigAccountListLine({ name: 'ignored', evmAddress: ADDR, multisigInfo: { chain: 'eip155:11155111', label: 'Multisig 2 (2-of-3)' } }) ===
       'Multisig 2 (2-of-3) · 0x944c…0d38 · Ethereum Sepolia');

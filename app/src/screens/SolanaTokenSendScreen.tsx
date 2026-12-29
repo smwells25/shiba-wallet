@@ -120,7 +120,7 @@ export function SolanaTokenSendScreen({ navigation, route }: Props) {
   if (endpoint === null || endpoint.url === null || token === null || owner === null || refusal !== null || token.assetId.chainId !== network) {
     const message =
       endpoint === null || endpoint.url === null
-        ? tx('No Solana endpoint is configured. Set one in Settings first.')
+        ? tx('No Solana endpoint is configured. Set one in Settings → Networks → Network endpoints first.')
         : owner === null
           ? tx('The active account has no Solana address in this wallet.')
           : refusal !== null

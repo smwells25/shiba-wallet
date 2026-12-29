@@ -64,7 +64,7 @@ import { importedAccountId, multisigAccountId, watchOnlyAccountId } from '../src
 import { NOTES_READ_ONLY_MESSAGE } from '../src/wallet/notes.ts';
 import { check, failed, mutantLoader, passed } from './harness.mjs';
 import { appSource, packageLoadRows } from './source-query.mjs';
-import { readScreen } from './screen-parts.mjs';
+import { composedText } from './screen-parts.mjs';
 
 async function caught(fn) {
   try {
@@ -774,15 +774,34 @@ console.log('Exact strings');
 console.log('Source pins: the screen wiring');
 // ---------------------------------------------------------------------------
 {
-  const settings = readScreen(appSource, 'Settings', 'ScrollView');
+  // The records backup lives on the Accounts and backup sub-screen of Settings, between the backup of the phrase and
+  // its protection. That sub-screen is read on its own, written out where it draws each section (screen-parts.mjs
+  // composedText over its file and the section files it imports), so that a section's doc comment elsewhere in
+  // Settings is not taken for the section itself.
+  const ACCOUNTS_SUB = 'src/screens/settings/SettingsAccountsScreen.tsx';
+  const accountsText = (q) => {
+    const parts = [ACCOUNTS_SUB, ...q.imports(ACCOUNTS_SUB).map((i) => q.resolveModule(ACCOUNTS_SUB, i.module))
+      .filter((r) => r && r.startsWith('src/screens/settings/') && r !== ACCOUNTS_SUB)];
+    return composedText(q, [...new Set(parts)], { component: 'SettingsAccountsScreen', root: 'ScrollView' });
+  };
+  const orderHolds = (settings) => {
+    const backupAt = settings.indexOf('<Button title="Show recovery phrase"');
+    const sectionAt = settings.indexOf('<RecordsBackupSection />');
+    const protectionAt = settings.indexOf('Recovery phrase protection');
+    return settings.split('<RecordsBackupSection />').length === 2 && backupAt > 0 && sectionAt > backupAt && protectionAt > sectionAt;
+  };
+  const settings = accountsText(appSource);
   const section = read('src/screens/RecordsBackupSection.tsx');
   const ctx = read('src/wallet/WalletContext.tsx');
-  const backupAt = settings.indexOf('<Button title="Show recovery phrase"');
-  const sectionAt = settings.indexOf('<RecordsBackupSection />');
-  const protectionAt = settings.indexOf('Recovery phrase protection');
-  // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
-  check('wiring: Settings renders the section once, after Backup and before Recovery phrase protection',
-    settings.split('<RecordsBackupSection />').length === 2 && backupAt > 0 && sectionAt > backupAt && protectionAt > sectionAt);
+  // wiring pin (settings/SettingsAccountsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
+  check('wiring: Settings renders the section once, after Backup and before Recovery phrase protection', orderHolds(settings));
+  {
+    // Mutant: the records backup drawn after the phrase protection on the sub-screen.
+    const text = appSource.text(ACCOUNTS_SUB);
+    const moved = text.replace('      <RecordsBackupSection />\n\n', '').replace('      <ProveOwnershipSection', '      <RecordsBackupSection />\n\n      <ProveOwnershipSection');
+    check('mutant caught: the records backup drawn after the phrase protection on the Accounts and backup sub-screen',
+      moved !== text && moved.split('<RecordsBackupSection />').length === 2 && !orderHolds(accountsText(appSource.withOverlay({ [ACCOUNTS_SUB]: moved }))));
+  }
   check('the section shares the file through shareTextFile in its own directory with text/plain (the 60-second delete-after-share rule)',
     /shareTextFile\(\{\s*directory: RECORDS_BACKUP_DIRECTORY,[\s\S]*?mimeType: RECORDS_BACKUP_MIME_TYPE,\s*UTI: RECORDS_BACKUP_UTI,/.test(section));
   check('the section renders every honesty note and both buttons',

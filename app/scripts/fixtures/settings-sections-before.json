@@ -411,7 +411,7 @@
     "useState = import react#useState"
    ]
   },
-  "DeveloperSection": {
+  "NetworkChoiceSection": {
    "testNetwork": [
     "handed testNetwork",
     "testNetwork = usePrefs().testNetwork",
@@ -426,24 +426,6 @@
     "evmChain = usePrefs().evmChain",
     "handed evmChain",
     "usePrefs = import src/wallet/PrefsContext.tsx#usePrefs"
-   ],
-   "minimumFeeArmed": [
-    "React = import react#default",
-    "evmChain = usePrefs().evmChain",
-    "handed minimumFeeArmed",
-    "minimumFeeArmed = React.useSyncExternalStore(subscribeMinimumFeeRehearsal, () => minimumFeeRehearsalArmed(evmChain.caip2), )",
-    "minimumFeeRehearsalArmed = import src/wallet/send.ts#minimumFeeRehearsalArmed",
-    "subscribeMinimumFeeRehearsal = import src/wallet/send.ts#subscribeMinimumFeeRehearsal",
-    "usePrefs = import src/wallet/PrefsContext.tsx#usePrefs"
-   ],
-   "navigationBarLine": [
-    "React = import react#default",
-    "handed navigationBarLine",
-    "navigationBarLine = navigationBarOutcomeLine(navigationBarOutcome)",
-    "navigationBarOutcome = React.useSyncExternalStore(subscribeNavigationBarStyleOutcome, navigationBarStyleOutcome)",
-    "navigationBarOutcomeLine = import src/wallet/navigation-bar.ts#navigationBarOutcomeLine",
-    "navigationBarStyleOutcome = import src/wallet/navigation-bar.ts#navigationBarStyleOutcome",
-    "subscribeNavigationBarStyleOutcome = import src/wallet/navigation-bar.ts#subscribeNavigationBarStyleOutcome"
    ],
    "solanaDevnet": [
     "handed solanaDevnet",
@@ -471,6 +453,31 @@
     "usePrefs = import src/wallet/PrefsContext.tsx#usePrefs"
    ]
   },
+  "DeveloperSection": {
+   "evmChain": [
+    "evmChain = usePrefs().evmChain",
+    "handed evmChain",
+    "usePrefs = import src/wallet/PrefsContext.tsx#usePrefs"
+   ],
+   "minimumFeeArmed": [
+    "React = import react#default",
+    "evmChain = usePrefs().evmChain",
+    "handed minimumFeeArmed",
+    "minimumFeeArmed = React.useSyncExternalStore(subscribeMinimumFeeRehearsal, () => minimumFeeRehearsalArmed(evmChain.caip2), )",
+    "minimumFeeRehearsalArmed = import src/wallet/send.ts#minimumFeeRehearsalArmed",
+    "subscribeMinimumFeeRehearsal = import src/wallet/send.ts#subscribeMinimumFeeRehearsal",
+    "usePrefs = import src/wallet/PrefsContext.tsx#usePrefs"
+   ],
+   "navigationBarLine": [
+    "React = import react#default",
+    "handed navigationBarLine",
+    "navigationBarLine = navigationBarOutcomeLine(navigationBarOutcome)",
+    "navigationBarOutcome = React.useSyncExternalStore(subscribeNavigationBarStyleOutcome, navigationBarStyleOutcome)",
+    "navigationBarOutcomeLine = import src/wallet/navigation-bar.ts#navigationBarOutcomeLine",
+    "navigationBarStyleOutcome = import src/wallet/navigation-bar.ts#navigationBarStyleOutcome",
+    "subscribeNavigationBarStyleOutcome = import src/wallet/navigation-bar.ts#subscribeNavigationBarStyleOutcome"
+   ]
+  },
   "DangerZoneSection": {
    "onWipe": [
     "Alert = import react-native#Alert",
@@ -490,18 +497,16 @@
     "onWipe = () => { loadRecoveryRecords().then( ({ entries }) => { const text = exportAllRecordsText(entries); if (!text) { confirmWipe(); return; } Alert.alert( tx('Export your recovery records first?'), t('settings.wipe.exportBody', { count: entries.length }), [ { text: tx('Cancel'), style: 'cancel' }, { text: tx('Export'), onPress: () => { Share.share({ message: text, title: 'Recovery records' }).then( () => confirmWipe(), () => confirmWipe(), ); }, }, { text: tx('Continue without exporting'), style: 'destructive', onPress: confirmWipe }, ], ); }, () => confirmWipe(), ); }",
     "onWipeRefused = (message: string) => { Alert.alert(t('settings.wipe.notWiped.title'), t('settings.wipe.notWiped.body', { reason: message })); }",
     "requireLocalAuth = import src/wallet/biometric.ts#requireLocalAuth",
-    "setRevealed = useState<string | null>(null)[1]",
     "settingsLockKind = React.useSyncExternalStore(appLockKind.subscribe, appLockKind.get)",
     "t = useI18n().t",
     "tx = useI18n().tx",
     "useI18n = import src/i18n/useI18n.ts#useI18n",
     "usePrefs = import src/wallet/PrefsContext.tsx#usePrefs",
-    "useState = import react#useState",
     "useWallet = import src/wallet/WalletContext.tsx#useWallet",
     "wipe = useWallet().wipe",
     "wipeAfterDeviceCheck = import src/screens/settings/wipe-flow.ts#wipeAfterDeviceCheck",
     "wipeDeviceCheck = (reason: string) => requireLocalAuth(reason, WIPE_CHECK_TARGET)",
-    "wipeNow = async () => { setRevealed(null); await wipe(); }",
+    "wipeNow = async () => { await wipe(); }",
     "wipeWithLockNote = import src/wallet/duress.ts#wipeWithLockNote"
    ]
   }

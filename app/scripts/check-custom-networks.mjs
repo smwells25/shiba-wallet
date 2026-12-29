@@ -445,7 +445,7 @@ console.log('Store discipline (strict parse, read-only, Reset)');
   await cn.resetCustomNetworks(mixed);
   check('Reset: an empty, writable list', JSON.parse(mixed.map.get(cn.CUSTOM_NETWORKS_KEY)).networks.length === 0 && !(await cn.loadCustomNetworks(mixed)).readOnly && evm.customEvmProfiles().length === 0);
   check('Reset: an active custom network falls back to Ethereum mainnet', (await loadPrefs(mixed)).testNetwork === null);
-  check('Reset sentence', cn.customNetworksReadOnlyMessage() === 'The saved custom networks could not be read, so nothing was changed. Use “Reset custom networks” in Settings → Developer to start a fresh list.');
+  check('Reset sentence', cn.customNetworksReadOnlyMessage() === 'The saved custom networks could not be read, so nothing was changed. Use “Reset custom networks” in Settings → Networks to start a fresh list.');
 
   const flaky = memoryStore({ [cn.CUSTOM_NETWORKS_KEY]: store.map.get(cn.CUSTOM_NETWORKS_KEY) }, { failReads: true });
   await cn.ensureCustomNetworksLoaded(flaky);
@@ -647,7 +647,7 @@ console.log('Settings source checks');
       devHint.includes('(on a network you added, to the explorer you gave, if any).'));
   const readiness = await import('../src/config/readiness.ts');
   check('the readiness hint and intro mention a test network you added (finding 9)',
-    readiness.READINESS_TESTNET_HINT.includes(', or a test network you added, in Settings → Developer') &&
+    readiness.READINESS_TESTNET_HINT.includes(', or a test network you added, in Settings → Networks') &&
       readiness.READINESS_INTRO.includes(', and any test network you added) and cannot be switched on.'));
   // The TESTNET banner (App.tsx, not edited here) shows while the context's
   // `sepolia` is true and falls back to the Sepolia sentence when the

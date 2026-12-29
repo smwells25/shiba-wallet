@@ -489,7 +489,7 @@ export function UpgradeAccountScreen({ navigation }: Props) {
               <Text style={[styles.hint, { color: theme.textMuted }]}>
                 {bundlerReady
                   ? tx('No transaction now: the authorization rides on your next smart-account send and the bundler includes it. Gas is paid from this account (or a configured paymaster).')
-                  : tx('Needs a verified bundler for this network (Settings → Account Abstraction).')}
+                  : tx('Needs a verified bundler for this network (Settings → Smart account → Account Abstraction).')}
               </Text>
             </>
           )}

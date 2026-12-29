@@ -836,12 +836,12 @@ console.log('check-home: pass p25-emu2 finding 9 — the Dogecoin card offers no
       dogecoinSendLinkShown(DOGECOIN_CHAIN_ID, { status: 'ok', display: '1', symbol: 'DOGE', amount: 100000000n, decimals: 8, networkChainId: DOGECOIN_CHAIN_ID }));
   check('…no other card is given the rule (Ethereum, Bitcoin and Solana keep Send at "unavailable")',
     [EVM, SOL, 'bip122:000000000019d6689c085ae165831e93'].every((id) => dogecoinSendLinkShown(id, unavailable) === true));
-  check('the line in its place', dogecoinNoEndpointLine() === 'Sending DOGE needs a Dogecoin Blockbook endpoint: add one under Settings → Network endpoints.');
+  check('the line in its place', dogecoinNoEndpointLine() === 'Sending DOGE needs a Dogecoin Blockbook endpoint: add one under Settings → Networks → Network endpoints.');
   const { t: tr, setActiveLanguage: setLang } = await import('../src/i18n/index.ts');
   setLang('es');
   const es = dogecoinNoEndpointLine();
   setLang('en');
-  check('…in Spanish through the string table', es === 'Para enviar DOGE hace falta un punto de conexión Blockbook de Dogecoin: añade uno en Ajustes → Puntos de conexión de red.' && tr('home.dogecoin.noEndpoint') === dogecoinNoEndpointLine());
+  check('…in Spanish through the string table', es === 'Para enviar DOGE hace falta un punto de conexión Blockbook de Dogecoin: añade uno en Ajustes → Redes → Puntos de conexión de red.' && tr('home.dogecoin.noEndpoint') === dogecoinNoEndpointLine());
   const home = source('../src/screens/HomeScreen.tsx');
   const dogeWired = (src) =>
     src.includes('!dogecoinSendLinkShown(item.chainId, balances[item.chainId]) ? null : (\n            <React.Fragment key="send">') &&

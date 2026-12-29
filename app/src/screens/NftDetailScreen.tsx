@@ -94,7 +94,7 @@ export function NftDetailScreen({ route, navigation }: Props) {
       <View style={[screenStyle(theme), styles.padded]}>
         <Text style={[styles.body, { color: theme.textMuted }]}>
           {assetChain !== null && assetChain !== evmChain.caip2
-            ? tx('This NFT belongs to the other network mode. Switch Sepolia test mode in Settings → Developer to view it.')
+            ? tx('This NFT belongs to the other network mode. Switch Sepolia test mode in Settings → Networks to view it.')
             : tx('This NFT is no longer in the loaded list. Go back and pull to refresh.')}
         </Text>
       </View>

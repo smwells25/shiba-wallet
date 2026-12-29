@@ -1042,7 +1042,7 @@ function packetSentLog(src, dst, guid = GUID) {
   const valued = { ...cachedRec, status: { ...st, destinationCalls: [{ ...st.destinationCalls[0], value: 1n }] } };
   check('a retry call with a value is not offered', bridgeRetryCall(valued) === null);
   check('retry from another active network: the switch sentence (exact)',
-    bridgeRetryBlocker(caip(SEPOLIA), cachedRec) === 'Anyone can send this delivery transaction on OP Sepolia, paying the gas there. To send it from this wallet, make OP Sepolia the active network with the button below (the same choice as Settings → Developer → Test network); this screen stays open and this transfer stays listed here.' &&
+    bridgeRetryBlocker(caip(SEPOLIA), cachedRec) === 'Anyone can send this delivery transaction on OP Sepolia, paying the gas there. To send it from this wallet, make OP Sepolia the active network with the button below (the same choice as Settings → Networks → Test network); this screen stays open and this transfer stays listed here.' &&
       bridgeRetryBlocker(caip(OP), cachedRec) === null);
   check('the retry prompt title (exact)', bridgeRetryPromptTitle(cachedRec) === 'Deliver bridged test ETH waiting in Stargate’s pool on OP Sepolia');
   const rq = await prepareBridgeRetry(ACTIVE_URL(OP), EOA, cachedRec);
@@ -2179,7 +2179,7 @@ console.log('check-bridge: CCTP tracking — burned, attested, the Mint button, 
       cctpExpirySentence({ expirationBlock: 9_876_543n }, 'Base Sepolia') === 'The attested message expires after block 9876543. After that Circle’s contract refuses it until Circle re-attests it, which Circle’s technical guide says can be requested at any time; this wallet does not request it.' &&
       cctpExpirySentence(null, 'Base Sepolia') === 'Circle’s attested message is valid until it is used, unless it carries an expiration block: Circle’s technical guide says an expired message must be re-attested by Circle (possible at any time) before it can be minted.');
   check('Mint from another active network: the switch sentence, that anyone can send it, and the expiry (exact)',
-    bridgeMintBlocker(caip(BASE), findRec(), null) === `Anyone with test ETH on Arbitrum Sepolia can send this mint transaction, and the USDC still goes only to ${EOA}. ${expiry0} To send it from this wallet, make Arbitrum Sepolia the active network with the button below (the same choice as Settings → Developer → Test network); this screen stays open and this transfer stays listed here.`,
+    bridgeMintBlocker(caip(BASE), findRec(), null) === `Anyone with test ETH on Arbitrum Sepolia can send this mint transaction, and the USDC still goes only to ${EOA}. ${expiry0} To send it from this wallet, make Arbitrum Sepolia the active network with the button below (the same choice as Settings → Networks → Test network); this screen stays open and this transfer stays listed here.`,
     bridgeMintBlocker(caip(BASE), findRec(), null));
   check('Mint on the receiving network with no coin there: the sentence (exact); with some coin, or not read yet: offered',
     bridgeMintBlocker(caip(ARB), findRec(), 0n) === `Your regular account holds no test ETH on Arbitrum Sepolia to pay for the mint transaction. Anyone with test ETH there can send it, and the USDC still goes only to ${EOA}. ${expiry0}` &&
@@ -2526,7 +2526,7 @@ console.log('check-bridge: the emulator pass p23-cctp findings (the Home link, t
       bridgeSwitchTarget(caip(ARB), { destinationCaip2: 'eip155:1' }) === null &&
       bridgeSwitchTarget(caip(ARB), { destinationCaip2: 'eip155:59141' }) === null);
   check('the switch sentence and the button title (exact)',
-    bridgeSwitchSentence('Base Sepolia') === 'To send it from this wallet, make Base Sepolia the active network with the button below (the same choice as Settings → Developer → Test network); this screen stays open and this transfer stays listed here.' &&
+    bridgeSwitchSentence('Base Sepolia') === 'To send it from this wallet, make Base Sepolia the active network with the button below (the same choice as Settings → Networks → Test network); this screen stays open and this transfer stays listed here.' &&
       bridgeSwitchButtonTitle('Base Sepolia') === 'Switch to Base Sepolia');
   // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   // The switch itself is in screens/bridge/useBridgeFlow.ts since slice 36-11 (behaviour): the panel's button writes the

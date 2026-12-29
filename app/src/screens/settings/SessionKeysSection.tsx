@@ -6,7 +6,7 @@ import { styles } from './styles';
 import type { SettingsNavigation } from './types';
 
 /**
- * Settings → Session keys: the link to the Sessions screen.
+ * Settings → Smart account → Sessions: the link to the Sessions screen.
  */
 export function SessionKeysSection({
   navigation,
@@ -16,7 +16,7 @@ export function SessionKeysSection({
   const theme = useTheme();
   return (
       <View style={styles.section}>
-        <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>Session keys</T></Text>
+        <Text accessibilityRole="header" style={[styles.sectionTitle, { color: theme.text }]}><T>Sessions</T></Text>
         <Text style={[styles.hint, { color: theme.textMuted }]}>
           <T>Let a separate key on this device (or a dApp, over WalletConnect) make only the calls you
           list, until a deadline you choose. Your Kernel account enforces the limits on-chain, and you

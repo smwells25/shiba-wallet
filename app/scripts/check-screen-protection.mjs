@@ -25,7 +25,7 @@ import {
 } from '../src/wallet/screen-protection.ts';
 import ts from 'typescript';
 import { appSource } from './source-query.mjs';
-import { mutantCaught, partHolding, readScreen, screenParts } from './screen-parts.mjs';
+import { composedText, mutantCaught, partHolding, screenParts } from './screen-parts.mjs';
 import { en as EN_TABLE } from '../src/i18n/en.ts';
 
 // The sentences these names held live only in the string table; they are read from it by key, under the names
@@ -472,14 +472,19 @@ console.log('wiring:');
   check('PrefsContext exposes the preference and its setter',
     /screenProtection: prefs\.screenProtection/.test(prefsCtx) && /setScreenProtection: \(on\) => patch\(\{ screenProtection: on \}\)/.test(prefsCtx));
 
-  const settings = readScreen(appSource, 'Settings', 'ScrollView');
+  // The Privacy & security sub-screen of the Settings index, read alone: its file, with each section it draws
+  // written out where it draws it (screen-parts.mjs composedText over that file and the section files it imports).
+  const PRIVACY_SUB = 'src/screens/settings/SettingsPrivacyScreen.tsx';
+  const privacyParts = [PRIVACY_SUB, ...appSource.imports(PRIVACY_SUB).map((i) => appSource.resolveModule(PRIVACY_SUB, i.module))
+    .filter((r) => r && r.startsWith('src/screens/settings/') && r !== PRIVACY_SUB)];
+  const settings = composedText(appSource, [...new Set(privacyParts)], { component: 'SettingsPrivacyScreen', root: 'ScrollView' });
   const privacyAt = settings.indexOf('{SCREEN_PROTECTION_TITLE}');
   // Phase 22 item 6: section titles carry the string-table marker <T>…</T>.
   const titleAt = (title) => Math.max(settings.indexOf(`>${title}</Text>`), settings.indexOf(`><T>${title}</T></Text>`));
   const securityAt = titleAt('Privacy & security');
   const pricesAt = titleAt('Prices');
   // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
-  check('wiring: Settings → Privacy sits between "Privacy & security" and "Prices"', securityAt > 0 && privacyAt > securityAt && pricesAt > privacyAt);
+  check('wiring: Settings → Privacy & security draws its "Privacy & security" title, then Privacy; Prices is not drawn in this sub-screen', securityAt > 0 && privacyAt > securityAt && pricesAt < 0);
   // The block is the one function among the parts of Settings (screen-parts.mjs) that draws the
   // screen-protection title, read wherever it is written, so that it holds whatever the place or the
   // order of the sections (a sub-screen of an index included). Several or none is a failure.

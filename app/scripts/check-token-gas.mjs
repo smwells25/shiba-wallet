@@ -1492,7 +1492,7 @@ console.log('check-token-gas: the ERC-7677 source (Pimlico’s ERC-20 paymaster 
     check('check without a saved bundler: the needs-a-bundler sentence, nothing asked',
       none.ok === false && none.reason === tg.erc7677NeedsBundlerSentence('Ethereum Sepolia') && bundler.calls.length === 0, none.reason);
     check('…which reads exactly', tg.erc7677NeedsBundlerSentence('Ethereum Sepolia') ===
-      'On Ethereum Sepolia, paying the network fee in USDC goes through Pimlico’s token paymaster, which is reached through the bundler saved in Settings → Account Abstraction. No bundler is saved for this network.');
+      'On Ethereum Sepolia, paying the network fee in USDC goes through Pimlico’s token paymaster, which is reached through the bundler saved in Settings → Smart account → Account Abstraction. No bundler is saved for this network.');
     const ok = await tg.checkTokenGasPaymaster(NODE_URL, SEPOLIA, { acceptsErc7677: true, transportFor, bundlerUrl: BUNDLER_URL });
     check('check with the bundler: ok, the stub terms read (rate, postOpGas), context {token} sent',
       ok.ok === true && ok.source === 'erc7677' && ok.stub.exchangeRate === RATE && ok.stub.postOpGas === POST_OP_GAS &&

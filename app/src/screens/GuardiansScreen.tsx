@@ -935,8 +935,8 @@ export function GuardiansScreen({ navigation }: Props) {
             </>
           ) : (
             <Text style={[styles.hint, { color: theme.textMuted }]}>
-              <T>No record for this account on this device. Import it on the Recover screen (Settings → Guardians (social
-              recovery) → Recover an account with guardians).</T>
+              <T>No record for this account on this device. Import it on the Recover screen (Settings → Smart account →
+              Guardians → Recover an account with guardians).</T>
             </Text>
           )}
           <Button title="Refresh" variant="secondary" onPress={reload} />

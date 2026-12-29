@@ -685,7 +685,7 @@ console.log('check-accounts: an account record this version cannot read is never
         keeps(path, text, r), `${r.e?.message ?? JSON.stringify(r.v)} / writes ${r.writes}`);
     }
   }
-  check('the sentence, exact English', SENTENCE === 'The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done.' &&
+  check('the sentence, exact English', SENTENCE === 'The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done.' &&
     accounts.accountsUnreadableMessage() === SENTENCE);
   {
     // A storage read that fails is treated the same way: nothing is written at all.

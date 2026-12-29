@@ -866,7 +866,7 @@ export function SendScreen({ route, navigation }: Props) {
         <Text style={{ color: theme.textMuted, textAlign: 'center', padding: 24 }}>
           <T>
           This token belongs to another network. Switch networks under
-          Settings → Developer to send it.
+          Settings → Networks to send it.
           </T>
         </Text>
       </View>
@@ -889,7 +889,7 @@ export function SendScreen({ route, navigation }: Props) {
         <Text style={{ color: theme.textMuted, textAlign: 'center', padding: 24 }}>
           <T>
           This NFT belongs to the other network mode. Switch Sepolia test
-          mode in Settings → Developer to send it.
+          mode in Settings → Networks to send it.
           </T>
         </Text>
       </View>

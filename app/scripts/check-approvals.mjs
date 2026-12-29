@@ -379,7 +379,7 @@ console.log('inputs:');
   const nftOn = { nftIndexerConfigured: true };
   check('empty state with an NFT indexer configured never asks to configure one',
     !/configure an NFT indexer/i.test(nothingToCheckNote({ testnet: true, ...nftOn })) && !/configure an NFT indexer/i.test(nothingToCheckNote({ testnet: false, ...nftOn })));
-  check('empty state without an NFT indexer points at Settings → NFT indexer', /Settings → NFT indexer/.test(nothingToCheckNote({ testnet: true, nftIndexerConfigured: false })) && /Settings → NFT indexer/.test(nothingToCheckNote({ testnet: false, nftIndexerConfigured: false })));
+  check('empty state without an NFT indexer points at Settings → Networks → NFT indexer', /Settings → Networks → NFT indexer/.test(nothingToCheckNote({ testnet: true, nftIndexerConfigured: false })) && /Settings → Networks → NFT indexer/.test(nothingToCheckNote({ testnet: false, nftIndexerConfigured: false })));
   // Tokens are tracked per network since phase 13 item 1, so every network's
   // empty state offers Manage tokens and the test-network note no longer
   // claims tracked tokens are mainnet assets.
@@ -527,7 +527,7 @@ check('refusal message carried verbatim', scan.refused?.message.includes('Archiv
 check('newer results kept (USDC/ROUTER found)', scan.erc20.some((r) => r.spender === ROUTER && r.token === USDC));
 check('approval in the refused range NOT invented (USDC/DRAINER at head-12000 absent)', !scan.erc20.some((r) => r.spender === DRAINER));
 const note = refusedNote(scan);
-check('refused note says older approvals are not shown and points to Settings', /NOT shown/.test(note) && /Settings → Network endpoints/.test(note));
+check('refused note says older approvals are not shown and points to Settings', /NOT shown/.test(note) && /Settings → Networks → Network endpoints/.test(note));
 // F4: the endpoint's code and first sentence only — no link, no advertisement.
 check('refused note keeps the JSON-RPC code and first sentence', note.includes('JSON-RPC error -32602: Archive requests require a personal token'), note);
 check('refused note drops the provider advertisement and URL', !/allnodes|https?:|get one at/i.test(note), note);

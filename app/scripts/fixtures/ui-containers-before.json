@@ -534,7 +534,7 @@
       }
      }
     ],
-    "children": "1001 chars, sha256 8644dff4e3298e2fd565b1e4dcc4ab2bfc41d5118f75e9991c3ebc570e0bd49a"
+    "children": "1009 chars, sha256 c89c55e442ebac52de33e6888b5c8ed091584c8a7fb9cf2cc2fee00f983dfa72"
    },
    {
     "kind": "card",
@@ -751,7 +751,7 @@
       }
      }
     ],
-    "children": "1034 chars, sha256 393e1983ef4d039f6cfc756df8bd4da383965ff440184a3e80acbb0d4834f2a5"
+    "children": "1045 chars, sha256 e62ca6a696bb2d48f5fe61df65e75acbb4f7cc4c7fe9106d6ebfa02714aa9839"
    }
   ],
   "src/screens/BridgeScreen.tsx": [
@@ -1380,7 +1380,7 @@
       }
      }
     ],
-    "children": "566 chars, sha256 1e29712c433c33ad76570cea5206d096a628fb012df06d823fece71df8297cf1"
+    "children": "575 chars, sha256 86c5f7f0514373397a467ea83c17cde14272dcf94816cc1b9e8386d40e9bf7b5"
    },
    {
     "kind": "container",
@@ -1400,7 +1400,7 @@
       }
      }
     ],
-    "children": "3124 chars, sha256 7a4e0c0bc7880d63457e5a144a307ec717ee88c1fc5c7dbc14241443af09a83d"
+    "children": "3138 chars, sha256 4c88c0b7971d345aa9e5e8962d9fcbfb92d04bc135b359003b8cdd42399efde2"
    },
    {
     "kind": "card",
@@ -1628,7 +1628,7 @@
       }
      }
     ],
-    "children": "7058 chars, sha256 27da37fb0e3d4e7dc369c37e42ba9c315da95568c9a5aac72d1e38f212664664"
+    "children": "7056 chars, sha256 79324af12259e55111812b6a6101f17d1a8d2549ea2d7c042d535ed601589149"
    },
    {
     "kind": "card",
@@ -2028,7 +2028,7 @@
      "data": "{accounts}",
      "keyExtractor": "{(item) => item.chainId}",
      "renderItem": "{renderItem}",
-     "ListHeaderComponent": "{<View style={styles.headerStack}> <AccountSwitcher onManage={() => navigation.navigate('Settings')} onImportKey={() => navigation.navigate('ImportKey')}/> <ImportedKeyNotice show={activeAccount?.imported === true}/> <WatchOnlyNotice show={watchOnly}/> {multisig ? <WarningBox>{t('home.multisig.notice')}</WarningBox> : null} {multisigNetworkNote ? <WarningBox>{multisigNetworkNote}</WarningBox> : null} <OfflineNotice /> {activeAccount && delegation.status?.kind === 'kernel-v3.3' ? (<Pressable accessibilityRole=\"button\" accessibilityHint={tx('Opens the account upgrade screen')} onPress={() => navigation.navigate('UpgradeAccount')} hitSlop={8}> <Text style={[styles.delegationLine, { color: theme.success }]}> {t('home.delegation.line', { name: activeAccount.name, suffix: delegationLabelSuffix(delegation.status), network: evmChain.label })} </Text> </Pressable>) : null} {activeAccount && (delegation.status?.kind === 'other' || delegation.status?.kind === 'contract') ? (<Pressable accessibilityRole=\"button\" accessibilityLabel={`${tx('Warning:')} ${t('home.delegation.line', { name: activeAccount.name, suffix: delegationLabelSuffix(delegation.status), network: evmChain.label })}. ` + (delegation.status.kind === 'other' ? `${t('home.delegation.foreign')} ` : '') + tx('Tap to review.')} accessibilityHint={tx('Opens the account upgrade screen to review this')} onPress={() => navigation.navigate('UpgradeAccount')} hitSlop={8} style={[ styles.delegationWarning, { backgroundColor: theme.warningSurface, borderColor: theme.warningBorder }, ]}> <Text style={[styles.delegationLine, { color: theme.warningText }]}> ⚠ {t('home.delegation.line', { name: activeAccount.name, suffix: delegationLabelSuffix(delegation.status), network: evmChain.label })}.{' '} {delegation.status.kind === 'other' ? t('home.delegation.foreign') : ''} {tx('Tap to review.')} </Text> </Pressable>) : null} {activeAccount && recovery.recoveredAccount ? (<Pressable accessibilityRole=\"button\" accessibilityHint={tx('Opens the guardians screen')} onPress={() => navigation.navigate('Guardians')} hitSlop={8}> <Text style={[styles.delegationLine, { color: theme.text }]}> {t('home.recovered.line', { name: activeAccount.name, address: shortAccountAddress(recovery.recoveredAccount), network: evmChain.label })} </Text> </Pressable>) : null} {activeAccount && recovery.recoveryInProgress ? (<Pressable accessibilityRole=\"button\" accessibilityHint={tx('Continues the recovery in progress')} onPress={() => navigation.navigate('RecoverAccount')} hitSlop={8}> <Text style={[styles.delegationLine, { color: theme.accent }]}> <T>Recovering an account with guardians — tap to continue</T> </Text> </Pressable>) : null} <View style={styles.privacyRow}> <Pressable accessibilityRole=\"switch\" accessibilityLabel={tx('Hide amounts')} accessibilityState={{ checked: hideAmounts }} accessibilityHint={tx('Masks or reveals every amount on this screen and on Activity')} onPress={() => void setHideAmounts(!hideAmounts)} hitSlop={8}> <Text style={[styles.privacyToggle, { color: theme.accent }]}> {hideAmounts ? tx('👁 Show amounts') : tx('👁 Hide amounts')} </Text> </Pressable> </View> </View>}",
+     "ListHeaderComponent": "{<View style={styles.headerStack}> <AccountSwitcher onManage={() => navigation.navigate('SettingsAccounts')} onImportKey={() => navigation.navigate('ImportKey')}/> <ImportedKeyNotice show={activeAccount?.imported === true}/> <WatchOnlyNotice show={watchOnly}/> {multisig ? <WarningBox>{t('home.multisig.notice')}</WarningBox> : null} {multisigNetworkNote ? <WarningBox>{multisigNetworkNote}</WarningBox> : null} <OfflineNotice /> {activeAccount && delegation.status?.kind === 'kernel-v3.3' ? (<Pressable accessibilityRole=\"button\" accessibilityHint={tx('Opens the account upgrade screen')} onPress={() => navigation.navigate('UpgradeAccount')} hitSlop={8}> <Text style={[styles.delegationLine, { color: theme.success }]}> {t('home.delegation.line', { name: activeAccount.name, suffix: delegationLabelSuffix(delegation.status), network: evmChain.label })} </Text> </Pressable>) : null} {activeAccount && (delegation.status?.kind === 'other' || delegation.status?.kind === 'contract') ? (<Pressable accessibilityRole=\"button\" accessibilityLabel={`${tx('Warning:')} ${t('home.delegation.line', { name: activeAccount.name, suffix: delegationLabelSuffix(delegation.status), network: evmChain.label })}. ` + (delegation.status.kind === 'other' ? `${t('home.delegation.foreign')} ` : '') + tx('Tap to review.')} accessibilityHint={tx('Opens the account upgrade screen to review this')} onPress={() => navigation.navigate('UpgradeAccount')} hitSlop={8} style={[ styles.delegationWarning, { backgroundColor: theme.warningSurface, borderColor: theme.warningBorder }, ]}> <Text style={[styles.delegationLine, { color: theme.warningText }]}> ⚠ {t('home.delegation.line', { name: activeAccount.name, suffix: delegationLabelSuffix(delegation.status), network: evmChain.label })}.{' '} {delegation.status.kind === 'other' ? t('home.delegation.foreign') : ''} {tx('Tap to review.')} </Text> </Pressable>) : null} {activeAccount && recovery.recoveredAccount ? (<Pressable accessibilityRole=\"button\" accessibilityHint={tx('Opens the guardians screen')} onPress={() => navigation.navigate('Guardians')} hitSlop={8}> <Text style={[styles.delegationLine, { color: theme.text }]}> {t('home.recovered.line', { name: activeAccount.name, address: shortAccountAddress(recovery.recoveredAccount), network: evmChain.label })} </Text> </Pressable>) : null} {activeAccount && recovery.recoveryInProgress ? (<Pressable accessibilityRole=\"button\" accessibilityHint={tx('Continues the recovery in progress')} onPress={() => navigation.navigate('RecoverAccount')} hitSlop={8}> <Text style={[styles.delegationLine, { color: theme.accent }]}> <T>Recovering an account with guardians — tap to continue</T> </Text> </Pressable>) : null} <View style={styles.privacyRow}> <Pressable accessibilityRole=\"switch\" accessibilityLabel={tx('Hide amounts')} accessibilityState={{ checked: hideAmounts }} accessibilityHint={tx('Masks or reveals every amount on this screen and on Activity')} onPress={() => void setHideAmounts(!hideAmounts)} hitSlop={8}> <Text style={[styles.privacyToggle, { color: theme.accent }]}> {hideAmounts ? tx('👁 Show amounts') : tx('👁 Hide amounts')} </Text> </Pressable> </View> </View>}",
      "refreshControl": "{<RefreshControl refreshing={refreshing} onRefresh={() => { void refreshAll(); void reloadTokens(); void refreshPrices(); setToolsRefresh((value) => value + 1); }} tintColor={theme.textMuted} colors={[theme.accent]}/>}",
      "ListFooterComponent": "{<View> <View style={styles.linkRow}> {cardLink('portfolio', 'Portfolio', () => navigation.navigate('Portfolio'), 'Net worth and profit and loss')} {cardLink('price-alerts', 'Price alerts', () => navigation.navigate('PriceAlerts'), 'Price alerts and watchlist')} {cardLink('inbox', inboxLinkText(inboxUnread), () => navigation.navigate('Inbox'), 'Reminders, alerts, requests from connected apps that the wallet sent, speed-ups and cancellations')} {cardLink('insights', 'Risk overview', () => navigation.navigate('Insights'), 'Lists what the wallet already knows about where your value sits and what could put it at risk; makes no network request')} </View> {bitcoinSignetPending ? (<BitcoinSignetPendingCard onDerive={deriveBitcoinSignetAddresses}/>) : null} {activeAccount?.imported ? (<UnavailableChains accounts={accounts} sentence={t('home.noChain.imported')}/>) : watchOnly ? (<UnavailableChains accounts={accounts} sentence={t('home.noChain.watchOnly')}/>) : multisig ? (<UnavailableChains accounts={accounts} sentence={t('home.noChain.multisig')}/>) : null} {!evmChain.kernelV33Verified ? null : (<> {noKey ? null : (<> {activeAccount?.imported ? null : (<Pressable accessibilityRole=\"button\" accessibilityLabel={tx('Recover an account with guardians')} onPress={() => navigation.navigate('RecoverAccount')} hitSlop={8}> <Text style={[styles.manageTokens, styles.recoverLink, { color: theme.accent }]}> <T>Lost a recovery phrase? Recover an account with guardians</T> </Text> </Pressable>)} </>)} </>)} {watchOnly && activeAccount ? (<Text style={[styles.footer, { color: theme.textMuted }]}> {watchOnlyFooterText(activeAccount.name)} {showFiat ? ` ${t('home.footer.usd')}` : ''} </Text>) : multisig && activeAccount ? (<Text style={[styles.footer, { color: theme.textMuted }]}> {multisigFooterText(activeAccount.name)} {showFiat ? ` ${t('home.footer.usd')}` : ''} </Text>) : (<Text style={[styles.footer, { color: theme.textMuted }]}> {activeAccount?.imported ? t('home.footer.imported', { name: activeAccount.name }) : activeAccount ? t('home.footer.derived', { name: activeAccount.name }) : t('home.footer.derivedYours')}{' '} {t('home.footer.balances')} {tokenSendFeeSentence(evmChain.caip2)} {showFiat ? ` ${t('home.footer.usd')}` : ''} </Text>)} </View>}"
     },
@@ -2850,7 +2850,7 @@
       }
      }
     ],
-    "children": "4266 chars, sha256 e73ae9eeb482e4182535e0a2c0fdcf22500e9f75c32aecf845b50a3d432680e5"
+    "children": "4277 chars, sha256 7bdafac93102e75f5d74dfc2f540cf8b769c05dd089bb707ab237cc9ddaea8a0"
    },
    {
     "kind": "card",
@@ -3892,11 +3892,7 @@
     "within": "SettingsScreen",
     "styled": "contentContainerStyle",
     "attributes": {
-     "ref": "{scrollRef}",
-     "style": "{screenStyle(theme)}",
-     "keyboardShouldPersistTaps": "\"handled\"",
-     "automaticallyAdjustKeyboardInsets": "true",
-     "onScrollBeginDrag": "{() => { pendingSection.current = null; }}"
+     "style": "{screenStyle(theme)}"
     },
     "spreads": [],
     "style": [
@@ -3907,7 +3903,7 @@
       }
      }
     ],
-    "children": "2817 chars, sha256 2724d85a18e7af3a5332a8d6cdb98b78319ebd0414fd4d7e01a3b8dca39370a0"
+    "children": "1515 chars, sha256 31c336036ed8636e5f918cef8c2d51e88cdf71e9221de49d9b440fff4f425afd"
    }
   ],
   "src/screens/SolanaTokenSendScreen.tsx": [
@@ -4427,7 +4423,7 @@
       }
      }
     ],
-    "children": "490 chars, sha256 6fc9e54243f7a11e1ce5551c1824590dcd3acd01aed290a39f4287c5973b74ee"
+    "children": "537 chars, sha256 ef38772a6df63cdd52b470b027ab0390909c8862399261e164403684662f0e06"
    },
    {
     "kind": "container",
@@ -4565,7 +4561,7 @@
       }
      }
     ],
-    "children": "6145 chars, sha256 d0e89118dd6cd8c9cfa782c0ee695170322a1a4edaba182a5501c812015a4694"
+    "children": "6164 chars, sha256 763f817e45e8622fb82da8f262cbd82c50d6802c987a15aef9596a5ef9bf5fc2"
    }
   ],
   "src/screens/TokensScreen.tsx": [
@@ -4647,7 +4643,255 @@
       }
      }
     ],
-    "children": "4405 chars, sha256 8d86984191d2a8f1a62ff6796d3af1bce09741b686dac46f4361c879894d74fb"
+    "children": "4421 chars, sha256 545d5be67bafb77b5c7d6f0f9fe66d10154b9c09e004ed8047be062606589881"
+   }
+  ],
+  "src/screens/settings/SettingsAccountsScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SettingsAccountsScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\"",
+     "automaticallyAdjustKeyboardInsets": "true"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 28,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "507 chars, sha256 e9cb700c83606e010e8031659003a938ef5fc972e76a79be15b767882a261c3e"
+   }
+  ],
+  "src/screens/settings/SettingsConnectionsScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SettingsConnectionsScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\"",
+     "automaticallyAdjustKeyboardInsets": "true"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 28,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "148 chars, sha256 5476018ef9278d575ae8ccd2420dc636c0d797f1ee23e4b5075777ec444ef449"
+   }
+  ],
+  "src/screens/settings/SettingsDangerScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SettingsDangerScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 28,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "37 chars, sha256 343fc86b194079be742d8b523ee2c70b42132a5843e642a9c5a3bf284b4a97de"
+   }
+  ],
+  "src/screens/settings/SettingsDeveloperScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SettingsDeveloperScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 28,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "112 chars, sha256 67ae348bbcd3abd0ad880b8b41152df2fa670933f5316b412f296734774254c2"
+   }
+  ],
+  "src/screens/settings/SettingsLanguageScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SettingsLanguageScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 28,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "19 chars, sha256 19e5056f9df45260d992ee44718f0c327b7a78245daeb6ecd4bb01572cc2f360"
+   }
+  ],
+  "src/screens/settings/SettingsNetworksScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SettingsNetworksScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "ref": "{scrollRef}",
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\"",
+     "automaticallyAdjustKeyboardInsets": "true",
+     "onScrollBeginDrag": "{() => { pendingSection.current = null; }}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 28,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "612 chars, sha256 518f76d643e535356a630e11d2d82df5fc8fc6563aa98a26743fbed1e1dc2b33"
+   }
+  ],
+  "src/screens/settings/SettingsPricesScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SettingsPricesScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "ref": "{scrollRef}",
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\"",
+     "automaticallyAdjustKeyboardInsets": "true",
+     "onScrollBeginDrag": "{() => { pendingSection.current = null; }}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 28,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "567 chars, sha256 e138b3fbef406e1e0d89476972c37b004be5ca4a7798119bbc0c6b6a70b874c1"
+   }
+  ],
+  "src/screens/settings/SettingsPrivacyScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SettingsPrivacyScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "ref": "{scrollRef}",
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\"",
+     "automaticallyAdjustKeyboardInsets": "true"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 28,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "545 chars, sha256 c73845f515b0e0296600a5fb91073bedb0f02e4f15fec1e838db28ab4b161d65"
+   }
+  ],
+  "src/screens/settings/SettingsReadinessScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SettingsReadinessScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 28,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "46 chars, sha256 7903ffdbd449e251548662383ba789c849809a820fb11d1c49c5753ea6784eca"
+   }
+  ],
+  "src/screens/settings/SettingsSmartAccountScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SettingsSmartAccountScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}",
+     "keyboardShouldPersistTaps": "\"handled\"",
+     "automaticallyAdjustKeyboardInsets": "true"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 28,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "461 chars, sha256 eada6db1f7e68071f493c75ea1bef36128502b5a6ac23fcabd472fbb0cf7d46b"
+   }
+  ],
+  "src/screens/settings/SettingsTokensScreen.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "SettingsTokensScreen",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "style": "{screenStyle(theme)}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 28,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "155 chars, sha256 22e2c80c82a6f18323037fca82ef735c930baa6afc6f4664db62b368f79e4c80"
    }
   ]
  }

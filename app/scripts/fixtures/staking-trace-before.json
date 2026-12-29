@@ -28,7 +28,7 @@
    ["set","endpoint",{"network":{"chainId":"eip155:1"},"url":"https://node.example/rpc"}],
    ["set","aaConfig",null],
    ["view",{"headers":[],"buttons":[],"renders":2}],
-   ["drawn",[["Screen",{"layout":"#confirmContent"}],["TestNetworksOnlyCard",{"feature":{"enforced":true,"evidence":["W1","W2","W9","W13","T-76"],"id":"staking","reason":"Staking hands your ETH to Lido’s or Rocket Pool’s contracts, whose own audits cover the protocols but not how this wallet builds, previews and sends these calls, and that path has not been tested as a real build on real phones. This wallet offers staking only on test networks, where the staked tokens have no value.","status":"testnet-only","title":"Staking (Lido and Rocket Pool)"},"hint":"Turn on a test network (Ethereum Sepolia, Base Sepolia, Arbitrum Sepolia, Hoodi or OP Sepolia), or a test network you added, in Settings → Developer to use this feature."}]]]
+   ["drawn",[["Screen",{"layout":"#confirmContent"}],["TestNetworksOnlyCard",{"feature":{"enforced":true,"evidence":["W1","W2","W9","W13","T-76"],"id":"staking","reason":"Staking hands your ETH to Lido’s or Rocket Pool’s contracts, whose own audits cover the protocols but not how this wallet builds, previews and sends these calls, and that path has not been tested as a real build on real phones. This wallet offers staking only on test networks, where the staked tokens have no value.","status":"testnet-only","title":"Staking (Lido and Rocket Pool)"},"hint":"Turn on a test network (Ethereum Sepolia, Base Sepolia, Arbitrum Sepolia, Hoodi or OP Sepolia), or a test network you added, in Settings → Networks to use this feature."}]]]
   ],
   "form: a test network with no staking protocol": [
    ["call","navigation.setOptions",[{"title":"Staking"}]],

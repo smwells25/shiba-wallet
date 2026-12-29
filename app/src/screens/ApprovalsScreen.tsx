@@ -637,7 +637,7 @@ export function ApprovalsScreen({ navigation }: Props) {
             <Text style={[styles.body, { color: theme.text }]}>{t('approvals.noEndpoint')}</Text>
             <Button
               title="Open network endpoint settings"
-              onPress={() => navigation.navigate('Settings', { section: 'network-endpoints' })}
+              onPress={() => navigation.navigate('SettingsNetworks', { section: 'network-endpoints' })}
             />
           </>
         ) : null}

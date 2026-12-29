@@ -2,10 +2,11 @@ import type { NftSendParams } from './wallet/send-nft';
 import type { SendRequestPrefill } from './wallet/payment-request';
 
 /**
- * Settings sections another screen can open directly (phase 11 item 6
- * finding F7): Settings scrolls to the section once it has been laid out.
+ * Sections of a Settings sub-screen that another screen can open directly:
+ * the sub-screen scrolls to the section once it has been laid out. The first
+ * three are on the Networks sub-screen, 'swaps' on Prices and swaps.
  */
-export type SettingsSectionId = 'network-endpoints' | 'history-indexer' | 'nft-indexer';
+export type SettingsSectionId = 'network-endpoints' | 'history-indexer' | 'nft-indexer' | 'swaps';
 
 /** Route names and params for the single native stack. */
 export type RootStackParamList = {
@@ -30,8 +31,21 @@ export type RootStackParamList = {
   Activity: { chainId: string };
   /** EVM-only swap flow (phase 5 item 1); the active EVM chain applies. */
   Swap: undefined;
+  /** The index of Settings: one row per group, each opening the sub-screen below that draws the group's sections. */
+  Settings: undefined;
+  SettingsAccounts: undefined;
+  SettingsPrivacy: undefined;
   /** `section`: scroll to that section on open (e.g. the NFT indexer from the NFTs screen). */
-  Settings: { section?: SettingsSectionId } | undefined;
+  SettingsNetworks: { section?: Exclude<SettingsSectionId, 'swaps'> } | undefined;
+  SettingsSmartAccount: undefined;
+  SettingsConnections: undefined;
+  SettingsTokens: undefined;
+  /** `section`: 'swaps' scrolls to the Swaps section (the 0x API key), below Prices. */
+  SettingsPrices: { section?: 'swaps' } | undefined;
+  SettingsLanguage: undefined;
+  SettingsReadiness: undefined;
+  SettingsDeveloper: undefined;
+  SettingsDanger: undefined;
   Tokens: undefined;
   Connections: undefined;
   /** Contacts management (phase 6 item 4); lists the active networks. */
@@ -115,7 +129,7 @@ export type RootStackParamList = {
   Apps: { origin?: string } | undefined;
   /**
    * The tracked Solana tokens of the Solana slot's active network (mainnet,
-   * or devnet while Settings → Developer → "Use Solana devnet" is on), and
+   * or devnet while Settings → Networks → "Use Solana devnet" is on), and
    * adding one by its mint address (phase 24 item 1, feature 43).
    */
   SolanaTokens: undefined;

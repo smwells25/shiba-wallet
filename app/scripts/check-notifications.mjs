@@ -69,7 +69,7 @@ import { translateIn } from '../src/i18n/index.ts';
 // The settings section's sentences and the notifications' words live in the
 // string table; what the wallet posts and hands on is English.
 const en = (key) => translateIn('en', key);
-import { readScreen } from './screen-parts.mjs';
+import { composedText } from './screen-parts.mjs';
 import { checkFailuresOnStdout as check, failed, passed } from './harness.mjs';
 
 const appDir = new URL('..', import.meta.url).pathname;
@@ -1070,12 +1070,17 @@ console.log('check-notifications: wiring and the import rule (source)');
   check('App.tsx mounts the scheduler once, inside the navigation container, after the navigator',
     app.split('<NotificationScheduler />').length === 2 && at > navStart && at < navEnd && at > app.indexOf('</Stack.Navigator>') &&
       app.includes("import { NotificationScheduler } from './src/components/NotificationScheduler';"));
-  const settings = readScreen(appSource, 'Settings', 'ScrollView');
+  // The Privacy & security sub-screen of the Settings index, read alone: its file, with each section it draws
+  // written out where it draws it (screen-parts.mjs composedText over that file and the section files it imports).
+  const PRIVACY_SUB = 'src/screens/settings/SettingsPrivacyScreen.tsx';
+  const privacyParts = [PRIVACY_SUB, ...appSource.imports(PRIVACY_SUB).map((i) => appSource.resolveModule(PRIVACY_SUB, i.module))
+    .filter((r) => r && r.startsWith('src/screens/settings/') && r !== PRIVACY_SUB)];
+  const settings = composedText(appSource, [...new Set(privacyParts)], { component: 'SettingsPrivacyScreen', root: 'ScrollView' });
   const privacy = settings.indexOf('{SCREEN_PROTECTION_TITLE}');
   const section = settings.indexOf('<NotificationSettingsSection />');
   const prices = settings.indexOf('>Prices<');
   // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
-  check('wiring: Settings shows the Notifications subsection inside the Privacy section (before Prices)', privacy > 0 && section > privacy && section < prices);
+  check('wiring: Settings → Privacy & security shows the Notifications subsection inside the Privacy section; Prices is not drawn in this sub-screen', privacy > 0 && section > privacy && prices < 0);
   const component = read('src/components/NotificationScheduler.tsx');
   check('the scheduler reads only (no payment, signing, key or bundler path)',
     !/payRecurringPayment|sendSessionCalls|signWith|requireLocalAuth|planRecurringPayment|createAaClient|vault/.test(component));

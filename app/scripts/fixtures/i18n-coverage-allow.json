@@ -293,7 +293,7 @@
    "shared or stored text"
   ],
   [
-   "src/screens/SettingsScreen.tsx",
+   "src/screens/settings/SettingsDangerScreen.tsx",
    "Recovery records",
    "shared or stored text"
   ],

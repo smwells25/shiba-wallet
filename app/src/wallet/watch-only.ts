@@ -146,6 +146,20 @@ export const WATCH_ONLY_ALLOWED_ROUTES: readonly string[] = [
   'Tokens',
   'Approvals',
   'Settings',
+  // The sub-screens of Settings: the account reaches each group it reached
+  // when Settings was one scroll; the screens a section links to keep their
+  // own place on this list or off it.
+  'SettingsAccounts',
+  'SettingsPrivacy',
+  'SettingsNetworks',
+  'SettingsSmartAccount',
+  'SettingsConnections',
+  'SettingsTokens',
+  'SettingsPrices',
+  'SettingsLanguage',
+  'SettingsReadiness',
+  'SettingsDeveloper',
+  'SettingsDanger',
   'Contacts',
   'ImportKey',
   'Receive',
@@ -286,6 +300,20 @@ export const MULTISIG_ALLOWED_ROUTES: readonly string[] = [
   'Tokens',
   'Approvals',
   'Settings',
+  // The sub-screens of Settings: the account reaches each group it reached
+  // when Settings was one scroll; the screens a section links to keep their
+  // own place on this list or off it.
+  'SettingsAccounts',
+  'SettingsPrivacy',
+  'SettingsNetworks',
+  'SettingsSmartAccount',
+  'SettingsConnections',
+  'SettingsTokens',
+  'SettingsPrices',
+  'SettingsLanguage',
+  'SettingsReadiness',
+  'SettingsDeveloper',
+  'SettingsDanger',
   'Contacts',
   'ImportKey',
   // Phase 20 item 1: read-only (see WATCH_ONLY_ALLOWED_ROUTES).

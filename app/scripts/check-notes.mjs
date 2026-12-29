@@ -655,7 +655,11 @@ console.log('One tap on Done saves the note and closes (emulator pass of 2026-10
     check(`MUTANT (${rel} back on the default tap handling) is caught by the sweep`,
       src.includes(tag) && swallowingScrollViews(src.replace(tag, tag.replace(' keyboardShouldPersistTaps="handled"', '')), rel).length === 1);
   }
-  check('MUTANT (Settings back on the default tap handling) is caught', !settingsScroll(SETTINGS.replace('      keyboardShouldPersistTaps="handled"\n', '')));
+  // The mutant edits the opening tag that settingsScroll reads (the first scroll of Settings with a ref, in the
+  // composed reading), not the first such attribute in the reading, which may belong to another sub-screen's scroll.
+  const settingsScrollTag = openingTag(SETTINGS, SETTINGS.indexOf('<ScrollView\n      ref={scrollRef}'));
+  check('MUTANT (Settings back on the default tap handling) is caught', settingsScrollTag.includes('      keyboardShouldPersistTaps="handled"\n') &&
+    !settingsScroll(SETTINGS.replace(settingsScrollTag, settingsScrollTag.replace('      keyboardShouldPersistTaps="handled"\n', ''))));
   // Phase 29 item 4 (pass p29-B, iOS 26.5 Simulator): on these forms the
   // focused field stayed under the keyboard (and on Tokens a drag did not bring
   // it up). automaticallyAdjustKeyboardInsets (iOS only; React Native 0.86.3
@@ -670,7 +674,15 @@ console.log('One tap on Done saves the note and closes (emulator pass of 2026-10
     ['src/screens/LendScreen.tsx', '<Screen key="lend-form"'],
     ['src/screens/BridgeScreen.tsx', '<Screen key="bridge-form"'],
     ['src/screens/ContactsScreen.tsx', null],
-    ['src/screens/SettingsScreen.tsx', '<ScrollView\n      ref={scrollRef}'],
+    // Settings: the six sub-screens whose sections draw text fields, by their only scroll view or, where a ref to it is
+    // declared (useRef<ScrollView>), by its opening tag (the index and the other sub-screens draw no field;
+    // check-settings-split holds that).
+    ['src/screens/settings/SettingsAccountsScreen.tsx', null],
+    ['src/screens/settings/SettingsPrivacyScreen.tsx', '<ScrollView\n      ref={scrollRef}'],
+    ['src/screens/settings/SettingsNetworksScreen.tsx', '<ScrollView\n      ref={scrollRef}'],
+    ['src/screens/settings/SettingsSmartAccountScreen.tsx', null],
+    ['src/screens/settings/SettingsConnectionsScreen.tsx', null],
+    ['src/screens/settings/SettingsPricesScreen.tsx', '<ScrollView\n      ref={scrollRef}'],
   ];
   /** The opening tag of the form's scroll view: the one named, or the file's only scroll view (ScrollView or Screen). */
   const formScrollTag = (src, marker) => {
@@ -755,7 +767,7 @@ console.log('The privacy line names the records backup (phase 22 polish)');
 // ---------------------------------------------------------------------------
 const NOTE_PRIVACY_EXPECTED =
   'Notes are kept on this phone and are not sent anywhere. They are deleted when the wallet is wiped. ' +
-  'A records backup (Settings → Records backup) includes them, and your recovery phrase restores them from it. ' +
+  'A records backup (Settings → Accounts and backup → Records backup) includes them, and your recovery phrase restores them from it. ' +
   'Hide amounts does not hide them.';
 const privacyLineOk = (line) => line === NOTE_PRIVACY_EXPECTED && !/not backed up/.test(line);
 check("the privacy line ('activity.note.privacy'), exactly: not sent anywhere, deleted with the wallet, included in the records backup the phrase restores",
@@ -870,7 +882,7 @@ async function importMutant(from, to, relPath = 'src/wallet/notes.ts') {
   // 6. The old privacy line ("not backed up by your recovery phrase") back, in
   // the string table's English entry, where the line lives.
   const m6 = await importMutant(
-    "  'activity.note.privacy': 'Notes are kept on this phone and are not sent anywhere. They are deleted when the wallet is wiped. A records backup (Settings → Records backup) includes them, and your recovery phrase restores them from it. Hide amounts does not hide them.',",
+    "  'activity.note.privacy': 'Notes are kept on this phone and are not sent anywhere. They are deleted when the wallet is wiped. A records backup (Settings → Accounts and backup → Records backup) includes them, and your recovery phrase restores them from it. Hide amounts does not hide them.',",
     "  'activity.note.privacy': 'Notes are kept only on this phone. They are not sent anywhere, not backed up by your recovery phrase and are deleted when the wallet is wiped. Hide amounts does not hide them.',",
     'src/i18n/en.ts',
   );

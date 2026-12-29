@@ -936,6 +936,14 @@ const VAULT_PROMPTS_NEW = [
 // the exact figure under a shortened fee or total, its hint and its spoken form; one delimited block at the end of
 // en.ts / es.ts. Their texts are checked by scripts/check-confirm-pieces.mjs.
 const CONFIRM_PIECES_NEW = ['confirm.details', 'confirm.exact', 'confirm.exact.hint', 'confirm.spoken.atMost'];
+// The Settings index: the headings of its five new groups and the short values its rows show (the account list that
+// cannot be read, the app lock, prices and swaps, the language), with the other settings.* entries near the top of
+// en.ts / es.ts; used by screens/SettingsScreen.tsx.
+const SETTINGS_INDEX_NEW = [
+  'settings.group.accounts', 'settings.group.networks', 'settings.group.connections', 'settings.group.tokens', 'settings.group.prices',
+  'settings.index.accounts.unreadable', 'settings.index.lock.pin', 'settings.index.lock.passphrase', 'settings.index.lock.auto',
+  'settings.index.lock.off', 'settings.index.prices.fiatOff', 'settings.index.prices.swapsOff', 'settings.index.language.system',
+];
 const NETWORK_SCOPE_NEW = ['banner.scope.evm', 'banner.scope.othersMain', 'banner.scope.bitcoinTest', 'banner.scope.solanaTest',
   'banner.scope.bitcoinSolanaTest', 'banner.scope.othersMixed', 'network.mark.main', 'network.mark.main.spoken'];
 // Phase 29 item 5, slice p29-K (the Spanish sweep): the <T>{…}</T> expressions the slice added. Each is an exported
@@ -989,7 +997,7 @@ const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 
     PENDING_FORGET_NEW, DOGE_ENDPOINT_NEW, EMU1_FIX_NEW, EMU2_FIX_NEW, P27_SCREENS_NEW, P27_ACTIVITY_NEW, P28_PROMPT_NEW, BTC_SIGNET_NEW, P28_FIX_NEW,
     P28_EMU3_NEW, P28_EMU2_NEW, P29_APPROVED_NEW, P29_LANES_NEW, P29H_NEW, P29J_NEW, P31_2_NEW, P31_2B_NEW, P31_3_NEW, P31_3B_NEW, P31_7_NEW, P31_10_NEW,
     P32_1I_NEW, P32_1K_NEW, P32_7E_NEW, P32_7I_NEW, P33_13_NEW, P33_21A_NEW, P33_25B_NEW, ACCOUNTS_UNREADABLE_NEW, ACCOUNTS_RESET_NEW, WIPE_CHECK_NEW, NETWORK_SCOPE_NEW, REMOVABLE_MODULE_NEW, P36_44_NEW, DEVICE_PROMPTS_NEW,
-    VAULT_PROMPTS_NEW, CONFIRM_PIECES_NEW];
+    VAULT_PROMPTS_NEW, CONFIRM_PIECES_NEW, SETTINGS_INDEX_NEW];
   const isLater = (id) => id.startsWith('settings.language.') || handleNew(id) || insightsNew(id) || spendingSolNew(id) || lendNew(id) || LATER_LISTS.some((l) => l.includes(id));
   // Every entry is accounted for: migrated (by id; its English is not compared), or in one of the named groups whose own
   // checks below look after it. A new entry is added to a group here; nothing is added to the fixture any more.
@@ -1752,6 +1760,20 @@ const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 
     check("the key vault's prompts (mutant): an English title one character off, or a Spanish draft that is the English, is refused",
       !textsOk({ ...en, 'prompt.vault.signFallback': 'Approve signing with your recovery phrase.' }, es) && !textsOk(en, { ...es, 'prompt.vault.sessionKeyRead': en['prompt.vault.sessionKeyRead'] }));
   }
+  // The Settings index: each new entry has a Spanish draft of its own with the same placeholders, and the index screen
+  // asks for each one by its id.
+  {
+    const indexSrc = readFileSync(join(APP, 'src/screens/SettingsScreen.tsx'), 'utf8');
+    const ph = (x) => (x.match(/\{[A-Za-z]+\}/g) ?? []).sort().join(',');
+    const textsOk = (enT, esT) => SETTINGS_INDEX_NEW.length === 13 &&
+      SETTINGS_INDEX_NEW.every((id) => typeof enT[id] === 'string' && typeof esT[id] === 'string' && esT[id] !== enT[id] && ph(enT[id]) === ph(esT[id]));
+    const usedOk = (src) => SETTINGS_INDEX_NEW.every((id) => src.includes(`'${id}'`));
+    check('the Settings index: the 13 new entries, each with a Spanish draft of its own keeping the placeholders, each asked for by SettingsScreen.tsx',
+      textsOk(en, es) && usedOk(indexSrc));
+    check('the Settings index (mutant): a Spanish draft that lost its placeholder, a Spanish draft that is the English, or an entry the screen no longer asks for, is refused',
+      !textsOk(en, { ...es, 'settings.index.lock.auto': 'Bloqueo automático' }) && !textsOk(en, { ...es, 'settings.group.networks': en['settings.group.networks'] }) &&
+        !usedOk(indexSrc.replace("'settings.index.prices.swapsOff'", "'settings.index.prices.swapsOffX'")));
+  }
   // The sentence of a change to the account list refused because the stored record cannot be read by this version of
   // the app, in its own delimited block at the end of each table, with its Spanish draft, used by wallet/accounts.ts.
   {
@@ -1765,8 +1787,8 @@ const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 
         ONLY_BLOCKS_THEN_CLOSE.test(src.slice(src.indexOf('\n', e) + 1));
     };
     check('the unreadable account list: the English sentence and its Spanish draft',
-      en['accounts.listUnreadable'] === 'The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts says what can be done.' &&
-        es['accounts.listUnreadable'] === 'Esta versión de la app no puede leer la lista de cuentas guardada en este teléfono, así que se dejó como estaba y no se cambió nada. Ajustes → Cuentas explica qué se puede hacer.');
+      en['accounts.listUnreadable'] === 'The account list saved on this phone cannot be read by this version of the app, so it was left as it is and nothing was changed. Settings → Accounts and backup says what can be done.' &&
+        es['accounts.listUnreadable'] === 'Esta versión de la app no puede leer la lista de cuentas guardada en este teléfono, así que se dejó como estaba y no se cambió nada. Ajustes → Cuentas y copia de seguridad explica qué se puede hacer.');
     check('the unreadable account list: the sentence of a reset refused because storage could not be read, and its Spanish draft',
       en['accounts.storageReadFailed'] === 'The saved account list could not be read from the storage of this phone just now, so it was not reset and nothing was changed. Try again, or close the app and open it again.' &&
         es['accounts.storageReadFailed'] === 'No se pudo leer ahora mismo la lista de cuentas guardada en el almacenamiento de este teléfono, así que no se restableció y no se cambió nada. Inténtalo de nuevo, o cierra la app y vuelve a abrirla.');
@@ -1917,7 +1939,7 @@ const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 
     check('…mutant caught: a placeholder dropped from a Spanish line', !ensOk(en, { ...es, 'nft.ens.is': es['nft.ens.is'].replace('{name}', 'el nombre') }));
   }
   check('the transaction-notes line (exact): kept on this phone, never sent anywhere, deleted on a wipe, included in a records backup that the recovery phrase restores, not hidden by Hide amounts',
-    en['activity.note.privacy'] === 'Notes are kept on this phone and are not sent anywhere. They are deleted when the wallet is wiped. A records backup (Settings → Records backup) includes them, and your recovery phrase restores them from it. Hide amounts does not hide them.');
+    en['activity.note.privacy'] === 'Notes are kept on this phone and are not sent anywhere. They are deleted when the wallet is wiped. A records backup (Settings → Accounts and backup → Records backup) includes them, and your recovery phrase restores them from it. Hide amounts does not hide them.');
   // Pass p22a: the shared watch-only notice no longer says the wallet cannot
   // send for the address (the off-line signer screen prepares sends for it,
   // and showed the notice right above saying so); the Spanish line follows.
@@ -3387,8 +3409,8 @@ console.log('check-i18n: the stored language choice (device-wide, through the st
     /<Text style=\{\[styles\.hint, \{ color: theme\.textMuted \}\]\}>\{t\('settings\.language\.amounts'\)\}<\/Text>\s*<Text style=\{\[styles\.hint, \{ color: theme\.textMuted \}\]\}>\{t\('settings\.language\.shared'\)\}<\/Text>/.test(src);
   // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('wiring: Settings → Language says texts for someone else stay in English and name English screens (exact), after the amounts note',
-    en['settings.language.shared'] === 'Texts the wallet prepares for someone else to read, such as a recovery request for your guardians or a multisig signing request, stay in English in every language, and the screens they point to are named in English (for example Settings → Guardians (social recovery)).' &&
-      typeof es['settings.language.shared'] === 'string' && es['settings.language.shared'].includes('Settings → Guardians (social recovery)') && sharedNoteShown(settings));
+    en['settings.language.shared'] === 'Texts the wallet prepares for someone else to read, such as a recovery request for your guardians or a multisig signing request, stay in English in every language, and the screens they point to are named in English (for example Settings → Smart account → Guardians (social recovery)).' &&
+      typeof es['settings.language.shared'] === 'string' && es['settings.language.shared'].includes('Settings → Smart account → Guardians (social recovery)') && sharedNoteShown(settings));
   // Phase 23 item 8 (the third pass): multisig.ts now builds the Multisig
   // screen's sentences through t(), so the import alone no longer tells; the
   // share texts and what they carry (the export record's text, the request's
@@ -3552,7 +3574,7 @@ function caught(name, wasCaught) {
       !feeTextsOk(en, { ...es, 'home.solanaTokens.fee': 'La comisión de red de un envío de tokens de Solana se paga en SOL (SOL de prueba en devnet), no en el token.' }));
   const spl = R.FEATURE_READINESS.find((f) => f.id === 'spl-tokens');
   check('readiness: the spl-tokens row gets the Solana devnet line (exact; it names the “Use Solana devnet” switch), no other row does, and the Settings hint below the list adds it after the shared hint',
-    en['readiness.solanaDevnet'] === 'Solana token sends work on Solana devnet, which the “Use Solana devnet” switch under Settings → Developer turns on, separately from the Ethereum test network.' &&
+    en['readiness.solanaDevnet'] === 'Solana token sends work on Solana devnet, which the “Use Solana devnet” switch under Settings → Networks turns on, separately from the Ethereum test network.' &&
       RT.readinessRowNoteText(spl) === en['readiness.solanaDevnet'] && R.FEATURE_READINESS.filter((f) => RT.readinessRowNoteText(f) !== null).length === 1 &&
       // Phase 28 item 5: the switch's label is in the table now, so the Spanish line quotes its Spanish label.
       es['readiness.solanaDevnet'].includes(`“${es['settings.solanaDevnet.label']}”`) && es['settings.solanaDevnet.label'] === 'Usar Solana devnet' &&
@@ -4126,7 +4148,7 @@ const sameInSpanishN = (c) => (c.fn === 'refusedNote' || c.fn === 'lidoHonestyLi
   check('slice p29-N: in Spanish the multisig refusal keeps "no puede firmar mensajes, inicios de sesión ni permisos de tokens" and why (one signer repeating a signature)',
     exN.refusal === 'Una cuenta de firma múltiple no puede firmar mensajes, inicios de sesión ni permisos de tokens en esta billetera. El módulo de firmantes en el que se basa comprueba el umbral de firmas antes de comprobar el orden de los firmantes, así que un solo firmante podría superar la comprobación de mensajes de la cuenta repitiendo una firma. Por eso no se ofrece la firma de mensajes para las cuentas de firma múltiple; usa una cuenta normal para los inicios de sesión y los permisos.', exN.refusal);
   check('slice p29-N: in Spanish the Approvals refusal keeps the block range and "NO se muestran", the Pimlico choice keeps who sets the rate, signs and can decline, and the Upgrade explanation keeps the contract and "en cualquier momento"',
-    exN.refused === 'Este punto de conexión RPC se negó a buscar en bloques más antiguos (100–200). Las aprobaciones concedidas antes del rango buscado NO se muestran. Los puntos de conexión públicos gratuitos solo guardan los registros recientes; un punto de conexión con historial completo (Ajustes → Puntos de conexión de red) puede buscar más atrás.' &&
+    exN.refused === 'Este punto de conexión RPC se negó a buscar en bloques más antiguos (100–200). Las aprobaciones concedidas antes del rango buscado NO se muestran. Los puntos de conexión públicos gratuitos solo guardan los registros recientes; un punto de conexión con historial completo (Ajustes → Redes → Puntos de conexión de red) puede buscar más atrás.' &&
       exN.choice === 'El paymaster de tokens de Pimlico paga el gas y, a cambio, toma USDC de tu cuenta inteligente. Es un servicio con permisos: Pimlico fija la tasa, debe firmar cada operación y puede rechazarla. La pantalla de confirmación muestra lo máximo que puede tomar antes de que apruebes; ETH sigue siendo la opción predeterminada.' &&
       exN.upgrade === `Tu dirección sigue siendo la misma. Tu cuenta ejecutará el código de ZeroDev Kernel v3.3 (contrato ${P29N_DEL.WALLET_7702_DELEGATE.slice(0, 6)}…${P29N_DEL.WALLET_7702_DELEGATE.slice(-4)}), que permite agrupar llamadas, el gas patrocinado y, más adelante, las claves de sesión. Tu frase de recuperación lo sigue controlando todo. Puedes deshacerlo en cualquier momento.`,
     JSON.stringify([exN.refused, exN.upgrade]));
@@ -4166,7 +4188,24 @@ const sameInSpanishN = (c) => (c.fn === 'refusedNote' || c.fn === 'lidoHonestyLi
   };
   // Slice p29-Q added a 27th, the Contacts title (checked in its own section and by check-i18n-coverage), so the count of
   // the 26 titles this slice moved is taken without it.
-  const screensOk = (s) => (s.app.replace(" options={{ title: tx('Contacts') }}", '').match(/options=\{\{ title: tx\('/g) ?? []).length === 26 &&
+  // The sub-screens of the Settings index, added later, are not titles this slice moved either. Each is taken out by
+  // its route name, where it must be registered exactly once with a title through tx() of an English entry; a twelfth
+  // Settings route, a missing one, or one titled by a bare literal makes the count fail here by itself.
+  const SETTINGS_SUB_ROUTES = ['SettingsAccounts', 'SettingsPrivacy', 'SettingsNetworks', 'SettingsSmartAccount', 'SettingsConnections',
+    'SettingsTokens', 'SettingsPrices', 'SettingsLanguage', 'SettingsReadiness', 'SettingsDeveloper', 'SettingsDanger'];
+  const englishTexts = new Set(Object.values(en));
+  const withoutSettingsSubTitles = (app) => {
+    if ((app.match(/<Stack\.Screen name="Settings[A-Z]\w*"/g) ?? []).length !== SETTINGS_SUB_ROUTES.length) return null;
+    let out = app;
+    for (const route of SETTINGS_SUB_ROUTES) {
+      const found = [...out.matchAll(new RegExp(`<Stack\\.Screen name="${route}" component=\\{\\w+\\} options=\\{\\{ title: tx\\('([^']*)'\\) \\}\\} />`, 'g'))];
+      if (found.length !== 1 || !englishTexts.has(found[0][1])) return null;
+      out = out.replace(found[0][0], found[0][0].replace(` options={{ title: tx('${found[0][1]}') }}`, ''));
+    }
+    return out;
+  };
+  const screensOk = (s) => withoutSettingsSubTitles(s.app) !== null &&
+    (withoutSettingsSubTitles(s.app).replace(" options={{ title: tx('Contacts') }}", '').match(/options=\{\{ title: tx\('/g) ?? []).length === 26 &&
     s.sw.includes("{anyMultisig ? ` ${t('settings.multisig.listHint')}` : ''}") && s.sw.includes("{t('switcher.scroll.moreBelow')}") &&
     s.note.includes('<T>Note (private, this phone only)</T>') && s.note.includes("{t('activity.note.privacy')}") &&
     s.mv.includes('{localize(MULTISIG_ERC1271_REFUSAL)}') && (s.inh.match(/• \{localize\(line\)\}/g) ?? []).length === 3 && s.inh.includes("setOptions({ title: t('readiness.inheritance.title') })") &&
@@ -4197,6 +4236,7 @@ const sameInSpanishN = (c) => (c.fn === 'refusedNote' || c.fn === 'lidoHonestyLi
     !unknownShared(dcaSrcN.replace("const line = t('sessions.status.unknownReason', { reason: due.reason });", 'const line = `Status unknown: ${due.reason}`;')));
   // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   caughtN('wiring: an App.tsx title restored as a bare literal', !screensOk({ ...screens, app: screens.app.replace("options={{ title: tx('Price alerts') }}", "options={{ title: 'Price alerts' }}") }));
+  caughtN('wiring: a Settings sub-screen\'s title made a bare literal (Danger zone)', !screensOk({ ...screens, app: screens.app.replace("options={{ title: tx('Danger zone') }}", "options={{ title: 'Danger zone' }}") }));
   caughtN('an exported constant changed while its entry stayed', !constantsOk({ ...en, [P29N_CONSTANT_SOURCES[0][0]]: `${en[P29N_CONSTANT_SOURCES[0][0]]} ` }));
   const driftedGolden = GOLDEN_N.cases.find((c) => c.fn === 'activityExportNote');
   caughtN('a module whose English differs from i18n-p29n-golden.json (a golden case one character off)', (await goldenProblems([{ ...driftedGolden, out: `${driftedGolden.out}x` }], P29N_MODULES)).length === 1);
@@ -4563,8 +4603,8 @@ const sameInSpanishQ = (c) => c.fn === 'nftTileSpokenLabel' && c.args[0].standar
   check(`slice p29-Q: no Spanish entry names a Settings section in English after "→", "en", "de" or "sección" (${sectionNames.length} English section names checked)`,
     englishSectionIn(es).length === 0 && sectionNames.includes('Records backup') && sectionNames.includes('Account Abstraction'), englishSectionIn(es).join('; '));
   check('slice p29-Q: the corrected entries name the sections as es.ts does ("Copia de seguridad de los registros", "Abstracción de cuentas")',
-    es['activity.note.privacy'].includes('(Ajustes → Copia de seguridad de los registros)') && es['settings.section.recordsBackup'] === 'Copia de seguridad de los registros' &&
-      es['upgrade.needsBundler'].includes('(Ajustes → Abstracción de cuentas)') && es['settings.section.aa'].startsWith('Abstracción de cuentas') &&
+    es['activity.note.privacy'].includes('(Ajustes → Cuentas y copia de seguridad → Copia de seguridad de los registros)') && es['settings.section.recordsBackup'] === 'Copia de seguridad de los registros' &&
+      es['upgrade.needsBundler'].includes('(Ajustes → Cuenta inteligente → Abstracción de cuentas)') && es['settings.section.aa'].startsWith('Abstracción de cuentas') &&
       ['settings.dev.testNetworkHint', 'settings.dev.testNetworkHintNoSimple'].every((id) => es[id].includes('La sección Abstracción de cuentas') && !es[id].includes('Account Abstraction')) &&
       es['settings.customNote.testSmart'].includes('pega una fábrica en Abstracción de cuentas'));
 

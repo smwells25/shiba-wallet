@@ -49,8 +49,8 @@ export function BackupScreen({ navigation }: Props) {
       </WarningBox>
       {/* Feature 12 (ADR D9): the one kind of account these words do not cover. */}
       <Text style={[styles.note, { color: theme.textMuted }]}>
-        <T>They do not back up private keys you import later (Settings → Accounts →
-        Import a private key): an imported account is lost with this phone
+        <T>They do not back up private keys you import later (Settings → Accounts and
+        backup → Import a private key): an imported account is lost with this phone
         unless you keep its private key yourself.</T>
       </Text>
       <WordGrid words={words} />

@@ -404,8 +404,16 @@ console.log('check-watch-only: adding an address (watch-only.ts)');
 console.log('check-watch-only: which screens a watch-only account may open');
 // ===========================================================================
 {
+  const WATCH_ONLY_EXPECTED = ['Home', 'Activity', 'Nfts', 'NftDetail', 'Tokens', 'Approvals', 'Settings', 'SettingsAccounts', 'SettingsPrivacy', 'SettingsNetworks', 'SettingsSmartAccount', 'SettingsConnections', 'SettingsTokens', 'SettingsPrices', 'SettingsLanguage', 'SettingsReadiness', 'SettingsDeveloper', 'SettingsDanger', 'Contacts', 'ImportKey', 'Receive', 'Portfolio', 'PriceAlerts', 'Inbox', 'Insights'];
   check('the allow list is exactly the read-only and wallet-management routes',
-    JSON.stringify(WATCH_ONLY_ALLOWED_ROUTES) === JSON.stringify(['Home', 'Activity', 'Nfts', 'NftDetail', 'Tokens', 'Approvals', 'Settings', 'Contacts', 'ImportKey', 'Receive', 'Portfolio', 'PriceAlerts', 'Inbox', 'Insights']));
+    JSON.stringify(WATCH_ONLY_ALLOWED_ROUTES) === JSON.stringify(WATCH_ONLY_EXPECTED));
+  {
+    // The sub-screens of Settings are on the list so that a watch-only account reaches each group it reached when
+    // Settings was one scroll: one left out is refused like any route off the list.
+    const m = await importMutant('src/wallet/watch-only.ts', "  'SettingsDanger',\n  'Contacts',\n", "  'Contacts',\n");
+    check('…mutant caught: a sub-screen route left out of the list (SettingsDanger) fails the exact list above, and the route is then refused',
+      JSON.stringify(m.WATCH_ONLY_ALLOWED_ROUTES) !== JSON.stringify(WATCH_ONLY_EXPECTED) && typeof m.watchOnlyRouteRefusal('SettingsDanger') === 'string');
+  }
   for (const route of WATCH_ONLY_ALLOWED_ROUTES) check(`${route} is allowed`, watchOnlyRouteRefusal(route) === null);
   for (const route of ['Send', 'Swap', 'UpgradeAccount', 'Sessions', 'Guardians', 'Passkey', 'ProveOwnership', 'OwnerRotation', 'ApproveRecovery', 'RecoverAccount', 'Connections', 'SpendingLimits']) {
     check(`${route} is refused`, typeof watchOnlyRouteRefusal(route) === 'string');
@@ -702,7 +710,7 @@ console.log('check-watch-only: honesty and the screens (source checks)');
       /<WatchOnlyNotice \/>\s*<Text style=\{\[styles\.body, \{ color: theme\.text \}\]\}>\{COLD_SIGN_INTRO\}<\/Text>/.test(coldSrc));
   check('the not-available sentence', WATCH_ONLY_NO_CHAIN === 'Not available for a watch-only address. A watched Ethereum address has no address on this network.');
   check('the privacy note (said once on the add form)',
-    WATCH_ADDRESS_PRIVACY_NOTE === 'Watching an address reveals your interest in it to the network endpoints and indexers this wallet uses (Settings → Network endpoints and the history and NFT indexers), because the wallet asks them about this address.');
+    WATCH_ADDRESS_PRIVACY_NOTE === 'Watching an address reveals your interest in it to the network endpoints and indexers this wallet uses (Settings → Networks: the network endpoints and the history and NFT indexers), because the wallet asks them about this address.');
   check('WatchOnlyNotice renders the shared notice by its key', /<WarningBox>\{t\('notice\.watchOnly'\)\}<\/WarningBox>/.test(src('components.tsx')));
   const home = src('screens/HomeScreen.tsx');
   // What Home tells a watch-only account (the notice, the chains it has no

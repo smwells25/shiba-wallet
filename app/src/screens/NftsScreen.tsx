@@ -285,7 +285,7 @@ export function NftsScreen({ navigation }: Props) {
         </Text>
         <Button
           title="Open NFT indexer settings"
-          onPress={() => navigation.navigate('Settings', { section: 'nft-indexer' })}
+          onPress={() => navigation.navigate('SettingsNetworks', { section: 'nft-indexer' })}
         />
       </View>
     );

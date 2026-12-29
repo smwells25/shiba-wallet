@@ -359,7 +359,7 @@ check('isFeatureAllowed: blocked feature allowed on Sepolia, not cleared on main
 check('isFeatureAllowed accepts a testnet flag', isFeatureAllowed('passkeys', true) && !isFeatureAllowed('passkeys', false));
 check('readinessReason returns the table text', readinessReason('session-keys') === featureReadiness('session-keys').reason);
 check('readinessRefusal = reason + the test-mode hint', readinessRefusal('passkeys') === `${featureReadiness('passkeys').reason} ${READINESS_TESTNET_HINT}`);
-check('the hint points at Settings → Developer, naming every test profile and a test network the user added', READINESS_TESTNET_HINT === 'Turn on a test network (Ethereum Sepolia, Base Sepolia, Arbitrum Sepolia, Hoodi or OP Sepolia), or a test network you added, in Settings → Developer to use this feature.', READINESS_TESTNET_HINT);
+check('the hint points at Settings → Developer, naming every test profile and a test network the user added', READINESS_TESTNET_HINT === 'Turn on a test network (Ethereum Sepolia, Base Sepolia, Arbitrum Sepolia, Hoodi or OP Sepolia), or a test network you added, in Settings → Networks to use this feature.', READINESS_TESTNET_HINT);
 check('the hint names Base Sepolia as well', READINESS_TESTNET_HINT.includes('Base Sepolia'));
 check('the Settings intro names the built-in test networks and any test network the user added (exact clause)',
   READINESS_INTRO.includes('switched off outside the test networks (Ethereum Sepolia, Base Sepolia, Arbitrum Sepolia, Hoodi and OP Sepolia, and any test network you added) and cannot be switched on.'), READINESS_INTRO);
@@ -508,7 +508,7 @@ console.log('check-readiness: module gates refuse on mainnet with zero network c
     check(`${id}: protected phone -> never says the phrase is unprotected or untied`,
       prot.includes(PLAIN_BLOCKERS_PROTECTED) && !/not yet tied|not protected by biometrics|opt-in rather than/.test(prot), prot);
     check(`${id}: unprotected phone -> says so and points at the protection section`,
-      unprot.includes(PLAIN_BLOCKERS_UNPROTECTED) && /Settings → Recovery phrase protection/.test(unprot), unprot);
+      unprot.includes(PLAIN_BLOCKERS_UNPROTECTED) && /Settings → Accounts and backup → Recovery phrase protection/.test(unprot), unprot);
     check(`${id}: unknown -> the table text unchanged`, readinessDisplayReason(f, 'unknown') === f.reason);
     check(`${id}: display reasons keep one to three sentences`,
       [prot, unprot].every((r) => r.endsWith('.') && r.split(/(?<=\.)\s+/).filter(Boolean).length <= 3));

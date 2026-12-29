@@ -1240,7 +1240,7 @@ const flat = (text) => text.replace(/\s+/g, ' ');
   check('a page that lost the bridge to another Apps page is attached again and reloaded on focus',
     /if \(firstDecision\.kind === 'allow' && !blocked && top && browser\.page\?\.nonce !== nonce\) \{\s*attach\(top\);\s*webView\.current\?\.reload\(\);/.test(SCREEN_SRC));
   check('the panel offers Settings and the Connected apps list by PUSHING them (the page stays mounted below)',
-    SCREEN_SRC.includes("onPress={() => navigation.navigate('Settings')}") && SCREEN_SRC.includes("onPress={() => navigation.navigate('Connections')}"));
+    SCREEN_SRC.includes("onPress={() => navigation.navigate('SettingsNetworks')}") && SCREEN_SRC.includes("onPress={() => navigation.navigate('Connections')}"));
   const routerSrc = readFileSync(join(HERE, '..', 'node_modules', '@react-navigation', 'routers', 'src', 'StackRouter.tsx'), 'utf8');
   check('React Navigation 7 navigate() reuses only the CURRENT route unless pop is set (installed StackRouter), so it pushes Settings above Apps',
     /\/\/ If the route matches the current one, then navigate to it\s*if \(action\.payload\.name === currentRoute\.name\) \{\s*route = currentRoute;\s*\} else if \(action\.payload\.pop\) \{/.test(routerSrc));

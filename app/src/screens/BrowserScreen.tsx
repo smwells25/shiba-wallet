@@ -541,7 +541,7 @@ function SiteView({
           ) : null}
           <Text style={[styles.barLine, { color: theme.textMuted }]}>{browserNetworkNote(describeChain(evmChain.caip2))}</Text>
           <View style={styles.barButtons}>
-            <Button title="Open Settings" variant="secondary" onPress={() => navigation.navigate('Settings')} />
+            <Button title="Open Settings" variant="secondary" onPress={() => navigation.navigate('SettingsNetworks')} />
             <Button title="All connected apps" variant="secondary" onPress={() => navigation.navigate('Connections')} />
           </View>
         </View>

@@ -412,7 +412,7 @@ console.log('check-recurring: review copy');
     /sent only while this wallet is open/.test(RECURRING_WHILE_OPEN_NOTE) && /Nothing is sent in the\s+background/.test(RECURRING_WHILE_OPEN_NOTE) && /only after you confirm/.test(RECURRING_WHILE_OPEN_NOTE) && /only while this wallet is open/.test(RECURRING_CARD_NOTE));
   // Finding 5 of the development-build pass: reminders exist now.
   check('the card note no longer says "Nothing runs in the background"; it says no PAYMENT is sent in the background and that a reminder can arrive while the wallet is closed',
-    RECURRING_CARD_NOTE === 'Sent only while this wallet is open, and only after you confirm each payment; no payment is ever sent in the background. With reminders on (Settings → Privacy → Notifications), this phone can remind you when a payment falls due, even while the wallet is closed; the payment still waits for you.' &&
+    RECURRING_CARD_NOTE === 'Sent only while this wallet is open, and only after you confirm each payment; no payment is ever sent in the background. With reminders on (Settings → Privacy & security → Notifications), this phone can remind you when a payment falls due, even while the wallet is closed; the payment still waits for you.' &&
       !/Nothing runs in the background/.test(RECURRING_CARD_NOTE));
   check('the form note says reminders exist, need the wallet’s own build (not Expo Go) and never send anything; no longer "would need … notifications"',
     /Reminders need the wallet’s own build of the app; they do not work inside Expo Go\./.test(RECURRING_LATER_SLICE_NOTE) &&

@@ -144,7 +144,7 @@ function testNetworkNames(conjunction: 'or' | 'and'): string {
  * isTestNetwork below) counts too, so the hint names that option.
  */
 export const READINESS_TESTNET_HINT =
-  `Turn on a test network (${testNetworkNames('or')}), or a test network you added, in Settings → Developer ` +
+  `Turn on a test network (${testNetworkNames('or')}), or a test network you added, in Settings → Networks ` +
   'to use this feature.';
 
 /** Shown in Settings above the list, so the advisory entries are not misread. */
