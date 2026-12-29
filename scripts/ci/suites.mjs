@@ -182,6 +182,11 @@ export const APP_SCRIPTS = {
   'check-settings-protection.mjs': { kind: 'offline', summary: 'counts' },
   'check-siwe.mjs': { kind: 'offline', summary: 'counts' },
   'check-spending-policy.mjs': { kind: 'offline', summary: 'counts' },
+  // The spending limit's gate before a send (src/wallet/spending-gate.ts),
+  // run under Node by behaviour: what each check resolves to and what it
+  // shows (alerts, buttons, the device prompt), with stand-ins for Alert,
+  // the device prompt and evaluateBeforeSigning; mutants.
+  'check-spending-gate.mjs': { kind: 'offline', summary: 'counts' },
   'check-simulation.mjs': { kind: 'offline', summary: 'counts' },
   'check-storage.mjs': { kind: 'offline', summary: 'counts' },
   // Phase 21 item 2, duress wallet Stage 1: the single storage seam
