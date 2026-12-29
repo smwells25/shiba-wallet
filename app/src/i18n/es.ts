@@ -4256,4 +4256,18 @@ export const es: Readonly<Partial<Record<StringId, string>>> = {
   'confirm.exact.hint': 'Muestra la cifra exacta',
   'confirm.spoken.atMost': 'como máximo {amount}',
   // ---- END the pieces of the one confirm layout ----
+  // ---- BEGIN the summary sentences of the one confirm layout and the phrases for the paying account (src/wallet/source-phrase.ts, src/screens/*/…-summary.ts)
+  'confirm.source.regular': 'tu cuenta normal ({account})',
+  'confirm.source.regularUnnamed': 'tu cuenta normal',
+  'confirm.source.smart': 'tu cuenta inteligente ({account})',
+  'confirm.source.upgraded': 'tu cuenta mejorada ({account})',
+  'confirm.source.upgradedUnnamed': 'tu cuenta mejorada',
+  'confirm.source.recovered': 'tu cuenta inteligente recuperada',
+  'confirm.source.multisig': 'la cuenta de firma múltiple {name}',
+  'confirm.source.watched': 'la dirección vigilada {address}',
+  'confirm.summary.lend.approve': 'Permites que el Pool de Aave tome exactamente {amount} {symbol} de {source} en {network}. Todavía no se deposita nada.',
+  'confirm.summary.lend.supply': 'Depositas {amount} en Aave en {network}, desde {source}.',
+  'confirm.summary.lend.withdraw': 'Retiras {amount} de Aave en {network}, a {source}.',
+  'confirm.summary.lend.withdrawAll': 'Retiras todos tus {symbol} de Aave en {network} (ahora {amount}, más los intereses hasta que se incluya), a {source}.',
+  // ---- END the summary sentences of the one confirm layout ----
 };

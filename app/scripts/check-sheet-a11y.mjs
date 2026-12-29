@@ -674,7 +674,11 @@ check('…(mutant) the consent row drawing its textKey untranslated beside the s
 // look at each `spoken` attribute's value, at every place whose text becomes
 // part of the spoken sentence: the value itself, both branches of a ?: and
 // both sides of +, ?? and ||, the parts and placeholders of a template, and
-// the values of the placeholders object given to t() or tx(). A string
+// the values of the placeholders object given to t() or tx(). A row folded
+// under "Details" (src/ui/row-detail-item.ts rowDetailItem) is given its
+// spoken sentence as the `spoken` property of its first argument, which
+// becomes the row's accessibilityLabel the same way, so that property is
+// looked at too. A string
 // literal there that holds a letter is English written outside the table,
 // unless it is the first argument of t() or tx() (a table id or a table text
 // the compiler checks) or of localize() with a text that is an English table
@@ -722,12 +726,22 @@ function untranslatedLiterals(expr) {
   return found;
 }
 
-/** Every `spoken` attribute under app/src: where it is, its value's normalized text, and what it holds outside the table. */
+/** Whether `n` is a property of the object literal given as the first argument of rowDetailItem(). */
+function isRowDetailItemProperty(n) {
+  const object = n.parent;
+  const call = object?.parent;
+  return ts.isObjectLiteralExpression(object) && call && ts.isCallExpression(call) && call.arguments[0] === object &&
+    ts.isIdentifier(call.expression) && call.expression.text === 'rowDetailItem';
+}
+
+/** Every `spoken` attribute (and `spoken` property of a folded row) under app/src: where it is, its value's normalized text, and what it holds outside the table. */
 function spokenAttributes(q) {
   const out = [];
   q.scanTree('src', (rel, sf) => {
     const walk = (n) => {
-      if (ts.isJsxAttribute(n) && n.name.getText(sf) === 'spoken') {
+      const attribute = ts.isJsxAttribute(n) && n.name.getText(sf) === 'spoken';
+      const property = ts.isPropertyAssignment(n) && n.name.getText(sf) === 'spoken' && isRowDetailItemProperty(n);
+      if (attribute || property) {
         const init = n.initializer;
         const expr = init && ts.isJsxExpression(init) ? init.expression : init;
         const line = sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1;
@@ -749,6 +763,8 @@ const spokenProblems = (q) => spokenAttributes(q).filter((a) => a.english.length
 const SPOKEN_FILES = { bridge: 'src/screens/BridgeScreen.tsx', staking: 'src/screens/StakingScreen.tsx', lend: 'src/screens/LendScreen.tsx' };
 const FROM_SPOKEN = "spoken={`${t('send.row.from')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`}";
 const OWNER_SPOKEN = "spoken={`${t('send.aa.row.owner')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`}";
+/** Lend's owner row, folded under "Details": the same sentence as the `spoken` property of rowDetailItem's argument. */
+const LEND_OWNER_SPOKEN = "spoken: `${t('send.aa.row.owner')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`";
 const withFile = (rel, from, to) => {
   const text = readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
   const m = mutate(text, from, to);
@@ -761,9 +777,9 @@ check('…(mutant) a Bridge account row\'s spoken label written in English again
 check('…(mutant) a Staking owner row\'s spoken label given as a bare string literal is caught',
   caughtBySpokenCheck(withFile(SPOKEN_FILES.staking, OWNER_SPOKEN, 'spoken="Owner account (signs)"'), SPOKEN_FILES.staking));
 check('…(mutant) only the fallback name put back as the English literal "unknown" is caught',
-  caughtBySpokenCheck(withFile(SPOKEN_FILES.lend, FROM_SPOKEN, "spoken={`${t('send.row.from')}: ${activeAccount?.name ?? 'unknown'}, ${spokenShortAddress(account.address)}`}"), SPOKEN_FILES.lend));
+  caughtBySpokenCheck(withFile(SPOKEN_FILES.lend, LEND_OWNER_SPOKEN, "spoken: `${t('send.aa.row.owner')}: ${activeAccount?.name ?? 'unknown'}, ${spokenShortAddress(account.address)}`"), SPOKEN_FILES.lend));
 check('…(mutant) the label joined with + from an English literal, or written as a template without placeholders, is caught',
-  caughtBySpokenCheck(withFile(SPOKEN_FILES.lend, OWNER_SPOKEN, "spoken={'Owner account (signs): ' + (activeAccount?.name ?? t('settings.unknown'))}"), SPOKEN_FILES.lend) &&
+  caughtBySpokenCheck(withFile(SPOKEN_FILES.lend, LEND_OWNER_SPOKEN, "spoken: 'Owner account (signs): ' + (activeAccount?.name ?? t('settings.unknown'))"), SPOKEN_FILES.lend) &&
     caughtBySpokenCheck(withFile(SPOKEN_FILES.bridge, OWNER_SPOKEN, 'spoken={`Owner account (signs)`}'), SPOKEN_FILES.bridge));
 check('…(mutant) English text in a placeholder of t() is caught',
   caughtBySpokenCheck(withFile(SPOKEN_FILES.bridge, FROM_SPOKEN, "spoken={t('wc.approve.available', { button: 'From account' })}"), SPOKEN_FILES.bridge));
@@ -776,7 +792,32 @@ check('…(mutant) a new screen whose row speaks an English template over severa
 
 // The nine account rows of the Bridge, Staking and Lend confirms: each spoken label, evaluated from its source, is in
 // English word for word the sentence it was before, and in Spanish the table's words; the row's visible label, value
-// and address line are the same attributes as before.
+// and address line are the same attributes as before. Lend's three are folded under "Details": each is a call of
+// rowDetailItem whose first argument holds the same label (through tx), value, address line and spoken sentence.
+/** The rowDetailItem calls of a file, each as the row's props: { rel, text(name), attributes } like a JSX element's. */
+function rowDetailItemRows(q, rel) {
+  const sf = q.parse(rel);
+  const out = [];
+  const walk = (n) => {
+    if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'rowDetailItem' && n.arguments[0] && ts.isObjectLiteralExpression(n.arguments[0])) {
+      const props = new Map();
+      const attributes = new Map();
+      for (const p of n.arguments[0].properties) {
+        if (!ts.isPropertyAssignment(p)) continue;
+        const name = p.name.getText(sf);
+        const init = p.initializer;
+        // A label given through tx() of a string literal is shown as that table text, as a string attribute is.
+        const viaTx = ts.isCallExpression(init) && ts.isIdentifier(init.expression) && init.expression.text === 'tx' && init.arguments.length === 1 && ts.isStringLiteral(init.arguments[0]);
+        props.set(name, viaTx ? init.arguments[0].text : init.getText(sf));
+        attributes.set(name, { kind: viaTx ? 'string' : 'expression' });
+      }
+      out.push({ rel, text: (name) => props.get(name), attributes });
+    }
+    ts.forEachChild(n, walk);
+  };
+  walk(sf);
+  return out;
+}
 {
   const OLD = {
     'send.row.from': (name, address) => `From account: ${name ?? 'unknown'}, ${spokenShortAddress(address)}`,
@@ -784,7 +825,7 @@ check('…(mutant) a new screen whose row speaks an English template over severa
   };
   const VISIBLE = { 'send.row.from': 'From account', 'send.aa.row.owner': 'Owner account (signs)' };
   const rows = Object.values(SPOKEN_FILES).flatMap((rel) =>
-    appSource.jsxElements(rel, 'Row').filter((el) => /t\('(send\.row\.from|send\.aa\.row\.owner)'\)/.test(el.text('spoken') ?? '')));
+    [...appSource.jsxElements(rel, 'Row'), ...rowDetailItemRows(appSource, rel)].filter((el) => /t\('(send\.row\.from|send\.aa\.row\.owner)'\)/.test(el.text('spoken') ?? '')));
   const ADDRESS_9 = '0x9858EfFD232B4033E47d90003D41EC34EcaEda94';
   const speak = (el, account) => {
     // The attribute's expression is plain JavaScript; it is run with the screen's names bound to the real helpers.

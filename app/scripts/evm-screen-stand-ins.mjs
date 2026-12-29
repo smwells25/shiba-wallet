@@ -33,6 +33,8 @@ const appModule = (rel) => import(pathToFileURL(join(APP_ROOT, rel)).href);
 const BALANCES = await appModule('src/wallet/balances.ts');
 const EVM_CHAINS = await appModule('src/config/evm-chain.ts');
 const A11Y = await appModule('src/a11y.ts');
+const SOURCE_PHRASE = await appModule('src/wallet/source-phrase.ts');
+const ROW_DETAIL_ITEM = await appModule('src/ui/row-detail-item.ts');
 
 /** The theme: every colour is its own name. */
 export const THEME = new Proxy({}, { get: (_t, key) => (typeof key === 'string' ? `theme.${key}` : undefined) });
@@ -111,6 +113,29 @@ export function viewStandIns(env, kit) {
     'src/ui/Screen.tsx': { Screen: tag('Screen') },
     'src/ui/TextField.tsx': { TextField: tag('TextField') },
     'src/ui/text-field-looks.ts': { confirmFieldLook: { __tag: 'confirmFieldLook' } },
+    ...confirmLayoutStandIns(),
+  };
+}
+
+/**
+ * The pieces of the one confirm layout, as the confirms of Staking, Lend, the
+ * Bridge and the wallet handle use them. The three pieces are elements drawn
+ * by name with the props a screen hands them (the summary sentence; the items
+ * folded under "Details", as data; the fee or total in base units with its
+ * decimals and symbol), so a trace holds what each confirm hands them and
+ * neither the disclosure nor a shortened figure needs a press. The phrase
+ * for the paying account and the folded form of a confirm row are the app's
+ * own pure functions, unrecorded. A look is its own name.
+ */
+function confirmLayoutStandIns() {
+  const tag = (name) => name;
+  return {
+    'src/ui/ConfirmSummary.tsx': { ConfirmSummary: tag('ConfirmSummary') },
+    'src/ui/ConfirmDetails.tsx': { ConfirmDetails: tag('ConfirmDetails') },
+    'src/ui/FeeTotalRow.tsx': { FeeTotalRow: tag('FeeTotalRow') },
+    'src/ui/detail-row-looks.ts': { detailRowLooks: new Proxy({}, { get: (_t, key) => (typeof key === 'string' ? { __tag: `detailRowLooks.${key}` } : undefined) }) },
+    'src/ui/row-detail-item.ts': { rowDetailItem: ROW_DETAIL_ITEM.rowDetailItem },
+    'src/wallet/source-phrase.ts': { sourcePhrase: SOURCE_PHRASE.sourcePhrase, smartAccountSource: SOURCE_PHRASE.smartAccountSource },
   };
 }
 

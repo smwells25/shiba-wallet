@@ -2712,8 +2712,56 @@
     "en": "Shows the exact figure"
   },
   {
+    "id": "confirm.source.multisig",
+    "en": "the multisig account {name}"
+  },
+  {
+    "id": "confirm.source.recovered",
+    "en": "your recovered smart account"
+  },
+  {
+    "id": "confirm.source.regular",
+    "en": "your regular account ({account})"
+  },
+  {
+    "id": "confirm.source.regularUnnamed",
+    "en": "your regular account"
+  },
+  {
+    "id": "confirm.source.smart",
+    "en": "your smart account ({account})"
+  },
+  {
+    "id": "confirm.source.upgraded",
+    "en": "your upgraded account ({account})"
+  },
+  {
+    "id": "confirm.source.upgradedUnnamed",
+    "en": "your upgraded account"
+  },
+  {
+    "id": "confirm.source.watched",
+    "en": "the watched address {address}"
+  },
+  {
     "id": "confirm.spoken.atMost",
     "en": "at most {amount}"
+  },
+  {
+    "id": "confirm.summary.lend.approve",
+    "en": "You allow Aave’s Pool to take exactly {amount} {symbol} from {source} on {network}. Nothing is supplied yet."
+  },
+  {
+    "id": "confirm.summary.lend.supply",
+    "en": "You supply {amount} to Aave on {network}, from {source}."
+  },
+  {
+    "id": "confirm.summary.lend.withdraw",
+    "en": "You withdraw {amount} from Aave on {network}, to {source}."
+  },
+  {
+    "id": "confirm.summary.lend.withdrawAll",
+    "en": "You withdraw all your {symbol} from Aave on {network} (now {amount}, plus interest until it is included), to {source}."
   },
   {
     "id": "connections.browser.intro",

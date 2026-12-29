@@ -4263,4 +4263,18 @@ export const en = {
   'confirm.exact.hint': 'Shows the exact figure',
   'confirm.spoken.atMost': 'at most {amount}',
   // ---- END the pieces of the one confirm layout ----
+  // ---- BEGIN the summary sentences of the one confirm layout and the phrases for the paying account (src/wallet/source-phrase.ts, src/screens/*/…-summary.ts)
+  'confirm.source.regular': 'your regular account ({account})',
+  'confirm.source.regularUnnamed': 'your regular account',
+  'confirm.source.smart': 'your smart account ({account})',
+  'confirm.source.upgraded': 'your upgraded account ({account})',
+  'confirm.source.upgradedUnnamed': 'your upgraded account',
+  'confirm.source.recovered': 'your recovered smart account',
+  'confirm.source.multisig': 'the multisig account {name}',
+  'confirm.source.watched': 'the watched address {address}',
+  'confirm.summary.lend.approve': 'You allow Aave’s Pool to take exactly {amount} {symbol} from {source} on {network}. Nothing is supplied yet.',
+  'confirm.summary.lend.supply': 'You supply {amount} to Aave on {network}, from {source}.',
+  'confirm.summary.lend.withdraw': 'You withdraw {amount} from Aave on {network}, to {source}.',
+  'confirm.summary.lend.withdrawAll': 'You withdraw all your {symbol} from Aave on {network} (now {amount}, plus interest until it is included), to {source}.',
+  // ---- END the summary sentences of the one confirm layout ----
 } as const;

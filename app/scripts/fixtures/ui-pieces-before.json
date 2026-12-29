@@ -3763,19 +3763,6 @@
     "component": "src/screens/StakingViews.tsx#Row",
     "within": "LendScreen",
     "attributes": {
-     "label": "\"From account\"",
-     "value": "{activeAccount?.name ?? '—'}",
-     "sub": "{account.address}",
-     "spoken": "{`${t('send.row.from')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "LendScreen",
-    "attributes": {
      "label": "\"Token\"",
      "value": "{plan.approval.token}",
      "mono": "true",
@@ -3800,116 +3787,8 @@
     "component": "src/screens/StakingViews.tsx#Row",
     "within": "LendScreen",
     "attributes": {
-     "label": "{t('send.row.maxFeePaidIn', { symbol })}",
-     "value": "{`${formatUnits(eoaQuote.fee, 18, 18)} ${symbol}`}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "LendScreen",
-    "attributes": {
-     "label": "\"From account\"",
-     "value": "{activeAccount?.name ?? '—'}",
-     "sub": "{account.address}",
-     "spoken": "{`${t('send.row.from')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "LendScreen",
-    "attributes": {
-     "label": "{t('lend.reserve.pool')}",
-     "value": "{eoaQuote.to}",
-     "mono": "true",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "LendScreen",
-    "attributes": {
-     "label": "{t('send.row.maxFeePaidIn', { symbol })}",
-     "value": "{`${formatUnits(eoaQuote.fee, 18, 18)} ${symbol}`}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "LendScreen",
-    "attributes": {
-     "label": "\"Owner account (signs)\"",
-     "value": "{activeAccount?.name ?? '—'}",
-     "sub": "{account.address}",
-     "spoken": "{`${t('send.aa.row.owner')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "LendScreen",
-    "attributes": {
-     "label": "{aaSenderLabel(aaQuote)}",
-     "value": "{aaQuote.sender}",
-     "mono": "true",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "LendScreen",
-    "attributes": {
-     "key": "{`${i}-${c.to}`}",
-     "label": "{t('staking.aa.call', { n: i + 1, count: aaQuote.calls.length })}",
-     "value": "{c.to}",
-     "sub": "{t('swap.aa.calldata', { bytes: c.data.length })}",
-     "mono": "true",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "LendScreen",
-    "attributes": {
-     "label": "{t('send.aa.row.smartBalance', { symbol })}",
-     "value": "{`${formatUnits(aaQuote.senderBalance, 18, 18)} ${symbol}`}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "LendScreen",
-    "attributes": {
-     "label": "\"Deployment\"",
-     "value": "{aaQuote.deployed ? 'Already deployed' : 'Will deploy with this operation'}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "LendScreen",
-    "attributes": {
-     "label": "{aaQuote.sponsored ? 'Network fee' : 'Max network fee (bundler estimate)'}",
-     "value": "{aaQuote.sponsored ? 'Sponsored — you pay 0' : `${formatUnits(aaQuote.fee, 18, 18)} ${symbol}`}",
+     "label": "\"Network fee\"",
+     "value": "\"Sponsored — you pay 0\"",
      "theme": "{theme}"
     },
     "spreads": [],
@@ -6372,7 +6251,7 @@
   "src/components/wc-approval-sheet/PermissionRequestBody.tsx": [
    {
     "within": "PermissionRequestBody",
-    "uses": "(inline)",
+    "uses": "src/ui/NetworkBadge.tsx#NetworkBadge",
     "free": [
      "evmChain",
      "theme"
@@ -6418,7 +6297,7 @@
   "src/components/wc-approval-sheet/SmartAccountTxBody.tsx": [
    {
     "within": "SmartAccountTxBody",
-    "uses": "(inline)",
+    "uses": "src/ui/NetworkBadge.tsx#NetworkBadge",
     "free": [
      "evmChain",
      "theme"
@@ -6464,7 +6343,7 @@
   "src/components/wc-approval-sheet/TransactionBody.tsx": [
    {
     "within": "TransactionBody",
-    "uses": "(inline)",
+    "uses": "src/ui/NetworkBadge.tsx#NetworkBadge",
     "free": [
      "evmChain",
      "theme"
@@ -6510,7 +6389,7 @@
   "src/screens/ApprovalsScreen.tsx": [
    {
     "within": "ApprovalsScreen",
-    "uses": "src/screens/ApprovalsScreen.tsx#NetworkBadge",
+    "uses": "src/ui/NetworkBadge.tsx#NetworkBadge",
     "free": [
      "evmChain",
      "theme"
@@ -7409,7 +7288,7 @@
   "src/screens/PasskeyScreen.tsx": [
    {
     "within": "PasskeyScreen",
-    "uses": "src/screens/PasskeyScreen.tsx#NetworkBadge",
+    "uses": "src/ui/NetworkBadge.tsx#NetworkBadge",
     "free": [
      "evmChain",
      "theme"
@@ -7454,7 +7333,7 @@
    },
    {
     "within": "PasskeyScreen",
-    "uses": "src/screens/PasskeyScreen.tsx#NetworkBadge",
+    "uses": "src/ui/NetworkBadge.tsx#NetworkBadge",
     "free": [
      "evmChain",
      "theme"
@@ -7499,7 +7378,7 @@
    },
    {
     "within": "PasskeyScreen",
-    "uses": "src/screens/PasskeyScreen.tsx#NetworkBadge",
+    "uses": "src/ui/NetworkBadge.tsx#NetworkBadge",
     "free": [
      "evmChain",
      "theme"
@@ -7636,7 +7515,7 @@
   "src/screens/SendScreen.tsx": [
    {
     "within": "SendScreen",
-    "uses": "src/screens/SendScreen.tsx#NetworkBadge",
+    "uses": "src/ui/NetworkBadge.tsx#NetworkBadge",
     "free": [
      "network",
      "testnet",
@@ -7681,7 +7560,7 @@
    },
    {
     "within": "SendScreen",
-    "uses": "src/screens/SendScreen.tsx#NetworkBadge",
+    "uses": "src/ui/NetworkBadge.tsx#NetworkBadge",
     "free": [
      "network",
      "testnet",
@@ -7726,7 +7605,7 @@
    },
    {
     "within": "SendScreen",
-    "uses": "src/screens/SendScreen.tsx#NetworkBadge",
+    "uses": "src/ui/NetworkBadge.tsx#NetworkBadge",
     "free": [
      "network",
      "testnet",
@@ -7771,7 +7650,7 @@
    },
    {
     "within": "SendScreen",
-    "uses": "src/screens/SendScreen.tsx#NetworkBadge",
+    "uses": "src/ui/NetworkBadge.tsx#NetworkBadge",
     "free": [
      "network",
      "testnet",
@@ -7818,7 +7697,7 @@
   "src/screens/SessionsScreen.tsx": [
    {
     "within": "SessionsScreen",
-    "uses": "src/screens/SessionsScreen.tsx#NetworkBadge",
+    "uses": "src/ui/NetworkBadge.tsx#NetworkBadge",
     "free": [
      "evmChain",
      "theme"
@@ -7863,7 +7742,7 @@
    },
    {
     "within": "SessionsScreen",
-    "uses": "src/screens/SessionsScreen.tsx#NetworkBadge",
+    "uses": "src/ui/NetworkBadge.tsx#NetworkBadge",
     "free": [
      "evmChain",
      "theme"
@@ -7908,7 +7787,7 @@
    },
    {
     "within": "SessionsScreen",
-    "uses": "src/screens/SessionsScreen.tsx#NetworkBadge",
+    "uses": "src/ui/NetworkBadge.tsx#NetworkBadge",
     "free": [
      "evmChain",
      "theme"
@@ -7953,7 +7832,7 @@
    },
    {
     "within": "SessionsScreen",
-    "uses": "src/screens/SessionsScreen.tsx#NetworkBadge",
+    "uses": "src/ui/NetworkBadge.tsx#NetworkBadge",
     "free": [
      "evmChain",
      "theme"
@@ -7998,7 +7877,7 @@
    },
    {
     "within": "SessionsScreen",
-    "uses": "src/screens/SessionsScreen.tsx#NetworkBadge",
+    "uses": "src/ui/NetworkBadge.tsx#NetworkBadge",
     "free": [
      "evmChain",
      "theme"
@@ -8223,7 +8102,7 @@
   "src/screens/SwapScreen.tsx": [
    {
     "within": "SwapScreen",
-    "uses": "src/screens/SwapScreen.tsx#NetworkBadge",
+    "uses": "src/ui/NetworkBadge.tsx#NetworkBadge",
     "free": [
      "evmChain",
      "theme"
@@ -8267,7 +8146,7 @@
    },
    {
     "within": "SwapScreen",
-    "uses": "src/screens/SwapScreen.tsx#NetworkBadge",
+    "uses": "src/ui/NetworkBadge.tsx#NetworkBadge",
     "free": [
      "evmChain",
      "theme"
@@ -8311,7 +8190,7 @@
    },
    {
     "within": "SwapScreen",
-    "uses": "src/screens/SwapScreen.tsx#NetworkBadge",
+    "uses": "src/ui/NetworkBadge.tsx#NetworkBadge",
     "free": [
      "evmChain",
      "theme"
@@ -8355,7 +8234,7 @@
    },
    {
     "within": "SwapScreen",
-    "uses": "src/screens/SwapScreen.tsx#NetworkBadge",
+    "uses": "src/ui/NetworkBadge.tsx#NetworkBadge",
     "free": [
      "evmChain",
      "theme"
@@ -8401,7 +8280,7 @@
   "src/screens/UpgradeAccountScreen.tsx": [
    {
     "within": "UpgradeAccountScreen",
-    "uses": "src/screens/UpgradeAccountScreen.tsx#NetworkBadge",
+    "uses": "src/ui/NetworkBadge.tsx#NetworkBadge",
     "free": [
      "evmChain",
      "theme"
@@ -8450,7 +8329,7 @@
   "src/components/wc-approval-sheet/TransactionBody.tsx": [
    {
     "within": "TransactionBody",
-    "uses": "(inline)",
+    "uses": "src/ui/SimulationOverride.tsx#SimulationOverride",
     "free": [
      "overrideSimulation",
      "setOverrideSimulation",
@@ -8522,7 +8401,7 @@
   "src/components/wc-approval-sheet/frame.tsx": [
    {
     "within": "IdentityBanner",
-    "uses": "(inline)",
+    "uses": "src/ui/ConsentSwitchRow.tsx#ConsentSwitchRow",
     "free": [
      "acknowledged",
      "setAcknowledged",
@@ -8594,7 +8473,7 @@
   "src/screens/ApprovalsScreen.tsx": [
    {
     "within": "ApprovalsScreen",
-    "uses": "(inline)",
+    "uses": "src/ui/SimulationOverride.tsx#SimulationOverride",
     "free": [
      "overrideSimulation",
      "setOverrideSimulation",
@@ -8666,7 +8545,7 @@
   "src/screens/ColdSignScreen.tsx": [
    {
     "within": "ColdSignScreen",
-    "uses": "(inline)",
+    "uses": "src/ui/ConsentSwitchRow.tsx#ConsentSwitchRow",
     "free": [
      "overrideSimulation",
      "setOverrideSimulation",
@@ -8740,7 +8619,7 @@
   "src/screens/SendScreen.tsx": [
    {
     "within": "SendScreen",
-    "uses": "(inline)",
+    "uses": "src/ui/SimulationOverride.tsx#SimulationOverride",
     "free": [
      "overrideSimulation",
      "setOverrideSimulation",
@@ -8810,7 +8689,7 @@
    },
    {
     "within": "SendScreen",
-    "uses": "(inline)",
+    "uses": "src/ui/SimulationOverride.tsx#SimulationOverride",
     "free": [
      "overrideSimulation",
      "setOverrideSimulation",
@@ -8880,7 +8759,7 @@
    },
    {
     "within": "SendScreen",
-    "uses": "(inline)",
+    "uses": "src/ui/SimulationOverride.tsx#SimulationOverride",
     "free": [
      "overrideSimulation",
      "setOverrideSimulation",
@@ -8952,7 +8831,7 @@
   "src/screens/SwapScreen.tsx": [
    {
     "within": "SwapScreen",
-    "uses": "(inline)",
+    "uses": "src/ui/SimulationOverride.tsx#SimulationOverride",
     "free": [
      "overrideSimulation",
      "setOverrideSimulation",
@@ -9022,7 +8901,7 @@
    },
    {
     "within": "SwapScreen",
-    "uses": "(inline)",
+    "uses": "src/ui/SimulationOverride.tsx#SimulationOverride",
     "free": [
      "overrideSimulation",
      "setOverrideSimulation",

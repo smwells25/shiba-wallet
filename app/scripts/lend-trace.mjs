@@ -110,10 +110,14 @@ const PREPARED_FEE = 21n;
 const PREPARED_MAX_FEE_PER_GAS = 3n * 10n ** 9n;
 const PREPARED_GAS_LIMIT = 7n;
 const PREPARED_TOTAL_EXTRA = 28n;
+/** The regular account's fee in a world with `longFee`: more than six significant digits, so a confirm shortens it. */
+const LONG_FEE = 123_456_789_012_345n;
 const AA_SENDER_BALANCE = 10n ** 18n;
 const AA_FEE = 5n;
 const AA_DEPOSIT = 9n;
 export const WORLD_CONSTANTS = Object.freeze({ OWNER, OTHER_OWNER, SMART, USDC, POOL, ARBITRUM_SEPOLIA, OTHER_NETWORK, NODE_URL, MOVED_URL });
+/** The lent asset as the engine pins it (its symbol and decimals), for the checks that write its amounts exactly. */
+export const ASSET = Object.freeze({ symbol: DEPLOYMENT.asset.symbol, decimals: DEPLOYMENT.asset.decimals });
 
 /**
  * The fields of Lend's world besides the answers of the stand-ins (see
@@ -140,6 +144,7 @@ export const WORLD_CONSTANTS = Object.freeze({ OWNER, OTHER_OWNER, SMART, USDC, 
  *   pollError    whether the allowance poll reports a failed poll
  *   deployed, sponsored   the smart-account quote's
  *   receipt      what the receipt of a UserOperation says: { success, txHash }
+ *   longFee      the regular account's quotes carry LONG_FEE as their fee
  */
 const DEFAULTS = Object.freeze({ chain: ARBITRUM_SEPOLIA, url: NODE_URL, aa: false });
 
@@ -198,7 +203,7 @@ function makeStandIns(world, env) {
       to: approve ? plan.approval.token : plan.main.to,
       amount: 0n,
       data: approve ? APPROVE_DATA : plan.action.kind === 'supply' ? SUPPLY_DATA : WITHDRAW_DATA,
-      fee: PREPARED_FEE,
+      fee: world.longFee ? LONG_FEE : PREPARED_FEE,
       maxFeePerGas: PREPARED_MAX_FEE_PER_GAS,
       gasLimit: PREPARED_GAS_LIMIT,
       total: PREPARED_TOTAL_EXTRA,
@@ -504,6 +509,9 @@ export function scenarios() {
     'approve: the quote after the approval fails': { world: { fails: { prepareLendingSend: [false, 'nonce read failed'] } }, steps: [...toApprove(), { press: T.approve() }] },
     'approve: the account changed before the approval': { steps: [...toApprove(), ACCOUNT_CHANGED, { press: T.approve() }] },
     'approve then supply: success, then Done': { steps: [...toApprove(), { press: T.approve() }, { press: T.send(supply) }, { press: T.done }] },
+    'approve then supply: a fee of more than six significant digits on both steps, then Back': {
+      world: { longFee: true }, steps: [...toApprove(), { press: T.approve() }, { press: T.back }],
+    },
     'approve then supply: the spending limit refuses': {
       world: { returns: { spendingGateForQuote: [false] } }, steps: [...toApprove(), { press: T.approve() }, { press: T.send(supply) }],
     },
@@ -593,6 +601,7 @@ export const LEND_WORLD_RULE = Object.freeze({
       suppliedAfter: SUPPLIED_AFTER,
       readBlock: READ_BLOCK,
       preparedFee: PREPARED_FEE,
+      longFee: world.longFee ? LONG_FEE : null,
       preparedMaxFeePerGas: PREPARED_MAX_FEE_PER_GAS,
       preparedGasLimit: PREPARED_GAS_LIMIT,
       preparedTotalExtra: PREPARED_TOTAL_EXTRA,

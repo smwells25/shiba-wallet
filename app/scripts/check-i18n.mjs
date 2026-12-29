@@ -944,6 +944,27 @@ const SETTINGS_INDEX_NEW = [
   'settings.index.accounts.unreadable', 'settings.index.lock.pin', 'settings.index.lock.passphrase', 'settings.index.lock.auto',
   'settings.index.lock.off', 'settings.index.prices.fiatOff', 'settings.index.prices.swapsOff', 'settings.index.language.system',
 ];
+// The summary sentences of the one confirm layout (one per kind of confirm, built in src/screens/<screen>/<screen>-summary.ts)
+// and the phrases for the account the funds leave (src/wallet/source-phrase.ts); one delimited block after the block of
+// the confirm layout's pieces. The wording is the reviewers' (.local design review, English and a Spanish draft); each
+// text is pinned below, so a sentence changed by accident is seen.
+const CONFIRM_LAYOUT_WORDS = {
+  'confirm.source.regular': ['your regular account ({account})', 'tu cuenta normal ({account})'],
+  'confirm.source.regularUnnamed': ['your regular account', 'tu cuenta normal'],
+  'confirm.source.smart': ['your smart account ({account})', 'tu cuenta inteligente ({account})'],
+  'confirm.source.upgraded': ['your upgraded account ({account})', 'tu cuenta mejorada ({account})'],
+  'confirm.source.upgradedUnnamed': ['your upgraded account', 'tu cuenta mejorada'],
+  'confirm.source.recovered': ['your recovered smart account', 'tu cuenta inteligente recuperada'],
+  'confirm.source.multisig': ['the multisig account {name}', 'la cuenta de firma múltiple {name}'],
+  'confirm.source.watched': ['the watched address {address}', 'la dirección vigilada {address}'],
+  'confirm.summary.lend.approve': ['You allow Aave’s Pool to take exactly {amount} {symbol} from {source} on {network}. Nothing is supplied yet.',
+    'Permites que el Pool de Aave tome exactamente {amount} {symbol} de {source} en {network}. Todavía no se deposita nada.'],
+  'confirm.summary.lend.supply': ['You supply {amount} to Aave on {network}, from {source}.', 'Depositas {amount} en Aave en {network}, desde {source}.'],
+  'confirm.summary.lend.withdraw': ['You withdraw {amount} from Aave on {network}, to {source}.', 'Retiras {amount} de Aave en {network}, a {source}.'],
+  'confirm.summary.lend.withdrawAll': ['You withdraw all your {symbol} from Aave on {network} (now {amount}, plus interest until it is included), to {source}.',
+    'Retiras todos tus {symbol} de Aave en {network} (ahora {amount}, más los intereses hasta que se incluya), a {source}.'],
+};
+const CONFIRM_LAYOUT_NEW = Object.keys(CONFIRM_LAYOUT_WORDS);
 const NETWORK_SCOPE_NEW = ['banner.scope.evm', 'banner.scope.othersMain', 'banner.scope.bitcoinTest', 'banner.scope.solanaTest',
   'banner.scope.bitcoinSolanaTest', 'banner.scope.othersMixed', 'network.mark.main', 'network.mark.main.spoken'];
 // Phase 29 item 5, slice p29-K (the Spanish sweep): the <T>{…}</T> expressions the slice added. Each is an exported
@@ -997,7 +1018,7 @@ const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 
     PENDING_FORGET_NEW, DOGE_ENDPOINT_NEW, EMU1_FIX_NEW, EMU2_FIX_NEW, P27_SCREENS_NEW, P27_ACTIVITY_NEW, P28_PROMPT_NEW, BTC_SIGNET_NEW, P28_FIX_NEW,
     P28_EMU3_NEW, P28_EMU2_NEW, P29_APPROVED_NEW, P29_LANES_NEW, P29H_NEW, P29J_NEW, P31_2_NEW, P31_2B_NEW, P31_3_NEW, P31_3B_NEW, P31_7_NEW, P31_10_NEW,
     P32_1I_NEW, P32_1K_NEW, P32_7E_NEW, P32_7I_NEW, P33_13_NEW, P33_21A_NEW, P33_25B_NEW, ACCOUNTS_UNREADABLE_NEW, ACCOUNTS_RESET_NEW, WIPE_CHECK_NEW, NETWORK_SCOPE_NEW, REMOVABLE_MODULE_NEW, P36_44_NEW, DEVICE_PROMPTS_NEW,
-    VAULT_PROMPTS_NEW, CONFIRM_PIECES_NEW, SETTINGS_INDEX_NEW];
+    VAULT_PROMPTS_NEW, CONFIRM_PIECES_NEW, SETTINGS_INDEX_NEW, CONFIRM_LAYOUT_NEW];
   const isLater = (id) => id.startsWith('settings.language.') || handleNew(id) || insightsNew(id) || spendingSolNew(id) || lendNew(id) || LATER_LISTS.some((l) => l.includes(id));
   // Every entry is accounted for: migrated (by id; its English is not compared), or in one of the named groups whose own
   // checks below look after it. A new entry is added to a group here; nothing is added to the fixture any more.
@@ -1773,6 +1794,32 @@ const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 
     check('the Settings index (mutant): a Spanish draft that lost its placeholder, a Spanish draft that is the English, or an entry the screen no longer asks for, is refused',
       !textsOk(en, { ...es, 'settings.index.lock.auto': 'Bloqueo automático' }) && !textsOk(en, { ...es, 'settings.group.networks': en['settings.group.networks'] }) &&
         !usedOk(indexSrc.replace("'settings.index.prices.swapsOff'", "'settings.index.prices.swapsOffX'")));
+  }
+  // The summary sentences of the one confirm layout and the phrases for the paying account: each English and Spanish
+  // text exactly as the reviewers wrote it, the Spanish a draft of its own with the same placeholders, all in one
+  // delimited block right after the block of the confirm layout's pieces.
+  {
+    const enSrc = readFileSync(join(APP, 'src/i18n/en.ts'), 'utf8');
+    const esSrc = readFileSync(join(APP, 'src/i18n/es.ts'), 'utf8');
+    const block = (src) => {
+      const b = src.lastIndexOf('// ---- BEGIN the summary sentences of the one confirm layout');
+      const e = src.lastIndexOf('// ---- END the summary sentences of the one confirm layout ----');
+      return b > 0 && e > b && src.lastIndexOf('// ---- END the pieces of the one confirm layout ----') < b &&
+        CONFIRM_LAYOUT_NEW.every((id) => { const at = src.indexOf(`'${id}'`); return at > b && at < e; }) &&
+        ONLY_BLOCKS_THEN_CLOSE.test(src.slice(src.indexOf('\n', e) + 1));
+    };
+    const holes = (text) => (text.match(/\{[a-zA-Z]+\}/g) ?? []).sort().join();
+    const textsOk = (enT, esT) => CONFIRM_LAYOUT_NEW.every((id) => enT[id] === CONFIRM_LAYOUT_WORDS[id][0] && esT[id] === CONFIRM_LAYOUT_WORDS[id][1] &&
+      esT[id] !== enT[id] && holes(esT[id]) === holes(enT[id]));
+    check(`the confirm layout's words: the ${CONFIRM_LAYOUT_NEW.length} summary sentences and paying-account phrases, each English and Spanish as written, with the same placeholders`,
+      textsOk(en, es), CONFIRM_LAYOUT_NEW.filter((id) => en[id] !== CONFIRM_LAYOUT_WORDS[id][0] || es[id] !== CONFIRM_LAYOUT_WORDS[id][1]).join(', '));
+    check("the confirm layout's words: one delimited block after the block of the confirm layout's pieces in each table, holding every id", block(enSrc) && block(esSrc));
+    check("the confirm layout's words (mutant): an id taken out of the block is refused",
+      !block(enSrc.replace("  'confirm.source.smart':", "  'confirm.source.smartX':")) && !block(esSrc.replace("  'confirm.summary.lend.supply':", "  'confirm.summary.lend.supplyX':")));
+    check("the confirm layout's words (mutant): a sentence reworded, a Spanish draft that is the English, or a placeholder dropped from the Spanish is refused",
+      !textsOk({ ...en, 'confirm.summary.lend.withdraw': 'You take {amount} out of Aave on {network}, to {source}.' }, es) &&
+        !textsOk(en, { ...es, 'confirm.source.recovered': en['confirm.source.recovered'] }) &&
+        !textsOk(en, { ...es, 'confirm.summary.lend.supply': 'Depositas {amount} en Aave en {network}.' }));
   }
   // The sentence of a change to the account list refused because the stored record cannot be read by this version of
   // the app, in its own delimited block at the end of each table, with its Spanish draft, used by wallet/accounts.ts.

@@ -46,8 +46,15 @@ import {
 import { LendIntro, LendPositionCard, LendReserveCard } from './LendViews';
 import { NetworkBadge, Row } from './StakingViews';
 import { bindLendActions, useLendFlow } from './lend/useLendFlow';
+import { lendSummary } from './lend/lend-summary';
 import type { Choice } from './lend/lend-flow';
 import { confirmStyles as styles, confirmContent } from '../ui/confirm-styles';
+import { ConfirmSummary } from '../ui/ConfirmSummary';
+import { ConfirmDetails, type ConfirmDetailItem } from '../ui/ConfirmDetails';
+import { FeeTotalRow } from '../ui/FeeTotalRow';
+import { detailRowLooks } from '../ui/detail-row-looks';
+import { rowDetailItem } from '../ui/row-detail-item';
+import { smartAccountSource } from '../wallet/source-phrase';
 import { Screen } from '../ui/Screen';
 import { TextField } from '../ui/TextField';
 import { confirmFieldLook } from '../ui/text-field-looks';
@@ -276,13 +283,6 @@ export function LendScreen({ navigation }: Props) {
     </View>
   );
   const fmt = (u: bigint) => formatLending(u, deployment);
-  const callLines = plan
-    ? lendingCallLines(plan).map((line) => (
-        <Text key={line} style={[styles.hint, { color: theme.text }]}>
-          {line}
-        </Text>
-      ))
-    : null;
   const amountRow = plan ? (
     <Row
       label={plan.action.kind === 'supply' ? t('lend.confirm.supplying') : t('lend.confirm.withdrawing')}
@@ -291,6 +291,14 @@ export function LendScreen({ navigation }: Props) {
     />
   ) : null;
   const reserveCard = plan ? <LendReserveCard deployment={deployment} state={plan.state} theme={theme} /> : null;
+  // The confirms below follow the one confirm layout: the badge and the title;
+  // the summary sentence and the rows a person checks; the fee; everything that
+  // warns or asks, as it is; "Details", closed; the buttons.
+  const accountName = activeAccount?.name ?? null;
+  const callItems = (lines: string[]): ConfirmDetailItem[] => lines.map((line) => ({ kind: 'line', text: line, tone: 'text' }));
+  const feeRow = (label: string, fee: bigint) => (
+    <FeeTotalRow look={detailRowLooks.strong} theme={theme} label={localize(label)} labelSpoken={{ accessibilityLabel: localize(label) }} feeOrTotal={fee} decimals={18} symbol={symbol} />
+  );
 
   // ------------------------------------------------------------ success
   if (phase === 'success' && (result || aaResult) && plan) {
@@ -363,25 +371,30 @@ export function LendScreen({ navigation }: Props) {
       <Screen key="lend-approve" style={screenStyle(theme)} layout={confirmContent}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.stepTitle, { color: theme.text }]}><T>Step 1 of 2 — Approve</T></Text>
-        <Row label="From account" value={activeAccount?.name ?? '—'} sub={account.address} spoken={`${t('send.row.from')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`} theme={theme} />
-        <ImportedKeyNotice show={activeAccount?.imported === true} />
-        <Text style={[styles.hint, { color: theme.text }]}>
-          {t('lend.approve.intro', { amount: fmt(plan.approval.amount), symbol: plan.approval.symbol })}
-        </Text>
+        <ConfirmSummary theme={theme} text={lendSummary({ step: 'approve', plan, network: evmChain.label, source: { kind: 'regular', account: accountName } })} />
+        {/* The spender is the party that may take the tokens: the row a person checks, as "To" on a send. */}
         <Row label="Token" value={plan.approval.token} mono theme={theme} />
         <Row label="Spender" value={plan.approval.spender} mono theme={theme} />
-        <Row label={t('send.row.maxFeePaidIn', { symbol })} value={`${formatUnits(eoaQuote.fee, 18, 18)} ${symbol}`} theme={theme} />
+        {feeRow(t('send.row.maxFeePaidIn', { symbol }), eoaQuote.fee)}
+        <ImportedKeyNotice show={activeAccount?.imported === true} />
         {/* Pass p26-emu2 finding 7: the approval's own preview (the allowance it sets), as the renewal's approval step shows. */}
         <BalanceChangePreview
           url={quotedUrl}
           request={{ from: account.address, to: eoaQuote.to, value: eoaQuote.amount, ...(eoaQuote.data ? { data: eoaQuote.data } : {}) }}
         />
         <RiskWarnings url={quotedUrl} wallet={account.address} to={eoaQuote.to} data={eoaQuote.data} transfersSubmittedByOthers={false} />
-        {eoaQuote.simulation.ok ? (
-          <Text style={[styles.simulationOk, { color: theme.success }]}><T>Pre-flight simulation passed (eth_call).</T></Text>
-        ) : (
+        {eoaQuote.simulation.ok ? null : (
           <WarningBox>{t('staking.simulation.failed', { reason: lendingSimulationText(eoaQuote.simulation.reason) })}</WarningBox>
         )}
+        <ConfirmDetails
+          theme={theme}
+          look={detailRowLooks.strong}
+          items={[
+            rowDetailItem({ label: tx('From account'), value: activeAccount?.name ?? '—', sub: account.address, spoken: `${t('send.row.from')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}` }, localize),
+            { kind: 'line', text: t('lend.approve.intro', { amount: fmt(plan.approval.amount), symbol: plan.approval.symbol }), tone: 'text' },
+            ...(eoaQuote.simulation.ok ? [{ kind: 'line', text: tx('Pre-flight simulation passed (eth_call).') } as const] : []),
+          ]}
+        />
         {phase === 'approving' ? (
           sendingView(tx('Approving, then waiting for the approval to take effect…'))
         ) : (
@@ -401,32 +414,33 @@ export function LendScreen({ navigation }: Props) {
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         {plan.approval ? <Text accessibilityRole="header" style={[styles.stepTitle, { color: theme.text }]}><T>Step 2 of 2</T></Text> : null}
         {notice ? <Text style={[styles.notice, { color: theme.accent }]}>{notice}</Text> : null}
-        <Row label="From account" value={activeAccount?.name ?? '—'} sub={account.address} spoken={`${t('send.row.from')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`} theme={theme} />
-        <ImportedKeyNotice show={activeAccount?.imported === true} />
+        <ConfirmSummary theme={theme} text={lendSummary({ step: 'confirm', plan, network: evmChain.label, source: { kind: 'regular', account: accountName } })} />
         {amountRow}
-        <Text accessibilityRole="header" style={[styles.label, { color: theme.textMuted }]}>{t('lend.calls.title')}</Text>
-        {lendingCallLines({ ...plan, calls: [plan.main] }).map((line) => (
-          <Text key={line} style={[styles.hint, { color: theme.text }]}>
-            {line}
-          </Text>
-        ))}
-        <Row label={t('lend.reserve.pool')} value={eoaQuote.to} mono theme={theme} />
-        <Row label={t('send.row.maxFeePaidIn', { symbol })} value={`${formatUnits(eoaQuote.fee, 18, 18)} ${symbol}`} theme={theme} />
-        <Text style={[styles.hint, { color: theme.textMuted }]}>
-          {t('staking.worstCase', { gwei: formatUnits(eoaQuote.maxFeePerGas, 9, 9), gas: eoaQuote.gasLimit.toString() })}
-        </Text>
+        {feeRow(t('send.row.maxFeePaidIn', { symbol }), eoaQuote.fee)}
+        {/* The reserve card can say that the reserve is paused or frozen: it stays above "Details", at the head of the warnings. */}
         {reserveCard}
+        <ImportedKeyNotice show={activeAccount?.imported === true} />
         <BalanceChangePreview
           url={quotedUrl}
           request={{ from: account.address, to: eoaQuote.to, value: eoaQuote.amount, ...(eoaQuote.data ? { data: eoaQuote.data } : {}) }}
         />
         <RiskWarnings url={quotedUrl} wallet={account.address} to={eoaQuote.to} data={eoaQuote.data} transfersSubmittedByOthers={false} />
         <SpendingPolicyNotice owner={account.address} quote={eoaQuote} from={account.address} {...(plan.tokenOutflow ? { quoteOutflows: [plan.tokenOutflow] } : {})} />
-        {eoaQuote.simulation.ok ? (
-          <Text style={[styles.simulationOk, { color: theme.success }]}><T>Pre-flight simulation passed (eth_call).</T></Text>
-        ) : (
+        {eoaQuote.simulation.ok ? null : (
           <WarningBox>{t('staking.simulation.failed', { reason: lendingSimulationText(eoaQuote.simulation.reason) })}</WarningBox>
         )}
+        <ConfirmDetails
+          theme={theme}
+          look={detailRowLooks.strong}
+          items={[
+            rowDetailItem({ label: tx('From account'), value: activeAccount?.name ?? '—', sub: account.address, spoken: `${t('send.row.from')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}` }, localize),
+            { kind: 'heading', text: t('lend.calls.title') },
+            ...callItems(lendingCallLines({ ...plan, calls: [plan.main] })),
+            rowDetailItem({ label: t('lend.reserve.pool'), value: eoaQuote.to, mono: true }, localize),
+            { kind: 'line', text: t('staking.worstCase', { gwei: formatUnits(eoaQuote.maxFeePerGas, 9, 9), gas: eoaQuote.gasLimit.toString() }) },
+            ...(eoaQuote.simulation.ok ? [{ kind: 'line', text: tx('Pre-flight simulation passed (eth_call).') } as const] : []),
+          ]}
+        />
         {phase === 'sending' ? (
           sendingView(tx('Signing and broadcasting…'))
         ) : (
@@ -446,34 +460,18 @@ export function LendScreen({ navigation }: Props) {
       <Screen key="lend-aa-confirm" style={screenStyle(theme)} layout={confirmContent}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.stepTitle, { color: theme.text }]}>{t('staking.aa.title', { type: localize(aaAccountTypeLabel(aaQuote.accountType)) })}</Text>
-        <Row label="Owner account (signs)" value={activeAccount?.name ?? '—'} sub={account.address} spoken={`${t('send.aa.row.owner')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`} theme={theme} />
-        <ImportedKeyNotice show={activeAccount?.imported === true} />
-        <Row label={aaSenderLabel(aaQuote)} value={aaQuote.sender} mono theme={theme} />
-        {amountRow}
-        <Text accessibilityRole="header" style={[styles.label, { color: theme.textMuted }]}>{t('lend.calls.title')}</Text>
+        <ConfirmSummary theme={theme} text={lendSummary({ step: 'confirm', plan, network: evmChain.label, source: smartAccountSource(aaQuote, accountName) })} />
+        {/* The one line of this review that says the operation also approves Aave's Pool to take funds: it stays above "Details", as the Token and Spender rows of the regular Approve step do. */}
         {batch && plan.approval ? (
           <Text style={[styles.hint, { color: theme.textMuted }]}>{t('lend.aa.batch', { amount: fmt(plan.approval.amount), symbol: plan.approval.symbol })}</Text>
         ) : null}
-        {callLines}
-        {aaQuote.calls.map((c, i) => (
-          <Row
-            key={`${i}-${c.to}`}
-            label={t('staking.aa.call', { n: i + 1, count: aaQuote.calls.length })}
-            value={c.to}
-            sub={t('swap.aa.calldata', { bytes: c.data.length })}
-            mono
-            theme={theme}
-          />
-        ))}
-        <Row label={t('send.aa.row.smartBalance', { symbol })} value={`${formatUnits(aaQuote.senderBalance, 18, 18)} ${symbol}`} theme={theme} />
-        <Row label="Deployment" value={aaQuote.deployed ? 'Already deployed' : 'Will deploy with this operation'} theme={theme} />
-        <Row
-          label={aaQuote.sponsored ? 'Network fee' : 'Max network fee (bundler estimate)'}
-          value={aaQuote.sponsored ? 'Sponsored — you pay 0' : `${formatUnits(aaQuote.fee, 18, 18)} ${symbol}`}
-          theme={theme}
-        />
+        {amountRow}
+        {/* A sponsored operation costs this account nothing: the row says so in words, as before, and is not a figure. */}
+        {aaQuote.sponsored ? <Row label="Network fee" value="Sponsored — you pay 0" theme={theme} /> : feeRow('Max network fee (bundler estimate)', aaQuote.fee)}
+        {/* The deposit already held for fees, directly under the fee it explains. */}
         <AaDepositNote fee={aaQuote.fee} deposit={aaQuote.deposit} sponsored={aaQuote.sponsored} symbol={symbol} />
         {reserveCard}
+        <ImportedKeyNotice show={activeAccount?.imported === true} />
         <BalanceChangePreview
           url={url}
           request={{ from: aaQuote.sender, to: aaQuote.calls[0]!.to, value: aaQuote.calls[0]!.value, data: aaQuote.calls[0]!.data }}
@@ -482,9 +480,22 @@ export function LendScreen({ navigation }: Props) {
         />
         <RiskWarnings url={url} wallet={aaQuote.sender} to={plan.main.to} data={plan.main.data} transfersSubmittedByOthers={true} />
         <SpendingPolicyNotice owner={account.address} quote={aaQuote} from={account.address} {...(plan.tokenOutflow ? { quoteOutflows: [plan.tokenOutflow] } : {})} />
-        <Text style={[styles.simulationOk, { color: theme.success }]}>
-          <T>Bundler gas estimate passed (eth_estimateUserOperationGas simulated the operation).</T>
-        </Text>
+        <ConfirmDetails
+          theme={theme}
+          look={detailRowLooks.strong}
+          items={[
+            rowDetailItem({ label: tx('Owner account (signs)'), value: activeAccount?.name ?? '—', sub: account.address, spoken: `${t('send.aa.row.owner')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}` }, localize),
+            rowDetailItem({ label: aaSenderLabel(aaQuote), value: aaQuote.sender, mono: true }, localize),
+            { kind: 'heading', text: t('lend.calls.title') },
+            ...callItems(lendingCallLines(plan)),
+            ...aaQuote.calls.map((c, i) =>
+              rowDetailItem({ label: t('staking.aa.call', { n: i + 1, count: aaQuote.calls.length }), value: c.to, sub: t('swap.aa.calldata', { bytes: c.data.length }), mono: true }, localize),
+            ),
+            rowDetailItem({ label: t('send.aa.row.smartBalance', { symbol }), value: `${formatUnits(aaQuote.senderBalance, 18, 18)} ${symbol}` }, localize),
+            rowDetailItem({ label: tx('Deployment'), value: aaQuote.deployed ? tx('Already deployed') : tx('Will deploy with this operation') }, localize),
+            { kind: 'line', text: tx('Bundler gas estimate passed (eth_estimateUserOperationGas simulated the operation).') },
+          ]}
+        />
         {phase === 'aa-sending' ? (
           sendingView(tx('Signing and submitting to the bundler…'))
         ) : (
