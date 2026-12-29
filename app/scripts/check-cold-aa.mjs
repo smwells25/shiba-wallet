@@ -744,7 +744,7 @@ console.log('check-cold-aa: Submit while an earlier operation of this phone wait
     check('an earlier operation at a lower place still waits: refused (AaLaneBusyError, the signed form), nothing sent',
       aa.isAaLaneBusyError(e) && e.signed === true && e.reason === 'busy' && w.state.sends.length === 0);
     check('…described with the guard\'s title, only "Nothing was sent." (never "signed or sent"), the request kept for another Submit',
-      d.title === 'An earlier operation is still waiting.' && d.detail.includes('Nothing was sent.') && !/signed or sent/i.test(d.detail) && d.back === false);
+      d.title === 'An earlier operation is still waiting' && d.detail.includes('Nothing was sent.') && !/signed or sent/i.test(d.detail) && d.back === false);
   }
   {
     // Show runs the guard too (checkAaQuoteBeforeApproval with the lane prepareAaCalls registered).

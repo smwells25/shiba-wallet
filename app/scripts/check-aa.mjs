@@ -4400,8 +4400,8 @@ await (async () => {
   console.log('\ncheck-aa: slice p29-G, the waiting-operation refusals');
   const live = new Error('RPC error -32602: AA25 invalid account nonce: Another UserOperation with same sender and nonce is already being processed (eth_sendUserOperation)');
   const d = describeAaError(live, { accountType: 'kernel-v3.3', deployed: true, sender: SENDER });
-  check('slice p29-G: the live AA25 "same sender and nonce" refusal: "The bundler is still handling an earlier operation from this account.", "Nothing was sent.", never "nothing was signed", the bundler text kept',
-    d?.title === 'The bundler is still handling an earlier operation from this account.' && d.detail.includes('Nothing was sent.') && !/nothing was signed|not signed/i.test(d.detail) && d.detail.includes(live.message));
+  check('slice p29-G: the live AA25 "same sender and nonce" refusal: "The bundler is still handling an earlier operation from this account", "Nothing was sent.", never "nothing was signed", the bundler text kept',
+    d?.title === 'The bundler is still handling an earlier operation from this account' && d.detail.includes('Nothing was sent.') && !/nothing was signed|not signed/i.test(d.detail) && d.detail.includes(live.message));
   check('slice p29-G: the refusal is not mistaken for the prefund or the Kernel deployment mappings', d?.title !== AA_FUNDING_TITLE && !/deploy/i.test(d?.title ?? ''));
   const aaSrcG = readFileSync(join(APP_ROOT, 'src/wallet/aa.ts'), 'utf8');
   const sendAaG = aaSrcG.slice(aaSrcG.indexOf('export async function sendAa('), aaSrcG.indexOf('claimQuoteForSubmission(quote);', aaSrcG.indexOf('export async function sendAa(')));

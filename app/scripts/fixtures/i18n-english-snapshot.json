@@ -61,7 +61,7 @@
   },
   {
     "id": "aa.lane.busyTitle",
-    "en": "An earlier operation is still waiting."
+    "en": "An earlier operation is still waiting"
   },
   {
     "id": "aa.lane.earlier",
@@ -81,7 +81,7 @@
   },
   {
     "id": "aa.lane.uncheckedTitle",
-    "en": "The earlier operation could not be checked."
+    "en": "The earlier operation could not be checked"
   },
   {
     "id": "aa.lanes.alongside",
@@ -97,7 +97,7 @@
   },
   {
     "id": "aa.lanes.fullTitle",
-    "en": "Four operations from this account are already waiting."
+    "en": "Four operations from this account are already waiting"
   },
   {
     "id": "aa.lanes.resendMoved",
@@ -105,7 +105,7 @@
   },
   {
     "id": "aa.lanes.resendMovedTitle",
-    "en": "The dropped operation’s place has been used."
+    "en": "The dropped operation’s place has been used"
   },
   {
     "id": "aa.lanes.resendSameWay",
@@ -113,7 +113,7 @@
   },
   {
     "id": "aa.lanes.resendSameWayTitle",
-    "en": "Send it again the way it was first sent."
+    "en": "Send it again the way it was first sent"
   },
   {
     "id": "aa.lanes.reservedNote",
@@ -121,7 +121,7 @@
   },
   {
     "id": "aa.lanes.reservedTitle",
-    "en": "Part of the balance is set aside for waiting operations."
+    "en": "Part of the balance is set aside for waiting operations"
   },
   {
     "id": "aa.lanes.takesDroppedPlace",
@@ -169,7 +169,7 @@
   },
   {
     "id": "aa.refused.earlierTitle",
-    "en": "The bundler is still handling an earlier operation from this account."
+    "en": "The bundler is still handling an earlier operation from this account"
   },
   {
     "id": "aa.refused.sameNonceProcessing",
@@ -185,7 +185,7 @@
   },
   {
     "id": "aa.refused.tooManyTitle",
-    "en": "The bundler holds too many operations from this account."
+    "en": "The bundler holds too many operations from this account"
   },
   {
     "id": "aa.refused.upgradeWaiting",

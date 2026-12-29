@@ -312,6 +312,12 @@ export const APP_SCRIPTS = {
   // wallet's equal to the real one's; and the tables' structure, imports and
   // uses, with their mutants.
   'check-vault-prompts.mjs': { kind: 'offline', summary: 'counts' },
+  // Rules of wording over the whole string table: a Spanish sentence quotes
+  // the Spanish name of what it names, taken from that name's entry; no title
+  // ends with a full stop (four kept, each with its reason); Spanish
+  // contracts "de el" and "a el", also in the session key's holder line; each
+  // rule with its mutants, planted in copies of the tables.
+  'check-word-rules.mjs': { kind: 'offline', summary: 'counts' },
   // The test-network banner names its scope and each Bitcoin, Dogecoin and
   // Solana card carries a main-network or test-network mark: the scope of
   // each card for every combination of network choices, the banner's text for

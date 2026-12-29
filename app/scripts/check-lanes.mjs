@@ -377,7 +377,7 @@ await runBlock("the block opening with the check: a second operation while the f
   check('sendAa refuses it too (the last line, before signing): nothing sent', aa.isAaLaneBusyError(e2) && chain.state.sent.length === 1);
   const d = aa.describeAaError(e2, { accountType: q1.accountType, deployed: q1.deployed, sender: q1.sender });
   check('describeAaError: the guard\'s title and sentence, "Nothing was signed or sent.", and the earlier operation\'s short hash',
-    d?.title === 'An earlier operation is still waiting.' &&
+    d?.title === 'An earlier operation is still waiting' &&
       d.detail.startsWith('An earlier operation from this account is still waiting to be included. Check it under Activity and try again once it is included. Nothing was signed or sent.') &&
       d.detail.includes(`${earlierHash.slice(0, 6)}…${earlierHash.slice(-4)}`));
   check('no user-facing word "nonce" or "lane" in the refusal', !/nonce|lane/i.test(d.title + d.detail));
@@ -397,7 +397,7 @@ await runBlock("the block opening with the check: the lane and receipt reads fai
   const lane = aa.aaLaneOf(bundle, owner, SENDER);
   const young = await settle(aa.assertAaLaneFree(lane));
   check('the lane and receipt reads fail while the earlier operation is young: refused (unchecked), fail closed',
-    aa.isAaLaneBusyError(young) && young.reason === 'unchecked' && young.title === 'The earlier operation could not be checked.' && young.message.includes('Nothing was signed or sent.'));
+    aa.isAaLaneBusyError(young) && young.reason === 'unchecked' && young.title === 'The earlier operation could not be checked' && young.message.includes('Nothing was signed or sent.'));
   const later = Date.now() + 11 * MIN;
   chain.state.byHash = 'throw';
   check('the same failures eleven minutes later: let through (the card already calls it most likely dropped)', (await settle(aa.assertAaLaneFree(lane, { nowMs: later }))) === null);
@@ -896,7 +896,7 @@ await runBlock("the block opening with the check: four Send-screen sends while e
     String(r.fifth?.message));
   const d = aa.describeAaError(r.fifth, { accountType: 'kernel-v3.3', deployed: true, sender: SENDER });
   check('describeAaError: the cap title and sentence, no "nonce" or "lane"',
-    d?.title === en['aa.lanes.fullTitle'] && d.title === 'Four operations from this account are already waiting.' && d.detail === en['aa.lanes.full'] && !/nonce|lane/i.test(d.title + d.detail));
+    d?.title === en['aa.lanes.fullTitle'] && d.title === 'Four operations from this account are already waiting' && d.detail === en['aa.lanes.full'] && !/nonce|lane/i.test(d.title + d.detail));
   // Lane 0's operation is included: lane 0 is free again, the others still wait.
   r.env.chain.state.sequence = 8n;
   const stop = aa.addAaBroadcastRecorder(pending.pendingUserOpBroadcastRecorder(r.env.store));
