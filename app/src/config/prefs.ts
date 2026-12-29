@@ -1,4 +1,4 @@
-import { AsyncStorage, readStoreItem, writeStoreItem, STORE_KEYS } from '../wallet/store-keys.ts';
+import { AsyncStorage, readStoreItem, writeStoreItem, STORE_KEYS, type KeyValueStore } from '../wallet/store-keys.ts';
 // Explicit .ts extension: scripts/check-devmode.mjs loads this module under
 // Node's type stripping, which resolves relative specifiers literally.
 import { EVM_SEPOLIA, isCustomNetworkId, isTestProfileId, type EvmNetworkChoice, type TestNetworkId } from './evm-chain.ts';
@@ -20,11 +20,8 @@ import { ensureCustomNetworksLoaded } from '../wallet/custom-networks.ts';
  * stored value.
  */
 
-/** Structural copy of wallet/tokens.ts's KeyValueStore (AsyncStorage fits). */
-export interface KeyValueStore {
-  getItem(key: string): Promise<string | null>;
-  setItem(key: string, value: string): Promise<void>;
-}
+/** The store type, declared once in wallet/store-keys.ts (wallet/prices.ts imports it from here). */
+export type { KeyValueStore };
 
 /** Device-wide (shared by every wallet on the phone): wallet/store-keys.ts. */
 const PREFS_KEY = STORE_KEYS.prefs.name;

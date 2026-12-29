@@ -772,8 +772,8 @@ function thousands(n: bigint): string {
   return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-/** "2.31 gwei" — exact decimal gwei (no rounding), for the fee-budget sentences. */
-function gweiText(wei: bigint): string {
+/** "2.31 gwei" — exact decimal gwei (no rounding), for the fee-budget sentences (here and in dca.ts). */
+export function gweiText(wei: bigint): string {
   return `${formatUnits(wei, 9, 9)} gwei`;
 }
 

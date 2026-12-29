@@ -52,6 +52,12 @@ export const APP_SCRIPTS = {
   // time), the strict store, the registry read path, readiness as main or
   // test network, removal of exactly that chain's data, mutations (fakes only).
   'check-custom-networks.mjs': { kind: 'offline', summary: 'counts' },
+  // What the removal of a user-added network forgets: every declared store
+  // classified against the removers, the stores after a removal, every store
+  // call against a record taken before (fixtures/network-removal-calls.tsv,
+  // made by network-removal-trace.mjs), mutants.
+  'check-network-removal.mjs': { kind: 'offline', summary: 'counts' },
+  'network-removal-trace.mjs': { kind: 'helper' },
   'check-devmode.mjs': { kind: 'offline', summary: 'counts' },
   'check-failover.mjs': { kind: 'offline', summary: 'counts' },
   // Phase 12 Base Sepolia findings: Home reload after a send, eligibility

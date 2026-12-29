@@ -51,7 +51,7 @@ import {
   type SessionKeyVault,
   type SessionRecord,
 } from './sessions.ts';
-import { SUBSCRIPTION_MAX_PAYMENTS, readSubscriptionStatus, type SubscriptionFeeSource } from './subscriptions.ts';
+import { SUBSCRIPTION_MAX_PAYMENTS, gweiText, readSubscriptionStatus, type SubscriptionFeeSource } from './subscriptions.ts';
 import {
   RecurringNotDueError,
   RecurringSpendingError,
@@ -216,10 +216,6 @@ export function bpsText(bps: number): string {
 
 function thousands(n: bigint): string {
   return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-}
-
-function gweiText(wei: bigint): string {
-  return `${formatUnits(wei, 9, 9)} gwei`;
 }
 
 function eth(wei: bigint, symbol: string): string {

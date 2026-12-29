@@ -996,5 +996,34 @@ console.log('check-storage-seam: which files load @react-native-async-storage/as
 for (const [name, ok, detail] of packageLoadRows(appSource, { label: '@react-native-async-storage/async-storage', pkg: '@react-native-async-storage/async-storage',
   expected: ['src/wallet/store-keys.ts'] })) check(name, ok, detail);
 
+// The store type every module takes (KeyValueStore) is declared once, by the seam; config/prefs.ts re-exports that
+// declaration for the files that import the type from it. A second declaration (an interface or a type alias of the
+// same name anywhere under src) fails, with the mutant it must catch: prefs.ts's former copy put back.
+console.log('check-storage-seam: the store type is declared once');
+{
+  const declarationsOf = (q, name) => {
+    const found = [];
+    q.scanTree('src', (rel, sf) => {
+      const visit = (node) => {
+        if ((ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node)) && node.name.text === name) {
+          found.push(`${rel}:${sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1}`);
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(sf);
+    });
+    return found;
+  };
+  const found = declarationsOf(appSource, 'KeyValueStore');
+  check('KeyValueStore is declared once under src, in wallet/store-keys.ts', found.length === 1 && found[0].startsWith('src/wallet/store-keys.ts:'), JSON.stringify(found));
+  const prefs = appSource.text('src/config/prefs.ts');
+  check('config/prefs.ts re-exports the seam\'s KeyValueStore (for wallet/prices.ts, which imports it from there)',
+    /^export type \{ KeyValueStore \};$/m.test(prefs) && /^import \{[^}]*\btype KeyValueStore\b[^}]*\} from '\.\.\/wallet\/store-keys\.ts';$/m.test(prefs));
+  const copy = prefs.replace(/^export type \{ KeyValueStore \};$/m,
+    'export interface KeyValueStore {\n  getItem(key: string): Promise<string | null>;\n  setItem(key: string, value: string): Promise<void>;\n}');
+  const mutant = declarationsOf(appSource.withOverlay({ 'src/config/prefs.ts': copy }), 'KeyValueStore');
+  check('mutant caught: a second declaration (prefs.ts\'s former copy put back) fails the line above', copy !== prefs && mutant.length === 2, JSON.stringify(mutant));
+}
+
 console.log(`\ncheck-storage-seam: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

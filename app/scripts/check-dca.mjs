@@ -1315,5 +1315,34 @@ console.log('check-dca: slice p33-15d: the lane guard on a recurring swap');
   stopRec();
 }
 
+// The fee in gwei that the DCA sentences show is written by one function, subscriptions.ts's gweiText (exact decimal
+// gwei, nine fraction digits, trailing zeros dropped), which dca.ts imports rather than defining its own. Its outputs
+// for a table of values, the DCA sentence that shows it, and a mutant: a changed digit count in subscriptions.ts
+// changes the DCA sentence too.
+console.log('check-dca: the fee in gwei, written by one function');
+{
+  const { mutantLoader } = await import('./harness.mjs');
+  const { fileURLToPath, pathToFileURL } = await import('node:url');
+  const { join } = await import('node:path');
+  const { gweiText } = await import('../src/wallet/subscriptions.ts');
+  const { dcaSetupCostNote } = await import('../src/wallet/dca.ts');
+  const table = [[0n, '0 gwei'], [1n, '0.000000001 gwei'], [999_999_999n, '0.999999999 gwei'], [1_000_000_000n, '1 gwei'],
+    [1_000_000_001n, '1.000000001 gwei'], [2_310_000_000n, '2.31 gwei'], [2_310_000_001n, '2.310000001 gwei'],
+    [10n ** 30n + 7n, '1000000000000000000000.000000007 gwei'], [-2_310_000_000n, '-2.31 gwei']];
+  const wrong = table.filter(([wei, text]) => gweiText(wei) !== text).map(([wei]) => String(wei));
+  check('gweiText writes exact decimal gwei for a table of values (zero, one wei, whole, nine digits, very large, negative)', wrong.length === 0, JSON.stringify(wrong));
+  const dcaText = readFileSync(new URL('../src/wallet/dca.ts', import.meta.url), 'utf8');
+  check('dca.ts defines no gweiText of its own and imports subscriptions.ts\'s',
+    !/function gweiText\b|const gweiText\b/.test(dcaText) && /^import \{[^}]*\bgweiText\b[^}]*\} from '\.\/subscriptions\.ts';$/m.test(dcaText));
+  const AT = 'At the fee this wallet signs at today (2.310000001 gwei per gas)';
+  check('the DCA set-up cost shows the fee through it: "(2.310000001 gwei per gas)"', dcaSetupCostNote(2_310_000_001n, 'ETH').includes(AT));
+  const loader = mutantLoader({ root: fileURLToPath(new URL('..', import.meta.url)), tag: 'dca-gwei' });
+  await loader.mutate('src/wallet/subscriptions.ts', [['return `${formatUnits(wei, 9, 9)} gwei`;', 'return `${formatUnits(wei, 9, 8)} gwei`;']]);
+  const mutantSubscriptions = pathToFileURL(join(loader.dir, `m${loader.count}-subscriptions.ts`)).href;
+  const dcaMutant = await loader.mutate('src/wallet/dca.ts', [["} from './subscriptions.ts';", `} from '${mutantSubscriptions}';`]]);
+  check('mutant caught: eight fraction digits in subscriptions.ts\'s gweiText change the DCA set-up cost',
+    !dcaMutant.dcaSetupCostNote(2_310_000_001n, 'ETH').includes(AT) && dcaMutant.dcaSetupCostNote(2_310_000_001n, 'ETH').includes('(2.31 gwei per gas)'));
+}
+
 console.log(`check-dca: ${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);
