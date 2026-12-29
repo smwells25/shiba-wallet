@@ -13,8 +13,8 @@ export interface NetworkBadgeLook {
  * The badge a confirm screen shows above what it is about to sign: on a test
  * network "<network> TESTNET — test funds only" on the test-network fill, on
  * a main network "<network> Mainnet — real funds" on the danger surface with
- * a danger border (the string table's send.badge.testnet and
- * send.badge.mainnet). `label` is the network's name as the screen gives it.
+ * a danger border, in the colour for text on that surface (the string
+ * table's send.badge.testnet and send.badge.mainnet). `label` is the network's name as the screen gives it.
  *
  * It calls useI18n() itself, so a change of language draws it again at once.
  */
@@ -29,7 +29,7 @@ export function NetworkBadge({ look, label, testnet, theme }: { look: NetworkBad
   }
   return (
     <View style={[look.badge, { backgroundColor: theme.dangerSurface, borderColor: theme.danger }]}>
-      <Text style={[look.text, { color: theme.danger }]}>{t('send.badge.mainnet', { label })}</Text>
+      <Text style={[look.text, { color: theme.onDangerSurface }]}>{t('send.badge.mainnet', { label })}</Text>
     </View>
   );
 }

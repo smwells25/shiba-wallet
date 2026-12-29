@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AsyncStorage } from '../wallet/store-keys';
 import {
   ActivityIndicator,
@@ -229,7 +229,7 @@ import { Screen } from '../ui/Screen';
 import { Card } from '../ui/Card';
 import type { ScreenLayout } from '../ui/screen-style';
 import type { CardLayout } from '../ui/card-style';
-import { TextField, type TextFieldLook } from '../ui/TextField';
+import { TextField, type FieldInput, type TextFieldLook } from '../ui/TextField';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Sessions'>;
 
@@ -412,6 +412,13 @@ export function SessionsScreen({ navigation }: Props) {
   const [drafts, setDrafts] = useState<AllowedCallDraft[]>([{ ...EMPTY_DRAFT }]);
   const [expirySeconds, setExpirySeconds] = useState(SESSION_EXPIRY_PRESETS[1]!.seconds);
   const [gasBudgetEth, setGasBudgetEth] = useState('');
+  // The inputs of the grant form that the keyboard's "next" key moves to:
+  // each allowed call's three fields, in order, then the gas budget.
+  const callInputs = useMemo(
+    () => Array.from({ length: drafts.length }, () => ({ target: createRef<FieldInput>(), selector: createRef<FieldInput>(), cap: createRef<FieldInput>() })),
+    [drafts.length],
+  );
+  const gasBudgetInput = useRef<FieldInput>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [pickerFor, setPickerFor] = useState<number | null>(null);
   const pending = useRef<PendingInstall | null>(null);
@@ -456,6 +463,18 @@ export function SessionsScreen({ navigation }: Props) {
   const [noBundlerRecords, setNoBundlerRecords] = useState<SessionRecord[]>([]);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [subForm, setSubForm] = useState<SubscriptionFormState>(EMPTY_SUBSCRIPTION_FORM);
+  // The inputs of the subscription form that the keyboard's "next" key moves
+  // to, in the order the form shows them.
+  const subInputs = useMemo(
+    () => ({
+      most: createRef<FieldInput>(),
+      customPeriod: createRef<FieldInput>(),
+      payments: createRef<FieldInput>(),
+      feeBudget: createRef<FieldInput>(),
+      name: createRef<FieldInput>(),
+    }),
+    [],
+  );
   const [subPickerOpen, setSubPickerOpen] = useState(false);
   const subPending = useRef<PendingSubscription | null>(null);
   const [subPendingView, setSubPendingView] = useState<PendingSubscription | null>(null);
@@ -2700,6 +2719,9 @@ export function SessionsScreen({ navigation }: Props) {
           placeholderTextColor={theme.textMuted}
           autoCapitalize="none"
           autoCorrect={false}
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => subInputs.most.current?.focus()}
         >
           {localize(recurringForm ? 'Pay to (receives the payments)' : 'Merchant (receives the payments)')}
         </TextField>
@@ -2721,12 +2743,16 @@ export function SessionsScreen({ navigation }: Props) {
         <TextField
           look={LABEL_FIELD_LOOK}
           theme={theme}
+          ref={subInputs.most}
           field={fieldLabel('most', 'Most per payment')}
           value={subForm.amount}
           onChangeText={(t) => setSubForm((prev) => ({ ...prev, amount: t }))}
           placeholder={t('multisig.field.amountIn', { symbol: choice?.symbol ?? '' })}
           placeholderTextColor={theme.textMuted}
           keyboardType="decimal-pad"
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => (subForm.periodCustom ? subInputs.customPeriod : subInputs.payments).current?.focus()}
         >
           <T>Most per payment</T>
         </TextField>
@@ -2756,12 +2782,16 @@ export function SessionsScreen({ navigation }: Props) {
             <TextField
               look={LABEL_FIELD_LOOK}
               theme={theme}
+              ref={subInputs.customPeriod}
               field={fieldLabel('custom-period', 'Custom period length')}
               value={subForm.customCount}
               onChangeText={(t) => setSubForm((prev) => ({ ...prev, customCount: t }))}
               placeholder={tx('How many')}
               placeholderTextColor={theme.textMuted}
               keyboardType="number-pad"
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => subInputs.payments.current?.focus()}
             >
               {fieldLabel('custom-period', 'Custom period length').text}
             </TextField>
@@ -2782,16 +2812,21 @@ export function SessionsScreen({ navigation }: Props) {
         <TextField
           look={LABEL_FIELD_LOOK}
           theme={theme}
+          ref={subInputs.payments}
           field={fieldLabel('payments', t('sessions.field.payments', { max: SUBSCRIPTION_MAX_PAYMENTS }))}
           value={subForm.payments}
           onChangeText={(t) => setSubForm((prev) => ({ ...prev, payments: t }))}
           keyboardType="number-pad"
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => subInputs.feeBudget.current?.focus()}
         >
           {t('sessions.field.payments', { max: SUBSCRIPTION_MAX_PAYMENTS })}
         </TextField>
         <TextField
           look={LABEL_FIELD_LOOK}
           theme={theme}
+          ref={subInputs.feeBudget}
           field={fieldLabel('fee-budget', t('sessions.field.feeBudget', { symbol }))}
           value={subFeeBudgetText}
           // Typing makes the figure the user's own; clearing the field goes
@@ -2800,6 +2835,9 @@ export function SessionsScreen({ navigation }: Props) {
           placeholder={feeBudgetPlaceholder(symbol)}
           placeholderTextColor={theme.textMuted}
           keyboardType="decimal-pad"
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => subInputs.name.current?.focus()}
         >
           {t('sessions.field.feeBudget', { symbol })}
         </TextField>
@@ -2840,12 +2878,14 @@ export function SessionsScreen({ navigation }: Props) {
         <TextField
           look={LABEL_FIELD_LOOK}
           theme={theme}
+          ref={subInputs.name}
           field={fieldLabel('name', 'Name (optional)')}
           value={subForm.label}
           onChangeText={(t) => setSubForm((prev) => ({ ...prev, label: t }))}
           placeholder={recurringForm ? tx('e.g. rent') : tx('e.g. the service’s name')}
           placeholderTextColor={theme.textMuted}
           maxLength={64}
+          returnKeyType="done"
         >
           <T>Name (optional)</T>
         </TextField>
@@ -3026,6 +3066,7 @@ export function SessionsScreen({ navigation }: Props) {
             <TextField
               look={LABEL_FIELD_LOOK}
               theme={theme}
+              ref={callInputs[i]?.target}
               field={fieldLabel(`call-${i}`, t('sessions.call.targetLabel', { n: i + 1 }))}
               value={d.target}
               onChangeText={(t) => setDrafts((prev) => prev.map((x, j) => (j === i ? { ...x, target: t } : x)))}
@@ -3033,6 +3074,9 @@ export function SessionsScreen({ navigation }: Props) {
               placeholderTextColor={theme.textMuted}
               autoCapitalize="none"
               autoCorrect={false}
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => callInputs[i]?.selector.current?.focus()}
             >
               {t('sessions.call.heading', { n: i + 1 })}
             </TextField>
@@ -3043,6 +3087,7 @@ export function SessionsScreen({ navigation }: Props) {
             <TextField
               look={HINT_FIELD_LOOK}
               theme={theme}
+              ref={callInputs[i]?.selector}
               field={fieldLabel(`call-${i}-function`, t('sessions.call.function', { n: i + 1 }))}
               value={d.selector}
               onChangeText={(t) => setDrafts((prev) => prev.map((x, j) => (j === i ? { ...x, selector: t } : x)))}
@@ -3050,18 +3095,25 @@ export function SessionsScreen({ navigation }: Props) {
               placeholderTextColor={theme.textMuted}
               autoCapitalize="none"
               autoCorrect={false}
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => callInputs[i]?.cap.current?.focus()}
             >
               {fieldLabel(`call-${i}-function`, t('sessions.call.function', { n: i + 1 })).text}
             </TextField>
             <TextField
               look={HINT_FIELD_LOOK}
               theme={theme}
+              ref={callInputs[i]?.cap}
               field={fieldLabel(`call-${i}-cap`, t('sessions.call.cap', { n: i + 1, symbol }))}
               value={d.valueCapEth}
               onChangeText={(t) => setDrafts((prev) => prev.map((x, j) => (j === i ? { ...x, valueCapEth: t } : x)))}
               placeholder={tx('Empty means 0')}
               placeholderTextColor={theme.textMuted}
               keyboardType="decimal-pad"
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => (callInputs[i + 1]?.target ?? gasBudgetInput).current?.focus()}
             >
               {fieldLabel(`call-${i}-cap`, t('sessions.call.cap', { n: i + 1, symbol })).text}
             </TextField>
@@ -3089,12 +3141,14 @@ export function SessionsScreen({ navigation }: Props) {
         <TextField
           look={LABEL_FIELD_LOOK}
           theme={theme}
+          ref={gasBudgetInput}
           field={fieldLabel('gas-budget', 'Gas budget (optional)')}
           value={gasBudgetEth}
           onChangeText={setGasBudgetEth}
           placeholder={feeBudgetPlaceholder(symbol)}
           placeholderTextColor={theme.textMuted}
           keyboardType="decimal-pad"
+          returnKeyType="done"
         >
           <T>Gas budget (optional)</T>
         </TextField>

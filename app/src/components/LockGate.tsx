@@ -303,8 +303,9 @@ export function LockGate({ children }: { children: React.ReactNode }) {
  *    accessibilityState, react-native 0.86.3
  *    Libraries/Components/View/ViewAccessibility.d.ts:33, :44, :48); the
  *    progress line is spoken as "N of 6 digits entered" (never the digits),
- *    and the message line is a polite live region on Android
- *    (accessibilityLiveRegion, ViewAccessibility.d.ts:245). Nothing it
+ *    and both the progress line and the message line are polite live
+ *    regions on Android (accessibilityLiveRegion, ViewAccessibility.d.ts:245),
+ *    so the count is heard after each key. Nothing it
  *    says depends on which wallet a PIN would open.
  *  - A wait after too many wrong PINs (../wallet/pin.ts) is counted down on
  *    the message line, once a second, from the time stamped in the PIN
@@ -400,8 +401,10 @@ export function PinPad({
   return (
     <View style={styles.pad}>
       <Text style={[styles.padPrompt, { color: theme.text }]}>{localize(prompt)}</Text>
+      {/* A polite live region: after each key a screen reader says how many digits are entered (never which). */}
       <Text
         accessibilityLabel={t('lock.digitsEntered', { count: digits.length, total: PIN_LENGTH })}
+        accessibilityLiveRegion="polite"
         style={[styles.padDots, { color: theme.text }]}
       >
         {dots}

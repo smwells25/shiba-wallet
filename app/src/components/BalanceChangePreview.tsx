@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { toHex } from '@shiba-wallet/chains-evm';
 import { useTheme, type Theme } from '../theme';
 import { radius, space, typeScale } from '../theme-tokens';
-import { maskedSpokenProps } from '../a11y';
+import { maskedSpokenProps, spokenWarningText } from '../a11y';
 import { localize, t, tx } from '../i18n/index';
 import { T } from '../i18n/T';
 import { useI18n } from '../i18n/useI18n';
@@ -196,7 +196,8 @@ function PreviewLineView({ text, tone, theme }: { text: string; tone: PreviewTon
       <View
         style={[styles.warning, { backgroundColor: theme.warningSurface, borderColor: theme.warningBorder }]}
       >
-        <Text {...maskedSpokenProps(`⚠ ${text}`)} style={[styles.line, styles.bold, { color: theme.warningText }]}>⚠ {text}</Text>
+        {/* Spoken "Warning: …" instead of the glyph's name, as RiskWarnings does (Hide amounts' mask in words). */}
+        <Text accessibilityLabel={spokenWarningText(text)} style={[styles.line, styles.bold, { color: theme.warningText }]}>⚠ {text}</Text>
       </View>
     );
   }

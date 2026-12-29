@@ -16,10 +16,11 @@
 // as well, and must fail there.
 //
 // At the end, through scripts/source-query.mjs (the syntax tree, not the
-// text): every <Switch> under app/src has a spoken name and the app's
+// text): every <Switch> under app/src has a spoken name, its own or, when it
+// is hidden from a screen reader, that of the row around it (the shared
+// consent row is one switch element named by its sentence), and the app's
 // colours, and so does every use of a component that passes its own
-// accessibilityLabel on to its switch (the shared consent row and the
-// "Send anyway" override built on it); the two consent switches of the sheet
+// accessibilityLabel on to its switch; the two consent switches of the sheet
 // are named with the sentence drawn beside them, in English and in Spanish. Every `spoken`
 // attribute under app/src (a row's one spoken stop) has no text written
 // outside the string table, so it is spoken in the chosen language; the nine
@@ -467,7 +468,26 @@ function usesOf(q, w) {
 }
 
 /**
- * Every <Switch> under app/src that has no spoken name, or does not take the
+ * True when the switch `el` is named by the row around it rather than by a
+ * label of its own: it is hidden from a screen reader
+ * (importantForAccessibility="no-hide-descendants" and
+ * accessibilityElementsHidden), and the element that holds it is one element
+ * for a screen reader (`accessible`) with the switch role, a state that says
+ * whether it is checked, and a spoken name. A screen reader then meets the row
+ * as the switch, named by what the row's label says.
+ */
+function namedByRow(q, el) {
+  if (el.text('importantForAccessibility') !== 'no-hide-descendants') return false;
+  if (!['true', '{true}'].includes(el.text('accessibilityElementsHidden') ?? '')) return false;
+  const row = q.parentElement(el);
+  if (row === null) return false;
+  return ['true', '{true}'].includes(row.text('accessible') ?? '') && row.text('accessibilityRole') === 'switch' &&
+    /\bchecked\s*:/.test(row.text('accessibilityState') ?? '') && !blankLabel(row.attributes.get('accessibilityLabel'));
+}
+
+/**
+ * Every <Switch> under app/src that has no spoken name (neither a label of its
+ * own nor, hidden, the name of its row: namedByRow), or does not take the
  * app's colours; every use of a switch wrapper (switchWrappers) that gives it
  * no spoken name, or imports it under another name; and any Switch imported
  * under another name.
@@ -477,9 +497,12 @@ function switchProblems(q) {
   const elements = q.jsxElementsIn('src', 'Switch');
   const wrappers = switchWrappers(q);
   const forwards = (el) => wrappers.some((w) => w.rel === el.rel && w.name === el.within && el.text('accessibilityLabel') === w.prop);
+  const rowNamed = [];
   for (const el of elements) {
     const label = el.attributes.get('accessibilityLabel');
-    if (!forwards(el) && blankLabel(label)) problems.push(`${el.rel}:${el.line} has no accessibilityLabel`);
+    const byRow = namedByRow(q, el);
+    if (byRow) rowNamed.push(`${el.rel}#${el.within}`);
+    if (!forwards(el) && !byRow && blankLabel(label)) problems.push(`${el.rel}:${el.line} has no accessibilityLabel`);
     if (!el.spreads.includes('switchColors(theme)')) problems.push(`${el.rel}:${el.line} does not spread switchColors(theme)`);
   }
   let uses = 0;
@@ -504,14 +527,19 @@ function switchProblems(q) {
       if (!elements.some((el) => el.rel === rel)) problems.push(`${rel} imports Switch but no <Switch> element was found in it`);
     }
   }
-  return { problems, count: elements.length, files: new Set(elements.map((el) => el.rel)).size, importers: importers.length, wrappers: wrappers.map((w) => w.key), uses };
+  return { problems, count: elements.length, files: new Set(elements.map((el) => el.rel)).size, importers: importers.length, wrappers: wrappers.map((w) => w.key), uses, rowNamed };
 }
 
 const SHEET_REL = 'src/components/WcApprovalSheet.tsx';
+const CONSENT_REL = 'src/ui/ConsentSwitchRow.tsx';
+const OVERRIDE_REL = 'src/ui/SimulationOverride.tsx';
 const realSwitches = switchProblems(appSource);
-check(`every <Switch> under app/src has a spoken name (accessibilityLabel) (${realSwitches.count} switches in ${realSwitches.files} files, found by structure), and so does every use of a component that names its switch from its own accessibilityLabel (${realSwitches.uses} uses of ${realSwitches.wrappers.join(', ')})`,
+// The shared consent row (and the "Send anyway" override built on it) is one
+// element for a screen reader, named by its row; the names its users still
+// pass are not spoken, so its uses are no longer held to the wrapper rule.
+check(`every <Switch> under app/src has a spoken name, a label of its own or, hidden from a screen reader, the name of its row (role switch, its state, a name) (${realSwitches.count} switches in ${realSwitches.files} files, found by structure; named by their row: ${realSwitches.rowNamed.join(', ')}), and so does every use of a component that names its switch from its own accessibilityLabel (${realSwitches.uses} uses of ${realSwitches.wrappers.join(', ') || 'none'})`,
   realSwitches.count > 0 && realSwitches.problems.filter((p) => p.includes('accessibilityLabel')).length === 0 &&
-    ['src/ui/ConsentSwitchRow.tsx#ConsentSwitchRow', 'src/ui/SimulationOverride.tsx#SimulationOverride'].every((k) => realSwitches.wrappers.includes(k)),
+    realSwitches.rowNamed.includes(`${CONSENT_REL}#ConsentSwitchRow`),
   JSON.stringify(realSwitches));
 check('…and each spreads switchColors(theme); no file imports Switch under another name; every file that imports Switch has its switches found',
   realSwitches.importers === realSwitches.files && realSwitches.problems.length === 0, JSON.stringify(realSwitches.problems));
@@ -523,28 +551,38 @@ const sheetMutant = (from, to) => {
 };
 /** True when the switch check, run on the mutated tree `q`, reports a problem matching `pattern` (null `q`: the mutation was not made, so not caught). */
 const caughtBySwitchCheck = (q, pattern = /has no accessibilityLabel/) => q !== null && switchProblems(q).problems.some((p) => pattern.test(p));
-// The sheet's two consent switches are drawn by the shared consent row (src/ui/ConsentSwitchRow.tsx), the "Send anyway"
-// one through SimulationOverride: the name is given where the sheet uses them, and a use without one is caught there.
-check('…(mutant) the dApp sheet\'s "Send anyway" switch without its name is caught (a nameless switch through two wrappers)',
-  caughtBySwitchCheck(sheetMutant("                accessibilityLabel={t('send.anyway')}\n", '')));
-check('…(mutant) the dApp sheet\'s identity-risk switch without its name is caught (a nameless switch through the wrapper)',
-  caughtBySwitchCheck(sheetMutant("          accessibilityLabel={t('wc.identity.approveAnyway')}\n", '')));
-check('…(mutant) a screen\'s "Send anyway" switch without its name is caught (Send, through SimulationOverride)',
-  caughtBySwitchCheck(createSourceQuery({ base: appSource, overlay: { 'src/screens/SendScreen.tsx': mutate(appSource.text('src/screens/SendScreen.tsx'),
-    "accessibilityLabel={tx('Send anyway, although the pre-flight simulation failed')}", 'accessibilityLabel=""') ?? appSource.text('src/screens/SendScreen.tsx') } })));
-check('…(mutant) the shared consent row giving its switch no name of its own any more is caught',
-  caughtBySwitchCheck(createSourceQuery({ base: appSource, overlay: { 'src/ui/ConsentSwitchRow.tsx': mutate(appSource.text('src/ui/ConsentSwitchRow.tsx'),
-    ' accessibilityLabel={accessibilityLabel} value={value}', ' value={value}') ?? appSource.text('src/ui/ConsentSwitchRow.tsx') } })));
-check('…(mutant) SimulationOverride no longer passing its name on is caught',
-  caughtBySwitchCheck(createSourceQuery({ base: appSource, overlay: { 'src/ui/SimulationOverride.tsx': mutate(appSource.text('src/ui/SimulationOverride.tsx'),
-    '      accessibilityLabel={accessibilityLabel}\n', '') ?? appSource.text('src/ui/SimulationOverride.tsx') } })));
-check('…(mutant) the consent row imported under another name, which a search for its name would miss, is caught',
-  caughtBySwitchCheck(createSourceQuery({ base: appSource, overlay: { 'src/screens/MutantSwitchScreen.tsx':
-    "import { ConsentSwitchRow as Consent } from '../ui/ConsentSwitchRow';\nexport function M({ on, setOn, theme, look }) {\n  return <Consent look={look} theme={theme} value={on} onValueChange={setOn} accessibilityLabel=\"\" textKey=\"send.anyway\" />;\n}\n" } }), /imports ConsentSwitchRow as Consent/));
-check('…(mutant) a name given as an empty string is caught',
-  caughtBySwitchCheck(sheetMutant("accessibilityLabel={t('send.anyway')}", 'accessibilityLabel=""')));
-check('…(mutant) a name given as undefined, as null, or as a string of spaces is caught',
-  ['{undefined}', '{null}', '{" "}', '"  "'].every((value) => caughtBySwitchCheck(sheetMutant("accessibilityLabel={t('send.anyway')}", `accessibilityLabel=${value}`))));
+const consentMutant = (from, to) => {
+  const m = mutate(appSource.text(CONSENT_REL), from, to);
+  return m === null ? null : createSourceQuery({ base: appSource, overlay: { [CONSENT_REL]: m } });
+};
+check('…(mutant) the shared consent row\'s name dropped is caught (its switch, hidden, is then nameless)',
+  caughtBySwitchCheck(consentMutant('      accessibilityLabel={sentence}\n', '')));
+check('…(mutant) the shared consent row given an empty name is caught',
+  caughtBySwitchCheck(consentMutant('accessibilityLabel={sentence}', 'accessibilityLabel=""')));
+check('…(mutant) the shared consent row not one element for a screen reader is caught',
+  caughtBySwitchCheck(consentMutant('      accessible\n', '')));
+check('…(mutant) the shared consent row without the switch role is caught',
+  caughtBySwitchCheck(consentMutant('accessibilityRole="switch"', 'accessibilityRole="none"')));
+check('…(mutant) the shared consent row without its state is caught',
+  caughtBySwitchCheck(consentMutant('      accessibilityState={{ checked: value }}\n', '')));
+check('…(mutant) the shared consent row\'s switch not hidden from a screen reader is caught (it would be a second, nameless stop)',
+  caughtBySwitchCheck(consentMutant('        importantForAccessibility="no-hide-descendants"\n', '')));
+// The wrapper rule itself, on a made-up wrapper (no wrapper of the app names its switch from a prop today).
+const WRAPPER_FILE = 'src/screens/MutantWrapper.tsx';
+const WRAPPER = "import { Switch } from 'react-native';\nexport function Toggle({ on, setOn, theme, accessibilityLabel }) {\n  return <Switch {...switchColors(theme)} accessibilityLabel={accessibilityLabel} value={on} onValueChange={setOn} />;\n}\n";
+const withWrapper = (use) => createSourceQuery({ base: appSource, overlay: { [WRAPPER_FILE]: WRAPPER, 'src/screens/MutantSwitchScreen.tsx': use } });
+const wrapperUse = (label) => `import { Toggle } from './MutantWrapper';\nexport function M({ on, setOn, theme }) {\n  return <Toggle on={on} setOn={setOn} theme={theme}${label} />;\n}\n`;
+check('the wrapper rule on a made-up wrapper: a use with a name is not a problem, and the wrapper is found',
+  (() => {
+    const r = switchProblems(withWrapper(wrapperUse(" accessibilityLabel={t('send.anyway')}")));
+    return r.wrappers.includes(`${WRAPPER_FILE}#Toggle`) && r.problems.length === 0;
+  })());
+check('…(mutant) a use of a wrapper without its name is caught',
+  caughtBySwitchCheck(withWrapper(wrapperUse(''))));
+check('…(mutant) a use of a wrapper with a name given as an empty string, undefined, null or a string of spaces is caught',
+  ['=""', '={undefined}', '={null}', '={" "}', '="  "'].every((value) => caughtBySwitchCheck(withWrapper(wrapperUse(` accessibilityLabel${value}`)))));
+check('…(mutant) a wrapper imported under another name, which a search for its name would miss, is caught',
+  caughtBySwitchCheck(withWrapper("import { Toggle as T2 } from './MutantWrapper';\nexport function M({ on, setOn, theme }) {\n  return <T2 on={on} setOn={setOn} theme={theme} accessibilityLabel=\"\" />;\n}\n"), /imports Toggle as T2/));
 check('…(mutant) a switch of a screen\'s own, outside the wrappers, without its name is still caught (Send\'s smart-account switch)',
   caughtBySwitchCheck(createSourceQuery({ base: appSource, overlay: { 'src/screens/SendScreen.tsx': (() => {
     const text = appSource.text('src/screens/SendScreen.tsx');
@@ -556,55 +594,50 @@ check('…(mutant) a switch of a screen\'s own, outside the wrappers, without it
 check('…(mutant) a new switch in another file, over several lines with its props reordered and no name, is caught',
   caughtBySwitchCheck(createSourceQuery({ base: appSource, overlay: { 'src/screens/MutantSwitchScreen.tsx':
     "import { Switch } from 'react-native';\nexport function M({ on, setOn, theme }) {\n  return (\n    <Switch\n      onValueChange={setOn}\n      value={on}\n      {...switchColors(theme)}\n    />\n  );\n}\n" } })));
+check('…(mutant) a new switch hidden from a screen reader in a row that is not one named switch element is caught',
+  caughtBySwitchCheck(createSourceQuery({ base: appSource, overlay: { 'src/screens/MutantSwitchScreen.tsx':
+    "import { Switch, View } from 'react-native';\nexport function M({ on, setOn, theme }) {\n  return (\n    <View accessible accessibilityState={{ checked: on }} accessibilityLabel=\"Name\">\n      <Switch {...switchColors(theme)} importantForAccessibility=\"no-hide-descendants\" accessibilityElementsHidden value={on} onValueChange={setOn} />\n    </View>\n  );\n}\n" } })));
 check('…(mutant) a switch imported under another name, which a search for <Switch would miss, is caught',
   caughtBySwitchCheck(createSourceQuery({ base: appSource, overlay: { 'src/screens/MutantSwitchScreen.tsx':
     "import { Switch as Toggle } from 'react-native';\nexport function M({ on, setOn }) {\n  return <Toggle value={on} onValueChange={setOn} />;\n}\n" } }), /imports Switch as Toggle/));
 
 // The two switches of the dApp sheet: the spoken name is the sentence drawn beside the switch, in English and in Spanish.
-// Both are drawn by the shared consent row (src/ui/ConsentSwitchRow.tsx), which draws the sentence of its `textKey`
-// with t() beside the switch (check-ui-pieces.mjs draws it); the "Send anyway" one through SimulationOverride, whose
-// textKey is read from its file.
-const CONSENT_REL = 'src/ui/ConsentSwitchRow.tsx';
-const OVERRIDE_REL = 'src/ui/SimulationOverride.tsx';
+// Both are drawn by the shared consent row (src/ui/ConsentSwitchRow.tsx), which names the row with the sentence of its
+// `textKey` and draws that same sentence beside the switch (check-ui-pieces.mjs draws it, in both languages); the
+// "Send anyway" one through SimulationOverride, whose textKey is read from its file. The accessibilityLabel the sheet
+// still passes is not spoken.
+/** The sentence each consent switch of the sheet shows and is named by, by the state it holds. */
+const SHEET_SENTENCES = { overrideSimulation: 'send.anyway', acknowledged: 'wc.identity.approveAnyway' };
 /**
- * For each consent switch of the sheet (a ConsentSwitchRow or SimulationOverride element): the string-table id its
- * label names (`t('<id>')`), the string-table id of the sentence drawn beside it, and the English of that sentence.
+ * For each consent switch of the sheet (a ConsentSwitchRow or SimulationOverride element): the state it holds and
+ * the string-table id of the sentence drawn beside it and spoken as its name, or null for the id when the row does
+ * not name itself with the sentence it draws.
  */
 function sheetSwitchNames(q) {
   const overrideKey = q.jsxElements(OVERRIDE_REL, 'ConsentSwitchRow')[0]?.attributes.get('textKey')?.text ?? null;
-  const drawsKey = q.text(CONSENT_REL).includes('{t(textKey)}');
+  const consent = q.text(CONSENT_REL);
+  const row = q.jsxElements(CONSENT_REL, 'Switch').map((el) => q.parentElement(el))[0] ?? null;
+  const sentenceText = q.jsxElements(CONSENT_REL, 'Text').some((el) => el.childText === '{sentence}');
+  const namesItself = consent.includes('const sentence = t(textKey);') && row !== null && row.text('accessibilityLabel') === 'sentence' && sentenceText;
   return [...q.jsxElements(SHEET_REL, 'ConsentSwitchRow'), ...q.jsxElements(SHEET_REL, 'SimulationOverride')].sort((a, b) => a.line - b.line).map((el) => {
-    const id = /^t\('([^']+)'\)$/.exec(el.text('accessibilityLabel') ?? '')?.[1] ?? null;
-    const shownId = !drawsKey ? null : el.tag === 'SimulationOverride' ? overrideKey : (el.attributes.get('textKey')?.text ?? null);
-    return { line: el.line, value: el.text('value'), id, shownId, english: shownId !== null && shownId in en ? en[shownId] : null };
+    const shownId = !namesItself ? null : el.tag === 'SimulationOverride' ? overrideKey : (el.attributes.get('textKey')?.text ?? null);
+    return { line: el.line, value: el.text('value'), shownId, english: shownId !== null && shownId in en ? en[shownId] : null };
   });
 }
 const nameMatchesText = (q) => {
   const rows = sheetSwitchNames(q);
   const ok = rows.length === 2 && rows.map((r) => r.value).join() === 'overrideSimulation,acknowledged' &&
-    rows.every((r) => r.id !== null && r.english !== null && ['en', 'es'].every((lang) => {
+    rows.every((r) => r.shownId === SHEET_SENTENCES[r.value] && r.english !== null && ['en', 'es'].every((lang) => {
       setActiveLanguage(lang);
-      const same = t(r.id) === t(r.shownId) && (lang !== 'en' || t(r.id) === r.english);
+      const said = t(r.shownId);
       setActiveLanguage('en');
-      return same;
+      return said.trim() !== '' && (lang !== 'en' || said === r.english);
     }));
   return { ok, rows };
 };
 const sheetNames = nameMatchesText(appSource);
-check('the dApp sheet\'s two consent switches ("Send anyway" and the identity-risk acknowledgement) are named from the string table with the very sentence shown beside each, in English and in Spanish',
+check('the dApp sheet\'s two consent switches ("Send anyway" and the identity-risk acknowledgement) are each one element named by the very sentence shown beside it, from the string table, in English and in Spanish',
   sheetNames.ok, JSON.stringify(sheetNames.rows));
-check('…(mutant) the two names swapped is caught',
-  (() => {
-    const m1 = mutate(sheet, "accessibilityLabel={t('send.anyway')}", 'accessibilityLabel={t(\'__A__\')}');
-    const m2 = m1 && mutate(m1, "accessibilityLabel={t('wc.identity.approveAnyway')}", "accessibilityLabel={t('send.anyway')}");
-    const m3 = m2 && mutate(m2, "accessibilityLabel={t('__A__')}", "accessibilityLabel={t('wc.identity.approveAnyway')}");
-    return m3 !== null && !nameMatchesText(withSheet(m3)).ok;
-  })());
-check('…(mutant) the "Send anyway" switch named with the other screens\' longer sentence (send.anyway.label) is caught',
-  (() => {
-    const q = sheetMutant("accessibilityLabel={t('send.anyway')}", "accessibilityLabel={t('send.anyway.label')}");
-    return q !== null && !nameMatchesText(q).ok;
-  })());
 check('…(mutant) the identity-risk row drawing another sentence beside its switch is caught',
   (() => {
     const q = sheetMutant('textKey="wc.identity.approveAnyway"', 'textKey="send.anyway"');
@@ -616,9 +649,14 @@ check('…(mutant) SimulationOverride drawing another sentence beside its switch
     const m = mutate(text, 'textKey="send.anyway"', 'textKey="send.anyway.label"');
     return m !== null && !nameMatchesText(createSourceQuery({ base: appSource, overlay: { [OVERRIDE_REL]: m } })).ok;
   })());
-check('…(mutant) a name written as an English literal instead of a table entry is caught',
+check('…(mutant) the consent row named by its textKey instead of the sentence it draws is caught',
   (() => {
-    const q = sheetMutant("accessibilityLabel={t('wc.identity.approveAnyway')}", "accessibilityLabel={'I understand the risk — let me approve anyway'}");
+    const q = consentMutant('accessibilityLabel={sentence}', 'accessibilityLabel={textKey}');
+    return q !== null && !nameMatchesText(q).ok;
+  })());
+check('…(mutant) the consent row drawing its textKey untranslated beside the switch is caught',
+  (() => {
+    const q = consentMutant('const sentence = t(textKey);', 'const sentence = textKey;');
     return q !== null && !nameMatchesText(q).ok;
   })());
 

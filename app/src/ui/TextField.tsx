@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Text, TextInput, type StyleProp, type TextInputProps, type TextStyle } from 'react-native';
 import type { Theme } from '../theme';
 import type { FieldA11y, FieldLabel } from './field-labels';
@@ -25,6 +25,12 @@ export interface TextFieldLook {
  * given, except its style (the look's) and its spoken name (the field's), and
  * each is passed to the input as it is.
  */
+/**
+ * A text field's input, as a ref names it (an alias: the source scans read
+ * `<TextInput` as a field, also in a type argument).
+ */
+export type FieldInput = TextInput;
+
 export type TextFieldProps = Omit<TextInputProps, 'style' | 'children' | keyof FieldA11y> & {
   look: TextFieldLook;
   theme: Theme;
@@ -32,6 +38,8 @@ export type TextFieldProps = Omit<TextInputProps, 'style' | 'children' | keyof F
   field: FieldLabel;
   /** What the label shows, as the screen writes it (the field's text, a <T> element, a sentence). */
   children: ReactNode;
+  /** The input's ref (a screen focuses the field with it), passed to the input like every other prop. */
+  ref?: Ref<FieldInput>;
 };
 
 /**

@@ -352,6 +352,7 @@ function Root() {
                     accessibilityLabel={tx('Settings')}
                     onPress={() => navigation.navigate('Settings')}
                     hitSlop={8}
+                    style={styles.gear}
                   >
                     <Text style={{ fontSize: 20, color: theme.accent }}>⚙︎</Text>
                   </Pressable>
@@ -477,6 +478,8 @@ const styles = StyleSheet.create({
   fill: {
     flex: 1,
   },
+  // The Settings gear's touch target: at least 48 by 48 dp (Android's minimum), the glyph centred in it.
+  gear: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   testnetBanner: {
     paddingTop: 8,
     paddingHorizontal: 16,

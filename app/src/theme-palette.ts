@@ -63,6 +63,12 @@ export interface Theme {
   /** Text drawn on a danger fill (destructive buttons). */
   onDanger: string;
   dangerSurface: string;
+  /**
+   * Text drawn on dangerSurface (the main-network badge). Today it has the
+   * value of `danger` in both palettes; it is its own token so that the
+   * badge's text can be given a colour of its own without changing `danger`.
+   */
+  onDangerSurface: string;
   warningSurface: string;
   warningBorder: string;
   warningText: string;
@@ -98,6 +104,7 @@ export const lightTheme: Theme = {
   danger: '#c62828',
   onDanger: '#ffffff',
   dangerSurface: '#fdecea',
+  onDangerSurface: '#c62828',
   warningSurface: '#fff6e5',
   warningBorder: '#e6b35a',
   warningText: '#7a4a00',
@@ -120,6 +127,7 @@ export const darkTheme: Theme = {
   danger: '#ef5350',
   onDanger: '#101216',
   dangerSurface: '#3a1f1f',
+  onDangerSurface: '#ef5350',
   warningSurface: '#332916',
   warningBorder: '#8a6a2f',
   warningText: '#f0c987',

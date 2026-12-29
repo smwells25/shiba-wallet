@@ -7,7 +7,7 @@ export type SimulationOverrideProps = {
   /** Whether the user chose to go on although the pre-flight simulation failed; held by the screen. */
   value: boolean;
   onValueChange: (value: boolean) => void;
-  /** The switch's spoken name, as the screen gives it (already in the active language). */
+  /** Passed on to ConsentSwitchRow, which no longer speaks it (the row is named by its sentence). */
   accessibilityLabel: string;
 };
 

@@ -646,7 +646,9 @@ console.log('check-simulation: the pinned lending token is named by symbol (pass
 // Phase 24 (the masked-amount follow-up to pass p24-solhist finding 1): under
 // Hide amounts a preview row such as "You send •••• USDC" was spoken
 // "You send 4 Bullet USDC". The card's row Texts now carry a spoken label
-// with the mask in words (a11y.ts maskedSpokenProps), only when masked.
+// with the mask in words (a11y.ts maskedSpokenProps), only when masked. A
+// warning row is always spoken "Warning: " and its line (spokenWarningText,
+// which also puts the mask in words), so the "⚠" glyph is not read aloud.
 console.log('check-simulation: masked preview rows are spoken "(amount hidden)" (phase 24)');
 {
   const a11y = await import('../src/a11y.ts');
@@ -665,7 +667,11 @@ console.log('check-simulation: masked preview rows are spoken "(amount hidden)" 
   const shown = describeAssetChanges(changes, metaM, opts(false));
   // What the card hands to the Text: the line itself, or "⚠ " + the line on a warning row.
   const asShown = (l) => (l.tone === 'warning' ? `⚠ ${l.text}` : l.text);
-  const spoken = hidden.map((l) => a11y.maskedSpokenProps(asShown(l)).accessibilityLabel);
+  // What the card gives a screen reader: an ordinary row's label from
+  // maskedSpokenProps (only when masked); a warning row's from
+  // spokenWarningText ("Warning: " and the line, the mask in words), always.
+  const spokenOf = (l) => (l.tone === 'warning' ? a11y.spokenWarningText(l.text) : a11y.maskedSpokenProps(l.text).accessibilityLabel);
+  const spoken = hidden.map(spokenOf);
   check('with Hide amounts on every row holding an amount carries a mask (the rows under test)',
     hidden.length === 5 && hidden.every((l) => l.text.includes(a11y.AMOUNT_MASK)), texts(hidden));
   check('…and each is spoken with "(amount hidden)" and never "••••"',
@@ -673,21 +679,24 @@ console.log('check-simulation: masked preview rows are spoken "(amount hidden)" 
   check('…exactly: "You send (amount hidden) ETH", "You receive (amount hidden) USDC", "You receive (amount hidden) × NFT #7 (…)"',
     spoken[0] === 'You send (amount hidden) ETH' && spoken[1] === 'You receive (amount hidden) USDC' &&
       spoken[2] === `You receive (amount hidden) × NFT #7 (${shortAddress(NFT)})`, spoken);
-  check('…the effectively-unlimited warning row keeps its "⚠" and speaks the mask in words',
-    spoken[4] === `⚠ Approval: ${shortAddress(SPENDER)} may spend up to (amount hidden) USDC (effectively unlimited)`, spoken[4]);
-  check('with Hide amounts off no row gets a label of its own (read exactly as before)',
-    shown.every((l) => Object.keys(a11y.maskedSpokenProps(asShown(l))).length === 0), shown);
+  check('…the effectively-unlimited warning row is spoken "Warning: " instead of the glyph, with the mask in words',
+    spoken[4] === `Warning: Approval: ${shortAddress(SPENDER)} may spend up to (amount hidden) USDC (effectively unlimited)`, spoken[4]);
+  check('with Hide amounts off no ordinary row gets a label of its own (read exactly as before), and the warning row is spoken "Warning: " and its line',
+    shown.every((l) => l.tone === 'warning' ? spokenOf(l) === `Warning: ${l.text}` : Object.keys(a11y.maskedSpokenProps(asShown(l))).length === 0) &&
+      shown.some((l) => l.tone === 'warning'), shown);
   check('…and the visible rows differ only by the mask', JSON.stringify(texts(hidden)) !== JSON.stringify(texts(shown)) &&
     hidden.every((l, i) => !shown[i].text.includes('••••') && l.tone === shown[i].tone));
   const card = readFileSync(new globalThis.URL('../src/components/BalanceChangePreview.tsx', import.meta.url), 'utf8');
-  const WARN = '<Text {...maskedSpokenProps(`⚠ ${text}`)} style={[styles.line, styles.bold, { color: theme.warningText }]}>⚠ {text}</Text>';
+  const WARN = '<Text accessibilityLabel={spokenWarningText(text)} style={[styles.line, styles.bold, { color: theme.warningText }]}>⚠ {text}</Text>';
   const LINE = '<Text {...maskedSpokenProps(text)} style={[styles.line, { color }]}>{text}</Text>';
-  const pin = (src) => src.includes("import { maskedSpokenProps } from '../a11y';") && src.includes(WARN) && src.includes(LINE);
-  check('BalanceChangePreview spreads maskedSpokenProps on both row Texts, with what each shows (source)', pin(card));
+  const pin = (src) => src.includes("import { maskedSpokenProps, spokenWarningText } from '../a11y';") && src.includes(WARN) && src.includes(LINE);
+  check('BalanceChangePreview spreads maskedSpokenProps on the ordinary row Text, and names the warning row with spokenWarningText of its line, the glyph shown but not spoken (source)', pin(card));
   check('…mutant caught: the ordinary row without the helper',
     !pin(card.replace(LINE, '<Text style={[styles.line, { color }]}>{text}</Text>')));
-  check('…mutant caught: the warning row without the helper',
+  check('…mutant caught: the warning row without its spoken label (the glyph read aloud again)',
     !pin(card.replace(WARN, '<Text style={[styles.line, styles.bold, { color: theme.warningText }]}>⚠ {text}</Text>')));
+  check('…mutant caught: the warning row back on maskedSpokenProps of the glyph and the line',
+    !pin(card.replace(WARN, '<Text {...maskedSpokenProps(`⚠ ${text}`)} style={[styles.line, styles.bold, { color: theme.warningText }]}>⚠ {text}</Text>')));
 }
 
 console.log(`\ncheck-simulation: ${passed} passed, ${failed} failed`);

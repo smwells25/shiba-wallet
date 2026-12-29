@@ -6368,8 +6368,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "6ad124efde5c5368",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "b9642c24efb5e241",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "d5993f543a0bc544",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "9ad2a82c2474b26c"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "bfea256d7e1d7ffe",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "c31306fce34d4b11"
     },
     "sample": [
      {
@@ -6412,8 +6412,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "6ad124efde5c5368",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "b9642c24efb5e241",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "d5993f543a0bc544",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "9ad2a82c2474b26c"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "bfea256d7e1d7ffe",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "c31306fce34d4b11"
     },
     "sample": [
      {
@@ -6456,8 +6456,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "6ad124efde5c5368",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "b9642c24efb5e241",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "d5993f543a0bc544",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "9ad2a82c2474b26c"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "bfea256d7e1d7ffe",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "c31306fce34d4b11"
     },
     "sample": [
      {
@@ -6502,8 +6502,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "9ba303f9b05c2055",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "d9dff240c88f4cf8",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "c05aa096bb14c749",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "b5326915ad4bf383"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "ffeed5761f0fefad",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "4aa944798504d919"
     },
     "sample": [
      {
@@ -6548,8 +6548,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; lang=en": "44714614577e99f8",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; lang=es": "d73eb66103061467",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; lang=en": "d3a15fe52abe748e",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; lang=es": "54ae4af6fcc715dc"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; lang=en": "fd1db7ded3e4a592",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; lang=es": "8cc14b81e06ce0de"
     },
     "sample": [
      {
@@ -6592,8 +6592,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; lang=en": "44714614577e99f8",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; lang=es": "d73eb66103061467",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; lang=en": "d3a15fe52abe748e",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; lang=es": "54ae4af6fcc715dc"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; lang=en": "fd1db7ded3e4a592",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; lang=es": "8cc14b81e06ce0de"
     },
     "sample": [
      {
@@ -6639,8 +6639,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "6ad124efde5c5368",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "b9642c24efb5e241",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "acd193b7b9864829",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "64e9b6a476eb1522"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "0f824a376f83ea18",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "8f838c205f29fb42"
     },
     "sample": [
      {
@@ -6683,8 +6683,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "6ad124efde5c5368",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "b9642c24efb5e241",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "acd193b7b9864829",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "64e9b6a476eb1522"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "0f824a376f83ea18",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "8f838c205f29fb42"
     },
     "sample": [
      {
@@ -6727,8 +6727,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "6ad124efde5c5368",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "b9642c24efb5e241",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "acd193b7b9864829",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "64e9b6a476eb1522"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "0f824a376f83ea18",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "8f838c205f29fb42"
     },
     "sample": [
      {
@@ -6771,8 +6771,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "6ad124efde5c5368",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "b9642c24efb5e241",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "acd193b7b9864829",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "64e9b6a476eb1522"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "0f824a376f83ea18",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "8f838c205f29fb42"
     },
     "sample": [
      {
@@ -6816,8 +6816,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; lang=en": "44714614577e99f8",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; lang=es": "d73eb66103061467",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; lang=en": "d3a15fe52abe748e",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; lang=es": "54ae4af6fcc715dc"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; lang=en": "fd1db7ded3e4a592",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; lang=es": "8cc14b81e06ce0de"
     },
     "sample": [
      {
@@ -6863,8 +6863,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "6ad124efde5c5368",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "b9642c24efb5e241",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "acd193b7b9864829",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "64e9b6a476eb1522"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "0f824a376f83ea18",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "8f838c205f29fb42"
     },
     "sample": [
      {
@@ -6907,8 +6907,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "6ad124efde5c5368",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "b9642c24efb5e241",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "acd193b7b9864829",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "64e9b6a476eb1522"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "0f824a376f83ea18",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "8f838c205f29fb42"
     },
     "sample": [
      {
@@ -6951,8 +6951,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "6ad124efde5c5368",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "b9642c24efb5e241",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "acd193b7b9864829",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "64e9b6a476eb1522"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "0f824a376f83ea18",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "8f838c205f29fb42"
     },
     "sample": [
      {
@@ -6995,8 +6995,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "6ad124efde5c5368",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "b9642c24efb5e241",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "acd193b7b9864829",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "64e9b6a476eb1522"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "0f824a376f83ea18",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "8f838c205f29fb42"
     },
     "sample": [
      {
@@ -7039,8 +7039,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "6ad124efde5c5368",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "b9642c24efb5e241",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "acd193b7b9864829",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "64e9b6a476eb1522"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "0f824a376f83ea18",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "8f838c205f29fb42"
     },
     "sample": [
      {
@@ -7084,8 +7084,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; lang=en": "44714614577e99f8",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; lang=es": "d73eb66103061467",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; lang=en": "d3a15fe52abe748e",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; lang=es": "54ae4af6fcc715dc"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; lang=en": "fd1db7ded3e4a592",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; lang=es": "8cc14b81e06ce0de"
     },
     "sample": [
      {
@@ -7131,8 +7131,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "6ad124efde5c5368",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "b9642c24efb5e241",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "acd193b7b9864829",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "64e9b6a476eb1522"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "0f824a376f83ea18",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "8f838c205f29fb42"
     },
     "sample": [
      {
@@ -7175,8 +7175,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "6ad124efde5c5368",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "b9642c24efb5e241",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "acd193b7b9864829",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "64e9b6a476eb1522"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "0f824a376f83ea18",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "8f838c205f29fb42"
     },
     "sample": [
      {
@@ -7219,8 +7219,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "6ad124efde5c5368",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "b9642c24efb5e241",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "acd193b7b9864829",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "64e9b6a476eb1522"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "0f824a376f83ea18",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "8f838c205f29fb42"
     },
     "sample": [
      {
@@ -7263,8 +7263,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "6ad124efde5c5368",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "b9642c24efb5e241",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "acd193b7b9864829",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "64e9b6a476eb1522"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "0f824a376f83ea18",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "8f838c205f29fb42"
     },
     "sample": [
      {
@@ -7308,8 +7308,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; lang=en": "44714614577e99f8",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; lang=es": "d73eb66103061467",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; lang=en": "d3a15fe52abe748e",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; lang=es": "54ae4af6fcc715dc"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; lang=en": "fd1db7ded3e4a592",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; lang=es": "8cc14b81e06ce0de"
     },
     "sample": [
      {
@@ -7354,8 +7354,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; lang=en": "44714614577e99f8",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; lang=es": "d73eb66103061467",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; lang=en": "d3a15fe52abe748e",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; lang=es": "54ae4af6fcc715dc"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; lang=en": "fd1db7ded3e4a592",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; lang=es": "8cc14b81e06ce0de"
     },
     "sample": [
      {
@@ -7401,8 +7401,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "44714614577e99f8",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "d73eb66103061467",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "d3a15fe52abe748e",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "54ae4af6fcc715dc"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "fd1db7ded3e4a592",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "8cc14b81e06ce0de"
     },
     "sample": [
      {
@@ -7446,8 +7446,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "44714614577e99f8",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "d73eb66103061467",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "d3a15fe52abe748e",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "54ae4af6fcc715dc"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "fd1db7ded3e4a592",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "8cc14b81e06ce0de"
     },
     "sample": [
      {
@@ -7491,8 +7491,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "44714614577e99f8",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "d73eb66103061467",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "d3a15fe52abe748e",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "54ae4af6fcc715dc"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "fd1db7ded3e4a592",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "8cc14b81e06ce0de"
     },
     "sample": [
      {
@@ -7537,8 +7537,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; lang=en": "44714614577e99f8",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; lang=es": "d73eb66103061467",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; lang=en": "d3a15fe52abe748e",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; lang=es": "54ae4af6fcc715dc"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; lang=en": "fd1db7ded3e4a592",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; lang=es": "8cc14b81e06ce0de"
     },
     "sample": [
      {
@@ -7581,8 +7581,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; lang=en": "44714614577e99f8",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; lang=es": "d73eb66103061467",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; lang=en": "d3a15fe52abe748e",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; lang=es": "54ae4af6fcc715dc"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; lang=en": "fd1db7ded3e4a592",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; lang=es": "8cc14b81e06ce0de"
     },
     "sample": [
      {
@@ -7629,8 +7629,8 @@
     "cases": {
      "network={\"label\":\"Sepolia\"}; testnet=true; theme=theme; lang=en": "6ad124efde5c5368",
      "network={\"label\":\"Sepolia\"}; testnet=true; theme=theme; lang=es": "b9642c24efb5e241",
-     "network={\"label\":\"Sepolia\"}; testnet=false; theme=theme; lang=en": "039abce8c449162c",
-     "network={\"label\":\"Sepolia\"}; testnet=false; theme=theme; lang=es": "5e19720e43dd6872"
+     "network={\"label\":\"Sepolia\"}; testnet=false; theme=theme; lang=en": "058bbbbc59386532",
+     "network={\"label\":\"Sepolia\"}; testnet=false; theme=theme; lang=es": "91af1863815f23a2"
     },
     "sample": [
      {
@@ -7674,8 +7674,8 @@
     "cases": {
      "network={\"label\":\"Sepolia\"}; testnet=true; theme=theme; lang=en": "6ad124efde5c5368",
      "network={\"label\":\"Sepolia\"}; testnet=true; theme=theme; lang=es": "b9642c24efb5e241",
-     "network={\"label\":\"Sepolia\"}; testnet=false; theme=theme; lang=en": "039abce8c449162c",
-     "network={\"label\":\"Sepolia\"}; testnet=false; theme=theme; lang=es": "5e19720e43dd6872"
+     "network={\"label\":\"Sepolia\"}; testnet=false; theme=theme; lang=en": "058bbbbc59386532",
+     "network={\"label\":\"Sepolia\"}; testnet=false; theme=theme; lang=es": "91af1863815f23a2"
     },
     "sample": [
      {
@@ -7719,8 +7719,8 @@
     "cases": {
      "network={\"label\":\"Sepolia\"}; testnet=true; theme=theme; lang=en": "6ad124efde5c5368",
      "network={\"label\":\"Sepolia\"}; testnet=true; theme=theme; lang=es": "b9642c24efb5e241",
-     "network={\"label\":\"Sepolia\"}; testnet=false; theme=theme; lang=en": "039abce8c449162c",
-     "network={\"label\":\"Sepolia\"}; testnet=false; theme=theme; lang=es": "5e19720e43dd6872"
+     "network={\"label\":\"Sepolia\"}; testnet=false; theme=theme; lang=en": "058bbbbc59386532",
+     "network={\"label\":\"Sepolia\"}; testnet=false; theme=theme; lang=es": "91af1863815f23a2"
     },
     "sample": [
      {
@@ -7764,8 +7764,8 @@
     "cases": {
      "network={\"label\":\"Sepolia\"}; testnet=true; theme=theme; lang=en": "6ad124efde5c5368",
      "network={\"label\":\"Sepolia\"}; testnet=true; theme=theme; lang=es": "b9642c24efb5e241",
-     "network={\"label\":\"Sepolia\"}; testnet=false; theme=theme; lang=en": "039abce8c449162c",
-     "network={\"label\":\"Sepolia\"}; testnet=false; theme=theme; lang=es": "5e19720e43dd6872"
+     "network={\"label\":\"Sepolia\"}; testnet=false; theme=theme; lang=en": "058bbbbc59386532",
+     "network={\"label\":\"Sepolia\"}; testnet=false; theme=theme; lang=es": "91af1863815f23a2"
     },
     "sample": [
      {
@@ -7810,8 +7810,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "44714614577e99f8",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "d73eb66103061467",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "d3a15fe52abe748e",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "54ae4af6fcc715dc"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "fd1db7ded3e4a592",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "8cc14b81e06ce0de"
     },
     "sample": [
      {
@@ -7855,8 +7855,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "44714614577e99f8",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "d73eb66103061467",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "d3a15fe52abe748e",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "54ae4af6fcc715dc"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "fd1db7ded3e4a592",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "8cc14b81e06ce0de"
     },
     "sample": [
      {
@@ -7900,8 +7900,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "44714614577e99f8",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "d73eb66103061467",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "d3a15fe52abe748e",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "54ae4af6fcc715dc"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "fd1db7ded3e4a592",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "8cc14b81e06ce0de"
     },
     "sample": [
      {
@@ -7945,8 +7945,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "44714614577e99f8",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "d73eb66103061467",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "d3a15fe52abe748e",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "54ae4af6fcc715dc"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "fd1db7ded3e4a592",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "8cc14b81e06ce0de"
     },
     "sample": [
      {
@@ -7990,8 +7990,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "44714614577e99f8",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "d73eb66103061467",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "d3a15fe52abe748e",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "54ae4af6fcc715dc"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "fd1db7ded3e4a592",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "8cc14b81e06ce0de"
     },
     "sample": [
      {
@@ -8037,8 +8037,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "6ad124efde5c5368",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "b9642c24efb5e241",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "acd193b7b9864829",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "64e9b6a476eb1522"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "0f824a376f83ea18",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "8f838c205f29fb42"
     },
     "sample": [
      {
@@ -8081,8 +8081,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "6ad124efde5c5368",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "b9642c24efb5e241",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "acd193b7b9864829",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "64e9b6a476eb1522"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "0f824a376f83ea18",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "8f838c205f29fb42"
     },
     "sample": [
      {
@@ -8125,8 +8125,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "6ad124efde5c5368",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "b9642c24efb5e241",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "acd193b7b9864829",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "64e9b6a476eb1522"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "0f824a376f83ea18",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "8f838c205f29fb42"
     },
     "sample": [
      {
@@ -8169,8 +8169,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "6ad124efde5c5368",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "b9642c24efb5e241",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "acd193b7b9864829",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "64e9b6a476eb1522"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "0f824a376f83ea18",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "8f838c205f29fb42"
     },
     "sample": [
      {
@@ -8215,8 +8215,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "6ad124efde5c5368",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "b9642c24efb5e241",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "acd193b7b9864829",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "64e9b6a476eb1522"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "0f824a376f83ea18",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "8f838c205f29fb42"
     },
     "sample": [
      {
@@ -8259,8 +8259,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "6ad124efde5c5368",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "b9642c24efb5e241",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "acd193b7b9864829",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "64e9b6a476eb1522"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "0f824a376f83ea18",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "8f838c205f29fb42"
     },
     "sample": [
      {
@@ -8303,8 +8303,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "6ad124efde5c5368",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "b9642c24efb5e241",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "acd193b7b9864829",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "64e9b6a476eb1522"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "0f824a376f83ea18",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "8f838c205f29fb42"
     },
     "sample": [
      {
@@ -8347,8 +8347,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "6ad124efde5c5368",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "b9642c24efb5e241",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "acd193b7b9864829",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "64e9b6a476eb1522"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "0f824a376f83ea18",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "8f838c205f29fb42"
     },
     "sample": [
      {
@@ -8393,8 +8393,8 @@
     "cases": {
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=en": "44714614577e99f8",
      "evmChain={\"label\":\"Sepolia\",\"testnet\":true}; theme=theme; lang=es": "d73eb66103061467",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "d3a15fe52abe748e",
-     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "54ae4af6fcc715dc"
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=en": "fd1db7ded3e4a592",
+     "evmChain={\"label\":\"Base\",\"testnet\":false}; theme=theme; lang=es": "8cc14b81e06ce0de"
     },
     "sample": [
      {
@@ -8441,15 +8441,27 @@
      "theme"
     ],
     "cases": {
-     "overrideSimulation=false; setOverrideSimulation=fn; theme=theme; lang=en": "38ebf03db4620dec",
-     "overrideSimulation=false; setOverrideSimulation=fn; theme=theme; lang=es": "1263159b0abbbd29",
-     "overrideSimulation=true; setOverrideSimulation=fn; theme=theme; lang=en": "03dbba72c31f5503",
-     "overrideSimulation=true; setOverrideSimulation=fn; theme=theme; lang=es": "e4bbfd9c2186210c"
+     "overrideSimulation=false; setOverrideSimulation=fn; theme=theme; lang=en": "8072a5d3913f53db",
+     "overrideSimulation=false; setOverrideSimulation=fn; theme=theme; lang=es": "23bfb964a6d24883",
+     "overrideSimulation=true; setOverrideSimulation=fn; theme=theme; lang=en": "e7b16d28025f7b2d",
+     "overrideSimulation=true; setOverrideSimulation=fn; theme=theme; lang=es": "925d03cf7a54adde"
     },
     "sample": [
      {
       "el": "View",
       "props": {
+       "accessibilityActions": [
+        {
+         "name": "activate"
+        }
+       ],
+       "accessibilityLabel": "Send anyway (I understand it will probably fail)",
+       "accessibilityRole": "switch",
+       "accessibilityState": {
+        "checked": false
+       },
+       "accessible": true,
+       "onAccessibilityAction": "fn:(a function)",
        "style": {
         "alignItems": "center",
         "flexDirection": "row",
@@ -8460,7 +8472,8 @@
        {
         "el": "Switch",
         "props": {
-         "accessibilityLabel": "Send anyway (I understand it will probably fail)",
+         "accessibilityElementsHidden": true,
+         "importantForAccessibility": "no-hide-descendants",
          "ios_backgroundColor": "theme.controlBorder",
          "onValueChange": "fn:setOverrideSimulation",
          "thumbColor": "theme.switchThumb",
@@ -8498,15 +8511,27 @@
      "theme"
     ],
     "cases": {
-     "acknowledged=false; setAcknowledged=fn; theme=theme; lang=en": "8533877e346e5e07",
-     "acknowledged=false; setAcknowledged=fn; theme=theme; lang=es": "3779e238c5392e79",
-     "acknowledged=true; setAcknowledged=fn; theme=theme; lang=en": "36b4000ff2b11047",
-     "acknowledged=true; setAcknowledged=fn; theme=theme; lang=es": "d12cde451868dea3"
+     "acknowledged=false; setAcknowledged=fn; theme=theme; lang=en": "0e8fbc7ae0487047",
+     "acknowledged=false; setAcknowledged=fn; theme=theme; lang=es": "317b0f33bfe029fb",
+     "acknowledged=true; setAcknowledged=fn; theme=theme; lang=en": "46ed459c4b58f460",
+     "acknowledged=true; setAcknowledged=fn; theme=theme; lang=es": "f54c329c08dd3c30"
     },
     "sample": [
      {
       "el": "View",
       "props": {
+       "accessibilityActions": [
+        {
+         "name": "activate"
+        }
+       ],
+       "accessibilityLabel": "I understand the risk — let me approve anyway",
+       "accessibilityRole": "switch",
+       "accessibilityState": {
+        "checked": false
+       },
+       "accessible": true,
+       "onAccessibilityAction": "fn:(a function)",
        "style": {
         "alignItems": "center",
         "flexDirection": "row",
@@ -8517,7 +8542,8 @@
        {
         "el": "Switch",
         "props": {
-         "accessibilityLabel": "I understand the risk — let me approve anyway",
+         "accessibilityElementsHidden": true,
+         "importantForAccessibility": "no-hide-descendants",
          "ios_backgroundColor": "theme.controlBorder",
          "onValueChange": "fn:setAcknowledged",
          "thumbColor": "theme.switchThumb",
@@ -8557,15 +8583,27 @@
      "theme"
     ],
     "cases": {
-     "overrideSimulation=false; setOverrideSimulation=fn; theme=theme; lang=en": "877e875c45fa6eba",
-     "overrideSimulation=false; setOverrideSimulation=fn; theme=theme; lang=es": "c7743004c51fce76",
-     "overrideSimulation=true; setOverrideSimulation=fn; theme=theme; lang=en": "f7b7ab04363fe291",
-     "overrideSimulation=true; setOverrideSimulation=fn; theme=theme; lang=es": "fea1c2f44c3a1779"
+     "overrideSimulation=false; setOverrideSimulation=fn; theme=theme; lang=en": "888327f4833aefdb",
+     "overrideSimulation=false; setOverrideSimulation=fn; theme=theme; lang=es": "4037c0c6e819e663",
+     "overrideSimulation=true; setOverrideSimulation=fn; theme=theme; lang=en": "e874a6fe1ff30e9b",
+     "overrideSimulation=true; setOverrideSimulation=fn; theme=theme; lang=es": "f9da99da44a47a89"
     },
     "sample": [
      {
       "el": "View",
       "props": {
+       "accessibilityActions": [
+        {
+         "name": "activate"
+        }
+       ],
+       "accessibilityLabel": "Send anyway (I understand it will probably fail)",
+       "accessibilityRole": "switch",
+       "accessibilityState": {
+        "checked": false
+       },
+       "accessible": true,
+       "onAccessibilityAction": "fn:(a function)",
        "style": {
         "alignItems": "center",
         "flexDirection": "row",
@@ -8576,7 +8614,8 @@
        {
         "el": "Switch",
         "props": {
-         "accessibilityLabel": "Send anyway, although the pre-flight simulation failed",
+         "accessibilityElementsHidden": true,
+         "importantForAccessibility": "no-hide-descendants",
          "ios_backgroundColor": "theme.controlBorder",
          "onValueChange": "fn:setOverrideSimulation",
          "thumbColor": "theme.switchThumb",
@@ -8616,15 +8655,27 @@
      "theme"
     ],
     "cases": {
-     "overrideSimulation=false; setOverrideSimulation=fn; theme=theme; lang=en": "1007bb172486ce4a",
-     "overrideSimulation=false; setOverrideSimulation=fn; theme=theme; lang=es": "f1caae3f9a80b67c",
-     "overrideSimulation=true; setOverrideSimulation=fn; theme=theme; lang=en": "abd625350694f447",
-     "overrideSimulation=true; setOverrideSimulation=fn; theme=theme; lang=es": "c82ca9fb0e8641b2"
+     "overrideSimulation=false; setOverrideSimulation=fn; theme=theme; lang=en": "c4cb4e6cee6c3292",
+     "overrideSimulation=false; setOverrideSimulation=fn; theme=theme; lang=es": "93b44ff0b365ef1e",
+     "overrideSimulation=true; setOverrideSimulation=fn; theme=theme; lang=en": "114a11d74634f811",
+     "overrideSimulation=true; setOverrideSimulation=fn; theme=theme; lang=es": "ae394101503bd518"
     },
     "sample": [
      {
       "el": "View",
       "props": {
+       "accessibilityActions": [
+        {
+         "name": "activate"
+        }
+       ],
+       "accessibilityLabel": "Prepare it anyway (I understand it will probably fail)",
+       "accessibilityRole": "switch",
+       "accessibilityState": {
+        "checked": false
+       },
+       "accessible": true,
+       "onAccessibilityAction": "fn:(a function)",
        "style": {
         "alignItems": "center",
         "flexDirection": "row",
@@ -8635,7 +8686,8 @@
        {
         "el": "Switch",
         "props": {
-         "accessibilityLabel": "Prepare it anyway, although the pre-flight simulation failed",
+         "accessibilityElementsHidden": true,
+         "importantForAccessibility": "no-hide-descendants",
          "ios_backgroundColor": "theme.controlBorder",
          "onValueChange": "fn:setOverrideSimulation",
          "thumbColor": "theme.switchThumb",
@@ -8677,15 +8729,27 @@
      "theme"
     ],
     "cases": {
-     "overrideSimulation=false; setOverrideSimulation=fn; theme=theme; lang=en": "6370a1a6e292589d",
-     "overrideSimulation=false; setOverrideSimulation=fn; theme=theme; lang=es": "40a8121b8efe565d",
-     "overrideSimulation=true; setOverrideSimulation=fn; theme=theme; lang=en": "21c1fc8df50f8143",
-     "overrideSimulation=true; setOverrideSimulation=fn; theme=theme; lang=es": "3b652bf6bce25d3e"
+     "overrideSimulation=false; setOverrideSimulation=fn; theme=theme; lang=en": "8072a5d3913f53db",
+     "overrideSimulation=false; setOverrideSimulation=fn; theme=theme; lang=es": "23bfb964a6d24883",
+     "overrideSimulation=true; setOverrideSimulation=fn; theme=theme; lang=en": "e7b16d28025f7b2d",
+     "overrideSimulation=true; setOverrideSimulation=fn; theme=theme; lang=es": "925d03cf7a54adde"
     },
     "sample": [
      {
       "el": "View",
       "props": {
+       "accessibilityActions": [
+        {
+         "name": "activate"
+        }
+       ],
+       "accessibilityLabel": "Send anyway (I understand it will probably fail)",
+       "accessibilityRole": "switch",
+       "accessibilityState": {
+        "checked": false
+       },
+       "accessible": true,
+       "onAccessibilityAction": "fn:(a function)",
        "style": {
         "alignItems": "center",
         "flexDirection": "row",
@@ -8696,7 +8760,8 @@
        {
         "el": "Switch",
         "props": {
-         "accessibilityLabel": "Send anyway, although the pre-flight simulation failed",
+         "accessibilityElementsHidden": true,
+         "importantForAccessibility": "no-hide-descendants",
          "ios_backgroundColor": "theme.controlBorder",
          "onValueChange": "fn:setOverrideSimulation",
          "thumbColor": "theme.switchThumb",
@@ -8734,15 +8799,27 @@
      "theme"
     ],
     "cases": {
-     "overrideSimulation=false; setOverrideSimulation=fn; theme=theme; lang=en": "6370a1a6e292589d",
-     "overrideSimulation=false; setOverrideSimulation=fn; theme=theme; lang=es": "40a8121b8efe565d",
-     "overrideSimulation=true; setOverrideSimulation=fn; theme=theme; lang=en": "21c1fc8df50f8143",
-     "overrideSimulation=true; setOverrideSimulation=fn; theme=theme; lang=es": "3b652bf6bce25d3e"
+     "overrideSimulation=false; setOverrideSimulation=fn; theme=theme; lang=en": "8072a5d3913f53db",
+     "overrideSimulation=false; setOverrideSimulation=fn; theme=theme; lang=es": "23bfb964a6d24883",
+     "overrideSimulation=true; setOverrideSimulation=fn; theme=theme; lang=en": "e7b16d28025f7b2d",
+     "overrideSimulation=true; setOverrideSimulation=fn; theme=theme; lang=es": "925d03cf7a54adde"
     },
     "sample": [
      {
       "el": "View",
       "props": {
+       "accessibilityActions": [
+        {
+         "name": "activate"
+        }
+       ],
+       "accessibilityLabel": "Send anyway (I understand it will probably fail)",
+       "accessibilityRole": "switch",
+       "accessibilityState": {
+        "checked": false
+       },
+       "accessible": true,
+       "onAccessibilityAction": "fn:(a function)",
        "style": {
         "alignItems": "center",
         "flexDirection": "row",
@@ -8753,7 +8830,8 @@
        {
         "el": "Switch",
         "props": {
-         "accessibilityLabel": "Send anyway, although the pre-flight simulation failed",
+         "accessibilityElementsHidden": true,
+         "importantForAccessibility": "no-hide-descendants",
          "ios_backgroundColor": "theme.controlBorder",
          "onValueChange": "fn:setOverrideSimulation",
          "thumbColor": "theme.switchThumb",
@@ -8791,15 +8869,27 @@
      "theme"
     ],
     "cases": {
-     "overrideSimulation=false; setOverrideSimulation=fn; theme=theme; lang=en": "6370a1a6e292589d",
-     "overrideSimulation=false; setOverrideSimulation=fn; theme=theme; lang=es": "40a8121b8efe565d",
-     "overrideSimulation=true; setOverrideSimulation=fn; theme=theme; lang=en": "21c1fc8df50f8143",
-     "overrideSimulation=true; setOverrideSimulation=fn; theme=theme; lang=es": "3b652bf6bce25d3e"
+     "overrideSimulation=false; setOverrideSimulation=fn; theme=theme; lang=en": "8072a5d3913f53db",
+     "overrideSimulation=false; setOverrideSimulation=fn; theme=theme; lang=es": "23bfb964a6d24883",
+     "overrideSimulation=true; setOverrideSimulation=fn; theme=theme; lang=en": "e7b16d28025f7b2d",
+     "overrideSimulation=true; setOverrideSimulation=fn; theme=theme; lang=es": "925d03cf7a54adde"
     },
     "sample": [
      {
       "el": "View",
       "props": {
+       "accessibilityActions": [
+        {
+         "name": "activate"
+        }
+       ],
+       "accessibilityLabel": "Send anyway (I understand it will probably fail)",
+       "accessibilityRole": "switch",
+       "accessibilityState": {
+        "checked": false
+       },
+       "accessible": true,
+       "onAccessibilityAction": "fn:(a function)",
        "style": {
         "alignItems": "center",
         "flexDirection": "row",
@@ -8810,7 +8900,8 @@
        {
         "el": "Switch",
         "props": {
-         "accessibilityLabel": "Send anyway, although the pre-flight simulation failed",
+         "accessibilityElementsHidden": true,
+         "importantForAccessibility": "no-hide-descendants",
          "ios_backgroundColor": "theme.controlBorder",
          "onValueChange": "fn:setOverrideSimulation",
          "thumbColor": "theme.switchThumb",
@@ -8850,15 +8941,27 @@
      "theme"
     ],
     "cases": {
-     "overrideSimulation=false; setOverrideSimulation=fn; theme=theme; lang=en": "6370a1a6e292589d",
-     "overrideSimulation=false; setOverrideSimulation=fn; theme=theme; lang=es": "40a8121b8efe565d",
-     "overrideSimulation=true; setOverrideSimulation=fn; theme=theme; lang=en": "21c1fc8df50f8143",
-     "overrideSimulation=true; setOverrideSimulation=fn; theme=theme; lang=es": "3b652bf6bce25d3e"
+     "overrideSimulation=false; setOverrideSimulation=fn; theme=theme; lang=en": "8072a5d3913f53db",
+     "overrideSimulation=false; setOverrideSimulation=fn; theme=theme; lang=es": "23bfb964a6d24883",
+     "overrideSimulation=true; setOverrideSimulation=fn; theme=theme; lang=en": "e7b16d28025f7b2d",
+     "overrideSimulation=true; setOverrideSimulation=fn; theme=theme; lang=es": "925d03cf7a54adde"
     },
     "sample": [
      {
       "el": "View",
       "props": {
+       "accessibilityActions": [
+        {
+         "name": "activate"
+        }
+       ],
+       "accessibilityLabel": "Send anyway (I understand it will probably fail)",
+       "accessibilityRole": "switch",
+       "accessibilityState": {
+        "checked": false
+       },
+       "accessible": true,
+       "onAccessibilityAction": "fn:(a function)",
        "style": {
         "alignItems": "center",
         "flexDirection": "row",
@@ -8869,7 +8972,8 @@
        {
         "el": "Switch",
         "props": {
-         "accessibilityLabel": "Send anyway, although the pre-flight simulation failed",
+         "accessibilityElementsHidden": true,
+         "importantForAccessibility": "no-hide-descendants",
          "ios_backgroundColor": "theme.controlBorder",
          "onValueChange": "fn:setOverrideSimulation",
          "thumbColor": "theme.switchThumb",
@@ -8907,15 +9011,27 @@
      "theme"
     ],
     "cases": {
-     "overrideSimulation=false; setOverrideSimulation=fn; theme=theme; lang=en": "6370a1a6e292589d",
-     "overrideSimulation=false; setOverrideSimulation=fn; theme=theme; lang=es": "40a8121b8efe565d",
-     "overrideSimulation=true; setOverrideSimulation=fn; theme=theme; lang=en": "21c1fc8df50f8143",
-     "overrideSimulation=true; setOverrideSimulation=fn; theme=theme; lang=es": "3b652bf6bce25d3e"
+     "overrideSimulation=false; setOverrideSimulation=fn; theme=theme; lang=en": "8072a5d3913f53db",
+     "overrideSimulation=false; setOverrideSimulation=fn; theme=theme; lang=es": "23bfb964a6d24883",
+     "overrideSimulation=true; setOverrideSimulation=fn; theme=theme; lang=en": "e7b16d28025f7b2d",
+     "overrideSimulation=true; setOverrideSimulation=fn; theme=theme; lang=es": "925d03cf7a54adde"
     },
     "sample": [
      {
       "el": "View",
       "props": {
+       "accessibilityActions": [
+        {
+         "name": "activate"
+        }
+       ],
+       "accessibilityLabel": "Send anyway (I understand it will probably fail)",
+       "accessibilityRole": "switch",
+       "accessibilityState": {
+        "checked": false
+       },
+       "accessible": true,
+       "onAccessibilityAction": "fn:(a function)",
        "style": {
         "alignItems": "center",
         "flexDirection": "row",
@@ -8926,7 +9042,8 @@
        {
         "el": "Switch",
         "props": {
-         "accessibilityLabel": "Send anyway, although the pre-flight simulation failed",
+         "accessibilityElementsHidden": true,
+         "importantForAccessibility": "no-hide-descendants",
          "ios_backgroundColor": "theme.controlBorder",
          "onValueChange": "fn:setOverrideSimulation",
          "thumbColor": "theme.switchThumb",

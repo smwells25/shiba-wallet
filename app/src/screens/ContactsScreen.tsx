@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Platform,
@@ -36,7 +36,7 @@ import { Screen } from '../ui/Screen';
 import { Card } from '../ui/Card';
 import type { ScreenLayout } from '../ui/screen-style';
 import type { CardLayout } from '../ui/card-style';
-import { TextField, type TextFieldLook } from '../ui/TextField';
+import { TextField, type FieldInput, type TextFieldLook } from '../ui/TextField';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Contacts'>;
 
@@ -75,6 +75,8 @@ export function ContactsScreen(_props: Props) {
   const [addSlot, setAddSlot] = useState<string>(networks[0]?.slot ?? '');
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
+  /** The address input, which the name field's "next" key moves to. */
+  const addressInput = useRef<FieldInput>(null);
   const [addError, setAddError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
@@ -370,6 +372,9 @@ export function ContactsScreen(_props: Props) {
           placeholderTextColor={theme.textMuted}
           autoCorrect={false}
           maxLength={MAX_CONTACT_NAME_LENGTH * 2}
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => addressInput.current?.focus()}
         >
           {fieldLabel('contact-name', 'Contact name').text}
         </TextField>
@@ -378,7 +383,9 @@ export function ContactsScreen(_props: Props) {
         </Text>
         <View style={styles.addressRow}>
           <TextInput
+            ref={addressInput}
             {...fieldLabel('contact-address', t('send.aa.addressLabel', { label: addNetwork?.network.label ?? '' })).input}
+            returnKeyType="done"
             value={address}
             onChangeText={(t) => {
               setAddress(t);

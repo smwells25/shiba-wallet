@@ -48,6 +48,7 @@ import { NetworkBadge } from '../ui/NetworkBadge';
 import { networkBadgeLooks } from '../ui/network-badge-looks';
 import { SimulationOverride } from '../ui/SimulationOverride';
 import { consentSwitchLooks } from '../ui/consent-switch-looks';
+import type { FieldInput } from '../ui/TextField';
 import { useWallet } from '../wallet/WalletContext';
 import { usePrefs } from '../wallet/PrefsContext';
 import { requireLocalAuth } from '../wallet/biometric';
@@ -441,6 +442,8 @@ export function SendScreen({ route, navigation }: Props) {
   // apart so an EOA Max figure can never be lowered on the smart-account
   // path or the other way round.
   const lastAaMax = useRef<LastAaMaxResult | null>(null);
+  // The amount field, so that the keyboard's "next" on the recipient field moves to it.
+  const amountInput = useRef<FieldInput>(null);
   // Passkey signer (phase 8 item 3): offered on smart-account sends when this
   // device installed a passkey on the active account's Kernel account. Off
   // by default; the owner key stays the default signer.
@@ -2873,6 +2876,11 @@ export function SendScreen({ route, navigation }: Props) {
           placeholderTextColor={theme.textMuted}
           autoCapitalize="none"
           autoCorrect={false}
+          // "next" moves to the amount; a single NFT has no amount field, so
+          // its recipient is the last field and keeps the default return key.
+          returnKeyType={nft && nft.standard === 'erc721' ? 'done' : 'next'}
+          submitBehavior={nft && nft.standard === 'erc721' ? 'blurAndSubmit' : 'submit'}
+          onSubmitEditing={nft && nft.standard === 'erc721' ? undefined : () => amountInput.current?.focus()}
           style={[...inputStyle, styles.amountInput]}
         />
         <Button
@@ -2989,7 +2997,9 @@ export function SendScreen({ route, navigation }: Props) {
           </Text>
           <View style={styles.amountRow}>
             <TextInput
+              ref={amountInput}
               {...amountField.input}
+              returnKeyType="done"
               value={amountText}
               onChangeText={(t) => {
                 setAmountText(t);

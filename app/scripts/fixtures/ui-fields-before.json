@@ -1496,8 +1496,11 @@
       "autoCorrect": "{false}",
       "maxLength": "{MAX_CONTACT_NAME_LENGTH * 2}",
       "onChangeText": "{(t) => { setName(t); setAddError(null); }}",
+      "onSubmitEditing": "{() => addressInput.current?.focus()}",
       "placeholder": "{tx('For example Alice')}",
       "placeholderTextColor": "{theme.textMuted}",
+      "returnKeyType": "\"next\"",
+      "submitBehavior": "\"submit\"",
       "value": "{name}"
      },
      "spreads": [
@@ -1512,6 +1515,7 @@
      "children": "49 chars, sha256 167971061dff993168fb80f24f9d8c9d42029097d6c667062ca69e8e21a2234f"
     },
     "free": [
+     "addressInput",
      "fieldLabel",
      "name",
      "setAddError",
@@ -1519,8 +1523,8 @@
      "theme"
     ],
     "cases": {
-     "lang=en": "28e7155f21d1021d",
-     "lang=es": "cf88594afaa428b9"
+     "lang=en": "66a2b5b6067560cf",
+     "lang=es": "969f95c9e5947b8e"
     },
     "sample": [
      {
@@ -1545,8 +1549,10 @@
        "autoCorrect": false,
        "maxLength": 80,
        "onChangeText": "fn:(a function)",
+       "onSubmitEditing": "fn:(a function)",
        "placeholder": "For example Alice",
        "placeholderTextColor": "theme.textMuted",
+       "returnKeyType": "next",
        "style": {
         "backgroundColor": "theme.card",
         "borderColor": "theme.controlBorder",
@@ -1557,6 +1563,7 @@
         "paddingHorizontal": 12,
         "paddingVertical": 10
        },
+       "submitBehavior": "submit",
        "value": "fn:‹name›"
       },
       "children": []
@@ -1573,6 +1580,8 @@
       "onChangeText": "{(t) => { setAddress(t); setAddError(null); }}",
       "placeholder": "{tx('Paste or type the address')}",
       "placeholderTextColor": "{theme.textMuted}",
+      "ref": "{addressInput}",
+      "returnKeyType": "\"done\"",
       "value": "{address}"
      },
      "spreads": [
@@ -1583,6 +1592,7 @@
     "free": [
      "addSlot",
      "address",
+     "addressInput",
      "fieldLabel",
      "networks",
      "setAddError",
@@ -1590,8 +1600,8 @@
      "theme"
     ],
     "cases": {
-     "lang=en": "a208f43ace47baf7",
-     "lang=es": "361cf27a770429cb"
+     "lang=en": "88aece6e81c24e4a",
+     "lang=es": "98a6ea2cb353942b"
     },
     "sample": [
      {
@@ -1604,6 +1614,8 @@
        "onChangeText": "fn:(a function)",
        "placeholder": "Paste or type the address",
        "placeholderTextColor": "theme.textMuted",
+       "ref": "fn:‹addressInput›",
+       "returnKeyType": "done",
        "style": {
         "backgroundColor": "theme.card",
         "borderColor": "theme.controlBorder",
@@ -4201,8 +4213,11 @@
       "autoCapitalize": "\"none\"",
       "autoCorrect": "{false}",
       "onChangeText": "{(t) => { setFormError(null); if (isPaymentUriFor(route.params.chainId, t)) { void handlePaymentPayload(t, false); return; } const foreign = foreignPaymentFamily(route.params.chainId, t); if (foreign) { setRequestLines(null); setRequestError(foreignPaymentRequestSentence(foreign)); return; } setRequestError(null); setRecipient(t); }}",
+      "onSubmitEditing": "{nft && nft.standard === 'erc721' ? undefined : () => amountInput.current?.focus()}",
       "placeholder": "{localize(sendRecipientPlaceholder({ namesOffered, ethereum: Boolean(token || nftMode), symbol: account.symbol }))}",
       "placeholderTextColor": "{theme.textMuted}",
+      "returnKeyType": "{nft && nft.standard === 'erc721' ? 'done' : 'next'}",
+      "submitBehavior": "{nft && nft.standard === 'erc721' ? 'blurAndSubmit' : 'submit'}",
       "value": "{recipient}"
      },
      "spreads": [
@@ -4212,9 +4227,11 @@
     "label": null,
     "free": [
      "accounts",
+     "amountInput",
      "evmChain",
      "field",
      "handlePaymentPayload",
+     "nftTarget",
      "recipient",
      "route",
      "setFormError",
@@ -4225,8 +4242,8 @@
      "token"
     ],
     "cases": {
-     "lang=en": "79bfc2ce9a179302",
-     "lang=es": "8bbaf7e6b2ea0536"
+     "lang=en": "8fea9b0a0cf5e883",
+     "lang=es": "da84f25155741347"
     },
     "sample": [
      {
@@ -4237,8 +4254,10 @@
        "autoCapitalize": "none",
        "autoCorrect": false,
        "onChangeText": "fn:(a function)",
+       "onSubmitEditing": "fn:(a function)",
        "placeholder": "Ethereum address",
        "placeholderTextColor": "theme.textMuted",
+       "returnKeyType": "next",
        "style": {
         "backgroundColor": "theme.card",
         "borderColor": "theme.controlBorder",
@@ -4250,6 +4269,7 @@
         "paddingHorizontal": 14,
         "paddingVertical": 12
        },
+       "submitBehavior": "submit",
        "value": "fn:‹recipient›"
       },
       "children": []
@@ -4265,6 +4285,8 @@
       "onChangeText": "{(t) => { setAmountText(t); setFormError(null); }}",
       "placeholder": "{nft ? '1' : '0.0'}",
       "placeholderTextColor": "{theme.textMuted}",
+      "ref": "{amountInput}",
+      "returnKeyType": "\"done\"",
       "value": "{amountText}"
      },
      "spreads": [
@@ -4274,6 +4296,7 @@
     "label": null,
     "free": [
      "accounts",
+     "amountInput",
      "amountText",
      "endpoint",
      "evmChain",
@@ -4287,8 +4310,8 @@
      "token"
     ],
     "cases": {
-     "lang=en": "c15695cc2e42045a",
-     "lang=es": "7171b02a3bab413d"
+     "lang=en": "28561f3f91fb9381",
+     "lang=es": "c74c33270279ad50"
     },
     "sample": [
      {
@@ -4300,6 +4323,8 @@
        "onChangeText": "fn:(a function)",
        "placeholder": "0.0",
        "placeholderTextColor": "theme.textMuted",
+       "ref": "fn:‹amountInput›",
+       "returnKeyType": "done",
        "style": {
         "backgroundColor": "theme.card",
         "borderColor": "theme.controlBorder",
@@ -4327,8 +4352,11 @@
       "autoCapitalize": "\"none\"",
       "autoCorrect": "{false}",
       "onChangeText": "{(t) => setSubForm((prev) => ({ ...prev, merchant: t }))}",
+      "onSubmitEditing": "{() => subInputs.most.current?.focus()}",
       "placeholder": "{recurringForm ? tx('Recipient address (0x…)') : tx('Merchant address (0x…)')}",
       "placeholderTextColor": "{theme.textMuted}",
+      "returnKeyType": "\"next\"",
+      "submitBehavior": "\"submit\"",
       "value": "{subForm.merchant}"
      },
      "spreads": [
@@ -4346,12 +4374,13 @@
      "fieldLabel",
      "setSubForm",
      "subForm",
+     "subInputs",
      "subMode",
      "theme"
     ],
     "cases": {
-     "lang=en": "19020e958d5486c0",
-     "lang=es": "d548f88dcc2d2c40"
+     "lang=en": "659552d0588e5c16",
+     "lang=es": "1a6218258b5ea2b3"
     },
     "sample": [
      {
@@ -4377,8 +4406,10 @@
        "autoCapitalize": "none",
        "autoCorrect": false,
        "onChangeText": "fn:(a function)",
+       "onSubmitEditing": "fn:(a function)",
        "placeholder": "Merchant address (0x…)",
        "placeholderTextColor": "theme.textMuted",
+       "returnKeyType": "next",
        "style": {
         "borderColor": "theme.controlBorder",
         "borderRadius": 10,
@@ -4388,6 +4419,7 @@
         "paddingHorizontal": 12,
         "paddingVertical": 10
        },
+       "submitBehavior": "submit",
        "value": "fn:‹subForm.merchant›"
       },
       "children": []
@@ -4401,8 +4433,12 @@
      "attributes": {
       "keyboardType": "\"decimal-pad\"",
       "onChangeText": "{(t) => setSubForm((prev) => ({ ...prev, amount: t }))}",
+      "onSubmitEditing": "{() => (subForm.periodCustom ? subInputs.customPeriod : subInputs.payments).current?.focus()}",
       "placeholder": "{t('multisig.field.amountIn', { symbol: choice?.symbol ?? '' })}",
       "placeholderTextColor": "{theme.textMuted}",
+      "ref": "{subInputs.most}",
+      "returnKeyType": "\"next\"",
+      "submitBehavior": "\"submit\"",
       "value": "{subForm.amount}"
      },
      "spreads": [
@@ -4423,11 +4459,12 @@
      "loadedTokenChoices",
      "setSubForm",
      "subForm",
+     "subInputs",
      "theme"
     ],
     "cases": {
-     "lang=en": "b146669ee521aac4",
-     "lang=es": "6bd57215a9705436"
+     "lang=en": "19e00950ae03e6ef",
+     "lang=es": "0ad78b3013de1866"
     },
     "sample": [
      {
@@ -4452,8 +4489,11 @@
        "accessibilityLabelledBy": "field-:id:-most",
        "keyboardType": "decimal-pad",
        "onChangeText": "fn:(a function)",
+       "onSubmitEditing": "fn:(a function)",
        "placeholder": "Amount in ‹baseTokenChoices.‹subForm.choiceIndex›.symbol›",
        "placeholderTextColor": "theme.textMuted",
+       "ref": "fn:‹subInputs.most›",
+       "returnKeyType": "next",
        "style": {
         "borderColor": "theme.controlBorder",
         "borderRadius": 10,
@@ -4463,6 +4503,7 @@
         "paddingHorizontal": 12,
         "paddingVertical": 10
        },
+       "submitBehavior": "submit",
        "value": "fn:‹subForm.amount›"
       },
       "children": []
@@ -4476,8 +4517,12 @@
      "attributes": {
       "keyboardType": "\"number-pad\"",
       "onChangeText": "{(t) => setSubForm((prev) => ({ ...prev, customCount: t }))}",
+      "onSubmitEditing": "{() => subInputs.payments.current?.focus()}",
       "placeholder": "{tx('How many')}",
       "placeholderTextColor": "{theme.textMuted}",
+      "ref": "{subInputs.customPeriod}",
+      "returnKeyType": "\"next\"",
+      "submitBehavior": "\"submit\"",
       "value": "{subForm.customCount}"
      },
      "spreads": [
@@ -4495,11 +4540,12 @@
      "fieldLabel",
      "setSubForm",
      "subForm",
+     "subInputs",
      "theme"
     ],
     "cases": {
-     "lang=en": "fd0dd260aa3f683d",
-     "lang=es": "404315b0cd7516c0"
+     "lang=en": "df3904365a893a6e",
+     "lang=es": "59af46aa19c96cfe"
     },
     "sample": [
      {
@@ -4524,8 +4570,11 @@
        "accessibilityLabelledBy": "field-:id:-custom-period",
        "keyboardType": "number-pad",
        "onChangeText": "fn:(a function)",
+       "onSubmitEditing": "fn:(a function)",
        "placeholder": "How many",
        "placeholderTextColor": "theme.textMuted",
+       "ref": "fn:‹subInputs.customPeriod›",
+       "returnKeyType": "next",
        "style": {
         "borderColor": "theme.controlBorder",
         "borderRadius": 10,
@@ -4535,6 +4584,7 @@
         "paddingHorizontal": 12,
         "paddingVertical": 10
        },
+       "submitBehavior": "submit",
        "value": "fn:‹subForm.customCount›"
       },
       "children": []
@@ -4548,6 +4598,10 @@
      "attributes": {
       "keyboardType": "\"number-pad\"",
       "onChangeText": "{(t) => setSubForm((prev) => ({ ...prev, payments: t }))}",
+      "onSubmitEditing": "{() => subInputs.feeBudget.current?.focus()}",
+      "ref": "{subInputs.payments}",
+      "returnKeyType": "\"next\"",
+      "submitBehavior": "\"submit\"",
       "value": "{subForm.payments}"
      },
      "spreads": [
@@ -4565,11 +4619,12 @@
      "fieldLabel",
      "setSubForm",
      "subForm",
+     "subInputs",
      "theme"
     ],
     "cases": {
-     "lang=en": "39b294a5ffc5de8f",
-     "lang=es": "39819a0382138768"
+     "lang=en": "39dc5064bf7b9dbb",
+     "lang=es": "1772ee6c3a3214a5"
     },
     "sample": [
      {
@@ -4594,6 +4649,9 @@
        "accessibilityLabelledBy": "field-:id:-payments",
        "keyboardType": "number-pad",
        "onChangeText": "fn:(a function)",
+       "onSubmitEditing": "fn:(a function)",
+       "ref": "fn:‹subInputs.payments›",
+       "returnKeyType": "next",
        "style": {
         "borderColor": "theme.controlBorder",
         "borderRadius": 10,
@@ -4603,6 +4661,7 @@
         "paddingHorizontal": 12,
         "paddingVertical": 10
        },
+       "submitBehavior": "submit",
        "value": "fn:‹subForm.payments›"
       },
       "children": []
@@ -4616,8 +4675,12 @@
      "attributes": {
       "keyboardType": "\"decimal-pad\"",
       "onChangeText": "{(t) => setSubForm((prev) => ({ ...prev, feeBudget: t, feeEdited: t.trim() !== '' }))}",
+      "onSubmitEditing": "{() => subInputs.name.current?.focus()}",
       "placeholder": "{feeBudgetPlaceholder(symbol)}",
       "placeholderTextColor": "{theme.textMuted}",
+      "ref": "{subInputs.feeBudget}",
+      "returnKeyType": "\"next\"",
+      "submitBehavior": "\"submit\"",
       "value": "{subFeeBudgetText}"
      },
      "spreads": [
@@ -4639,13 +4702,14 @@
      "setSubForm",
      "subFeeFacts",
      "subForm",
+     "subInputs",
      "subInstallKeepBack",
      "subNativeAmount",
      "theme"
     ],
     "cases": {
-     "lang=en": "1c9bb90739061ed6",
-     "lang=es": "b7a22e79faa2540e"
+     "lang=en": "00da12a05438d9ed",
+     "lang=es": "c51ebb4b5b2e5653"
     },
     "sample": [
      {
@@ -4670,8 +4734,11 @@
        "accessibilityLabelledBy": "field-:id:-fee-budget",
        "keyboardType": "decimal-pad",
        "onChangeText": "fn:(a function)",
+       "onSubmitEditing": "fn:(a function)",
        "placeholder": "Total in ‹evmChain.displaySymbol›",
        "placeholderTextColor": "theme.textMuted",
+       "ref": "fn:‹subInputs.feeBudget›",
+       "returnKeyType": "next",
        "style": {
         "borderColor": "theme.controlBorder",
         "borderRadius": 10,
@@ -4681,6 +4748,7 @@
         "paddingHorizontal": 12,
         "paddingVertical": 10
        },
+       "submitBehavior": "submit",
        "value": "fn:‹subForm.feeBudget›"
       },
       "children": []
@@ -4696,6 +4764,8 @@
       "onChangeText": "{(t) => setSubForm((prev) => ({ ...prev, label: t }))}",
       "placeholder": "{recurringForm ? tx('e.g. rent') : tx('e.g. the service’s name')}",
       "placeholderTextColor": "{theme.textMuted}",
+      "ref": "{subInputs.name}",
+      "returnKeyType": "\"done\"",
       "value": "{subForm.label}"
      },
      "spreads": [
@@ -4713,12 +4783,13 @@
      "fieldLabel",
      "setSubForm",
      "subForm",
+     "subInputs",
      "subMode",
      "theme"
     ],
     "cases": {
-     "lang=en": "906ecb6121070af1",
-     "lang=es": "4706d09b2162721a"
+     "lang=en": "23fd525ef3033052",
+     "lang=es": "a0c2a78efa613b3f"
     },
     "sample": [
      {
@@ -4745,6 +4816,8 @@
        "onChangeText": "fn:(a function)",
        "placeholder": "e.g. the service’s name",
        "placeholderTextColor": "theme.textMuted",
+       "ref": "fn:‹subInputs.name›",
+       "returnKeyType": "done",
        "style": {
         "borderColor": "theme.controlBorder",
         "borderRadius": 10,
@@ -4768,8 +4841,12 @@
       "autoCapitalize": "\"none\"",
       "autoCorrect": "{false}",
       "onChangeText": "{(t) => setDrafts((prev) => prev.map((x, j) => (j === i ? { ...x, target: t } : x)))}",
+      "onSubmitEditing": "{() => callInputs[i]?.selector.current?.focus()}",
       "placeholder": "{tx('Target address (0x…)')}",
       "placeholderTextColor": "{theme.textMuted}",
+      "ref": "{callInputs[i]?.target}",
+      "returnKeyType": "\"next\"",
+      "submitBehavior": "\"submit\"",
       "value": "{d.target}"
      },
      "spreads": [
@@ -4784,6 +4861,7 @@
      "children": "42 chars, sha256 0e7526b6f57ca5c70fd3cfb36f60688b7ed85f7dac433c408d126a1bcd6b4974"
     },
     "free": [
+     "callInputs",
      "d",
      "fieldLabel",
      "i",
@@ -4791,8 +4869,8 @@
      "theme"
     ],
     "cases": {
-     "lang=en": "787f5803204d7aba",
-     "lang=es": "e6579b93f72db7cc"
+     "lang=en": "b92a5dc49812aaaa",
+     "lang=es": "1a619c071aefd01e"
     },
     "sample": [
      {
@@ -4818,8 +4896,11 @@
        "autoCapitalize": "none",
        "autoCorrect": false,
        "onChangeText": "fn:(a function)",
+       "onSubmitEditing": "fn:(a function)",
        "placeholder": "Target address (0x…)",
        "placeholderTextColor": "theme.textMuted",
+       "ref": "fn:‹callInputs.‹i›.target›",
+       "returnKeyType": "next",
        "style": {
         "borderColor": "theme.controlBorder",
         "borderRadius": 10,
@@ -4829,6 +4910,7 @@
         "paddingHorizontal": 12,
         "paddingVertical": 10
        },
+       "submitBehavior": "submit",
        "value": "fn:‹d.target›"
       },
       "children": []
@@ -4843,8 +4925,12 @@
       "autoCapitalize": "\"none\"",
       "autoCorrect": "{false}",
       "onChangeText": "{(t) => setDrafts((prev) => prev.map((x, j) => (j === i ? { ...x, selector: t } : x)))}",
+      "onSubmitEditing": "{() => callInputs[i]?.cap.current?.focus()}",
       "placeholder": "{tx('0xa9059cbb or transfer(address,uint256)')}",
       "placeholderTextColor": "{theme.textMuted}",
+      "ref": "{callInputs[i]?.selector}",
+      "returnKeyType": "\"next\"",
+      "submitBehavior": "\"submit\"",
       "value": "{d.selector}"
      },
      "spreads": [
@@ -4859,6 +4945,7 @@
      "children": "82 chars, sha256 5a0c2b994f84d4a2f5390d9d827bc3c9e7534ad6eb26a01a0e30a5cd0b108be2"
     },
     "free": [
+     "callInputs",
      "d",
      "fieldLabel",
      "i",
@@ -4866,8 +4953,8 @@
      "theme"
     ],
     "cases": {
-     "lang=en": "a4b44e027a74c967",
-     "lang=es": "2ed79078fa632ef8"
+     "lang=en": "ff38e35bcab83168",
+     "lang=es": "475e61334800892d"
     },
     "sample": [
      {
@@ -4892,8 +4979,11 @@
        "autoCapitalize": "none",
        "autoCorrect": false,
        "onChangeText": "fn:(a function)",
+       "onSubmitEditing": "fn:(a function)",
        "placeholder": "0xa9059cbb or transfer(address,uint256)",
        "placeholderTextColor": "theme.textMuted",
+       "ref": "fn:‹callInputs.‹i›.selector›",
+       "returnKeyType": "next",
        "style": {
         "borderColor": "theme.controlBorder",
         "borderRadius": 10,
@@ -4903,6 +4993,7 @@
         "paddingHorizontal": 12,
         "paddingVertical": 10
        },
+       "submitBehavior": "submit",
        "value": "fn:‹d.selector›"
       },
       "children": []
@@ -4916,8 +5007,12 @@
      "attributes": {
       "keyboardType": "\"decimal-pad\"",
       "onChangeText": "{(t) => setDrafts((prev) => prev.map((x, j) => (j === i ? { ...x, valueCapEth: t } : x)))}",
+      "onSubmitEditing": "{() => (callInputs[i + 1]?.target ?? gasBudgetInput).current?.focus()}",
       "placeholder": "{tx('Empty means 0')}",
       "placeholderTextColor": "{theme.textMuted}",
+      "ref": "{callInputs[i]?.cap}",
+      "returnKeyType": "\"next\"",
+      "submitBehavior": "\"submit\"",
       "value": "{d.valueCapEth}"
      },
      "spreads": [
@@ -4932,16 +5027,18 @@
      "children": "80 chars, sha256 91187362f82c1f3f5259a9f48b0779cb69efddf8a374ca54397ac74eaa3172f4"
     },
     "free": [
+     "callInputs",
      "d",
      "evmChain",
      "fieldLabel",
+     "gasBudgetInput",
      "i",
      "setDrafts",
      "theme"
     ],
     "cases": {
-     "lang=en": "81f2543dff10f6aa",
-     "lang=es": "e01ecd815267e8b5"
+     "lang=en": "e72becafabe6428e",
+     "lang=es": "59a37344bdeec035"
     },
     "sample": [
      {
@@ -4965,8 +5062,11 @@
        "accessibilityLabelledBy": "field-:id:-call-‹i›-cap",
        "keyboardType": "decimal-pad",
        "onChangeText": "fn:(a function)",
+       "onSubmitEditing": "fn:(a function)",
        "placeholder": "Empty means 0",
        "placeholderTextColor": "theme.textMuted",
+       "ref": "fn:‹callInputs.‹i›.cap›",
+       "returnKeyType": "next",
        "style": {
         "borderColor": "theme.controlBorder",
         "borderRadius": 10,
@@ -4976,6 +5076,7 @@
         "paddingHorizontal": 12,
         "paddingVertical": 10
        },
+       "submitBehavior": "submit",
        "value": "fn:‹d.valueCapEth›"
       },
       "children": []
@@ -4991,6 +5092,8 @@
       "onChangeText": "{setGasBudgetEth}",
       "placeholder": "{feeBudgetPlaceholder(symbol)}",
       "placeholderTextColor": "{theme.textMuted}",
+      "ref": "{gasBudgetInput}",
+      "returnKeyType": "\"done\"",
       "value": "{gasBudgetEth}"
      },
      "spreads": [
@@ -5008,12 +5111,13 @@
      "evmChain",
      "fieldLabel",
      "gasBudgetEth",
+     "gasBudgetInput",
      "setGasBudgetEth",
      "theme"
     ],
     "cases": {
-     "lang=en": "58b42b21707ee2d7",
-     "lang=es": "6288d522fd21095a"
+     "lang=en": "2be7900e1bc23ce4",
+     "lang=es": "2ca0d719aeb8fd13"
     },
     "sample": [
      {
@@ -5040,6 +5144,8 @@
        "onChangeText": "fn:‹setGasBudgetEth›",
        "placeholder": "Total in ‹evmChain.displaySymbol›",
        "placeholderTextColor": "theme.textMuted",
+       "ref": "fn:‹gasBudgetInput›",
+       "returnKeyType": "done",
        "style": {
         "borderColor": "theme.controlBorder",
         "borderRadius": 10,

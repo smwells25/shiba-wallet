@@ -1342,6 +1342,7 @@ console.log('theme contrast (light mode, phase 12 item 4):');
     ['light TESTNET orange text on card', lightTheme.testnetFill, lightTheme.card],
     ['light destructive button label (onDanger on danger)', lightTheme.onDanger, lightTheme.danger],
     ['light Mainnet badge (danger on dangerSurface)', lightTheme.danger, lightTheme.dangerSurface],
+    ['light Mainnet badge text (onDangerSurface on dangerSurface)', lightTheme.onDangerSurface, lightTheme.dangerSurface],
     ['light warning text on warningSurface', lightTheme.warningText, lightTheme.warningSurface],
     ['light muted text on background', lightTheme.textMuted, lightTheme.background],
     ['light success text on background', lightTheme.success, lightTheme.background],
@@ -1356,6 +1357,21 @@ console.log('theme contrast (light mode, phase 12 item 4):');
   check('light oranges are darker than before (relative luminance lower)',
     relativeLuminance(lightTheme.accent) < relativeLuminance('#d97a1a') && relativeLuminance(lightTheme.testnetFill) < relativeLuminance('#e07800'));
   check('light fills still carry white text', lightTheme.onAccent === '#ffffff' && lightTheme.onTestnetFill === '#ffffff' && lightTheme.onDanger === '#ffffff');
+}
+
+// The token for text on the danger surface (the main-network badge's text).
+// It was added with the value of `danger` in both palettes, so nothing drawn
+// changed. In the dark palette that pair is below 4.5:1 (#ef5350 on #3a1f1f,
+// about 4.32:1); a value of its own for the dark palette is a separate
+// decision. Until it is made, the token keeps `danger`'s value and the
+// shortfall is stated here, so a change of either value is seen.
+console.log('theme contrast (the main-network badge text token):');
+{
+  check('onDangerSurface has the value of danger in both palettes (no colour changed when the token was added)',
+    lightTheme.onDangerSurface === lightTheme.danger && darkTheme.onDangerSurface === darkTheme.danger,
+    `${lightTheme.onDangerSurface} / ${darkTheme.onDangerSurface}`);
+  const dark = contrastRatio(darkTheme.onDangerSurface, darkTheme.dangerSurface);
+  check('dark Mainnet badge text (onDangerSurface on dangerSurface) is the known 4.32:1, below 4.5:1 (open)', Math.abs(dark - 4.32) < 0.005, `${dark.toFixed(2)}:1`);
 }
 
 // The TESTNET badges and network lines take their colours from the theme
@@ -1389,6 +1405,21 @@ console.log('theme tokens in screens (phase 12 item 4):');
       !/#e07800|#a85a00/i.test(app) && !/'#ffffff'|'#fff'|'white'/i.test(app));
     check('App.tsx TESTNET banner: background theme.testnetFill, text theme.onTestnetFill',
       /backgroundColor: theme\.testnetFill/.test(banner) && /color: theme\.onTestnetFill/.test(banner) && /const theme = useTheme\(\);/.test(banner));
+    // The Settings gear's touch target is at least 48 by 48 dp (Android's
+    // minimum), with its glyph centred; hitSlop stays as it was.
+    const gearOk = (src) => {
+      const at = src.indexOf("accessibilityLabel={tx('Settings')}");
+      const end = at < 0 ? -1 : src.indexOf('<Text', at);
+      // The gear's props: from its name to the glyph's Text inside it.
+      const tag = end < 0 ? '' : src.slice(at, end);
+      const style = /\n  gear: \{ ([^}]*) \},/.exec(src)?.[1] ?? '';
+      const size = (k) => Number(new RegExp(`\\b${k}: (\\d+)`).exec(style)?.[1] ?? 0);
+      return tag.includes('style={styles.gear}') && tag.includes('hitSlop={8}') && size('minWidth') >= 48 && size('minHeight') >= 48 &&
+        style.includes("alignItems: 'center'") && style.includes("justifyContent: 'center'");
+    };
+    check('App.tsx Settings gear: a touch target of at least 48 by 48 dp, the glyph centred, hitSlop 8 kept', gearOk(app));
+    check('…mutant caught: the gear without its style (back to the glyph\'s size)', !gearOk(app.replace('                    style={styles.gear}\n', '')));
+    check('…mutant caught: the gear 44 dp high', !gearOk(app.replace('gear: { minWidth: 48, minHeight: 48,', 'gear: { minWidth: 48, minHeight: 44,')));
   }
   // The three screens draw the shared badge (src/ui/NetworkBadge.tsx), which
   // holds the colours, so the colours are read there and each screen is held

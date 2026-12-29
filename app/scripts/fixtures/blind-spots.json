@@ -573,6 +573,7 @@
     "onDone (unknown binding: parameter .onDone)",
     "onDone (unknown binding: parameter)",
     "onTick (unknown binding: parameter)",
+    "onValueChange (unknown binding: parameter .onValueChange)",
     "opening.current.laidOut (member of an unknown object: variable from useRef)",
     "operation (unknown binding: parameter)",
     "options.onEndpointFailure (member of an unknown object: parameter)",

@@ -516,6 +516,16 @@ async function slowAttempts(pin) {
   check('LockGate: a screen reader hears the wait when it starts and when it ends, not every second (live region off while it ticks)',
     gate.includes("const ticking = countdown !== null && clock !== countdownFrom && clock < countdown.until;") &&
       gate.includes("accessibilityLiveRegion={ticking ? 'none' : 'polite'}"));
+  // The progress line under the prompt is a polite live region (Android), so
+  // a screen reader says the count after each key ("2 of 6 digits entered"),
+  // never the digits: its spoken label is the count, its shown text the dots.
+  const progressLine = (src) =>
+    /<Text\s+accessibilityLabel=\{t\('lock\.digitsEntered', \{ count: digits\.length, total: PIN_LENGTH \}\)\}\s+accessibilityLiveRegion="polite"\s+style=\{\[styles\.padDots, \{ color: theme\.text \}\]\}\s*>\s*\{dots\}\s*<\/Text>/.test(src);
+  check('LockGate: the PIN pad\'s progress line is a polite live region, spoken as the count of digits entered and shown as the dots', progressLine(gate));
+  check('…mutant caught: the progress line without its live region',
+    !progressLine(gate.replace('        accessibilityLiveRegion="polite"\n        style={[styles.padDots', '        style={[styles.padDots')));
+  check('…mutant caught: the progress line\'s live region off',
+    !progressLine(gate.replace('        accessibilityLiveRegion="polite"\n        style={[styles.padDots', '        accessibilityLiveRegion="none"\n        style={[styles.padDots')));
 }
 
 // ---------------------------------------------------------------------------

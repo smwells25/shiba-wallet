@@ -657,11 +657,11 @@ function badgeRules(badge) {
     const testnet = element(RN.View, { style: [look.badge, { backgroundColor: THEME.testnetFill, borderColor: THEME.testnetFill }],
       children: element(RN.Text, { style: [look.text, { color: THEME.onTestnetFill }], children: sentence('send.badge.testnet', 'Sepolia') }) });
     const mainnet = element(RN.View, { style: [look.badge, { backgroundColor: THEME.dangerSurface, borderColor: THEME.danger }],
-      children: element(RN.Text, { style: [look.text, { color: THEME.danger }], children: sentence('send.badge.mainnet', 'Base') }) });
+      children: element(RN.Text, { style: [look.text, { color: THEME.onDangerSurface }], children: sentence('send.badge.mainnet', 'Base') }) });
     const a = drawn(element(badge, { look, label: 'Sepolia', testnet: true, theme: THEME }), lang);
     const b = drawn(element(badge, { look, label: 'Base', testnet: false, theme: THEME }), lang);
     out.push([`on a test network (${lang}): the look's box on the test-network fill, its text in the colour on that fill, the sentence send.badge.testnet with the network's name`, a === drawn(testnet), a]);
-    out.push([`on a main network (${lang}): the look's box on the danger surface with a danger border, its text in the danger colour, the sentence send.badge.mainnet with the network's name`, b === drawn(mainnet), b]);
+    out.push([`on a main network (${lang}): the look's box on the danger surface with a danger border, its text in the colour for text on that surface (onDangerSurface), the sentence send.badge.mainnet with the network's name`, b === drawn(mainnet), b]);
   }
   hookCalls.useI18n = 0;
   draw(element(badge, { look, label: 'Sepolia', testnet: true, theme: THEME }));
@@ -719,6 +719,8 @@ const BADGE_MUTANTS = [
   ['the two sentences swapped', "t('send.badge.testnet', { label })", "t('send.badge.mainnet', { label })"],
   ['the test-network fill as the border of the box only', '{ backgroundColor: theme.testnetFill, borderColor: theme.testnetFill }', '{ backgroundColor: theme.card, borderColor: theme.testnetFill }'],
   ['the main network\'s border in the border colour', '{ backgroundColor: theme.dangerSurface, borderColor: theme.danger }', '{ backgroundColor: theme.dangerSurface, borderColor: theme.border }'],
+  ['the main network\'s text in the danger colour instead of the token for text on the danger surface', '{ color: theme.onDangerSurface }', '{ color: theme.danger }'],
+  ['the main network\'s text in a literal colour instead of the token', '{ color: theme.onDangerSurface }', "{ color: '#ef5350' }"],
   ['the look\'s text style left out', '<Text style={[look.text, { color: theme.onTestnetFill }]}>', '<Text style={[{ color: theme.onTestnetFill }]}>'],
   ['the network\'s name not passed to the sentence', "t('send.badge.mainnet', { label })", "t('send.badge.mainnet', { label: 'Ethereum' })"],
   ['useI18n not called', '  useI18n();\n', ''],
@@ -741,16 +743,35 @@ function consentRules(row) {
   for (const lang of LANGUAGES) {
     for (const value of [false, true]) {
       const props = { look: CONSENT_LOOK, theme: THEME, value, onValueChange: CHANGE, accessibilityLabel: 'Spoken name', textKey: 'coldSign.anyway' };
-      const want = element(RN.View, { style: CONSENT_LOOK.row, children: [
-        element(RN.Switch, { ...switchColors(THEME), accessibilityLabel: 'Spoken name', value, onValueChange: CHANGE }),
-        element(RN.Text, { style: [CONSENT_LOOK.text, { color: THEME.text }], children: inLanguage(lang, () => I18N.t('coldSign.anyway')) })] });
+      const sentence = inLanguage(lang, () => I18N.t('coldSign.anyway'));
+      const want = element(RN.View, { style: CONSENT_LOOK.row, accessible: true, accessibilityRole: 'switch', accessibilityState: { checked: value },
+        accessibilityLabel: sentence, accessibilityActions: [{ name: 'activate' }], onAccessibilityAction: () => undefined, children: [
+        element(RN.Switch, { ...switchColors(THEME), importantForAccessibility: 'no-hide-descendants', accessibilityElementsHidden: true, value, onValueChange: CHANGE }),
+        element(RN.Text, { style: [CONSENT_LOOK.text, { color: THEME.text }], children: sentence })] });
       const got = drawn(element(row, props), lang);
-      out.push([`(${lang}, switch ${value ? 'on' : 'off'}) the switch in the app's switch colours with the spoken name, the state and the handler as given, then the sentence of textKey in the text colour, in a View with the look's row style`, got === drawn(want, lang), got]);
+      out.push([`(${lang}, switch ${value ? 'on' : 'off'}) one element for a screen reader: a View with the look's row style, role switch, the state as given, the visible sentence as its name (the accessibilityLabel prop not spoken) and the activate action; in it the switch in the app's switch colours, hidden from a screen reader, with the state and the handler as given, then the sentence of textKey in the text colour`, got === drawn(want, lang), got]);
+      // What a screen reader's activation does: the handler once, with the
+      // opposite of the state, and nothing for any other action. The calls
+      // are counted after the other action by itself: looked at only after
+      // both, a row that answered the other action and not activate would
+      // show the same one call.
+      const calls = [];
+      let afterOther = -1;
+      const tree = inLanguage(lang, () => row({ ...props, onValueChange: (v) => calls.push(v) }));
+      const act = tree?.props?.onAccessibilityAction;
+      if (typeof act === 'function') {
+        act({ nativeEvent: { actionName: 'longpress' } });
+        afterOther = calls.length;
+        act({ nativeEvent: { actionName: 'activate' } });
+      }
+      out.push([`(${lang}, switch ${value ? 'on' : 'off'}) a screen reader's activate calls the handler once with ${!value}, and another action calls nothing`,
+        afterOther === 0 && calls.length === 1 && calls[0] === !value, json({ afterOther, calls })]);
     }
   }
   const spoken = drawn(element(row, { look: CONSENT_LOOK, theme: THEME, value: false, onValueChange: CHANGE, accessibilityLabel: 'Spoken name', textKey: 'coldSign.anyway', textSpoken: { importantForAccessibility: 'no' } }));
-  const wantSpoken = drawn(element(RN.View, { style: CONSENT_LOOK.row, children: [
-    element(RN.Switch, { ...switchColors(THEME), accessibilityLabel: 'Spoken name', value: false, onValueChange: CHANGE }),
+  const wantSpoken = drawn(element(RN.View, { style: CONSENT_LOOK.row, accessible: true, accessibilityRole: 'switch', accessibilityState: { checked: false },
+    accessibilityLabel: I18N.t('coldSign.anyway'), accessibilityActions: [{ name: 'activate' }], onAccessibilityAction: () => undefined, children: [
+    element(RN.Switch, { ...switchColors(THEME), importantForAccessibility: 'no-hide-descendants', accessibilityElementsHidden: true, value: false, onValueChange: CHANGE }),
     element(RN.Text, { importantForAccessibility: 'no', style: [CONSENT_LOOK.text, { color: THEME.text }], children: I18N.t('coldSign.anyway') })] }));
   out.push(['textSpoken given to the sentence as it is', spoken === wantSpoken, spoken]);
   hookCalls.useI18n = 0;
@@ -766,7 +787,7 @@ function overrideRules(override, row) {
     for (const value of [false, true]) {
       const props = { look: CONSENT_LOOK, theme: THEME, value, onValueChange: CHANGE, accessibilityLabel: 'Spoken name' };
       const got = drawn(element(override, props), lang);
-      out.push([`(${lang}, switch ${value ? 'on' : 'off'}) it draws the consent row with the sentence send.anyway and the look, state, handler and spoken name given`,
+      out.push([`(${lang}, switch ${value ? 'on' : 'off'}) it draws the consent row with the sentence send.anyway and the look, state and handler given (the row is named by that sentence)`,
         got === drawn(element(row, { ...props, textKey: 'send.anyway' }), lang), got]);
     }
   }
@@ -780,14 +801,23 @@ check('the sentence of the rules below differs between English and Spanish (so t
     inLanguage('en', () => I18N.t('send.anyway')) !== inLanguage('es', () => I18N.t('send.anyway')));
 for (const [what, holds, got] of consentRules(CONSENT_ROW)) check(`ConsentSwitchRow: ${what}`, holds, got);
 const CONSENT_MUTANTS = [
-  ['the switch without the app\'s switch colours', '<Switch {...switchColors(theme)} accessibilityLabel', '<Switch accessibilityLabel'],
-  ['the spoken name not given to the switch', ' accessibilityLabel={accessibilityLabel}', ''],
-  ['the switch drawn off whatever the state', 'value={value}', 'value={false}'],
-  ['the handler not given to the switch', ' onValueChange={onValueChange}', ''],
+  ['the switch without the app\'s switch colours', '<Switch {...switchColors(theme)}\n', '<Switch\n'],
+  ['the row\'s name dropped (the label left off the row)', '      accessibilityLabel={sentence}\n', ''],
+  ['the row named by the accessibilityLabel prop instead of its sentence', 'accessibilityLabel={sentence}', 'accessibilityLabel={textKey}'],
+  ['the row not one element for a screen reader', '      accessible\n', ''],
+  ['the row without the switch role', 'accessibilityRole="switch"', 'accessibilityRole="none"'],
+  ['the row\'s state not given', 'accessibilityState={{ checked: value }}', 'accessibilityState={{ checked: false }}'],
+  ['the inner switch not hidden from a screen reader', '        importantForAccessibility="no-hide-descendants"\n        accessibilityElementsHidden\n', ''],
+  ['activate sets the same state instead of the opposite', 'onValueChange(!value);', 'onValueChange(value);'],
+  ['activate does nothing', "if (event.nativeEvent.actionName === 'activate') onValueChange(!value);", 'void event;'],
+  ['any action flips the switch, not only activate', "if (event.nativeEvent.actionName === 'activate') onValueChange(!value);", 'onValueChange(!value);'],
+  ['another action flips the switch and activate does not', "event.nativeEvent.actionName === 'activate'", "event.nativeEvent.actionName === 'longpress'"],
+  ['the switch drawn off whatever the state', '        value={value}\n', '        value={false}\n'],
+  ['the handler not given to the switch', '        onValueChange={onValueChange}\n', ''],
   ['the sentence in the muted colour', '[look.text, { color: theme.text }]', '[look.text, { color: theme.textMuted }]'],
-  ['the look\'s row style left out', '<View style={look.row}>', '<View>'],
-  ['the sentence of another entry', '{t(textKey)}', "{t('send.anyway')}"],
-  ['the sentence not translated', '{t(textKey)}', '{textKey}'],
+  ['the look\'s row style left out', '      style={look.row}\n', ''],
+  ['the sentence of another entry', 'const sentence = t(textKey);', "const sentence = t('send.anyway');"],
+  ['the sentence not translated', 'const sentence = t(textKey);', 'const sentence = textKey;'],
   ['textSpoken not given to the sentence', '<Text {...textSpoken} ', '<Text '],
   ['useI18n not called', '  useI18n();\n', ''],
 ];
@@ -799,7 +829,7 @@ for (const [what, from, to] of CONSENT_MUTANTS) {
 for (const [what, holds, got] of overrideRules(SIMULATION_OVERRIDE, CONSENT_ROW)) check(`SimulationOverride: ${what}`, holds, got);
 const OVERRIDE_MUTANTS = [
   ['the sentence of the off-line signing screen instead', 'textKey="send.anyway"', 'textKey="coldSign.anyway"'],
-  ['the spoken name not passed on', '      accessibilityLabel={accessibilityLabel}\n', "      accessibilityLabel=\"\"\n"],
+  ['the handler not passed on', '      onValueChange={onValueChange}\n', '      onValueChange={() => undefined}\n'],
   ['the state not passed on', '      value={value}\n', '      value={false}\n'],
   ['the look not passed on', '      look={look}\n', '      look={{ row: null, text: null }}\n'],
 ];
@@ -857,13 +887,78 @@ await siteMutant('the NFT detail rows\' label no longer spoken in its own case',
 const CONSENT_LOOKS = 'src/ui/consent-switch-looks.ts';
 await siteMutant('the shared consent look 12 points between the switch and the sentence (seen on Send)', CONSENT_LOOKS,
   "standardRow: { flexDirection: 'row', alignItems: 'center', gap: 10 }", "standardRow: { flexDirection: 'row', alignItems: 'center', gap: 12 }", 'src/screens/SendScreen.tsx');
-await siteMutant('Send\'s override switch named with the sentence shown beside it instead of its own name', 'src/screens/SendScreen.tsx',
-  "accessibilityLabel={tx('Send anyway, although the pre-flight simulation failed')}\n            />", "accessibilityLabel={t('send.anyway')}\n            />");
+await siteMutant('Send\'s override switch handed a handler that does not change the state', 'src/screens/SendScreen.tsx',
+  '              onValueChange={setOverrideSimulation}\n', '              onValueChange={() => undefined}\n');
 await siteMutant('Swap\'s override switch drawn on while the state is off', 'src/screens/SwapScreen.tsx', '  value={overrideSimulation}\n', '  value={!overrideSimulation}\n');
 await siteMutant('Approvals\' consent row given the shared look (10 points apart instead of 8)', 'src/screens/ApprovalsScreen.tsx',
   'const CONSENT_LOOK: ConsentSwitchRowLook = { row: styles.overrideRow, text: styles.overrideLabel };', 'const CONSENT_LOOK: ConsentSwitchRowLook = { row: styles.simulationBlock, text: styles.overrideLabel };');
 await siteMutant('Cold sign\'s consent sentence no longer hidden from screen readers', 'src/screens/ColdSignScreen.tsx', "              textSpoken={{ importantForAccessibility: 'no' }}\n", '');
 await siteMutant('the approval sheet\'s identity-risk row showing the simulation sentence', 'src/components/WcApprovalSheet.tsx', 'textKey="wc.identity.approveAnyway"', 'textKey="send.anyway"');
+
+// The gates the consent rows stand before. The rows only expose the state a
+// screen holds; what the state gates is written in the screens. Each state
+// starts off, and each gate holds its action back while the state is off,
+// as written below, the number of times given. A change of a state's start
+// or of a gate is a change of what the row consents to, so it is held here.
+console.log('');
+console.log('check-ui-pieces: the gates behind the consent rows (each state starts off; each gate as written)');
+const CONSENT_GATES = [
+  ['src/screens/SendScreen.tsx', [
+    ['const [overrideSimulation, setOverrideSimulation] = useState(false);', 1],
+    ['const blocked = (simulationFailed || quote.returnedFalse) && !overrideSimulation;', 1],
+    ['const blocked = simulationFailed && !overrideSimulation;', 1],
+    ['const sendBlocked = simulationFailed && !overrideSimulation;', 1]]],
+  ['src/screens/swap/useSwapFlow.ts', [
+    ['const [overrideSimulation, setOverrideSimulation] = useState(false);', 1]]],
+  ['src/screens/SwapScreen.tsx', [
+    ['const blocked = simulationFailed && !overrideSimulation;', 2]]],
+  ['src/screens/ApprovalsScreen.tsx', [
+    ['const [overrideSimulation, setOverrideSimulation] = useState(false);', 1],
+    ['const blocked = (simulationFailed || revoke.returnedFalse) && !overrideSimulation;', 1]]],
+  ['src/screens/ColdSignScreen.tsx', [
+    ['const [overrideSimulation, setOverrideSimulation] = useState(false);', 1],
+    ['disabled={simulationFailed && !overrideSimulation}', 1]]],
+  ['src/components/WcApprovalSheet.tsx', [
+    ['const [overrideSimulation, setOverrideSimulation] = useState(false);', 1],
+    ['const approveBlocked = !quoteReady || (simulationFailed && !overrideSimulation);', 1],
+    ['return txQuote.quote.simulation.ok || overrideSimulation;', 1],
+    ['const [identityAck, setIdentityAck] = useState(false);', 1],
+    ['const identityLocked = !identityApprovalAllowed(item.identity, identityAck);', 1],
+    ['<IdentityBanner identity={item.identity} acknowledged={identityAck} setAcknowledged={setIdentityAck} theme={theme} />', 1]]],
+];
+const timesIn = (text, part) => text.split(part).length - 1;
+/** The gates of CONSENT_GATES that a tree (read through `text(rel)`) does not hold as written: [] when all hold. */
+const gateProblems = (text) => CONSENT_GATES.flatMap(([rel, gates]) =>
+  gates.filter(([part, n]) => timesIn(text(rel), part) !== n).map(([part, n]) => `${rel}: ${timesIn(text(rel), part)} of ${n} × ${part}`));
+check('every consent state starts off, and every gate behind a consent row is written as it was (Send, Swap, Approvals, Cold sign, the approval sheet)',
+  gateProblems((rel) => appSource.text(rel)).length === 0, JSON.stringify(gateProblems((rel) => appSource.text(rel))));
+// A mutant per file: the state started on, and a gate inverted.
+const GATE_MUTANTS = [
+  ['Send\'s consent state started on', 'src/screens/SendScreen.tsx', 'const [overrideSimulation, setOverrideSimulation] = useState(false);', 'const [overrideSimulation, setOverrideSimulation] = useState(true);'],
+  ['Send\'s gate inverted (the send held back while the switch is on)', 'src/screens/SendScreen.tsx', 'const sendBlocked = simulationFailed && !overrideSimulation;', 'const sendBlocked = simulationFailed && overrideSimulation;'],
+  ['Swap\'s consent state started on', 'src/screens/swap/useSwapFlow.ts', 'const [overrideSimulation, setOverrideSimulation] = useState(false);', 'const [overrideSimulation, setOverrideSimulation] = useState(true);'],
+  ['Swap\'s gate inverted', 'src/screens/SwapScreen.tsx', 'const blocked = simulationFailed && !overrideSimulation;', 'const blocked = simulationFailed && overrideSimulation;'],
+  ['Approvals\' consent state started on', 'src/screens/ApprovalsScreen.tsx', 'const [overrideSimulation, setOverrideSimulation] = useState(false);', 'const [overrideSimulation, setOverrideSimulation] = useState(true);'],
+  ['Approvals\' gate inverted', 'src/screens/ApprovalsScreen.tsx', '&& !overrideSimulation;', '&& overrideSimulation;'],
+  ['Cold sign\'s consent state started on', 'src/screens/ColdSignScreen.tsx', 'const [overrideSimulation, setOverrideSimulation] = useState(false);', 'const [overrideSimulation, setOverrideSimulation] = useState(true);'],
+  ['Cold sign\'s gate inverted', 'src/screens/ColdSignScreen.tsx', 'disabled={simulationFailed && !overrideSimulation}', 'disabled={simulationFailed && overrideSimulation}'],
+  ['the approval sheet\'s "Send anyway" state started on', 'src/components/WcApprovalSheet.tsx', 'const [overrideSimulation, setOverrideSimulation] = useState(false);', 'const [overrideSimulation, setOverrideSimulation] = useState(true);'],
+  ['the approval sheet\'s "Send anyway" gate inverted', 'src/components/WcApprovalSheet.tsx', '(simulationFailed && !overrideSimulation)', '(simulationFailed && overrideSimulation)'],
+  ['the approval sheet\'s identity acknowledgement started on', 'src/components/WcApprovalSheet.tsx', 'const [identityAck, setIdentityAck] = useState(false);', 'const [identityAck, setIdentityAck] = useState(true);'],
+  ['the approval sheet\'s identity gate inverted', 'src/components/WcApprovalSheet.tsx', 'const identityLocked = !identityApprovalAllowed(item.identity, identityAck);', 'const identityLocked = identityApprovalAllowed(item.identity, identityAck);'],
+];
+for (const [what, rel, from, to] of GATE_MUTANTS) {
+  const text = appSource.text(rel);
+  if (!text.includes(from)) {
+    check(`…mutant caught: ${what}`, false, `the mutant could not be built: mutation anchor not found in ${rel}: ${from}`);
+    continue;
+  }
+  const mutated = text.replace(from, to);
+  check(`…mutant caught: ${what}`, gateProblems((r) => (r === rel ? mutated : appSource.text(r))).length > 0);
+}
+// SimulationOverride, the sixth file, holds no state: it passes the screen's
+// state and handler to the row (OVERRIDE_MUTANTS above: the state and the
+// handler not passed on are caught).
 
 // ---------------------------------------------------------------------------
 // The evaluator's own rules (ui-pieces-eval.mjs), with mutants of a copy of it
