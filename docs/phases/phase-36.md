@@ -6116,3 +6116,432 @@ wallet the paste and the clearing on Import key, the copy of a revealed
 key and its clearing after sixty seconds, the hand-over of a
 subscription key by share and by copy, a record file's export and
 import, and the records backup's export and restore.
+
+### The eleventh push of phase 36 (2026-12-29)
+
+Under the same answer (H-05), the CTO pushed `b9814fc..c1596fa` at 05:13
+UTC on 2026-12-29: three commits, ccf439f (the second batch of slice
+36-20), 9f4dc40 (slice 36-21) and c1596fa (the records of the tenth push
+and of the two slices). The checks before the push, all on c1596fa: the
+whole offline runner in the main checkout, read before the push, ALL
+GREEN (engine 1,833; app 19,622 across 104 suites, 2 live-only skipped;
+repository suites 3,693 across 21; engine types 0 errors across 5
+packages; 139 steps passed, 2 skipped; 633.9 s, builders' suites and the
+CTO's mutants of slice 36-11 running on the same machine); the secret
+scan of each of the three trees, clean (909 files in the first, 914 in
+the two others, 7 binary files skipped); the CTO's own search of the
+1,856 added lines and the 130 message lines, with nothing found but one
+line that holds a value of 64 hexadecimal digits, looked at (the SHA-256
+of the fixture app/scripts/fixtures/device-calls.tsv, in this record);
+the search for the private matter of H-04, nothing; no commit from
+before the history of 2026-12-26 was rebuilt reachable from main. CI on
+c1596fa: "completed, success", read at 05:25 UTC through
+.local/helpers/ci-check.sh.
+
+### p36-s11 (2026-12-29): Bridge's flow apart from its layout (stage 3, slice 36-11; commit 0c686a2)
+
+Built by the builder of slices 36-8 to 36-10, as those slices did for
+Staking, Lend and Handle. The patch, made against the commit of slice
+36-21 (9f4dc40), applies unchanged on the commit of the records after it
+(c1596fa) and is committed there (patch id
+a547a92438ac14c23956c8e446a1f49e05532373; 14 files, 10,614 lines added
+and 700 removed, of which 6,549 are the record).
+
+What it does. app/src/screens/BridgeScreen.tsx keeps the layout (1,567
+lines become 1,034); app/src/screens/BridgeViews.tsx is untouched. Two
+new files under app/src/screens/bridge/. bridge-flow.ts (648 lines,
+types only imported) holds each step that has an effect as a function
+that receives its effects and returns an outcome: the tracking of a
+stored transfer and what an operation's receipt changes on its record;
+the quote of one provider and of every provider row; the review; the
+regular account's exact USDC approval and its transfer; the smart
+account's operation; and, from a stored record, the preparation and the
+send of the step that completes a transfer on the destination network
+(the mint, or the delivery). It also holds the table of the phase each
+outcome leads to. useBridgeFlow.ts (682 lines) holds the state, the
+binding of the steps to it, the tracking hook, the destination step's
+hook and the read of the balance for the mint; every message goes
+through one injected presenter, the paying account is one input with the
+values 'regular' and 'smart', and what a confirm shows is one object.
+
+WHAT A USER SEES: nothing; no gate, order, signature argument, stored
+record or sentence changes.
+
+The checks it brings. A new suite, app/scripts/check-bridge-flow.mjs
+(409 checks), with its tracer app/scripts/bridge-trace.mjs: the screen
+is run under Node in 134 scenarios and held to
+app/scripts/fixtures/bridge-trace-before.json (SHA-256
+0dc4873a70b01efd8770446bfd24d780964014c5ed969b8afc5d5e044e81ffb8), the
+record of the tree before the slice; each step is run with recording
+fakes; mutants are planted, among them the paying account three ways and
+the source and destination node, network and account handed in place of
+one another at every step that takes one. Bridge is the first of these
+screens with two networks, and the stand-ins keep the two apart. The
+builder corrected its own first record: three scenarios named for a
+deadline never reached it, because the stand-ins answered before the
+timer fired; the tracer got a stand-in that never answers, and only
+those three scenarios differ from the first record. Outside the new
+suite: in check-bridge the pins on the screen's text (nineteen by the
+builder's count) become rows by behaviour and six mutants that had lost
+their meaning are replaced (474 checks); check-lending holds Bridge's
+guarded prompt by behaviour and check-wallet-words the sentence stored
+for a reverted operation; check-i18n-coverage gets a reason, "localized
+where shown", for two English sentences that the hook sets and the
+screen shows through the string table, as it did when they were set in
+the screen's own file; the record of check-ui-containers changes in two
+fields (the success view's Done and the mint panel's Back are now named
+handlers and no longer inline ones); the list of blind spots gets 40
+entries.
+
+What the CTO verified:
+
+- THE RECORD IS THE ONE FROM BEFORE: taken by the CTO on a fresh tree at
+  9f4dc40 with the patch's tracer and suite, 134 scenarios,
+  byte-identical to the fixture.
+- Both new files read whole. The order of the gates is the screen's: on
+  the regular account the endpoint of the quote compared with the one in
+  use, the pre-flight, the spending limits (not for the approval), the
+  device prompt, the signature; on the smart account the endpoint, the
+  bundler's fee floor, the spending limits, the device prompt, the
+  "approved" stage, the signature. The two English sentences of the new
+  reason are the same literals as before and are shown through
+  `localize` and the warning box as before.
+- THE CTO'S OWN 46 MUTANTS in the app's code (24 in bridge-flow.ts, 18
+  in useBridgeFlow.ts, 4 in the screen): 43 fail a named line of
+  check-bridge-flow. THREE SURVIVE check-bridge-flow, check-bridge,
+  check-lending, check-wallet-words and check-ui-containers: (1) a
+  receipt applied to whatever result is shown (the comparison of the
+  operation's hash dropped where a receipt is kept); (2) a feature
+  refusal reworded as a send error; (3) the session's node URL replaced
+  by the screen's where the screen hands it to the flow. No scenario
+  reaches them: none shows a second operation when the first one's
+  receipt arrives, none throws that refusal, and in every scenario the
+  session's URL and the screen's are the same. Scenarios for the three
+  are asked of the builder as slice 36-11b.
+- A FAULT OF THE CTO'S OWN SCRIPT, found in this review: it counted
+  every output line that holds the word FAIL, and one passing line of
+  check-lending holds "FAILED pre-flight", so the first run reported the
+  three survivors as caught. The rule now is that a failing line begins
+  with FAIL. Every kept log of the CTO's earlier mutants in phase 36 was
+  counted again under that rule: no other catch rested on such a line
+  (the runs of the engine slices 36-18 and 36-19 count failed tests and
+  not lines).
+- With the regular quote's amount or sender kind changed, check-bridge
+  ends early with an uncaught error and no closing line
+  (check-bridge-flow catches both by named lines); put to the builder
+  with 36-11b.
+- The staged secret scan clean; the search for the private matter of
+  H-04 nothing; the whole offline runner, alone, on the tree committed:
+  ALL GREEN (engine 1,833; app 20,041 across 105 suites; repo 3,693
+  across 21; 140 steps passed, 2 skipped; 748.5 s). The tree on main
+  equals the one the runner ran on.
+
+FOUND BY THE BUILDER AND NOT CHANGED, the slice leaving behaviour as it
+is (C-124; each is held by scenarios of the record as it is today):
+
+1. The regular account's approval and transfer are signed for the
+   account the quote was prepared from. The wait for the allowance and
+   the burn's quote after the approval are for the account of the
+   moment; the spending limits are told the account of the moment as
+   owner and the prepared account as sender.
+2. The smart account's operation is signed for the prepared account too;
+   its spending limits are told the account of the moment as owner and
+   as sender, and the operation is built from the session of the moment.
+3. The mint and the delivery are prepared and signed for the regular
+   account that is active when the button is pressed, not for the
+   record's sender or recipient. Anyone may send a mint; the USDC goes
+   to the burn's recipient.
+4. At the send only the endpoint's address is compared again, not the
+   network behind it (as on Handle, Q-62). The mint and the delivery are
+   sent through the address of their quote with no fresh read; the
+   network is checked when they are prepared.
+5. When the active network changes after a mint is prepared, the panel
+   shows what blocks it and the switch button, and keeps the prepared
+   quote in its state.
+6. A switch of the account mounts the screen again, the navigator being
+   keyed on the account's index. Not established: whether a switch of
+   the wallet that keeps the index can change the address without that.
+7. A device prompt that throws leaves an unhandled rejection, in four
+   scenarios (the kind of C-118 (1)).
+8. After a send the new record is not tracked until the next tick of
+   fifteen seconds.
+9. The mint's transaction is stored in the field `retryTxHash`, the
+   field of Stargate's delivery.
+
+Whether Bridge should refuse where the account of the moment is not the
+prepared one (1, 2), and read the network again at the send (4), belongs
+with Q-62: the question is extended to Bridge in the register, and
+nothing is built.
+
+Not established: nothing was run on a device; the deadline is shown with
+stand-in timers only; the mismatch of (1) and (2) was not reproduced on
+a device. Owed to an emulator pass (added to C-106): the form, Get
+quotes and Review on both paths; the USDC approval followed by the burn;
+a smart-account send and its receipt; the mint and delivery panels (the
+network switch, prepare, Back and the device prompt's title); Reset of
+the transfer list, and a stored transfer tracked after the app is opened
+again.
+
+### p36-s23 (2026-12-29): titles without a full stop, Spanish names in Spanish (stage 3, slice 36-23; commits fd002b3 and 6f5896d)
+
+Built by the words builder from the reviewers' findings on wording
+(WORD-11 to WORD-14) and C-112 (5), in two patches. The first, made
+against ccf439f, applies unchanged on the commit of slice 36-11 (the
+builder's patch id 77121f2c253d788ccd853069c3ea29594a7d3e3b) and is
+committed with ONE CORRECTION OF THE CTO'S, in a comment of the new
+check (below; the patch as committed has patch id
+7a2d347193e4bd70715766b8cc15c5633eb3541b; 9 files, 309 lines added and
+97 removed). The second, made on the first's tree, is committed
+unchanged (patch id d8d4bb47efbf1f877111818c901954458392d5fb; 2 files,
+182 lines added and 3 removed).
+
+What the first patch does. 31 entries of the string tables change. EIGHT
+TITLES LOSE THEIR FULL STOP, in English and in Spanish:
+aa.lane.busyTitle, aa.lane.uncheckedTitle, aa.refused.earlierTitle,
+aa.refused.tooManyTitle, aa.lanes.fullTitle, aa.lanes.resendMovedTitle,
+aa.lanes.resendSameWayTitle and aa.lanes.reservedTitle. FOURTEEN SPANISH
+ENTRIES name what the app shows by its Spanish name where they quoted
+the English one: the list «Pendiente en este teléfono», the button
+«Comprobar el estado», and in Settings' note on apps "Gestionar
+conexiones" and the Connection button. The Spanish welcome says «frase
+de recuperación», as every other Spanish entry does. One Spanish holder
+of a session key reads "ese comercio" (C-112 (5), so that the sentence
+it is joined into reads as Spanish). The English snapshot follows the
+eight titles; the record of the wallet's words
+(app/scripts/fixtures/wallet-words-before.json) changes in 52 fields,
+all Spanish; the pins of check-aa, check-cold-aa and check-lanes follow.
+
+WHAT A USER SEES: eight titles without a full stop at their end; in
+Spanish, the names of the list and the buttons as the Spanish screens
+show them, and one phrase for the recovery phrase.
+
+FOUR TITLES KEEP THEIR FULL STOP, and the new check says why:
+broadcast.unknown.title, broadcast.handedOver.title,
+broadcast.open.title and broadcast.nonceUsed.title. When the delivery or
+the retry of a Bridge step fails, the described error is shown as one
+line, the title and its sentence joined by a space
+(app/src/screens/bridge/useBridgeFlow.ts, the send of
+bindRecordStepActions); without the full stop the title would run into
+the sentence. They lose it when that line shows the two as the other
+screens do; the check refuses a listed title that no longer ends with
+one, so the list cannot outlive its reason.
+
+The checks. A new suite, app/scripts/check-word-rules.mjs. With the
+first patch, 19 checks and three rules, each a function of two tables
+that is also shown to catch planted changes in a copy of them: (1) a
+Spanish sentence that quotes the name of something the app shows quotes
+the Spanish text of the entry that names it (the places are listed with
+the entry of each name and how often it is quoted), no Spanish entry
+quotes an English entry's text whose Spanish differs but the listed
+exceptions, and the Spanish table never says «frase semilla»; (2) no
+title ends with a full stop but the four listed; (3) no Spanish entry
+holds "de el" or "a el", the session key's holder line joined with each
+holder included. With the second patch, 29 checks and a fourth rule,
+WORD-14: THE PRODUCT'S NAME IS WRITTEN IN EXACTLY 69 LISTED PLACES, 16
+entries in each string table, 26 titles and sentences outside the
+tables, 4 places that are not wording (the passkey relying party's name,
+the browser provider's name and flag, WalletConnect's metadata name), 3
+names of the native module and 4 in app.json; every string of the app's
+source that holds the name must be a listed place and every listed place
+must still hold it. A new place fails a named line, so the list a
+renaming needs stays complete. No placeholder for the name is
+introduced: that waits for the name.
+
+What the CTO verified:
+
+- The diff of both tables read whole. A script of the CTO's compared the
+  record of the wallet's words before and after: 52 fields change, all
+  52 are explained by exactly the three replacements of names, and no
+  English field changes.
+- The app's code searched for other places that join a title and its
+  sentence on one line: the Bridge flow's, and one in token-gas.ts that
+  joins the title of an endpoint's refusal, which is not one of the
+  eight.
+- THE CTO'S CORRECTION: the comment above the list of the four kept
+  titles named BridgeScreen.tsx and "the two retry handlers". Since
+  slice 36-11 the join is in screens/bridge/useBridgeFlow.ts, in one
+  function that serves the delivery and the retry. The comment now says
+  so. Nothing else of the builder's patch is changed; the builder's
+  patch as handed back is kept beside the committed one.
+- THE CTO'S OWN 12 MUTANTS of both patches (a full stop put back in each
+  language, a changed word of a title, an English name quoted again,
+  another Spanish name quoted, «frase semilla» back, the holder put
+  back, the list renamed while the sentences keep the old name, a field
+  of the record put back, a new constant holding the product's name, a
+  changed WalletConnect name): eleven fail a named line. ONE SURVIVES:
+  the Spanish note of Settings' apps naming the Connection button in
+  English again, where the name stands without quotation marks. No rule
+  holds a button's name that is not quoted (C-125 (4)).
+- The staged secret scans clean; the search for the private matter of
+  H-04 nothing; the whole offline runner, alone, on each tree committed:
+  on the first patch's tree twice, with the machine under load from the
+  other builders' work (a load average of 30 to 40), AND NEITHER RUN WAS
+  GREEN AS A WHOLE: in the first one engine test timed out
+  (test/smart-account.test.ts, 5,136 ms against a limit of 5,000 ms, the
+  test C-84 names) with every app and repository suite passing (app
+  20,060 across 106 suites; repo 3,693 across 21); in the second the
+  engine passed whole (1,833) and one app suite, check-ui-containers,
+  was killed at its limit of 300 s (it takes 160 to 230 s and passed in
+  the first run, 152 checks). Every step passed in one of the two runs
+  and no check failed by what it checks; the CTO committed on that and
+  the commit message says so; and, with the second patch, ALL GREEN in
+  one run (engine 1,833; app 20,070 across 106 suites; repo 3,693 across
+  21; 141 steps passed, 2 skipped; 868.9 s), on a tree that holds
+  everything the first patch changes. Each tree on main equals the one
+  the runner ran on.
+
+NOT MADE, by the CTO's decision on the builder's three questions
+(C-125):
+
+1. "&" TO "AND" IN FIVE ENTRIES (WORD-11 (a)). The builder showed that
+   two of the five would then carry the English text of another entry
+   (settings.verifyAndSave.amp beside settings.verifyAndSave,
+   handle.tx.send beside wc.tx.approveSend), which check-i18n refuses,
+   two ids with one English text being ambiguous for the lookup by
+   English text. The five wait for the slice after 36-14 (the request
+   sheet's split), where the entries of the sheet are sorted.
+2. STRAIGHT QUOTATION MARKS TO CURLY ONES (WORD-13): 120 entries, at
+   least 41 of them also written as literals in the app's code. A slice
+   of its own, all at once; the builder's census is kept
+   (.local/p36/slices/p36-s23-evidence/word13-census.tsv).
+3. THE SIX RENAMINGS the reviewers proposed (Reject or Decline as one
+   word, Forget to Remove, the contacts' Delete, Remove to Revoke for
+   what is on the chain, "Approve & send" named by its outcome, "Grant &
+   install"): each is the name of something users rely on, so they are
+   put to the Chairperson as Q-65, with the CTO's recommendation for
+   each, before any is made. The builder's table is kept
+   (.local/p36/slices/p36-s23-evidence/renamings-not-made.md). Beside
+   them the builder found that the Spanish says «Quitar» in most entries
+   and «Eliminar» in seven for the one English "Remove".
+
+Not established: nothing was run on a device; no native speaker has read
+the Spanish (on hold). Owed to an emulator pass (C-106): the eight
+titles where they are shown, and the Spanish screens that name the list
+and the buttons.
+
+### p36-s17 (2026-12-29): what a removed network's data leaves (stage 3, slice 36-17; commit 65a6813)
+
+Built by the builder of slices 36-18 to 36-21. The patch, made against
+the commit of slice 36-21 (9f4dc40), applies unchanged on the commits of
+slices 36-11 and 36-23 and is committed there (patch id
+a49b0ca8f0470992f16990c16e3fb001abc846b7; 10 files, 524 lines added and
+13 removed). Three small parts; the app's code changes in three files,
+by a type and by one function's place.
+
+PART 1, WAL-10: THE DATA OF A USER-ADDED NETWORK THAT IS REMOVED. The
+finding asked for a registry in which each store says what a removal
+forgets. The brief let the builder stop at a check where a registry
+would add nothing, and it did: NO REGISTRY IS BUILT AND NO APP CODE
+CHANGES FOR THIS PART. The removers are already one static, ordered list
+of ten (CHAIN_DATA_REMOVERS in app/src/wallet/custom-networks.ts), each
+loading its store's module by import() when it runs, so none depends on
+a module having been loaded before. What was missing was anything that
+notices a store declared later. The new suite
+app/scripts/check-network-removal.mjs (21 checks) adds it: (1) each of
+the 44 keys of STORE_KEYS is classified as forgotten by named removers,
+switched by the removal itself, kept on purpose (a record of something
+on the chain, as the removal's confirmation says), not forgotten today,
+or holding nothing per user-added network; a key without a class, a
+class without a key, a remover no class names and a named remover that
+does not exist each fail a named line; the removers' order and the
+modules they load are held; (2) by behaviour on a seed
+(fixtures/network-removal-seed.json: two user-added networks and data
+for three networks in every store a removal reaches), after the removal
+no forgotten or switched store names the removed network and the stores
+that held Sepolia's data still do; (3) every store call of a removal,
+with what each read answered and each write wrote, in order, and the
+removal's report, in five worlds and with each of the first world's 38
+store calls in turn failing, is the same as
+app/scripts/fixtures/network-removal-calls.tsv (43 rows), the record of
+the tree before, made by the tracer
+app/scripts/network-removal-trace.mjs; (4) seven mutants of the removal
+each change the record while an unchanged copy does not, and a dropped
+remover and a new store key each fail their named line.
+
+PART 2: THE STORE TYPE IS DECLARED ONCE. app/src/config/prefs.ts held a
+structural copy of KeyValueStore; it now re-exports the declaration of
+app/src/wallet/store-keys.ts. check-storage-seam (110 checks become 113)
+refuses a second declaration of that name anywhere under src.
+
+PART 3: THE FEE IN GWEI IS WRITTEN BY ONE FUNCTION.
+app/src/wallet/dca.ts held a copy of subscriptions.ts's gweiText,
+identical in text; it now imports it. check-dca (223 checks become 227)
+holds the function's outputs for a table of values, that dca.ts defines
+none of its own, and the DCA sentence that shows the fee.
+
+WHAT A USER SEES: nothing.
+
+What the CTO verified:
+
+- THE RECORD IS THE ONE FROM BEFORE: taken by the CTO on a fresh tree at
+  c1596fa, with only the patch's tracer and seed added, 43 rows,
+  byte-identical to the fixture's rows.
+- The diff of the app's code, the new suite, the tracer and the
+  additions to check-storage-seam and check-dca read whole.
+- THE CTO'S OWN 18 MUTANTS in the app's code, each failing a named line:
+  13 of the removal (a remover that keeps the removed network and drops
+  the others, one that takes the other networks' scopes, the active
+  choice not switched or switched to another network, the list keeping
+  only the removed network, the registry not refreshed, a remover that
+  found nothing reported as removed, damaged spending limits no longer
+  stopping their remover, a count turned round, an unknown network no
+  longer refused, a failure's reason replaced, a label changed, a
+  remover added that no class names), 2 of the store type (the copy put
+  back in prefs.ts, a second declaration in another file) and 3 of the
+  fee's text (other digits in subscriptions.ts; dca.ts defining its own
+  again, with other digits and with the same).
+- The staged secret scan clean; the search for the private matter of
+  H-04 nothing; the whole offline runner, alone, on the tree committed:
+  ALL GREEN (engine 1,833; app 20,098 across 107 suites; repo 3,693
+  across 21; 142 steps passed, 2 skipped; 840.9 s). The tree on main
+  equals the one the runner ran on.
+
+FOUND AND NOT CHANGED, the slice leaving behaviour as it is (C-126; 1 to
+5 by the builder, 6 by the CTO; 2, 4, 5 and 6 are held by rows of the
+record as they are today):
+
+1. A removal does not forget the removed network's entries under
+   "Pending on this phone", in the inbox and in the reminders'
+   bookkeeping (the class "not forgotten today" of the new check). What
+   Activity then does with a pending entry whose network is gone is not
+   established.
+2. WHEN THE PREFERENCES CANNOT BE READ, THE REMOVAL GOES ON WITHOUT
+   SWITCHING THE ACTIVE CHOICE: the report says the network is removed
+   and the choice not switched, and the stored preferences still name
+   the removed network. Confirmed by the CTO in the code: loadPrefs
+   answers the defaults whenever the read throws or the stored text
+   cannot be parsed, and the defaults name no test network.
+3. A SAVE OF ONE PREFERENCE AFTER A FAILED READ WRITES THE DEFAULTS OVER
+   THE OTHERS. Confirmed by the CTO in the code, not reproduced:
+   savePrefs merges its change onto what loadPrefs answered and writes
+   the result, so one failed read followed by a write that succeeds
+   would put the hidden amounts, the auto-lock time, the screen
+   protection, the notifications and the choice of test networks back to
+   their defaults.
+4. When the list of networks cannot be read after every remover ran, the
+   message says nothing was changed.
+5. A failed write of the preferences or of the list shows the raw error,
+   and the registry is then not refreshed.
+6. FOUND BY THE CTO IN THE RECORD: where the READ of the endpoint
+   overrides, of the smart-account settings or of the spending limits
+   fails during a removal (store calls 7, 9 and 25 of the first world),
+   the remover is reported as untouched, the report names no failure,
+   the network is removed, and no later call writes that store, which
+   therefore still holds the removed network's entry. In eight further
+   worlds (calls 11, 12, 14, 15, 28, 32, 34 and 38) a failed read also
+   ends in a removal reported as complete; what each of those leaves was
+   not read in detail. The removal's own comment says a failed remover
+   keeps the network listed so that nothing is left behind silently;
+   that holds for a failed write and for the stores that refuse a
+   damaged record, not for these reads.
+
+Findings 2, 3 and 6 are one kind, a failed read taken as nothing stored,
+and are put to the Chairperson as Q-64 with a recommendation; nothing is
+built.
+
+Not established: nothing was run on a device; whether the removers'
+import() behaves in a bundle Metro makes as it does under Node (the
+runner's Android export bundles the file and does not run it); that four
+stores hold nothing per user-added network is from reading. Owed to an
+emulator pass (C-106): a user-added network removed while it is the
+active choice, with its confirmation and its summary.
