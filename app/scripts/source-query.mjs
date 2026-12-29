@@ -79,6 +79,12 @@
 // returned by a hook) is recorded by name but not followed; a function that
 // arrives as a parameter, or from a hook or a call whose value this helper
 // cannot see (contextValueOfHook says which values it can see), is a leaf.
+// Two compositions of hooks are seen through (see forwardedFunctions): a
+// name taken by destructuring from a call, with arguments, of a React hook
+// (named use…) that makes the object it returns (`const { go } = useParts({ save })`),
+// and a destructured parameter of a top-level function that is only ever
+// called directly, each call given an object literal (`function
+// useParts({ save })`: save is what every call passes).
 // A member assigned after the value was made (`thing.go = other` after
 // `const thing = useThing()`, or after `const thing = { go }`) is not seen: a
 // call of `thing.go()` is followed to the function the object literal names,
@@ -96,6 +102,8 @@ export const APP_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 const SOURCE_FILE = /\.tsx?$/;
 const DECLARATION_FILE = /\.d\.ts$/;
+/** A React hook's name (`useParts`): only a hook called with arguments is seen through (a factory such as createX is not). */
+const HOOK_NAME = /^use[A-Z0-9]/;
 /** Calls whose first argument is the function itself (`useCallback(fn, deps)`, `memo(Component)`). */
 const FUNCTION_WRAPPERS = new Set(['useCallback', 'memo', 'forwardRef']);
 /** The app's own code, relative to the app folder: what definedMemberNames scans by default. */
@@ -850,8 +858,17 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
   function bindingOf(rel, name, site) {
     if (name === 'this') return { kind: 'this' };
     const found = declarationOf(rel, name, site);
-    if (found.kind === 'parameter') return { kind: 'parameter', ...patternSlot(found.param.name, name) };
+    if (found.kind === 'parameter') {
+      // A hook's parameter that its one call is given as a plain name: described as that name where the call stands.
+      const fwd = forwardedArgumentName(rel, name, site);
+      if (fwd !== null) return bindingOf(fwd.rel, fwd.name, fwd.site);
+      return { kind: 'parameter', ...patternSlot(found.param.name, name) };
+    }
     if (found.kind === 'variable' && found.decl) {
+      // A name taken from a composed hook's object (a call with arguments), when the object's member is a plain name:
+      // described as that name where the object is made.
+      const made = madeMemberName(rel, name, site);
+      if (made !== null) return bindingOf(made.rel, made.name, made.site);
       const decl = found.decl;
       const from = initializerCallee(decl);
       const root = from === null ? null : from.split('.')[0];
@@ -957,7 +974,9 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
    * A function that makes the value it hands out itself is resolved too: a
    * hook such as useI18n (`return { language, t, tx, localize }`), or a
    * factory such as createDefaultEndpointResolver (the callers below ask
-   * only about a call written with no arguments). Its one return statement
+   * about a call written with no arguments, and about a call of a hook named
+   * use… with arguments, as a provider composed of hooks makes; see
+   * forwardedFunctions). Its one return statement
    * returns an object literal written in that statement, with no spread. Its
    * members are the functions the literal names where it stands (closures
    * of the function included), as for a provider's value, and there is no
@@ -965,9 +984,10 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
    * has a spread, is not resolved; a literal held in a variable first is not
    * taken for this shape (code between the two could change it).
    *
-   * Returns { ok: true, rel, object, fallback, context } (`fallback` is the
-   * object literal given to createContext as its default, or null; `context`
-   * is the context's name, or the hook's for a value the hook makes) or
+   * Returns { ok: true, rel, object, fallback, context, made? } (`fallback` is
+   * the object literal given to createContext as its default, or null;
+   * `context` is the context's name, or the hook's for a value the hook makes,
+   * and `made` is true for such a value) or
    * { ok: false, why }. Cached per hook.
    */
   function contextValueOfHook(hookDef) {
@@ -982,7 +1002,7 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
       if (literals.length > 0) {
         if (returns.length !== 1) return fail('the function has more than one return and returns an object literal');
         if (literals[0].properties.some((p) => ts.isSpreadAssignment(p))) return fail('the object the function returns has a spread');
-        return { ok: true, rel, object: literals[0], fallback: null, context: hookDef.name };
+        return { ok: true, rel, object: literals[0], fallback: null, context: hookDef.name, made: true };
       }
       let ctxName = null;
       for (const ret of returns) {
@@ -1082,7 +1102,7 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
   }
 
   /** The functions an object literal's member `prop` holds, seen in `rel` (a shorthand or a plain name is resolved where it stands), or null. */
-  function functionsOfMember(rel, object, prop, label) {
+  function functionsOfMember(rel, object, prop, label, depth = 0) {
     const props = object.properties.filter((p) => propertyNameText(p.name) === prop);
     if (props.length !== 1) return null;
     const p = props[0];
@@ -1097,7 +1117,8 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
     }
     if (target === null) return null;
     const b = resolveName(rel, target.text, p);
-    return b.kind === 'functions' ? b.defs : null;
+    if (b.kind === 'functions') return b.defs;
+    return b.kind === 'unknown' ? forwardedFunctions(rel, target.text, p, depth + 1) : null;
   }
 
   /** Whether an object literal's member `prop` may hold a function (it is there and is not a plain value). */
@@ -1128,11 +1149,14 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
     } else if (!ts.isIdentifier(d.decl.name)) return null;
     const init = skipOuter(d.decl.initializer);
     let value = null;
-    if (init && ts.isCallExpression(init) && init.arguments.length === 0) {
+    if (init && ts.isCallExpression(init)) {
       const hook = functionOfCallee(rel, dottedName(init.expression), init);
       if (hook === null) return null;
       const v = contextValueOfHook(hook);
       if (!v.ok) return null;
+      // A call with arguments is resolved only for a React hook (named use…) that makes the object it returns (a
+      // composed hook): its members are the functions the object names where it is made, whatever the arguments.
+      if (init.arguments.length > 0 && (v.made !== true || !HOOK_NAME.test(hook.name))) return null;
       value = v;
     } else if (init && ts.isIdentifier(init)) {
       const whole = contextBindingOf(rel, init.text, d.decl, depth + 1);
@@ -1143,9 +1167,203 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
   }
 
   /** The functions of a context value's member `prop`, or null when it does not plainly hold a function (or the default value may hold one). */
-  function contextMember(value, prop) {
+  function contextMember(value, prop, depth = 0) {
     if (value.fallback && mayHoldFunction(value.fallback, prop)) return null;
-    return functionsOfMember(value.rel, value.object, prop, value.context);
+    return functionsOfMember(value.rel, value.object, prop, value.context, depth);
+  }
+
+  // -------------------------------------------------------------------------
+  // Hooks composed of hooks
+  // -------------------------------------------------------------------------
+
+  /** How deep forwardedFunctions follows names handed from one hook to another before it gives up. */
+  const FORWARD_DEPTH = 8;
+
+  /** The app's own code: every source file under src, and App.tsx and index.ts. */
+  function appCodeList() {
+    return [...scanTree('src'), ...['App.tsx', 'index.ts'].filter((f) => exists(f))];
+  }
+
+  const dynamicCache = new Map();
+  const dynamicLoadsCached = (rel) => {
+    if (!dynamicCache.has(rel)) dynamicCache.set(rel, dynamicLoadsOf(rel));
+    return dynamicCache.get(rel);
+  };
+  const callSitesCache = new Map();
+  /**
+   * Every call of the top-level function declaration `fnNode` of `rel` in the
+   * app's code ([{ rel, call }]), when each use of it is a direct call of
+   * the function by a name that resolves to it. Null when it is not a named,
+   * top-level, non-default function declaration, or when any use of it is
+   * something else: handed on as a value, re-exported, or reachable in a way
+   * this helper does not follow (a namespace import or a star export of its
+   * file, or an import() of its file).
+   */
+  function directCallSites(rel, fnNode) {
+    const key = `${rel}@${fnNode.pos}`;
+    if (callSitesCache.has(key)) return callSitesCache.get(key);
+    const answer = (() => {
+      if (!ts.isFunctionDeclaration(fnNode) || !fnNode.name || !fnNode.parent || !ts.isSourceFile(fnNode.parent)) return null;
+      if (fnNode.modifiers?.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword)) return null;
+      const home = normalizeRel(rel);
+      const sites = [];
+      const isOurs = (fileRel, n) => {
+        const b = resolveName(fileRel, n.text, n);
+        return b.kind === 'functions' && b.defs.some((d) => d.rel === home && d.node === fnNode);
+      };
+      for (const f of appCodeList()) {
+        const sf = parse(f);
+        let bad = false;
+        for (const st of sf.statements) {
+          if (ts.isExportDeclaration(st) && st.moduleSpecifier && ts.isStringLiteralLike(st.moduleSpecifier) &&
+            resolveModule(f, st.moduleSpecifier.text) === home) bad = true;
+          if (ts.isImportDeclaration(st) && st.importClause && !st.importClause.isTypeOnly && st.importClause.namedBindings &&
+            ts.isNamespaceImport(st.importClause.namedBindings) && ts.isStringLiteralLike(st.moduleSpecifier) &&
+            resolveModule(f, st.moduleSpecifier.text) === home) bad = true;
+        }
+        if (bad) return null;
+        // An import() or require() of the file, or one whose specifier is not written out, could hand the function on.
+        if (dynamicLoadsCached(f).some((d) => d.spec === '?' || (d.spec.startsWith('.') && resolveModule(f, d.spec) === home))) return null;
+        if (f !== home && !imports(f).some((i) => !i.typeOnly && i.module.startsWith('.') && resolveModule(f, i.module) === home)) continue;
+        walk(sf, (n) => {
+          if (bad) return false;
+          if (ts.isTypeNode(n) || ts.isImportDeclaration(n)) return false;
+          if (!ts.isIdentifier(n)) return true;
+          const p = n.parent;
+          if (n === fnNode.name) return true;
+          if (p && ((ts.isPropertyAccessExpression(p) && p.name === n) || (ts.isPropertyAssignment(p) && p.name === n) ||
+            (ts.isBindingElement(p) && p.propertyName === n) || (ts.isMethodDeclaration(p) && p.name === n) ||
+            (ts.isPropertyDeclaration(p) && p.name === n) || ts.isJsxAttribute(p))) return true;
+          if (p && ts.isExportSpecifier(p)) {
+            if (isOurs(f, n)) bad = true;
+            return true;
+          }
+          if (!isOurs(f, n)) return true;
+          if (p && ts.isCallExpression(p) && p.expression === n) sites.push({ rel: f, call: p });
+          else bad = true;
+          return true;
+        });
+        if (bad) return null;
+      }
+      return sites;
+    })();
+    callSitesCache.set(key, answer);
+    return answer;
+  }
+
+  /**
+   * For a name bound by the first parameter of a function, written as an
+   * object pattern (`function useParts({ save })`): { fn, prop } (the
+   * function and the property the name takes), or null for any other
+   * parameter, a default value, a rest element or a nested pattern.
+   */
+  function destructuredParameter(rel, name, site) {
+    const d = declarationOf(rel, name, site);
+    if (d.kind !== 'parameter') return null;
+    const param = d.param;
+    const fn = param.parent;
+    if (!fn || !fn.parameters || fn.parameters[0] !== param || !ts.isObjectBindingPattern(param.name)) return null;
+    const el = param.name.elements.find((e) => ts.isIdentifier(e.name) && e.name.text === name);
+    if (el === undefined || el.initializer !== undefined || el.dotDotDotToken !== undefined) return null;
+    const prop = propertyNameText(el.propertyName ?? el.name);
+    return prop === null ? null : { fn, prop };
+  }
+
+  /** The object literals every call of a parameter's function is given, with the property the parameter takes, or null (see directCallSites). */
+  function argumentObjects(rel, name, site) {
+    const dp = destructuredParameter(rel, name, site);
+    if (dp === null) return null;
+    const sites = directCallSites(rel, dp.fn);
+    if (sites === null || sites.length === 0) return null;
+    const out = [];
+    for (const s of sites) {
+      if (s.call.arguments.length !== 1) return null;
+      const arg = skipOuter(s.call.arguments[0]);
+      if (!arg || !ts.isObjectLiteralExpression(arg) || arg.properties.some((x) => ts.isSpreadAssignment(x))) return null;
+      out.push({ rel: s.rel, object: arg, prop: dp.prop, label: `${dp.fn.name.text}(…)` });
+    }
+    return out;
+  }
+
+  /**
+   * The plain name a parameter stands for (see argumentObjects), when the
+   * function has exactly one call and that call gives the property as a plain
+   * name (`useParts({ save })` or `useParts({ save: store })`): { rel, name,
+   * site }, or null.
+   */
+  function forwardedArgumentName(rel, name, site, depth = 0) {
+    if (depth > FORWARD_DEPTH) return null;
+    const objs = argumentObjects(rel, name, site);
+    if (objs === null || objs.length !== 1) return null;
+    const { rel: at, object, prop } = objs[0];
+    const props = object.properties.filter((x) => propertyNameText(x.name) === prop);
+    if (props.length !== 1) return null;
+    const x = props[0];
+    if (ts.isShorthandPropertyAssignment(x)) return { rel: at, name: x.name.text, site: x };
+    if (ts.isPropertyAssignment(x)) {
+      const e = skipOuter(x.initializer);
+      if (e && ts.isIdentifier(e)) return { rel: at, name: e.text, site: x };
+    }
+    return null;
+  }
+
+  /**
+   * The plain name a destructured member of a composed hook's object stands
+   * for (`const { ref } = useParts({ … })`, where useParts returns `{ ref }`):
+   * { rel, name, site }, or null. Only a call with arguments is described
+   * this way (a call without arguments keeps the description it has always
+   * had: the hook's name and the member).
+   */
+  function madeMemberName(rel, name, site) {
+    const d = declarationOf(rel, name, site);
+    if (d.kind !== 'variable' || !d.decl || !d.decl.initializer || !(d.list.flags & ts.NodeFlags.Const) || !ts.isObjectBindingPattern(d.decl.name)) return null;
+    const init = skipOuter(d.decl.initializer);
+    if (!init || !ts.isCallExpression(init) || init.arguments.length === 0) return null;
+    const el = d.decl.name.elements.find((e) => ts.isIdentifier(e.name) && e.name.text === name);
+    if (el === undefined || el.initializer !== undefined || el.dotDotDotToken !== undefined) return null;
+    const prop = propertyNameText(el.propertyName ?? el.name);
+    const hook = functionOfCallee(rel, dottedName(init.expression), init);
+    if (prop === null || hook === null || !HOOK_NAME.test(hook.name)) return null;
+    const v = contextValueOfHook(hook);
+    if (!v.ok || v.made !== true) return null;
+    const props = v.object.properties.filter((x) => propertyNameText(x.name) === prop);
+    if (props.length !== 1) return null;
+    const x = props[0];
+    if (ts.isShorthandPropertyAssignment(x)) return { rel: v.rel, name: x.name.text, site: x };
+    if (ts.isPropertyAssignment(x)) {
+      const e = skipOuter(x.initializer);
+      if (e && ts.isIdentifier(e)) return { rel: v.rel, name: e.text, site: x };
+    }
+    return null;
+  }
+
+  /**
+   * The functions a name that resolveName cannot resolve holds when hooks are
+   * composed, or null:
+   *
+   *  - a name destructured from a context hook, or from a call (with or
+   *    without arguments) of a function that makes the object it returns
+   *    (contextBindingOf): the functions of that object's member;
+   *  - a destructured parameter of a top-level function that is only ever
+   *    called directly, each call given an object literal (argumentObjects):
+   *    the functions every call gives that property, all of them, and null
+   *    when any call gives something else.
+   *
+   * Names handed on from hook to hook are followed up to FORWARD_DEPTH steps.
+   */
+  function forwardedFunctions(rel, name, site, depth = 0) {
+    if (depth > FORWARD_DEPTH) return null;
+    const cb = contextBindingOf(rel, name, site);
+    if (cb !== null) return cb.property !== null ? contextMember(cb.value, cb.property, depth) : null;
+    const objs = argumentObjects(rel, name, site);
+    if (objs === null) return null;
+    const defs = [];
+    for (const o of objs) {
+      const fns = functionsOfMember(o.rel, o.object, o.prop, o.label, depth);
+      if (fns === null) return null;
+      defs.push(...fns);
+    }
+    return defs;
   }
 
   /** The member `prop` of an object binding: function defs to follow, or a binding it aliases. */
@@ -1372,6 +1590,10 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
             if (fns !== null) {
               b = { kind: 'functions', defs: fns };
               viaContext.push(cb.property);
+            } else if (cb === null) {
+              // A hook's parameter (`function useParts({ save })`): the functions every call of the hook gives it.
+              const given = forwardedFunctions(def.rel, c.name, c.node);
+              if (given !== null) b = { kind: 'functions', defs: given };
             }
           }
           const names = [c.name, ...originalNames(def.rel, c.name), ...viaContext, ...b.kind === 'functions' ? b.defs.map((x) => x.name) : []];
@@ -1451,6 +1673,13 @@ export function createSourceQuery({ root = APP_ROOT, files = null, overlay = nul
             if (viaContext !== null) {
               b = { kind: 'functions', defs: viaContext.defs };
               names.push(...viaContext.names);
+            } else if (contextBindingOf(def.rel, ref.name, ref.node) === null) {
+              // A hook's parameter handed on as a value: the functions every call of the hook gives it.
+              const given = forwardedFunctions(def.rel, ref.name, ref.node);
+              if (given !== null) {
+                b = { kind: 'functions', defs: given };
+                names.push(...given.map((x) => x.name));
+              }
             }
           }
           record(names, step);

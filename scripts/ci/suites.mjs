@@ -58,6 +58,15 @@ export const APP_SCRIPTS = {
   // made by network-removal-trace.mjs), mutants.
   'check-network-removal.mjs': { kind: 'offline', summary: 'counts' },
   'network-removal-trace.mjs': { kind: 'helper' },
+  // The wallet provider (WalletContext.tsx and the hooks it is composed of)
+  // run under Node with stand-ins: its record in every scenario against the
+  // record taken before it was split into hooks
+  // (fixtures/wallet-provider-record.json, made by wallet-provider-trace.mjs),
+  // mutants. wallet-provider-source.mjs gives the provider's files to the
+  // checks that read its text.
+  'check-wallet-provider.mjs': { kind: 'offline', summary: 'counts' },
+  'wallet-provider-trace.mjs': { kind: 'helper' },
+  'wallet-provider-source.mjs': { kind: 'helper' },
   'check-devmode.mjs': { kind: 'offline', summary: 'counts' },
   'check-failover.mjs': { kind: 'offline', summary: 'counts' },
   // Phase 12 Base Sepolia findings: Home reload after a send, eligibility

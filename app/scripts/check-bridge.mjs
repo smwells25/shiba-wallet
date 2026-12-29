@@ -184,6 +184,7 @@ import { spokenShortAddress, withShortAddresses } from '../src/a11y.ts';
 import { en as EN_TABLE } from '../src/i18n/en.ts';
 import { check, failed, memoryStore, passed } from './harness.mjs';
 import { appSource } from './source-query.mjs';
+import { walletProviderText } from './wallet-provider-source.mjs';
 import { readScreen, screenParts } from './screen-parts.mjs';
 import { WORLD_CONSTANTS as BRIDGE_WORLD, runScenario as runBridgeScenario, scenarios as bridgeScenarios } from './bridge-trace.mjs';
 import { setActiveLanguage } from '../src/i18n/index.ts';
@@ -1554,7 +1555,8 @@ console.log('check-bridge: the screen, the route gates, Home and the navigator (
   check('a smart-account operation that reverted is stored as failed (it carries the time it was learned) (behaviour)', revertFound === '', revertFound);
   await caughtByBehaviour('MUTANT (a reverted operation stored as not known yet) is caught', revertProblem,
     ["status: { state: 'failed', detail: revertedDetail }", "status: { state: 'unknown', detail: revertedDetail }"]);
-  const walletCtx = source('src/wallet/WalletContext.tsx');
+  // The wallet provider: WalletContext.tsx and the hooks it is composed of (wallet-provider-source.mjs).
+  const walletCtx = walletProviderText();
   check('the wipe forgets the stored transfers on both paths (with an app PIN: for each wallet), and opening the other wallet clears the list in memory',
     walletCtx.includes('await resetBridgeTransfers(store).catch(() => undefined);') && walletCtx.includes('await resetBridgeTransfers(AsyncStorage).catch(() => undefined);') &&
       /setActiveStoreProfile\(profile\);[\s\S]{0,400}void resetBridgeTransfers\(\);/.test(walletCtx));

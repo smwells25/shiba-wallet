@@ -131,6 +131,7 @@ import { featureReadiness } from '../src/config/readiness.ts';
 import { USEROP_HASH, decodeKernelExecute, fakeBundler, fakeKernelNode, fromRpcOp, memoryStore } from './fakes-kernel.mjs';
 import { check, failed, passed } from './harness.mjs';
 import { appSource, blindSpotList, boundaryRow, packageLoadRows, reachCheckRows } from './source-query.mjs';
+import { WALLET_PROVIDER_FILES, walletProviderText } from './wallet-provider-source.mjs';
 import ts from 'typescript';
 import { callSites, elementsIn, functionIn, gateBefore, guardsOf, mutantCaught, partsText, readScreen, removed, screenParts } from './screen-parts.mjs';
 
@@ -154,6 +155,10 @@ async function checkRejects(name, fn, includes) {
 const same = (a, b) => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase();
 const HERE = dirname(fileURLToPath(import.meta.url));
 const src = (rel) => readFileSync(join(HERE, '..', 'src', rel), 'utf8');
+// The wallet provider: WalletContext.tsx and the hooks it is composed of (wallet-provider-source.mjs).
+const providerSrc = () => walletProviderText();
+// The provider's files as src() names them (relative to src/).
+const PROVIDER_SRC_FILES = WALLET_PROVIDER_FILES.map((f) => f.replace(/^src\//, ''));
 
 // Checks that FOLLOW CALLS across files (scripts/source-query.mjs, reachCheckRows):
 // from an entry (a function, or a whole file) no forbidden name is reachable
@@ -408,7 +413,7 @@ console.log('check-key-import: a recovery phrase typed with the iOS double-space
   // Source checks: one rule, used at every entry point, never echoing the phrase.
   const ruleSrc = src('wallet/phrase-input.ts');
   const importScreen = src('screens/ImportScreen.tsx');
-  const ctx = src('wallet/WalletContext.tsx');
+  const ctx = providerSrc();
   const importExistingBody = ctx.slice(ctx.indexOf('const importExisting = useCallback('), ctx.indexOf('[activate],', ctx.indexOf('const importExisting = useCallback(')));
   const screenWired = (screen) =>
     screen.includes("import { recoveryPhraseWords } from '../wallet/phrase-input';") &&
@@ -422,7 +427,7 @@ console.log('check-key-import: a recovery phrase typed with the iOS double-space
   check('importExisting: the shared rule, then the engine\'s check; the error does not echo the phrase', importExistingBody.length > 0 && ctxWired(importExistingBody));
   check('mutant caught: importExisting back on its own whitespace split',
     !ctxWired(importExistingBody.replace('normaliseRecoveryPhrase(raw)', "raw.trim().toLowerCase().split(/\\s+/).join(' ')")));
-  const ruleFiles = ['screens/ImportScreen.tsx', 'screens/ImportKeyScreen.tsx', 'wallet/WalletContext.tsx', 'wallet/imported-keys.ts', 'wallet/duress.ts', 'wallet/pin.ts'];
+  const ruleFiles = ['screens/ImportScreen.tsx', 'screens/ImportKeyScreen.tsx', ...PROVIDER_SRC_FILES, 'wallet/imported-keys.ts', 'wallet/duress.ts', 'wallet/pin.ts'];
   // Settings is read over all of its parts (screen-parts.mjs), so a section written in a file of its own is searched too.
   check('the rule is not copied: no other entry point holds the "[\\s.]" separator class',
     ruleSrc.includes('/[\\s.]+/g') && ruleFiles.every((f) => !src(f).includes('[\\s.]')) && !partsText(appSource, screenParts(appSource, 'Settings')).includes('[\\s.]'));
@@ -879,8 +884,10 @@ console.log('check-key-import: signing selection (the signWith half) and refusal
   bytes.fill(0);
   check('importedKeyBytes refuses anything but the vault\'s canonical form', (() => { try { importedKeyBytes(KEY_A.toUpperCase()); return false; } catch { return true; } })());
 
-  const ctx = src('wallet/WalletContext.tsx');
-  const sw = ctx.slice(ctx.indexOf('const signWith = useCallback('), ctx.indexOf('const wipe = useCallback('));
+  const ctx = providerSrc();
+  // signWith is the last function of the provider's signing hook (src/wallet/wallet-provider/signing.ts): its text runs to the file's end.
+  const signingSrc = src('wallet/wallet-provider/signing.ts');
+  const sw = signingSrc.slice(signingSrc.indexOf('const signWith = useCallback('));
   check('signWith: the imported branch reads ONLY through the vault and the engine signer, and zeroes the key bytes',
     /if \(isImportedAccountId\(index\)\)/.test(sw) && /importedKeyVault\.read\(importedSlotOf\(index\), PROMPTS\.importedKeySign\)/.test(sw) &&
       /importedSignerFor\(chain\.provider, keyBytes, expectAddress\)/.test(sw) && /finally \{\s*keyBytes\.fill\(0\);/.test(sw));
@@ -1039,7 +1046,7 @@ const KERNEL_IMPORTED = predictKernelAddress(ADDR_A, { index: 0n });
     list: 'key-import: WalletConnectContext.tsx', stopAt: ['signWith'], forbidden: wcForbidden, mutant: wcMutant });
   check(...boundaryRow(appSource, { label: 'WalletConnectContext.tsx (WalletConnect)', rel: 'src/wallet/WalletConnectContext.tsx',
     forbidden: wcForbidden, boundary: "the wallet's signWith",
-    through: (path) => path.some((step, i) => / signWith$/.test(step) && (path[i + 1] ?? '').startsWith('src/wallet/WalletContext.tsx:')) }));
+    through: (path) => path.some((step, i) => / signWith$/.test(step) && (path[i + 1] ?? '').startsWith('src/wallet/wallet-provider/signing.ts:')) }));
 }
 
 // ===========================================================================
@@ -1246,7 +1253,7 @@ console.log('check-key-import: honesty and input hygiene in the screens (source 
 {
   check('the shared sentence', IMPORTED_KEY_NOT_BACKED_UP === 'This account comes from an imported private key. Your recovery phrase does NOT back it up: if this phone is lost or the wallet is removed, the account and its funds are lost unless you kept the private key yourself.');
   check('the not-available sentence', IMPORTED_KEY_NO_CHAIN === 'Not available for an imported key. An imported Ethereum private key has an Ethereum address only; use an account from your recovery phrase for this network.');
-  const ctx = src('wallet/WalletContext.tsx');
+  const ctx = providerSrc();
   check('every imported account\'s shown name ends in "(imported key)"', IMPORTED_NAME_SUFFIX === ' (imported key)' && /name: a\.imported \? `\$\{a\.name\}\$\{IMPORTED_NAME_SUFFIX\}` : a\.name/.test(ctx));
   check('ImportedKeyNotice renders the shared sentence by its key (the entry IMPORTED_KEY_NOT_BACKED_UP is made from)', /<WarningBox>\{t\('notice\.importedKey'\)\}<\/WarningBox>/.test(src('components.tsx')));
   const notice = (f, min = 1) => (src(f).match(/<ImportedKeyNotice\b/g) ?? []).length >= min;
@@ -1373,7 +1380,7 @@ console.log('check-key-import: honesty and input hygiene in the screens (source 
   // (the address read from the imported-key record BEFORE the key is deleted; after the account is gone; kept when another
   // account has the same address). A pending-list step that did not complete is named; the removal stands.
   {
-    const ctx = src('wallet/WalletContext.tsx');
+    const ctx = providerSrc();
     const ctxBody = ctx.slice(ctx.indexOf('const removeImportedAccount = useCallback('), ctx.indexOf('const addWatchOnly = useCallback('));
     const pendingOk = (body, wc) =>
       body.includes("`${removeImportedMessage(account.name, account.evmAddress ?? tx('unknown address'), stranded)} ${removalPendingSentence()}`") &&
@@ -1495,11 +1502,11 @@ console.log('check-key-import: honesty and input hygiene in the screens (source 
     mutant: [asyncStorageRead('../wallet/store-keys'), CONSOLE_CALL] });
   check(...boundaryRow(appSource, { label: 'screens/ImportKeyScreen.tsx', rel: 'src/screens/ImportKeyScreen.tsx', forbidden: ikForbidden,
     boundary: "the wallet's importPrivateKey",
-    through: (path) => path.some((step, i) => / importPrivateKey$/.test(step) && (path[i + 1] ?? '').startsWith('src/wallet/WalletContext.tsx:')) }));
+    through: (path) => path.some((step, i) => / importPrivateKey$/.test(step) && (path[i + 1] ?? '').startsWith('src/wallet/wallet-provider/useAccountActions.ts:')) }));
   reachRows({ label: 'screens/ImportKeyScreen.tsx, importPrivateKey included: no logging', rel: 'src/screens/ImportKeyScreen.tsx',
     list: 'key-import: ImportKeyScreen.tsx, importPrivateKey included', forbidden: isConsole, mutant: CONSOLE_CALL });
   const storageSrc = src('wallet/storage.ts');
-  check('only storage.ts (through the storage seam, store-keys.ts) names the imported-key secure-store entries', ['wallet/WalletContext.tsx', 'wallet/accounts.ts', 'wallet/imported-keys.ts', 'screens/ImportKeyScreen.tsx'].every((f) => !src(f).includes('shiba-wallet.imported-key')) && src('wallet/store-keys.ts').includes("'shiba-wallet.imported-key.v1.'") && storageSrc.includes('export const IMPORTED_KEY_PREFIX = STORE_KEYS.importedKey.name;'));
+  check('only storage.ts (through the storage seam, store-keys.ts) names the imported-key secure-store entries', [...PROVIDER_SRC_FILES, 'wallet/accounts.ts', 'wallet/imported-keys.ts', 'screens/ImportKeyScreen.tsx'].every((f) => !src(f).includes('shiba-wallet.imported-key')) && src('wallet/store-keys.ts').includes("'shiba-wallet.imported-key.v1.'") && storageSrc.includes('export const IMPORTED_KEY_PREFIX = STORE_KEYS.importedKey.name;'));
   // The pin above reads four named files, so the same name spelled in a new helper file passes it. The same rule as a
   // scan of every source file, which a move cannot leave: the imported-key entry names are spelled in store-keys.ts
   // alone. What a scan of literals cannot see is a name put together from pieces; every piece would need the key root

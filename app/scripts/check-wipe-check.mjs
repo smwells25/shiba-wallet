@@ -137,8 +137,8 @@ console.log('check-wipe-check: the last step of the wipe, by behaviour (src/scre
   check('the device check is asked first, with the reason given; the wipe runs only after it passed (also where the device shows no check: gated false); a cancelled or failed check calls only `refused` with its message; a check that throws wipes nothing',
     problems.length === 0, problems.join('; '));
 
-  // The same with the wallet's real wipe lists (read from WalletContext.tsx by ./wipe-harness.mjs) on an in-memory store.
-  const order = wipeCallOrder(appSource.text('src/wallet/WalletContext.tsx'));
+  // The same with the wallet's real wipe lists (read from the wallet provider's wipe, useWipe.ts, by ./wipe-harness.mjs) on an in-memory store.
+  const order = wipeCallOrder(appSource.text('src/wallet/wallet-provider/useWipe.ts'));
   const seeded = async () => {
     const seed = memoryStore();
     await addAccount('Second', seed);
@@ -152,7 +152,7 @@ console.log('check-wipe-check: the last step of the wipe, by behaviour (src/scre
     const r = await runFlow(run, answer, { wipe: () => runWipeList(order.plain, store) });
     return { store, before, after: snapshot(store), r };
   };
-  check('…the wipe lists were read from WalletContext.tsx', order !== null && order.plain.length > 0, String(order && order.plain.length));
+  check('…the wipe lists were read from the wallet provider\'s wipe (useWipe.ts)', order !== null && order.plain.length > 0, String(order && order.plain.length));
   const passedCase = order ? await storeCase(flow.wipeAfterDeviceCheck, PASSED) : null;
   check('a passed check: the real wipe lists run and remove the seeded records',
     passedCase !== null && passedCase.r.result === 'wiped' && passedCase.store.removals.length > 0 && passedCase.store.map.size < JSON.parse(passedCase.before).length,
@@ -812,13 +812,16 @@ function namedFunctionAround(node) {
 // The calls that remove the recovery phrase or run a whole wipe list, and every place each may be called today (file,
 // the named function around the call). A call anywhere else is a second way to the wipe that the device check does not
 // see, and fails. removePhrase and the imported keys' removeAll have two more callers that are not the wipe:
-// storage.ts's own wrappers (deleteMnemonic and the imported-key vault's removeAll), and WalletContext's
-// removeDecoyWallet, which removes the second wallet of the duress design behind the current app PIN.
+// storage.ts's own wrappers (deleteMnemonic and the imported-key vault's removeAll), and the wallet provider's
+// removeDecoyWallet (in its lock hook, useLockActions.ts), which removes the second wallet of the duress design behind the
+// current app PIN. The wallet provider's wipe is written in its hook useWipe.ts, which WalletContext.tsx calls once.
+const PROVIDER_WIPE = 'src/wallet/wallet-provider/useWipe.ts';
+const PROVIDER_LOCK = 'src/wallet/wallet-provider/useLockActions.ts';
 const REMOVERS = {
-  wipeBothWallets: ['src/wallet/WalletContext.tsx wipe'],
-  deleteMnemonic: ['src/wallet/WalletContext.tsx wipe'],
-  removePhrase: ['src/wallet/WalletContext.tsx removeDecoyWallet', 'src/wallet/duress.ts wipeBothWallets', 'src/wallet/storage.ts deleteMnemonic'],
-  removeAll: ['src/wallet/WalletContext.tsx removeDecoyWallet', 'src/wallet/WalletContext.tsx wipe', 'src/wallet/duress.ts wipeBothWallets', 'src/wallet/storage.ts removeAll'],
+  wipeBothWallets: [`${PROVIDER_WIPE} wipe`],
+  deleteMnemonic: [`${PROVIDER_WIPE} wipe`],
+  removePhrase: [`${PROVIDER_LOCK} removeDecoyWallet`, 'src/wallet/duress.ts wipeBothWallets', 'src/wallet/storage.ts deleteMnemonic'],
+  removeAll: [`${PROVIDER_LOCK} removeDecoyWallet`, `${PROVIDER_WIPE} wipe`, 'src/wallet/duress.ts wipeBothWallets', 'src/wallet/storage.ts removeAll'],
 };
 
 /** Problems with the routes to the wallet's wipe across the app (empty when Settings' one binding is the only one). */
@@ -827,6 +830,7 @@ function appWipeRouteProblems(q) {
   const bindings = [];
   const members = [];
   const removerCalls = Object.fromEntries(Object.keys(REMOVERS).map((k) => [k, []]));
+  const useWipeCalls = [];
   for (const rel of appFiles(q)) {
     const sf = q.parse(rel);
     const at = (n) => `${rel}:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1}`;
@@ -856,6 +860,12 @@ function appWipeRouteProblems(q) {
       if (ts.isCallExpression(n) && n.expression.getText(sf) === 'useContext' && n.arguments[0]?.getText(sf) === 'WalletContext' && namedFunctionAround(n) !== 'useWallet') {
         problems.push(`${at(n)} useContext(WalletContext) outside useWallet`);
       }
+      // (d2) The wipe's hook: called only by the provider, which takes its wipe from it (see (a)).
+      if (ts.isCallExpression(n) && n.expression.getText(sf) === 'useWipe') useWipeCalls.push(`${rel} ${namedFunctionAround(n)}`);
+      if (ts.isIdentifier(n) && n.text === 'useWipe' && !(ts.isCallExpression(n.parent) && n.parent.expression === n) &&
+        !(ts.isFunctionDeclaration(n.parent) && n.parent.name === n) && !ts.isImportSpecifier(n.parent)) {
+        problems.push(`${at(n)} useWipe is handed on as a value`);
+      }
       // (e) The removers: their calls, by file and the named function around them.
       if (ts.isCallExpression(n)) {
         const callee = n.expression;
@@ -875,6 +885,12 @@ function appWipeRouteProblems(q) {
   }
   // Once app-wide, in one of the Settings screen's parts (screen-parts.mjs), as { wipe } = useWallet().
   const okBinding = (b) => isScreenPart('Settings', b.rel) && b.text === 'wipe' && b.from === 'useWallet()';
+  // The provider composes its value from hooks: it takes the wipe once from useWipe, its only caller (d2).
+  const providerBinding = (b) => b.rel === 'src/wallet/WalletContext.tsx' && b.text === 'wipe' && /^useWipe\(/.test(b.from);
+  const composed = bindings.filter(providerBinding);
+  if (composed.length !== 1) problems.push(`the provider takes its wipe from useWipe ${composed.length} times (expected once, in src/wallet/WalletContext.tsx)`);
+  if (JSON.stringify(useWipeCalls) !== JSON.stringify(['src/wallet/WalletContext.tsx WalletProvider'])) problems.push(`useWipe is called in ${JSON.stringify(useWipeCalls)}, not only in WalletContext.tsx's WalletProvider`);
+  bindings.splice(0, bindings.length, ...bindings.filter((b) => !providerBinding(b)));
   if (bindings.length !== 1 || !okBinding(bindings[0])) problems.push(`the wallet's wipe is taken at ${JSON.stringify(bindings.map((b) => `${b.where} ${b.text} = ${b.from}`))} (expected once, in a part of the Settings screen such as ${SETTINGS}, as { wipe } = useWallet())`);
   const okMembers = members.filter((m) => !(m.where.startsWith(`${FLOW}:`) && m.text === 'steps.wipe'));
   if (okMembers.length > 0) problems.push(`a wipe member is read at ${JSON.stringify(okMembers.map((m) => `${m.where} ${m.text}`))}`);
@@ -895,7 +911,7 @@ console.log('check-wipe-check: across the app, Settings is the only file that ta
   } catch (e) {
     problems = [`the rule threw: ${e && e.message}`];
   }
-  check('no file under src or App.tsx but Settings takes `wipe` from useWallet() (by any name) or reads a wipe member, every useWallet() is destructured, nothing else reads WalletContext; wipeBothWallets and deleteMnemonic are called only in WalletContext\'s wipe, and removePhrase and the imported keys\' removeAll only in their listed places',
+  check('no file under src or App.tsx but Settings takes `wipe` from useWallet() (by any name) or reads a wipe member, every useWallet() is destructured, nothing else reads WalletContext; wipeBothWallets and deleteMnemonic are called only in the wallet provider\'s wipe (useWipe.ts, whose hook only WalletContext.tsx calls), and removePhrase and the imported keys\' removeAll only in their listed places',
     problems.length === 0, problems.join('; '));
   check('…the scan reads no JavaScript file it cannot see under src (scriptsNotScanned is empty)', q.scriptsNotScanned('src').length === 0, q.scriptsNotScanned('src').join(', '));
   const routeCaught = (t) => appWipeRouteProblems(t).length > 0;
@@ -908,8 +924,10 @@ console.log('check-wipe-check: across the app, Settings is the only file that ta
     ['MR3 another screen keeps the whole context value and calls its wipe', [[OTHER, HOOK, `${HOOK}  const wallet = useWallet();\n  void wallet.wipe();\n`]]],
     ['MR4 another screen reads the context itself', [[OTHER, HOOK, `${HOOK}  void useContext(WalletContext)?.wipe();\n`]]],
     ['MR5 another screen removes the recovery phrase itself', [[OTHER, HOOK, `${HOOK}  void deleteMnemonic();\n`]]],
-    ['MR6 another function of the wallet context runs the both-wallets wipe', [['src/wallet/WalletContext.tsx', '  const removeDecoyWallet = useCallback(async () => {\n', '  const removeDecoyWallet = useCallback(async () => {\n    await wipeBothWallets(undefined as never);\n']]],
-    ['MR7 the duress removal also removes the real wallet\'s phrase', [['src/wallet/WalletContext.tsx', '    await vault.removePhrase();\n    await vault.deletePublicAccounts(ALL_CACHE_INDICES);\n', '    await vault.removePhrase();\n    await deleteMnemonic();\n    await vault.deletePublicAccounts(ALL_CACHE_INDICES);\n']]],
+    ['MR6 another function of the wallet context runs the both-wallets wipe', [[PROVIDER_LOCK, '  const removeDecoyWallet = useCallback(async () => {\n', '  const removeDecoyWallet = useCallback(async () => {\n    await wipeBothWallets(undefined as never);\n']]],
+    ['MR7 the duress removal also removes the real wallet\'s phrase', [[PROVIDER_LOCK, '    await vault.removePhrase();\n    await vault.deletePublicAccounts(ALL_CACHE_INDICES);\n', '    await vault.removePhrase();\n    await deleteMnemonic();\n    await vault.deletePublicAccounts(ALL_CACHE_INDICES);\n']]],
+    ['MR9 another screen calls the wipe\'s hook itself', [[OTHER, HOOK, `${HOOK}  void useWipe(undefined as never);\n`]]],
+    ['MR10 the provider takes the wipe from its hook twice', [['src/wallet/WalletContext.tsx', '  const { wipe } = useWipe({', '  const { wipe: wipeAgain } = useWipe(undefined as never);\n  void wipeAgain;\n  const { wipe } = useWipe({']]],
     // A second taker inside the Settings screen itself (one of its section components, wherever that is
     // written): the rule wants exactly one taker app-wide, not one per file.
     ['MR8 a section of Settings takes `wipe` from useWallet() as well', [{

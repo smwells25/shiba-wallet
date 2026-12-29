@@ -160,6 +160,8 @@ function readTree() {
 console.log('check-storage-seam: source scan');
 // ---------------------------------------------------------------------------
 const tree = readTree();
+// The wallet provider's wipe callback (src/wallet/WalletContext.tsx composes it from this hook).
+const WIPE_FILE = 'src/wallet/wallet-provider/useWipe.ts';
 {
   const { violations, allowListProblems } = evaluate(tree, ALLOW_LIST);
   check(`no raw storage access outside store-keys.ts and the allow-list (${Object.keys(tree).length} files scanned)`, violations.length === 0, violations.join('; '));
@@ -598,9 +600,9 @@ function identifiersIn(node) {
   });
   return names;
 }
-/** The two wipe lists of WalletContext.tsx: the calls of resetRecords and of the plain path. */
+/** The two wipe lists of the wallet provider's wipe (useWipe.ts): the calls of resetRecords and of the plain path. */
 export function wipeLists(walletContextText) {
-  const sf = parseTs('src/wallet/WalletContext.tsx', walletContextText);
+  const sf = parseTs(WIPE_FILE, walletContextText);
   let wipeBody = null;
   walk(sf, (n) => {
     if (wipeBody || !ts.isVariableDeclaration(n) || !ts.isIdentifier(n.name) || n.name.text !== 'wipe') return;
@@ -651,13 +653,13 @@ function keyConstantOf(sf, id) {
  */
 export function wipeCoverageProblems(walletIds, files, resets = WIPE_RESETS, notReset = WIPE_NOT_RESET) {
   const problems = [];
-  const lists = wipeLists(files['src/wallet/WalletContext.tsx']);
-  if (!lists) return ['WalletContext.tsx: the wipe callback, its app-PIN branch or resetRecords was not found'];
-  if (!lists.sweepRunsResetRecords) problems.push('WalletContext.tsx: the app-PIN wipe does not pass resetRecords to wipeBothWallets');
+  const lists = wipeLists(files[WIPE_FILE]);
+  if (!lists) return ['useWipe.ts: the wipe callback, its app-PIN branch or resetRecords was not found'];
+  if (!lists.sweepRunsResetRecords) problems.push('useWipe.ts: the app-PIN wipe does not pass resetRecords to wipeBothWallets');
   for (const id of walletIds) {
     const inResets = Object.prototype.hasOwnProperty.call(resets, id);
     const inNot = Object.prototype.hasOwnProperty.call(notReset, id);
-    if (!inResets && !inNot) problems.push(`${id}: a wallet-scoped key the wipe does not clear (no reset in WalletContext.tsx, no reasoned entry)`);
+    if (!inResets && !inNot) problems.push(`${id}: a wallet-scoped key the wipe does not clear (no reset in useWipe.ts, no reasoned entry)`);
     if (inResets && inNot) problems.push(`${id}: listed both as reset and as not reset`);
   }
   for (const id of [...Object.keys(resets), ...Object.keys(notReset)]) {
@@ -704,7 +706,7 @@ export function wipeCoverageProblems(walletIds, files, resets = WIPE_RESETS, not
     problems.length === 0, problems.join('; '));
   check('…the lists cover exactly the declared wallet-scoped keys',
     JSON.stringify([...Object.keys(WIPE_RESETS), ...Object.keys(WIPE_NOT_RESET)].sort()) === JSON.stringify([...walletIds].sort()));
-  const lists = wipeLists(tree['src/wallet/WalletContext.tsx']);
+  const lists = wipeLists(tree[WIPE_FILE]);
   check('…contacts, tracked tokens and the takeover-scan bookkeeping are reset on both paths (pass p23-build finding 1)',
     ['resetContacts', 'resetTrackedTokens', 'resetTakeoverScanStates'].every((f) => lists.plainCalls.has(f) && lists.pinCalls.has(f)));
   // The source facts behind the entries that are not reset by name.
@@ -721,15 +723,15 @@ export function wipeCoverageProblems(walletIds, files, resets = WIPE_RESETS, not
       calledNames(fn.body).has('saveConfigMap') && /delete map\[key\]!\.eip7702Owners;/.test(fn.body.getText(aaSource));
   };
   check('aaConfig: clearAllEip7702Owners (called on both paths) deletes every chain\'s EIP-7702 upgrade marks and saves the record (pass p23-build finding 1)',
-    eip7702Cleared(tree['src/wallet/WalletContext.tsx'], aaSf));
+    eip7702Cleared(tree[WIPE_FILE], aaSf));
   const eipPlainLine = '    await clearAllEip7702Owners(AsyncStorage).catch(() => undefined);\n';
-  check('mutant anchor present (the plain wipe clears the EIP-7702 marks)', tree['src/wallet/WalletContext.tsx'].includes(eipPlainLine));
+  check('mutant anchor present (the plain wipe clears the EIP-7702 marks)', tree[WIPE_FILE].includes(eipPlainLine));
   check('mutant caught: the EIP-7702 marks no longer cleared by the plain wipe',
-    !eip7702Cleared(tree['src/wallet/WalletContext.tsx'].replace(eipPlainLine, ''), aaSf));
+    !eip7702Cleared(tree[WIPE_FILE].replace(eipPlainLine, ''), aaSf));
   const eipDeleteLine = '      delete map[key]!.eip7702Owners;\n';
   check(`mutant anchor present (clearAllEip7702Owners deletes the marks, in ${eip7702Home})`, tree[eip7702Home].includes(eipDeleteLine));
   check('mutant caught: clearAllEip7702Owners no longer deleting the marks',
-    !eip7702Cleared(tree['src/wallet/WalletContext.tsx'], parseTs(eip7702Home, tree[eip7702Home].replace(eipDeleteLine, ''))));
+    !eip7702Cleared(tree[WIPE_FILE], parseTs(eip7702Home, tree[eip7702Home].replace(eipDeleteLine, ''))));
   const sched = tree['src/components/NotificationScheduler.tsx'];
   const notif = tree['src/wallet/notifications.ts'];
   check('notifications: the scheduler runs cleanupIfOff on "no-wallet", which writes the empty state through writeState (NOTIFICATIONS_STORE_KEY)',
@@ -742,13 +744,13 @@ export function wipeCoverageProblems(walletIds, files, resets = WIPE_RESETS, not
     /if \(storeKeyScope\(parsed\.key\) === 'device'\) continue;/.test(tree['src/wallet/duress.ts']));
 
   // Mutants, each must be caught.
-  const wc = tree['src/wallet/WalletContext.tsx'];
+  const wc = tree[WIPE_FILE];
   const plainLine = '    await resetContacts(AsyncStorage).catch(() => undefined);\n';
   const pinLine = '        await resetContacts(store).catch(() => undefined);\n';
   check('mutant anchors present (both contacts resets)', wc.includes(plainLine) && wc.includes(pinLine));
-  const mPlain = wipeCoverageProblems(walletIds, { ...tree, 'src/wallet/WalletContext.tsx': wc.replace(plainLine, '') });
+  const mPlain = wipeCoverageProblems(walletIds, { ...tree, [WIPE_FILE]: wc.replace(plainLine, '') });
   check('mutant caught: the contacts reset removed from the plain wipe (the p23-build bug)', mPlain.some((p) => p.startsWith('contacts: resetContacts is not called by the wipe without')), mPlain.join('; '));
-  const mPin = wipeCoverageProblems(walletIds, { ...tree, 'src/wallet/WalletContext.tsx': wc.replace(pinLine, '') });
+  const mPin = wipeCoverageProblems(walletIds, { ...tree, [WIPE_FILE]: wc.replace(pinLine, '') });
   check('mutant caught: the contacts reset removed from resetRecords (the app-PIN wipe)', mPin.some((p) => p.startsWith('contacts: resetContacts is not called by resetRecords')), mPin.join('; '));
   const mNew = wipeCoverageProblems([...walletIds, 'futureRecord'], tree);
   check('mutant caught: a new wallet-scoped key with no wipe entry', mNew.some((p) => p.startsWith('futureRecord: a wallet-scoped key the wipe does not clear')), mNew.join('; '));
@@ -830,7 +832,7 @@ export function wipeCoverageProblems(walletIds, files, resets = WIPE_RESETS, not
 // Phase 24 item B (pass p23-devbuild-recheck follow-up 1): after "Wipe
 // wallet" the device still held contacts.v1 as an empty document and an
 // inheritance.v1 the wipe had CREATED empty. Each reset now removes its key.
-// This section runs the REAL wipe lists of WalletContext.tsx (read from its
+// This section runs the REAL wipe lists of the wallet provider's wipe (useWipe.ts, read from its
 // source by ./wipe-harness.mjs, in order) against an in-memory store seeded
 // with every wallet-scoped key, and against an empty one.
 // ---------------------------------------------------------------------------
@@ -908,8 +910,8 @@ console.log('check-storage-seam: both wipe lists REMOVE the wallet-scoped keys t
     };
     for (const [id, value] of Object.entries(raw)) await seam.writeStoreItem(store, K[id].name, value);
   }
-  const lists = harness.wipeCallOrder(tree['src/wallet/WalletContext.tsx']);
-  check('the two wipe lists were read from WalletContext.tsx', !!lists && lists.plain.length > 0 && lists.pin.length > 0);
+  const lists = harness.wipeCallOrder(tree[WIPE_FILE]);
+  check('the two wipe lists were read from the wallet provider\'s wipe (useWipe.ts)', !!lists && lists.plain.length > 0 && lists.pin.length > 0);
   const NOT_RESET = Object.keys(WIPE_NOT_RESET).sort();
 
   // 1. The plain wipe (no app PIN), on the primary wallet's records.

@@ -45,6 +45,7 @@ import {
 } from '../src/wallet/storage.ts';
 import { check, failed, passed } from './harness.mjs';
 import { appSource, blindSpotList, packageLoadRows, reachCheckRows } from './source-query.mjs';
+import { WALLET_PROVIDER_FILES, walletProviderText } from './wallet-provider-source.mjs';
 
 const PHRASE =
   'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
@@ -740,7 +741,10 @@ console.log('check-storage: concurrency (Android allows one prompt at a time)');
 console.log('check-storage: source rules');
 {
   const storageSrc = readFileSync(new URL('../src/wallet/storage.ts', import.meta.url), 'utf8');
-  const ctxSrc = readFileSync(new URL('../src/wallet/WalletContext.tsx', import.meta.url), 'utf8');
+  // The wallet provider: WalletContext.tsx and the hooks it is composed of (wallet-provider-source.mjs). The pins
+  // below that read the provider as text read all of its files, so a statement moved from one to another stays held.
+  const readApp = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
+  const ctxSrc = walletProviderText(readApp);
   const bioSrc = readFileSync(new URL('../src/wallet/biometric.ts', import.meta.url), 'utf8');
   check('storage.ts imports expo-secure-store as a TYPE only (Node-loadable; native module injected)', /import type \* as ExpoSecureStore from 'expo-secure-store'/.test(storageSrc) && !/^import \* as SecureStore/m.test(storageSrc));
   // The pin above reads storage.ts alone, so a value import of the native module in a file storage.ts imports passes
@@ -766,9 +770,12 @@ console.log('check-storage: source rules');
     check('mutant caught: the same, loaded by a dynamic import()',
       loadsSecureStore(closureWith("export const native = () => import('expo-secure-store');\n")));
   }
-  check('WalletContext binds the native module once', (ctxSrc.match(/bindSecureStore\(/g) ?? []).length === 1);
+  const bindsOnce = (text) => (text.match(/bindSecureStore\(/g) ?? []).length === 1;
+  check('WalletContext binds the native module once (no second binding in any file of the wallet provider)', bindsOnce(ctxSrc));
+  check('mutant caught: a second binding added in one of the provider\'s hook files',
+    !bindsOnce(walletProviderText((rel) => (rel === 'src/wallet/wallet-provider/useLaunchLoader.ts' ? `${readApp(rel)}\nbindSecureStore(nativeSecureStoreBackend(SecureStore));\n` : readApp(rel)))));
   check('WalletContext reads the phrase only through readPhrase (no loadMnemonic left)', !/loadMnemonic|saveMnemonic/.test(ctxSrc) && /readPhrase\(PROMPTS\.signFallback\)/.test(ctxSrc));
-  // The pins here read WalletContext.tsx alone, so the same calls moved into a helper file pass them. Both rules as
+  // The pins here read the wallet provider's files alone, so the same calls moved into a helper file pass them. Both rules as
   // scans of every source file, which a move cannot leave (each with the moved-call mutants it must catch):
   //  - the retired direct phrase functions loadMnemonic and saveMnemonic are named by no source file at all;
   //  - the native secure-store module is loaded at run time by WalletContext.tsx alone, no file loads it by import()
@@ -824,16 +831,29 @@ console.log('check-storage: source rules');
   // spinner while 'loading' and swaps stacks on 'no-wallet') or when the
   // active account index changes (the NavigationContainer key).
   const appSrc = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
-  const regions = [...ctxSrc.matchAll(/\n  (?:const (\w+) = useCallback\(|useEffect\()/g)].map((m) => ({ at: m.index, name: m[1] ?? 'effect' }));
-  const statusWrites = [...ctxSrc.matchAll(/setStatus\(/g)].map((m) => m.index).filter((i) => !ctxSrc.slice(i - 30, i).includes('[status, '));
-  const owners = statusWrites.map((i) => {
-    const region = regions.filter((r) => r.at < i).pop();
-    if (!region) return 'outside';
-    if (region.name !== 'effect') return region.name;
-    const next = regions.find((r) => r.at > region.at)?.at ?? ctxSrc.length;
-    return ctxSrc.slice(region.at, next).includes('await phraseLocation()') ? 'launch' : 'other effect';
-  });
-  check('WalletContext changes `status` only at launch, on activate (create/import) and on wipe', owners.length > 0 && owners.every((o) => o === 'launch' || o === 'activate' || o === 'wipe'), JSON.stringify(owners));
+  // Each file of the provider is read on its own: a write is owned by the callback or effect above it in its file.
+  const statusOwners = (fileText) => {
+    const regions = [...fileText.matchAll(/\n  (?:const (\w+) = useCallback\(|useEffect\()/g)].map((m) => ({ at: m.index, name: m[1] ?? 'effect' }));
+    const statusWrites = [...fileText.matchAll(/setStatus\(/g)].map((m) => m.index).filter((i) => !fileText.slice(i - 30, i).includes('[status, '));
+    return statusWrites.map((i) => {
+      const region = regions.filter((r) => r.at < i).pop();
+      if (!region) return 'outside';
+      if (region.name !== 'effect') return region.name;
+      const next = regions.find((r) => r.at > region.at)?.at ?? fileText.length;
+      return fileText.slice(region.at, next).includes('await phraseLocation()') ? 'launch' : 'other effect';
+    });
+  };
+  const ownersOf = (read) => WALLET_PROVIDER_FILES.flatMap((rel) => statusOwners(read(rel)));
+  const statusOwnedRight = (owners) => owners.length > 0 && owners.every((o) => o === 'launch' || o === 'activate' || o === 'wipe');
+  const owners = ownersOf(readApp);
+  check('WalletContext changes `status` only at launch, on activate (create/import) and on wipe', statusOwnedRight(owners), JSON.stringify(owners));
+  {
+    const ACTIONS = 'src/wallet/wallet-provider/useAccountActions.ts';
+    const anchor = '        commitAccounts(await setActiveAccount(index));\n';
+    const mOwners = ownersOf((rel) => (rel === ACTIONS ? readApp(rel).replace(anchor, `${anchor}        setStatus('ready');\n`) : readApp(rel)));
+    check('mutant caught: `status` set by the account switch (a hook file of the provider)',
+      readApp(ACTIONS).split(anchor).length === 2 && !statusOwnedRight(mOwners) && mOwners.includes('switchAccount'), JSON.stringify(mOwners));
+  }
   check('storage.ts offers no subscription a write could notify the UI through', !/export (?:function|const) (?:subscribe|on[A-Z]\w*|add\w*Listener)/.test(storageSrc));
   check('WalletContext uses the session-key vault only to delete keys on wipe', (ctxSrc.replace(/^\s*\/\/.*$/gm, '').match(/sessionKeyVault/g) ?? []).length === 2 && /forgetAllSessions\(AsyncStorage, sessionKeyVault\)/.test(ctxSrc));
   check('App.tsx keys the navigator on the active account index only', /<NavigationContainer key=\{`account-\$\{activeAccount\?\.index \?\? 0\}`\}/.test(appSrc) && (appSrc.match(/key=\{/g) ?? []).length === 1);

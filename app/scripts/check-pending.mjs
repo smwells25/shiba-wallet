@@ -39,6 +39,7 @@ import {
 } from '../src/wallet/spending-policy.ts';
 import { check, failed, memoryStore, mutantLoader, passed, valueReexportSpecifiers, writeModuleCopies } from './harness.mjs';
 import { appSource } from './source-query.mjs';
+import { walletProviderText } from './wallet-provider-source.mjs';
 
 // The English of a string-table entry (src/i18n/en.ts read by structure), with its placeholders filled:
 // the sentences of wallet/broadcast-outcome.ts live only in the table.
@@ -2044,9 +2045,10 @@ console.log('check-pending: the screens wire the gates in order (source)');
       view.includes("? navigation.navigate('ColdSign', { replace: { hash: group.latest.hash, action: 'cancel' } })") &&
       readFileSync(join(HERE, '../src/screens/ColdSignScreen.tsx'), 'utf8').includes('<PendingTransactionsSection from={from} onlyHash={result.txid} />'));
   // A wipe forgets the registry with the rest of the wallet's on-device state (CTO, phase 19 item 3).
-  const walletContext = readFileSync(join(HERE, '../src/wallet/WalletContext.tsx'), 'utf8');
+  // The wallet provider: WalletContext.tsx and the hooks it is composed of (wallet-provider-source.mjs).
+  const walletContext = walletProviderText();
   check('WalletContext registers the pending recorder once on the operation-sent channel', (walletContext.match(/addAaOperationSentListener\(pendingUserOpRecorder\(AsyncStorage\)\)/g) ?? []).length === 1);
-  check('the wallet wipe resets the pending-transaction registry', /import \{[^}]*\bresetPendingRegistry\b[^}]*\} from '\.\/pending-transactions';/.test(walletContext) && walletContext.includes('await resetPendingRegistry(AsyncStorage).catch(() => undefined);'));
+  check('the wallet wipe resets the pending-transaction registry', /import \{[^}]*\bresetPendingRegistry\b[^}]*\} from '\.\.\/pending-transactions';/.test(walletContext) && walletContext.includes('await resetPendingRegistry(AsyncStorage).catch(() => undefined);'));
 }
 
 // ---------------------------------------------------------------------------
@@ -2732,7 +2734,8 @@ console.log('check-pending: phase 26 item 4 — a removed account\'s records are
 
   // Where it is called: both WalletContext removals (after the account is gone, with the remaining accounts' addresses), the
   // multisig record's removal (with the networks of other records at the same address) — and NOT hiding a phrase account.
-  const wc = readFileSync(join(HERE_R, '../src/wallet/WalletContext.tsx'), 'utf8');
+  // The account actions of the wallet provider (src/wallet/wallet-provider/useAccountActions.ts).
+  const wc = readFileSync(join(HERE_R, '../src/wallet/wallet-provider/useAccountActions.ts'), 'utf8');
   // Right after the account list is committed: only comments, the guard for an address that could not be read, then the forget.
   const FORGET_AFTER_COMMIT =
     /commitAccounts\(next\);\s*(\/\/[^\n]*\n\s*)*if \(removedAddress === null\) \{\s*return \{ state: 'failed', message: '[^']*' \} as ForgetSenderOutcome;\s*\}\s*return forgetPendingRecordsOfSender\(AsyncStorage, removedAddress, \{ stillHeldBy: await remainingEvmAddresses\(next\) \}\);/;

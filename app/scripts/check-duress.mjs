@@ -60,10 +60,13 @@ import * as core from '@shiba-wallet/core';
 import { check, failed, passed } from './harness.mjs';
 import { appSource } from './source-query.mjs';
 import { readScreen } from './screen-parts.mjs';
+import { walletProviderText } from './wallet-provider-source.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, '..', 'src');
 const read = (rel) => readFileSync(join(SRC, rel), 'utf8');
+// The wallet provider: WalletContext.tsx and the hooks it is composed of (wallet-provider-source.mjs).
+const providerText = () => walletProviderText();
 
 // The app lock's sentences that its modules no longer export: they live only in the string table and are read
 // from it by key, under the names the modules exported them by before.
@@ -396,7 +399,7 @@ const EXPECTED_SCHEDULE = [
     refusals.every((o) => typeof pinMod.pinRefusalMessage(o, 0) === 'string' && pinMod.pinRefusalMessage(o, 0) === pinMod.pinAttemptMessage(o, 0)) &&
       pinMod.pinRefusalMessage({ kind: 'wrong', fails: 1, until: 0, lock: 'phr' }, 0) === 'Wrong passphrase. Try again.' &&
       pinMod.pinAttemptMessage({ kind: 'opened', slot: 'primary' }, 0) === null);
-  const ctxSrc = read('wallet/WalletContext.tsx');
+  const ctxSrc = providerText();
   const noFallback = (src) => !src.includes("'Wrong PIN. Try again.'") && (src.match(/pinRefusalMessage\(outcome, Date\.now\(\)\)/g) ?? []).length === 2;
   check('WalletContext holds no "Wrong PIN. Try again." fallback literal; both attempt paths use pinRefusalMessage (source)', noFallback(ctxSrc));
   check('…mutant caught: the old fallback literal back in WalletContext',
@@ -502,7 +505,7 @@ async function slowAttempts(pin) {
     JSON.stringify(pinMod.pinCountdownOf({ kind: 'wrong', fails: 5, until: 9 })) === '{"kind":"wrong","until":9}' &&
       JSON.stringify(pinMod.pinCountdownOf({ kind: 'wait', until: 9 })) === '{"kind":"wait","until":9}' &&
       pinMod.pinCountdownOf({ kind: 'wrong', fails: 1, until: 0 }) === null && pinMod.pinCountdownOf({ kind: 'opened', slot: 'primary' }) === null);
-  const ctx = read('wallet/WalletContext.tsx');
+  const ctx = providerText();
   check('WalletContext.unlockWithPin returns the stamped wait with the sentence (pinCountdownOf)',
     /const countdown = pinCountdownOf\(outcome\);\s*return countdown \? \{ ok: false, message, countdown \} : \{ ok: false, message \};/.test(ctx));
   const gate = read('components/LockGate.tsx');
@@ -985,7 +988,7 @@ async function wipeBoth(dm) {
   check('after: only the device settings remain in AsyncStorage (preferences, networks the user added)',
     JSON.stringify(w.after.async.sort()) === JSON.stringify(['shiba-wallet.custom-networks.v1', 'shiba-wallet.prefs.v1']), JSON.stringify(w.after.async));
   check('after: the active profile is the primary one again and no PIN is set', w.active === seam.PRIMARY_STORE_PROFILE && w.presence === false);
-  const ctx = read('wallet/WalletContext.tsx');
+  const ctx = providerText();
   check('WalletContext: the wipe takes this path whenever an app PIN is set, with the same resets as the ordinary wipe (sessions with their keys first)',
     /if \(appPinPresence\.get\(\)\) \{/.test(ctx) && /await forgetAllSessions\(store, vault\.sessionKeys\)/.test(ctx) &&
       ['wipeRecoveryData(store)', 'resetPasskeys(store)', 'resetSpendingLimits(store)', 'forgetBrowserConnections(store)', 'wipeTransactionNotes(store)',
@@ -1032,7 +1035,7 @@ console.log('check-duress: the active profile is never stored; the PIN never sto
     ![PIN_A, PIN_B, asHex(PIN_A), asHex(PIN_B)].some((p) => everything.includes(p)));
   check('the active profile is not written anywhere (no stored key or value names it)',
     !/"keyPrefix"|"id":"second"|"id":"primary"|activeProfile/.test(everything));
-  const sources = ['wallet/store-keys.ts', 'wallet/pin.ts', 'wallet/duress.ts', 'wallet/WalletContext.tsx', 'components/LockGate.tsx'].map(read);
+  const sources = [...['wallet/store-keys.ts', 'wallet/pin.ts', 'wallet/duress.ts', 'components/LockGate.tsx'].map(read), providerText()];
   check('source: no store write is ever given the active profile or the session slot',
     sources.every((s) => !/(writeStoreItem|writeSecureItem|setItem|setItemAsync)\([^)]*(activeStoreProfile|activeProfile|pinSessionSlot|sessionSlot)/.test(s)));
   check('source: pin.ts, duress.ts and LockGate.tsx log nothing', ['wallet/pin.ts', 'wallet/duress.ts', 'components/LockGate.tsx'].every((f) => !/console\.\w+\(/.test(read(f))));
@@ -1087,8 +1090,8 @@ function prefsRule(dm) {
       duressMod.wipeWithLockNote('pin') === duressMod.WIPE_WITH_PIN_NOTE && duressMod.wipeWithLockNote('phr') === PHR.wipe);
   check('…WalletContext\'s fallback when an attempt cannot be checked: "The PIN could not be checked. Try again." / "The passphrase could not be checked. Try again."',
     pinMod.lockCheckFailedMessage('pin') === 'The PIN could not be checked. Try again.' && pinMod.lockCheckFailedMessage('phr') === 'The passphrase could not be checked. Try again.' &&
-      read('wallet/WalletContext.tsx').includes('message: e instanceof PinRecordDamagedError ? PIN_DAMAGED_MESSAGE : lockCheckFailedMessage(appLockKind.get()) };') &&
-      !read('wallet/WalletContext.tsx').includes("'The PIN could not be checked. Try again.'"));
+      providerText().includes('message: e instanceof PinRecordDamagedError ? PIN_DAMAGED_MESSAGE : lockCheckFailedMessage(appLockKind.get()) };') &&
+      !providerText().includes("'The PIN could not be checked. Try again.'"));
   const settingsLockNotes = (src) =>
     src.includes('const settingsLockKind = React.useSyncExternalStore(appLockKind.subscribe, appLockKind.get);') &&
     // Phase 23 item 8: shown through the string table (localize), English unchanged.
@@ -1129,7 +1132,7 @@ function pinLaunch(lm) {
     /\) : appPinOn \? \(\s*\/\/[^\n]*\n\s*\/\/[^\n]*\n\s*<PinPad key=\{awaitingPin \? 'launch' : 'return'\} prompt=\{translateIn\('en', 'lock\.pin\.prompt'\)\} onComplete=\{unlockWithAppPin\} \/>/.test(gate) &&
       gate.includes('const status = lockGateWalletStatus(walletStatus, appPinOn);') && gate.includes('const available = lockGateAvailable(deviceAvailable, appPinOn);'));
   check('LockGate: the tree below is remounted when a PIN opened the other wallet (keyed on profileKey)', gate.includes('<View key={`profile-${profileKey}`} style={styles.fill}>'));
-  const ctx = read('wallet/WalletContext.tsx');
+  const ctx = providerText();
   const launchAt = ctx.indexOf('const lockRecord = await readPinRecord(appSecureBackend());');
   check('WalletContext: at launch the PIN record is read BEFORE the phrase location, and nothing loads while a PIN is set',
     launchAt > 0 && launchAt < ctx.indexOf('const location = await phraseLocation();') && /if \(pinOn\) \{\s*awaitingPinRef\.current = true;\s*setAwaitingPin\(true\);\s*return;\s*\}/.test(ctx));
@@ -1601,7 +1604,7 @@ function passphraseSources(gate, settings, ctx) {
   check('the forced settings take no kind: effectivePrefs is keyed only on "a lock is set", so a passphrase forces auto-lock, protection and notifications exactly as a PIN',
     duressMod.effectivePrefs.length === 2 && /export function effectivePrefs\(\s*prefs: \{[^}]*\},\s*appPinOn: boolean,\s*\)/.test(read('wallet/duress.ts')));
 
-  const src = passphraseSources(read('components/LockGate.tsx'), readScreen(appSource, 'Settings', 'ScrollView'), read('wallet/WalletContext.tsx'));
+  const src = passphraseSources(read('components/LockGate.tsx'), readScreen(appSource, 'Settings', 'ScrollView'), providerText());
   check('PassphraseField: secure entry, autocorrect / spell-check / autocomplete / autofill off, the content type oneTimeCode (out of iOS Password AutoFill), no capitalisation, no context menu, a typing guard (source scan)',
     src.props, JSON.stringify(src));
   check('…capture blocked with the pad\'s key, the text cleared BEFORE the check, no Show toggle, named by its visible prompt',
@@ -1886,7 +1889,7 @@ try {
   {
     const gate = read('components/LockGate.tsx');
     const settings = readScreen(appSource, 'Settings', 'ScrollView');
-    const ctx = read('wallet/WalletContext.tsx');
+    const ctx = providerText();
     const props = ['        contextMenuHidden\n', '        importantForAutofill="no"\n', '        autoComplete="off"\n', '        secureTextEntry\n', '        spellCheck={false}\n'];
     check(`mutant caught: each of ${props.length} input-hygiene props removed from the passphrase field (source scan)`,
       props.every((p) => gate.includes(p) && !passphraseSources(gate.replace(p, ''), settings, ctx).props));
@@ -1958,7 +1961,7 @@ try {
       !backupFieldsKeptFromPasswords(fieldBlock.replace(/\n(\s*)secureTextEntry\n/, '\n'), gateSrc));
     check('mutant caught: the lock\'s passphrase field back on textContentType="none" (iOS\'s Passwords bar over the lock screen)',
       !backupFieldsKeptFromPasswords(fieldBlock, gateSrc.replace('        textContentType="oneTimeCode"\n', '        textContentType="none"\n')) &&
-        !passphraseSources(gateSrc.replace('        textContentType="oneTimeCode"\n', '        textContentType="none"\n'), settings, read('wallet/WalletContext.tsx')).props);
+        !passphraseSources(gateSrc.replace('        textContentType="oneTimeCode"\n', '        textContentType="none"\n'), settings, providerText()).props);
   }
 } finally {
   rmSync(MUTANT_DIR, { recursive: true, force: true });

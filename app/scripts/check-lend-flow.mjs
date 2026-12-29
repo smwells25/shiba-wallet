@@ -54,6 +54,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { check, failed, mutantLoader, passed } from './harness.mjs';
 import { APP_ROOT, appSource, blindSpotList, reachCheckRows } from './source-query.mjs';
+import { WALLET_PROVIDER_FILES } from './wallet-provider-source.mjs';
 import { scenarioConfusableProblems } from './flow-trace.mjs';
 import * as FLOW_TRACE from './flow-trace.mjs';
 import { probeRows } from './flow-trace-probe.mjs';
@@ -871,7 +872,8 @@ for (const [what, pairs, rowName] of [
 console.log('\ncheck-lend-flow: 4. lend-flow.ts loads and reaches nothing of React Native, AsyncStorage, the key vault or the device prompt');
 {
   const NATIVE = /^(react-native|@react-native-async-storage\/async-storage|expo-secure-store|expo-local-authentication)(\/|$)/;
-  const VAULT_FILES = ['src/wallet/storage.ts', 'src/wallet/store-keys.ts', 'src/wallet/biometric.ts', 'src/wallet/WalletContext.tsx'];
+  // The wallet provider is WalletContext.tsx and the hooks it is composed of (wallet-provider-source.mjs).
+  const VAULT_FILES = ['src/wallet/storage.ts', 'src/wallet/store-keys.ts', 'src/wallet/biometric.ts', ...WALLET_PROVIDER_FILES];
   // Loading lend-flow.ts loads nothing: its import closure (every file it imports at run time, and every file those
   // import) is the file itself, with no package. Its type imports are erased.
   const closureOf = (q) => q.importClosure(FLOW_FILE);

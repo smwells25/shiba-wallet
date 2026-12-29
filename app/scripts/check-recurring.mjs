@@ -158,6 +158,7 @@ import {
 } from './fakes-kernel.mjs';
 import { check, failed, passed } from './harness.mjs';
 import { appSource, blindSpotList, reachCheckRows } from './source-query.mjs';
+import { WALLET_PROVIDER_FILES } from './wallet-provider-source.mjs';
 import { en as EN_TABLE } from '../src/i18n/en.ts';
 
 // The sentences these names held live only in the string table; they are read from it by key, under the names
@@ -927,16 +928,17 @@ for (const protectedPhrase of [true, false]) {
 }
 {
   // recurring.ts has no path to the phrase or the owner key. Loading it loads none of storage.ts, biometric.ts and
-  // WalletContext.tsx (its import closure: every file it imports at run time, and every file those import), and nothing
+  // the wallet provider's files (WalletContext.tsx and the hooks it is composed of, wallet-provider-source.mjs; its
+  // import closure: every file it imports at run time, and every file those import), and nothing
   // it runs, in itself or in any app file it calls, reaches signWith, loadMnemonic, mnemonicToSeed or requireLocalAuth,
-  // or any function of those three files. (This replaces a text pin of recurring.ts, which an import or a call moved
+  // or any function of those files. (This replaces a text pin of recurring.ts, which an import or a call moved
   // into a helper file passed.)
-  const KEY_FILES = ['src/wallet/storage.ts', 'src/wallet/biometric.ts', 'src/wallet/WalletContext.tsx'];
+  const KEY_FILES = ['src/wallet/storage.ts', 'src/wallet/biometric.ts', ...WALLET_PROVIDER_FILES];
   const closureKeyFiles = (q) => {
     const c = q.importClosure('src/wallet/recurring.ts');
     return [...c.files.filter((f) => KEY_FILES.includes(f)), ...c.unresolved.map((u) => `unresolved ${u.rel} ${u.module}`)];
   };
-  check('recurring.ts loads none of storage.ts, biometric.ts and WalletContext.tsx, itself or through any file it imports (import closure)',
+  check('recurring.ts loads none of storage.ts, biometric.ts and the wallet provider\'s files, itself or through any file it imports (import closure)',
     closureKeyFiles(appSource).length === 0, closureKeyFiles(appSource).join(', '));
   const helperImport = appSource.withOverlay({
     'src/wallet/moved-call-mutant.ts': "import { readPhrase } from './storage';\nexport const moved = readPhrase;\n",

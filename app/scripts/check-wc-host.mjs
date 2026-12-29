@@ -601,7 +601,7 @@ const WALLET_DRAWING_IMPORTS = [
     names: ['txApprovalAllowed', 'type AaBundleLoader', 'type ConnectAs', 'type MessageSigner', 'type SmartAccountOption', 'type TxQuoteState'],
     why: 'the rule that holds a send back under a failed simulation, and the types of the quote and of the sheet\'s choices' },
   { file: 'src/wallet/WalletConnectContext.tsx', module: '../components/SpendingPolicyViews', names: ['spendingGateForQuote'], why: 'the spending limit\'s gate before the device prompt' },
-  { file: 'src/wallet/WalletContext.tsx', module: 'react-native', names: ['AppState'], why: 'whether the app is in the foreground' },
+  { file: 'src/wallet/wallet-provider/useWalletListeners.ts', module: 'react-native', names: ['AppState'], why: 'whether the app is in the foreground' },
   { file: 'src/wallet/connectivity.ts', module: 'react-native', names: ['StyleSheet', 'Text', 'View', 'type StyleProp', 'type ViewStyle'], why: 'it draws the offline banner itself' },
   { file: 'src/wallet/connectivity.ts', module: '../theme', names: ['useTheme'], why: 'the offline banner\'s colours' },
   { file: 'src/wallet/deep-links.ts', module: 'react-native', names: ['require()'], why: 'Linking, loaded lazily so that the module loads under Node' },

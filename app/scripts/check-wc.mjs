@@ -126,6 +126,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { check, failed, mutantLoader, passed } from './harness.mjs';
 import { appSource, createSourceQuery, packageLoadRows } from './source-query.mjs';
+import { walletProviderText } from './wallet-provider-source.mjs';
 
 // The English of a string-table entry (src/i18n/en.ts read by structure), with its placeholders filled:
 // the sentences of wallet/broadcast-outcome.ts live only in the table.
@@ -2823,7 +2824,8 @@ console.log('check-wc: WalletConnect Verify (verifyContext, threat-model N-06)')
   });
   const firstTry = await failing.get('bad', PRIMARY).then(() => null, (e) => e);
   check('a failed init is not cached (a retry with another id can start)', firstTry?.message === 'no network' && failing.size() === 0 && (await failing.get('good', PRIMARY)).ok === true);
-  const walletCtx = readFileSync(new URL('../src/wallet/WalletContext.tsx', import.meta.url), 'utf8');
+  // The wallet provider: WalletContext.tsx and the hooks it is composed of (wallet-provider-source.mjs).
+  const walletCtx = walletProviderText();
   check('WalletContext moves WalletConnect to the opened wallet when the PIN opens another one',
     /setActiveStoreProfile\(profile\);\n(?:\s*\/\/[^\n]*\n)*\s*void walletConnectFollowProfile\(profile\);/.test(walletCtx));
   check('initWalletConnect asks the cache for the OPEN wallet\'s client', /return wcClients\.get\(projectId, activeStoreProfile\(\)\);/.test(glue));

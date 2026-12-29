@@ -51,6 +51,7 @@ import { recordKindOfKey } from '../src/wallet/records-backup.ts';
 import { check, failed, memoryStore, passed } from './harness.mjs';
 import { inclusionMutants } from './inclusion-mutant.mjs';
 import { appSource } from './source-query.mjs';
+import { walletProviderText } from './wallet-provider-source.mjs';
 import { partsText, screenParts } from './screen-parts.mjs';
 import { WORLD_CONSTANTS as HANDLE_WORLD, runScenario as runHandleScenario, scenarios as handleScenarios } from './handle-trace.mjs';
 
@@ -1196,9 +1197,10 @@ console.log('check-handle: the fourteen findings of emulator pass p23-handle');
       kinds.length >= 4 && kinds.every((k) => k === '{"kind":"handle"}') && !handleText.includes("{ kind: 'other' }"), kinds.join());
   }
   check('follow-up: the prepared registration (with its secret) is never in a records backup', recordKindOfKey(H.HANDLE_PENDING_KEY) === null && !source('src/wallet/records-backup.ts').includes('handlePending'));
-  const wallet = source('src/wallet/WalletContext.tsx');
+  // The wallet provider: WalletContext.tsx and the hooks it is composed of (wallet-provider-source.mjs).
+  const wallet = walletProviderText();
   check('follow-up: both wipe paths delete the prepared registrations',
-    (wallet.match(/await resetPendingHandles\((store|AsyncStorage)\)\.catch\(\(\) => undefined\);/g) ?? []).length === 2 && wallet.includes("import { resetPendingHandles } from './handle';"));
+    (wallet.match(/await resetPendingHandles\((store|AsyncStorage)\)\.catch\(\(\) => undefined\);/g) ?? []).length === 2 && wallet.includes("import { resetPendingHandles } from '../handle';"));
 }
 
 // ---------------------------------------------------------------------------

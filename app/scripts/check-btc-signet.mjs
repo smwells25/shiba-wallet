@@ -45,6 +45,7 @@ import { es } from '../src/i18n/es.ts';
 import { check, failed, memoryStore, passed } from './harness.mjs';
 import { appSource } from './source-query.mjs';
 import { callSites, callsUnder, declarationsIn, elementsIn, mutantCaught, readScreen, screenParts } from './screen-parts.mjs';
+import { walletProviderText } from './wallet-provider-source.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 // The preferences' store key (wallet/store-keys.ts STORE_KEYS.prefs; config/prefs.ts keeps it private).
@@ -333,7 +334,8 @@ const home = read('src/screens/HomeScreen.tsx');
 const receive = read('src/screens/ReceiveScreen.tsx');
 const sendScreen = read('src/screens/SendScreen.tsx');
 const activity = read('src/screens/ActivityScreen.tsx');
-const wallet = read('src/wallet/WalletContext.tsx');
+// The wallet provider: WalletContext.tsx and the hooks it is composed of (wallet-provider-source.mjs).
+const wallet = walletProviderText(read);
 const portfolioScreen = read('src/screens/PortfolioScreen.tsx');
 const views = read('src/screens/PortfolioViews.tsx');
 // The Send screen's safety rules, by structure over its parts (scripts/screen-parts.mjs), so they hold when the

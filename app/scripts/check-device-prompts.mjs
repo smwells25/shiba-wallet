@@ -296,8 +296,8 @@ check(`the scan finds ${result.calls.length} device prompt calls outside storage
   result.calls.length >= 60 && found.length === 0, found.slice(0, 5).join('; '));
 // The titles read from the key vault's tables, as written: imported from storage.ts, they count as translated.
 const vaultTitles = result.calls.filter((c) => /^(PROMPTS|RECORDS_BACKUP_PROMPTS)\./.test(c.title)).map((c) => `${c.file} ${c.title}`);
-check('…the three titles read from the key vault\'s table (AccountsSection.tsx twice, WalletContext.tsx once) are among the calls and count as translated',
-  JSON.stringify(vaultTitles) === JSON.stringify(['src/components/AccountsSection.tsx PROMPTS.importedKeyRemove', 'src/components/AccountsSection.tsx PROMPTS.importedKeyReveal', 'src/wallet/WalletContext.tsx PROMPTS.signFallback']),
+check('…the three titles read from the key vault\'s table (AccountsSection.tsx twice, the wallet provider\'s signing.ts once) are among the calls and count as translated',
+  JSON.stringify(vaultTitles) === JSON.stringify(['src/components/AccountsSection.tsx PROMPTS.importedKeyRemove', 'src/components/AccountsSection.tsx PROMPTS.importedKeyReveal', 'src/wallet/wallet-provider/signing.ts PROMPTS.signFallback']),
   JSON.stringify(vaultTitles));
 // The Lend flow's three prompts, as written: the approval's entry, the action's label in the app's language (not
 // lendingActionTitle, its English reading, which the scan above cannot tell from a label) and the smart account's entry.
@@ -326,11 +326,13 @@ check('…the Lend flow\'s three prompts ask the table: the approval\'s entry, l
   const lockAnchor = "  const outcome = await auth(t('prompt.lock.unlock'));";
   const r = problems(scan({ [LOCK_FILE]: lock.replace(lockAnchor, "  const outcome = await auth('Unlock Shiba Wallet');") }));
   check('mutant caught: the unlock asked with its English again', lock.split(lockAnchor).length === 2 && r.some((p) => /lock\.ts:\d+ an English literal/.test(p)), r.slice(0, 3).join('; '));
-  const walletContext = readFileSync(join(APP, 'src/wallet/WalletContext.tsx'), 'utf8');
+  // The signing fallback's prompt is read in the wallet provider's signing.ts (src/wallet/wallet-provider/).
+  const SIGNING = 'src/wallet/wallet-provider/signing.ts';
+  const walletContext = readFileSync(join(APP, SIGNING), 'utf8');
   const leftFrom = 'readPhrase(PROMPTS.signFallback)';
   // The list of places left is empty now; its rule is shown on a list that names one place the code no longer has.
-  const r2 = problems(scan({ 'src/wallet/WalletContext.tsx': walletContext.replace(leftFrom, "readPhrase(t('prompt.unused'))") }),
-    [['src/wallet/WalletContext.tsx', 'PROMPTS.signFallback', 1]]);
+  const r2 = problems(scan({ [SIGNING]: walletContext.replace(leftFrom, "readPhrase(t('prompt.unused'))") }),
+    [[SIGNING, 'PROMPTS.signFallback', 1]]);
   check('mutant caught: a place listed as left that is no longer there (the list can only shrink with the code)',
     walletContext.split(leftFrom).length === 2 && r2.some((p) => /is found 0 times, not 1/.test(p)), r2.slice(0, 3).join('; '));
   // The vault's tables count as translated only when imported from storage.ts under their own names.
@@ -340,9 +342,9 @@ check('…the Lend flow\'s three prompts ask the table: the approval\'s entry, l
   const r3 = problems(scan({ [ACCOUNTS]: accounts.replace(importFrom, "import { dropPhraseTicket } from '../wallet/storage';\nimport { PROMPTS } from './prompt-titles';") }));
   check('mutant caught: a table named PROMPTS imported from another file than storage.ts (its titles count as English)',
     accounts.split(importFrom).length === 2 && r3.some((p) => /AccountsSection\.tsx:\d+ a constant's English: PROMPTS\.importedKeyRemove/.test(p)), r3.slice(0, 3).join('; '));
-  const otherTable = problems(scan({ 'src/wallet/WalletContext.tsx': walletContext.replace(leftFrom, 'readPhrase(SIGN_PROMPTS.signFallback)') }));
-  check('mutant caught: a title read from another upper-case table than the vault\'s (WalletContext.tsx)',
-    walletContext.split(leftFrom).length === 2 && otherTable.some((p) => /WalletContext\.tsx:\d+ a constant's English: SIGN_PROMPTS\.signFallback/.test(p)), otherTable.slice(0, 3).join('; '));
+  const otherTable = problems(scan({ [SIGNING]: walletContext.replace(leftFrom, 'readPhrase(SIGN_PROMPTS.signFallback)') }));
+  check('mutant caught: a title read from another upper-case table than the vault\'s (the wallet provider\'s signing.ts)',
+    walletContext.split(leftFrom).length === 2 && otherTable.some((p) => /signing\.ts:\d+ a constant's English: SIGN_PROMPTS\.signFallback/.test(p)), otherTable.slice(0, 3).join('; '));
 }
 
 // ---------------------------------------------------------------------------
@@ -399,11 +401,6 @@ const PROMPT_USES = [
   ["src/wallet/WalletConnectContext.tsx", "t('prompt.wc.batch', { dapp })"],
   ["src/wallet/WalletConnectContext.tsx", "t('prompt.wc.session', { dapp })"],
   ["src/wallet/WalletConnectContext.tsx", "t('prompt.wc.sign', { dapp })"],
-  ["src/wallet/WalletContext.tsx", "t('prompt.wallet.loadAccounts')"],
-  ["src/wallet/WalletContext.tsx", "t('prompt.wallet.loadAccounts')"],
-  ["src/wallet/WalletContext.tsx", "t('prompt.phrase.reveal')"],
-  ["src/wallet/WalletContext.tsx", "t('prompt.wallet.newAccount')"],
-  ["src/wallet/WalletContext.tsx", "t('prompt.wallet.checkImport')"],
   ["src/wallet/WalletContext.tsx", "t('prompt.signet.derive')"],
   ["src/wallet/aa-wording.ts", "'prompt.send.fromUpgraded'"],
   ["src/wallet/aa-wording.ts", "'prompt.send.fromRecovered'"],
@@ -438,6 +435,11 @@ const PROMPT_USES = [
   ["src/wallet/storage.ts", "t('prompt.vault.importedKeyRemove')"],
   ["src/wallet/storage.ts", "t('prompt.recordsBackup.export')"],
   ["src/wallet/storage.ts", "t('prompt.recordsBackup.import')"],
+  ["src/wallet/wallet-provider/useAccountActions.ts", "t('prompt.wallet.newAccount')"],
+  ["src/wallet/wallet-provider/useAccountActions.ts", "t('prompt.wallet.checkImport')"],
+  ["src/wallet/wallet-provider/useLaunchLoader.ts", "t('prompt.wallet.loadAccounts')"],
+  ["src/wallet/wallet-provider/useLaunchLoader.ts", "t('prompt.wallet.loadAccounts')"],
+  ["src/wallet/wallet-provider/useWalletCreation.ts", "t('prompt.phrase.reveal')"],
 ];
 
 /** Every use of a prompt.* id under src outside the i18n tables, in the order of PROMPT_USES. */

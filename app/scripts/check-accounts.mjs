@@ -791,6 +791,9 @@ console.log('check-accounts: the way out of an account record this version canno
   const accountsSource = readFileSync(resolve(root, 'src/wallet/accounts.ts'), 'utf8');
   const SECTION = 'src/components/AccountsSection.tsx';
   const CONTEXT = 'src/wallet/WalletContext.tsx';
+  // The provider's account actions and its launch loader live in hooks of their own (src/wallet/wallet-provider/).
+  const ACTIONS = 'src/wallet/wallet-provider/useAccountActions.ts';
+  const LAUNCH = 'src/wallet/wallet-provider/useLaunchLoader.ts';
 
   const ADDRESS = ethers.getAddress('0x' + '56'.repeat(20));
   const MULTISIG = ethers.getAddress('0x' + '78'.repeat(20));
@@ -977,7 +980,8 @@ console.log('check-accounts: the way out of an account record this version canno
 
   // ---- the mark reaches the screen as a field of the wallet's state, and the reset reloads as launch does
   const ctx = base.text(CONTEXT);
-  const resetCalls = base.callsInOrder(base.findFunction(CONTEXT, 'resetAccountList'));
+  const actions = base.text(ACTIONS);
+  const resetCalls = base.callsInOrder(base.findFunction(ACTIONS, 'resetAccountList'));
   const at = (name) => resetCalls.indexOf(name);
   const contextFacts = {
     field: ctx.includes('const accountListUnreadable = accountsState?.unreadable === true;'),
@@ -985,7 +989,7 @@ console.log('check-accounts: the way out of an account record this version canno
     inValue: (ctx.match(/\n {6}accountListUnreadable,\n {6}resetAccountList,\n/g) ?? []).length === 2,
     order: at('resetUnreadableAccounts') >= 0 && at('resetUnreadableAccounts') < at('loadAccountsWithImported') && at('loadAccountsWithImported') < at('commitAccounts'),
     noOtherRemoval: !resetCalls.includes('resetAccounts'),
-    launch: base.callsInOrder(base.findFunction(CONTEXT, 'loadListAtLaunch')).includes('loadAccountsWithImported') && (ctx.match(/await loadListAtLaunch\(\)/g) ?? []).length === 2,
+    launch: base.callsInOrder(base.findFunction(LAUNCH, 'loadListAtLaunch')).includes('loadAccountsWithImported') && (base.text(LAUNCH).match(/await loadListAtLaunch\(\)/g) ?? []).length === 2,
     screen: /\n {4}accountListUnreadable,\n {4}resetAccountList,\n[^}]*\} = useWallet\(\);/.test(sectionSource),
   };
   check('WalletContext: `accountListUnreadable` is the list\'s mark (typed, in the value object and its dependencies) and AccountsSection reads it from useWallet',
@@ -993,14 +997,14 @@ console.log('check-accounts: the way out of an account record this version canno
   check('WalletContext resetAccountList: resetUnreadableAccounts, then the launch loader loadAccountsWithImported (also what launch calls, twice), then commitAccounts; never resetAccounts directly',
     contextFacts.order && contextFacts.noOtherRemoval && contextFacts.launch, `${resetCalls.join(' → ')} / ${JSON.stringify(contextFacts)}`);
   {
-    const fnText = base.findFunction(CONTEXT, 'resetAccountList').node.getText();
+    const fnText = base.findFunction(ACTIONS, 'resetAccountList').node.getText();
     const variants = {
       'resetAccounts in place of resetUnreadableAccounts': fnText.replace('await resetUnreadableAccounts()', 'await resetAccounts().then(() => true)'),
       'loadAccounts in place of the launch loader': fnText.replace('await loadAccountsWithImported()', 'await loadAccounts().then((state) => ({ state, imported: {}, entries: null }))'),
     };
     for (const [name, text] of Object.entries(variants)) {
-      const mq = createSourceQuery({ base, overlay: { [CONTEXT]: ctx.replace(fnText, text) } });
-      const calls = mq.callsInOrder(mq.findFunction(CONTEXT, 'resetAccountList'));
+      const mq = createSourceQuery({ base, overlay: { [ACTIONS]: actions.replace(fnText, text) } });
+      const calls = mq.callsInOrder(mq.findFunction(ACTIONS, 'resetAccountList'));
       const ok = calls.indexOf('resetUnreadableAccounts') >= 0 && calls.indexOf('resetUnreadableAccounts') < calls.indexOf('loadAccountsWithImported') && !calls.includes('resetAccounts');
       check(`mutant caught: ${name}`, text !== fnText && !ok, calls.join(' → '));
     }
@@ -1013,8 +1017,8 @@ console.log('check-accounts: the way out of an account record this version canno
   // of recovery-phrase accounts.
   {
     const facts = (q) => {
-      const refresh = q.findFunction(CONTEXT, 'refreshMultisigAccounts').node.getText();
-      const reset = q.findFunction(CONTEXT, 'resetAccountList').node.getText();
+      const refresh = q.findFunction(ACTIONS, 'refreshMultisigAccounts').node.getText();
+      const reset = q.findFunction(ACTIONS, 'resetAccountList').node.getText();
       return {
         refreshFromMemory: refresh.includes('const stored = await loadAccounts();') &&
           refresh.includes('const from = stored.unreadable && accountsRef.current?.unreadable ? accountsRef.current : stored;') &&
@@ -1030,17 +1034,17 @@ console.log('check-accounts: the way out of an account record this version canno
     check('WalletContext resetAccountList: the rows of imported, watch-only and multisig accounts are replaced by the reloaded ones, in the state and in its ref',
       f.resetReplacesRows, JSON.stringify(f));
     const variants = {
-      'the refresh starts from the stored list': ['refreshFromMemory', ctx.replace('const from = stored.unreadable && accountsRef.current?.unreadable ? accountsRef.current : stored;', 'const from = stored;')],
-      'the refresh passes the stored list on': ['refreshFromMemory', ctx.replace('await withStoredMultisigs(from)', 'await withStoredMultisigs(stored)')],
-      'the reset keeps the old rows in the state': ['resetReplacesRows', ctx.replace('setDerived((prev) => ({ ...phraseRowsOf(prev), ...rows }));', 'setDerived((prev) => ({ ...prev, ...rows }));')],
-      'the reset keeps the old rows in the ref': ['resetReplacesRows', ctx.replace('derivedRef.current = { ...phraseRowsOf(derivedRef.current), ...rows };', 'derivedRef.current = { ...derivedRef.current, ...rows };')],
+      'the refresh starts from the stored list': ['refreshFromMemory', actions.replace('const from = stored.unreadable && accountsRef.current?.unreadable ? accountsRef.current : stored;', 'const from = stored;')],
+      'the refresh passes the stored list on': ['refreshFromMemory', actions.replace('await withStoredMultisigs(from)', 'await withStoredMultisigs(stored)')],
+      'the reset keeps the old rows in the state': ['resetReplacesRows', actions.replace('setDerived((prev) => ({ ...phraseRowsOf(prev), ...rows }));', 'setDerived((prev) => ({ ...prev, ...rows }));')],
+      'the reset keeps the old rows in the ref': ['resetReplacesRows', actions.replace('derivedRef.current = { ...phraseRowsOf(derivedRef.current), ...rows };', 'derivedRef.current = { ...derivedRef.current, ...rows };')],
     };
     for (const [name, [fact, text]] of Object.entries(variants)) {
-      if (text === ctx) {
+      if (text === actions) {
         check(`context mutant "${name}": its anchor is found`, false);
         continue;
       }
-      check(`mutant caught: ${name}`, facts(createSourceQuery({ base, overlay: { [CONTEXT]: text } }))[fact] === false);
+      check(`mutant caught: ${name}`, facts(createSourceQuery({ base, overlay: { [ACTIONS]: text } }))[fact] === false);
     }
   }
 
@@ -1194,7 +1198,7 @@ console.log('check-accounts: the way out of an account record this version canno
       await removalKept(d, v2), `${JSON.stringify(d.next)} / ${stored(d.st) === v2}`);
   }
   {
-    const slice = (from, to) => ctx.slice(ctx.indexOf(from), ctx.indexOf(to, ctx.indexOf(from)));
+    const slice = (from, to) => actions.slice(actions.indexOf(from), actions.indexOf(to, actions.indexOf(from)));
     const imp = slice('const importPrivateKey = useCallback(', 'const remainingEvmAddresses');
     const rem = slice('const removeImportedAccount = useCallback(', 'const addWatchOnly = useCallback(');
     const flat = (s) => s.replace(/\s+/g, ' ');

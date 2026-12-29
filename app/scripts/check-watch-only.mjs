@@ -99,6 +99,7 @@ import { ensureFactoryKernelRecord } from '../src/wallet/recovery.ts';
 import { memoryStore } from './fakes-kernel.mjs';
 import { check, failed, passed } from './harness.mjs';
 import { appSource, blindSpotList, reachCheckRows } from './source-query.mjs';
+import { walletProviderText } from './wallet-provider-source.mjs';
 import ts from 'typescript';
 import { callSites, declarationsIn, elementsIn, guardsOf, mutantCaught, screenParts } from './screen-parts.mjs';
 import { en as EN_TABLE } from '../src/i18n/en.ts';
@@ -439,7 +440,8 @@ console.log('check-watch-only: which screens a watch-only account may open');
 // ===========================================================================
 console.log('check-watch-only: the REAL WalletContext.signWith, against a counting secure store');
 // ===========================================================================
-// The signWith body is cut out of WalletContext.tsx verbatim and run with its
+// The signWith body is cut out of the wallet provider's source (its signing
+// hook, src/wallet/wallet-provider/signing.ts) verbatim and run with its
 // free variables bound to the real modules (storage.ts vault over a counting
 // fake backend, chains.ts, accounts.ts, imported-keys.ts, account-ids.ts).
 function countingBackend() {
@@ -464,12 +466,13 @@ function countingBackend() {
     canUseBiometricAuthentication: () => false,
   };
 }
-const CTX_SRC = src('wallet/WalletContext.tsx');
+// The wallet provider: WalletContext.tsx and the hooks it is composed of (wallet-provider-source.mjs).
+const CTX_SRC = walletProviderText();
 function extractSignWith(ctxSource) {
   const start = ctxSource.indexOf('const signWith = useCallback(');
   const body = ctxSource.indexOf('async <T,>(', start);
-  const end = ctxSource.indexOf('\n    [],\n  );', body);
-  if (start < 0 || body < 0 || end < 0) throw new Error('signWith not found in WalletContext.tsx');
+  const end = ctxSource.indexOf('\n    [activeIndexRef],\n  );', body);
+  if (start < 0 || body < 0 || end < 0) throw new Error('signWith not found in the wallet provider');
   return ctxSource.slice(body, end).replace(/,\s*$/, '');
 }
 async function loadSignWith(ctxSource, accountIdsHref = null) {
@@ -640,24 +643,26 @@ console.log('check-watch-only: the audit list (modules other screens use)');
   check('WalletContext: the public-account cache is written only for phrase indices (cachePublic(fresh) from derivePublic)',
     !/cachePublic\(\{[^}]*watchOnly/.test(CTX_SRC) && !/savePublicAccount\([^)]*watch/i.test(CTX_SRC));
   const addBody = CTX_SRC.slice(CTX_SRC.indexOf('const addWatchOnly = useCallback('), CTX_SRC.indexOf('const removeWatchOnly = useCallback('));
-  const removeBody = CTX_SRC.slice(CTX_SRC.indexOf('const removeWatchOnly = useCallback('), CTX_SRC.indexOf('// Uses the key the reveal'));
+  // removeWatchOnly is the last action of the provider's account actions (useAccountActions.ts): its body ends at the hook's return.
+  const removeAt = CTX_SRC.indexOf('const removeWatchOnly = useCallback(');
+  const removeBody = CTX_SRC.slice(removeAt, CTX_SRC.indexOf('\n  return {', removeAt));
   check('addWatchOnly: validated by checkWatchAddress, stored through the account store; no secret is read or written',
     /checkWatchAddress\(address, known\)/.test(addBody) && /addWatchOnlyAccountEntry\(checked\.address, cleanName\)/.test(addBody) &&
       !/readPhrase|importedKeyVault\.(read|save|remove)|saveNewPhrase|sessionKeyVault|SecureStore/.test(addBody));
   // The pin on addWatchOnly above reads its body's text, so a secret read moved into a helper passes it. The same rule,
   // following calls (the positive parts of the pin stay there).
   const noSecret = (n) => /readPhrase|importedKeyVault\.(read|save|remove)|saveNewPhrase|sessionKeyVault|SecureStore/.test(n);
-  reachRows({ label: 'addWatchOnly', rel: 'src/wallet/WalletContext.tsx', entry: 'addWatchOnly', list: 'watch-only: addWatchOnly',
-    forbidden: noSecret, mutant: { name: 'readPhrase', from: './storage', call: (n) => `${n}('x')` } });
+  reachRows({ label: 'addWatchOnly', rel: 'src/wallet/wallet-provider/useAccountActions.ts', entry: 'addWatchOnly', list: 'watch-only: addWatchOnly',
+    forbidden: noSecret, mutant: { name: 'readPhrase', from: '../storage', call: (n) => `${n}('x')` } });
   check('removeWatchOnly: deletes only the list entry (no vault, no prompt)', /removeWatchOnlyAccountEntry\(index\)/.test(removeBody) && !/importedKeyVault|requireLocalAuth|readPhrase/.test(removeBody));
   // The pin above reads removeWatchOnly's text. The same rule, following calls, as addWatchOnly's, and no device check:
   // no secret is read or written and nothing prompts. Followed, removeWatchOnly reaches importedKeyVault.list (through
   // remainingEvmAddresses, for the addresses still held), which reads the public record of imported accounts (slot,
   // address, where each key is kept, dates) with the plain secure-store options, so it reads no key and shows no
   // prompt; it is allowed. The text pin stays: it also says that the body itself names no vault at all.
-  reachRows({ label: 'removeWatchOnly', rel: 'src/wallet/WalletContext.tsx', entry: 'removeWatchOnly', list: 'watch-only: removeWatchOnly',
+  reachRows({ label: 'removeWatchOnly', rel: 'src/wallet/wallet-provider/useAccountActions.ts', entry: 'removeWatchOnly', list: 'watch-only: removeWatchOnly',
     forbidden: (n) => noSecret(n) || /requireLocalAuth/.test(n),
-    mutant: [{ name: 'readPhrase', from: './storage', call: (n) => `${n}('x')` }, { name: 'requireLocalAuth', from: './biometric', call: (n) => `${n}('x')` }] });
+    mutant: [{ name: 'readPhrase', from: '../storage', call: (n) => `${n}('x')` }, { name: 'requireLocalAuth', from: '../biometric', call: (n) => `${n}('x')` }] });
   check('the key import also checks watched addresses', /\.filter\(\(a\) => a\.watchOnly\)/.test(CTX_SRC.slice(CTX_SRC.indexOf('const importPrivateKey'), CTX_SRC.indexOf('const removeImportedAccount'))));
   check('watch-only shown names always end in " (watch-only)"', WATCH_ONLY_NAME_SUFFIX === ' (watch-only)' && /name: `\$\{a\.name\}\$\{WATCH_ONLY_NAME_SUFFIX\}`/.test(CTX_SRC));
   // Nothing these three files run, in themselves or in any app file they call, logs or touches AsyncStorage or the
@@ -815,8 +820,9 @@ console.log('check-watch-only: honesty and the screens (source checks)');
   // account's operations) are forgotten, and WalletContext forgets them after the removal, keeping them when another account
   // has the same address; a pending-list step that did not complete is named, the removal stands.
   {
-    const ctx = src('wallet/WalletContext.tsx');
-    const ctxBody = ctx.slice(ctx.indexOf('const removeWatchOnly = useCallback('), ctx.indexOf('// Uses the key the reveal'));
+    const ctx = src('wallet/wallet-provider/useAccountActions.ts');
+    const ctxAt = ctx.indexOf('const removeWatchOnly = useCallback(');
+    const ctxBody = ctx.slice(ctxAt, ctx.indexOf('\n  return {', ctxAt));
     const pendingOk = (body, wc) =>
       body.includes("`${removeWatchOnlyMessage(account.name, account.evmAddress ?? tx('unknown address'))} ${removalPendingSentence()}`") &&
       body.includes('notePendingOutcome(await removeWatchOnly(account.index))') &&

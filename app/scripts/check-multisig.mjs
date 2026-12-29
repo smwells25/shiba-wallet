@@ -208,6 +208,7 @@ import { USEROP_HASH, decodeKernelExecute, fakeBundler, fakeKernelNode, fromRpcO
 import { en as EN_TABLE } from '../src/i18n/en.ts';
 import { check, failed, passed, writeModuleCopies } from './harness.mjs';
 import { appSource } from './source-query.mjs';
+import { walletProviderText } from './wallet-provider-source.mjs';
 import { readScreen } from './screen-parts.mjs';
 
 // The fixed sentences of the multi-signature accounts live only in the string
@@ -411,7 +412,8 @@ console.log('check-multisig: account ids (a new range every helper refuses)');
   check('smartAccountSaltFor refuses a multisig id', throwsWith(() => smartAccountSaltFor(M0), MULTISIG_NO_SMART_ACCOUNT));
   check('assertAccountCanSign refuses a multisig id (signWith calls it FIRST, before any secure-store read)', throwsWith(() => assertAccountCanSign(M0), MULTISIG_SIGN_REFUSAL));
   check('the imported-key and watch-only slot helpers refuse a multisig id', throwsWith(() => importedSlotOf(M0)) && throwsWith(() => watchOnlySlotOf(M0)));
-  const ctxSrc = readFileSync(join(HERE, '..', 'src', 'wallet', 'WalletContext.tsx'), 'utf8');
+  // The wallet provider: WalletContext.tsx and the hooks it is composed of (wallet-provider-source.mjs).
+  const ctxSrc = walletProviderText();
   const sw = ctxSrc.slice(ctxSrc.indexOf('const signWith = useCallback('));
   check('WalletContext.signWith still opens with assertAccountCanSign(activeIndexRef.current) (source pin)', /\{\s*\/\/[^\n]*\n(?:\s*\/\/[^\n]*\n)*\s*assertAccountCanSign\(activeIndexRef\.current\);/.test(sw.slice(0, 1200)));
   check('createAaClient refuses a multisig id (no salt) and the multisig type', throwsWith(() => createAaClient({ nodeUrl: NODE_URL, bundlerUrl: BUNDLER_URL, factory: KERNEL_V3_3.factory, accountType: 'kernel-v3.3', accountIndex: M0, transportFor: () => async () => '0x' }), MULTISIG_NO_SMART_ACCOUNT) &&
@@ -1390,7 +1392,8 @@ console.log('check-multisig: the multisig as an account in the switcher (phase 1
   check('a device check while a multisig is active: the ordinary prompt (fallback), ZERO secure-store reads',
     msGate.result.kind === 'fallback' && msGate.result.detail === null && msGate.reads === 0, JSON.stringify(msGate));
   check('…while a phrase account reads the secure store for the same check (the comparison is meaningful)', phraseGate.reads >= 1, JSON.stringify(phraseGate));
-  const ctx = read('src/wallet/WalletContext.tsx');
+  // The wallet provider: WalletContext.tsx and the hooks it is composed of (wallet-provider-source.mjs).
+  const ctx = walletProviderText();
   check('WalletContext.commitAccounts sets the target through approvalTargetFor(active)', ctx.includes('setApprovalTarget(approvalTargetFor(active));'));
   const mTarget = await importMutant('src/wallet/account-ids.ts', "  if (isPhraseAccountId(id)) return { kind: 'phrase' };\n  return { kind: 'none' };", "  return { kind: 'phrase' };");
   const mGate = await gateReads(mTarget.approvalTargetFor, M0);

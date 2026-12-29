@@ -550,10 +550,10 @@ check('…mutant caught: another module of the wallet imported as well',
 const USES = [
   ['src/components/AccountsSection.tsx', 'const auth = await requireLocalAuth(PROMPTS.importedKeyRemove, {'],
   ['src/components/AccountsSection.tsx', 'const auth = await requireLocalAuth(PROMPTS.importedKeyReveal, {'],
-  ['src/wallet/WalletContext.tsx', 'return importedKeyVault.read(importedSlotOf(index), PROMPTS.importedKeyReveal);'],
-  ['src/wallet/WalletContext.tsx', 'const hex = await importedKeyVault.read(importedSlotOf(index), PROMPTS.importedKeySign);'],
-  ['src/wallet/WalletContext.tsx', 'const mnemonic = await readPhrase(PROMPTS.signFallback);'],
   ['src/wallet/WalletContext.tsx', 'prompt: RECORDS_BACKUP_PROMPTS[purpose],'],
+  ['src/wallet/wallet-provider/signing.ts', 'return importedKeyVault.read(importedSlotOf(index), PROMPTS.importedKeyReveal);'],
+  ['src/wallet/wallet-provider/signing.ts', 'const hex = await importedKeyVault.read(importedSlotOf(index), PROMPTS.importedKeySign);'],
+  ['src/wallet/wallet-provider/signing.ts', 'const mnemonic = await readPhrase(PROMPTS.signFallback);'],
   ['src/wallet/storage.ts', "authenticationPrompt: prompt.trim() === '' ? PROMPTS.signFallback : prompt,"],
   ['src/wallet/storage.ts', 'await openProtected(opts.checkPrompt ?? PROMPTS.protectCheckNewWallet, standardCopy);'],
   ['src/wallet/storage.ts', 'protectedOptions(opts.prompt ?? PROMPTS.protectWrite),'],
@@ -570,7 +570,8 @@ const USES = [
 ];
 function usesOf(overlay = {}) {
   const out = [];
-  const files = ['src/components/AccountsSection.tsx', 'src/wallet/WalletContext.tsx', STORAGE];
+  // The wallet provider reads the tables in WalletContext.tsx and in its signing hooks (src/wallet/wallet-provider/signing.ts).
+  const files = ['src/components/AccountsSection.tsx', 'src/wallet/WalletContext.tsx', 'src/wallet/wallet-provider/signing.ts', STORAGE];
   const everywhere = appSource.scanTree('src').filter((f) => !f.startsWith('src/i18n/'));
   for (const f of everywhere) {
     const text = overlay[f] ?? read(f);
@@ -593,15 +594,16 @@ const usesProblem = (overlay = {}) => {
   for (let i = 0; i < n; i += 1) if (json(now[i]) !== json(USES[i])) return `use ${i + 1}: now ${json(now[i] ?? null)}, before ${json(USES[i] ?? null)}`;
   return '';
 };
-check(`every use of the two tables (${USES.length} lines in storage.ts, AccountsSection.tsx and WalletContext.tsx) is written as before`, usesProblem() === '', usesProblem());
+check(`every use of the two tables (${USES.length} lines in storage.ts, AccountsSection.tsx, WalletContext.tsx and the provider's signing.ts) is written as before`, usesProblem() === '', usesProblem());
 {
   const fallback = "    authenticationPrompt: prompt.trim() === '' ? PROMPTS.signFallback : prompt,";
   check('mutant caught: the empty-title fallback taken out of protectedOptions',
     storageText.split(fallback).length === 2 && usesProblem({ [STORAGE]: storageText.replace(fallback, '    authenticationPrompt: prompt,') }) !== '');
-  const ctx = read('src/wallet/WalletContext.tsx');
+  const SIGNING = 'src/wallet/wallet-provider/signing.ts';
+  const ctx = read(SIGNING);
   const use = 'const mnemonic = await readPhrase(PROMPTS.signFallback);';
-  check("mutant caught: a caller's use of the table changed (WalletContext's signing read with another entry)",
-    ctx.split(use).length === 2 && usesProblem({ 'src/wallet/WalletContext.tsx': ctx.replace(use, 'const mnemonic = await readPhrase(PROMPTS.importedKeySign);') }) !== '');
+  check("mutant caught: a caller's use of the table changed (the wallet provider's signing read with another entry)",
+    ctx.split(use).length === 2 && usesProblem({ [SIGNING]: ctx.replace(use, 'const mnemonic = await readPhrase(PROMPTS.importedKeySign);') }) !== '');
 }
 {
   // The record's own rule: a planted change of an option, of a key name or of a title is a difference.

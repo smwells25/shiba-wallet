@@ -547,6 +547,58 @@ const MADE_FILES = {
   'src/screens/Made.tsx': MADE_SCREEN,
 };
 
+// A tree for a provider composed of hooks: a hook called with an object of
+// what it needs (`useParts({ save, setCount, other })`) returns the closures
+// it makes, which call what they were given. The checks follow a member
+// taken from the hook into the closure and on into what the call passed, a
+// parameter handed on as a value, a state setter handed to the hook (React's
+// setter, as when it is used where it is made), and a value the helper cannot
+// see (listed, described as what made it); the overlays below make the
+// parameters unresolvable (the hook handed on as a value, its file imported
+// as a namespace, a second call passing something unseen).
+const COMPOSED_HOOK = `import { useCallback } from 'react';
+
+export function useParts({ save, setCount, other }: { save: (n: number) => number; setCount: (n: number) => void; other: () => number }) {
+  const go = useCallback(() => save(1), [save]);
+  const later = useCallback(() => setTimeout(save, 0), [save]);
+  const bump = useCallback(() => setCount(2), [setCount]);
+  const poke = useCallback(() => other(), [other]);
+  return { go, later, bump, poke };
+}
+
+export function makeParts({ save }: { save: (n: number) => number }) {
+  const go = () => save(1);
+  return { go };
+}
+`;
+
+const COMPOSED_SCREEN = `import { useCallback, useState } from 'react';
+import { makeParts, useParts } from '../hooks/parts';
+import { readSecret } from '../wallet/secret';
+import { makeOther } from '../wallet/other';
+
+export function Composed() {
+  const [count, setCount] = useState(0);
+  const save = useCallback((n: number) => readSecret(n + count), [count]);
+  const other = makeOther();
+  const { go, later, bump, poke } = useParts({ save, setCount, other });
+  const onGo = () => go();
+  const onLater = () => later();
+  const onBump = () => bump();
+  const onPoke = () => poke();
+  const { go: goMade } = makeParts({ save });
+  const onMade = () => goMade();
+  return null;
+}
+`;
+
+const COMPOSED_FILES = {
+  'src/hooks/parts.ts': COMPOSED_HOOK,
+  'src/screens/Composed.tsx': COMPOSED_SCREEN,
+  'src/wallet/other.ts': `export function makeOther() {\n  return () => 0;\n}\n`,
+  'src/wallet/secret.ts': `export function readSecret(x: number) {\n  return x;\n}\n`,
+};
+
 // A tree for elements wrapped by a component of their own file: wrappers that
 // can be seen through (children destructured or read off props, placed in an
 // element or at the top, a wrapper inside a wrapper, and one whose own tree
@@ -1391,6 +1443,40 @@ async function runChecks(lib, record) {
   guard('made value, not resolved: the object it returns has a spread', () => unresolvedT('Spread'));
   guard('made value, not resolved: the object is held in a variable before it is returned', () => unresolvedT('Held'));
 
+  // A provider composed of hooks: a hook called with arguments, and its parameters
+  const kq = lib.createSourceQuery({ files: COMPOSED_FILES });
+  const KS = 'src/screens/Composed.tsx';
+  const kReach = (qq, entry) => qq.reach(KS, entry, { within: 'Composed' });
+  guard('composed hooks: a member taken from a hook called with arguments (const { go } = useParts({ save })) is the closure the hook makes, and the parameter it calls (save) is what the call passes (→ readSecret); nothing is listed', () => {
+    const r = kReach(kq, 'onGo');
+    return r.has('readSecret') && r.functions.some((f) => f.startsWith('src/hooks/parts.ts:') && f.endsWith(' go')) && r.notFollowed.length === 0;
+  }, () => JSON.stringify(kReach(kq, 'onGo').notFollowed));
+  guard('composed hooks: a parameter handed on as a value (setTimeout(save, 0)) is followed to what the call passes', () => kReach(kq, 'onLater').has('readSecret'));
+  guard('composed hooks: a state setter handed to a hook (setCount) is described as React\'s setter, which cannot hide a call', () => {
+    const e = kReach(kq, 'onBump').notFollowed.find((x) => x.name === 'setCount');
+    return Boolean(e) && e.binding.kind === 'variable' && e.binding.from === 'useState' && e.binding.position === 1 && kq.cannotHide(e);
+  }, () => JSON.stringify(kReach(kq, 'onBump').notFollowed));
+  guard('composed hooks: a parameter given a value the helper cannot see (other = makeOther()) is listed, described as what made it', () => {
+    const e = kReach(kq, 'onPoke').notFollowed.find((x) => x.name === 'other');
+    return Boolean(e) && e.reason === 'unknown binding' && e.binding.from === 'makeOther';
+  }, () => JSON.stringify(kReach(kq, 'onPoke').notFollowed));
+  guard('composed hooks, not resolved: a function called with arguments that is not a hook (makeParts, not named use…)', () => {
+    const r = kReach(kq, 'onMade');
+    const e = r.notFollowed.find((x) => x.name === 'goMade');
+    return !r.has('readSecret') && Boolean(e) && e.binding.from === 'makeParts' && e.binding.property === 'go';
+  }, () => JSON.stringify(kReach(kq, 'onMade').notFollowed));
+  const kUnresolved = (overlay) => {
+    const r = kReach(kq.withOverlay(overlay), 'onGo');
+    const e = r.notFollowed.find((x) => x.name === 'save');
+    return !r.has('readSecret') && Boolean(e) && e.reason === 'unknown binding' && e.binding.kind === 'parameter';
+  };
+  guard('composed hooks, not resolved: the hook also handed on as a value somewhere (its calls may not be all)', () =>
+    kUnresolved({ 'src/screens/Alias.tsx': "import { useParts } from '../hooks/parts';\nexport const alias = useParts;\n" }));
+  guard('composed hooks, not resolved: the hook\'s file imported as a namespace', () =>
+    kUnresolved({ 'src/screens/Ns.tsx': "import * as parts from '../hooks/parts';\nexport const n = parts;\n" }));
+  guard('composed hooks, not resolved: a second call that passes something the helper cannot see', () =>
+    kUnresolved({ 'src/screens/Second.tsx': "import { useParts } from '../hooks/parts';\nimport { makeOther } from '../wallet/other';\nexport function Second() {\n  useParts({ save: makeOther(), setCount: () => undefined, other: () => 0 });\n  return null;\n}\n" }));
+
   // findExported: a function named by the file that exports it
   const x = lib.createSourceQuery({ files: EXP_FILES });
   const AA = 'src/wallet/aa.ts';
@@ -1862,7 +1948,7 @@ const MUTANTS = [
   ['a plain call of an unknown name is not listed', 'notFollowed: a call of a parameter',
     "else if (b.kind === 'unknown' && isCall) skip(", 'else if (false) skip('],
   ['a parameter is not told apart from a global', 'notFollowed: a call of a parameter',
-    "if (found.kind === 'parameter') return { kind: 'parameter', ...patternSlot(found.param.name, name) };", 'if (false) return {};'],
+    "if (found.kind === 'parameter') {", 'if (false) {'],
   ['the property a destructured name was taken from is lost', 'notFollowed: a hook result renamed',
     'if (el) return { property: propertyNameText(el.propertyName ?? el.name) };', 'if (el) return {};'],
   ['a method of an unknown object is not listed', 'notFollowed: a method of a parameter',
@@ -1980,11 +2066,28 @@ const MUTANTS = [
   ['a value a hook makes is not resolved', 'made value: a member destructured from a hook', 'if (literals.length > 0) {', 'if (false) {'],
   ['a value a factory makes is not resolved', 'made value: a factory called with no arguments', 'if (literals.length > 0) {', 'if (false) {'],
   ['a member written in the made value is named by another function', 'made value: a member called on the whole value',
-    'return { ok: true, rel, object: literals[0], fallback: null, context: hookDef.name };', "return { ok: true, rel, object: literals[0], fallback: null, context: 'value' };"],
+    'return { ok: true, rel, object: literals[0], fallback: null, context: hookDef.name, made: true };', "return { ok: true, rel, object: literals[0], fallback: null, context: 'value', made: true };"],
   ['a function with more than one return is resolved by its first', 'made value, not resolved: a function with more than one return',
     "if (returns.length !== 1) return fail('the function has more than one return and returns an object literal');", ''],
   ['a made value with a spread is resolved', 'made value, not resolved: the object it returns has a spread',
     "if (literals[0].properties.some((p) => ts.isSpreadAssignment(p))) return fail('the object the function returns has a spread');", ''],
+  // A provider composed of hooks
+  ['a member taken from a hook called with arguments is not resolved', 'composed hooks: a member taken from a hook called with arguments',
+    'if (init.arguments.length > 0 && (v.made !== true || !HOOK_NAME.test(hook.name))) return null;', 'if (init.arguments.length > 0) return null;'],
+  ['a function called with arguments is taken for a hook whatever its name', 'composed hooks, not resolved: a function called with arguments that is not a hook',
+    'const HOOK_NAME = /^use[A-Z0-9]/;', 'const HOOK_NAME = /^/;'],
+  ['a hook\'s parameter is not followed to what its calls pass', 'composed hooks: a member taken from a hook called with arguments',
+    'const given = forwardedFunctions(def.rel, c.name, c.node);', 'const given = null;'],
+  ['a hook\'s parameter handed on as a value is not followed', 'composed hooks: a parameter handed on as a value',
+    'const given = forwardedFunctions(def.rel, ref.name, ref.node);', 'const given = null;'],
+  ['a state setter handed to a hook is described as a parameter', 'composed hooks: a state setter handed to a hook',
+    'if (fwd !== null) return bindingOf(fwd.rel, fwd.name, fwd.site);', ''],
+  ['a hook handed on as a value still has its parameters followed', 'composed hooks, not resolved: the hook also handed on as a value',
+    'if (p && ts.isCallExpression(p) && p.expression === n) sites.push({ rel: f, call: p });\n          else bad = true;', 'if (p && ts.isCallExpression(p) && p.expression === n) sites.push({ rel: f, call: p });'],
+  ['a namespace import of the hook\'s file is ignored', 'composed hooks, not resolved: the hook\'s file imported as a namespace',
+    'ts.isNamespaceImport(st.importClause.namedBindings) && ts.isStringLiteralLike(st.moduleSpecifier)', 'false'],
+  ['a parameter is resolved when one call passes something unseen', 'composed hooks, not resolved: a second call',
+    '      if (fns === null) return null;\n      defs.push(...fns);', '      if (fns === null) continue;\n      defs.push(...fns);'],
   // findExported, and the entries named through it
   ['findExported does not follow star exports', 'findExported: export * from a file is followed',
     'return stars.flatMap((from) => exportImport(rel, from, wanted, via, seen));', 'return [];'],

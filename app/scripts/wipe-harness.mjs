@@ -1,8 +1,9 @@
 // A helper for check-storage-seam and check-records-backup (not a suite):
-// runs the two wipe lists of WalletContext.tsx against an in-memory store,
+// runs the two wipe lists of the wallet provider's wipe
+// (src/wallet/wallet-provider/useWipe.ts) against an in-memory store,
 // in the order the wipe callback calls them.
 //
-// The wipe itself is a React callback (WalletContext.tsx `wipe`), which
+// The wipe itself is a React callback (useWipe.ts `wipe`), which
 // Node cannot render. This helper reads that callback's source with the
 // TypeScript compiler API, takes the functions it calls by name, in source
 // order, separately for the plain path and for the app-PIN path's

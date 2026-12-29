@@ -512,12 +512,12 @@ let exported;
 
   // Phase 24 item B: the wipe now REMOVES each wallet-scoped key (pass
   // p23-devbuild-recheck saw empty documents left behind). The real plain
-  // wipe list of WalletContext.tsx (./wipe-harness.mjs) runs on a copy of
+  // wipe list of the wallet provider's wipe (useWipe.ts, ./wipe-harness.mjs) runs on a copy of
   // the populated store; the restore then reads absent keys and brings
   // every record back.
   {
     const harness = await import('./wipe-harness.mjs');
-    const lists = harness.wipeCallOrder(read('src/wallet/WalletContext.tsx'));
+    const lists = harness.wipeCallOrder(read('src/wallet/wallet-provider/useWipe.ts'));
     const Wp = memStore();
     for (const [k, v] of A.map) Wp.map.set(k, v);
     await harness.runWipeList(lists.plain, Wp);
