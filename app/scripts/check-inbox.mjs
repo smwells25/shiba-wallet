@@ -42,7 +42,7 @@ import { bindSecureStore } from '../src/wallet/storage.ts';
 import { MULTISIG_ALLOWED_ROUTES, WATCH_ONLY_ALLOWED_ROUTES, multisigRouteRefusal, watchOnlyRouteRefusal } from '../src/wallet/watch-only.ts';
 import { translateIn } from '../src/i18n/index.ts';
 import { appSource, blindSpotList, reachCheckRows } from './source-query.mjs';
-import { readScreen } from './screen-parts.mjs';
+import { partsText, readScreen, screenParts } from './screen-parts.mjs';
 import { checkFailuresOnStdout as check, failed, passed } from './harness.mjs';
 
 // The inbox's sentences live in the string table; the entries the wallet
@@ -568,7 +568,8 @@ const enc = encodeURIComponent;
     check('…App.tsx passes whether the active account is watch-only and pushes ColdSign for a "cold-sign" action',
       app.includes('const watchOnly = activeAccount?.watchOnly === true;') && /hasEvmAccount: accounts\.some\(\(a\) => a\.chainId === EVM_CHAIN_ID\),\s*watchOnly,/.test(app) &&
         /case 'cold-sign':[\s\S]{0,200}nav\.dispatch\(StackActions\.push\('ColdSign', action\.params\)\);/.test(app));
-    const coldScreen = read('src/screens/ColdSignScreen.tsx');
+    // Every file of the Cold sign screen (its state is held in src/screens/coldSign/useColdSignFlow.ts).
+    const coldScreen = partsText(appSource, screenParts(appSource, 'ColdSign'));
     check('…and the cold-signing screen pre-fills recipient and amount from route.params.request and shows its lines in the "Payment request" box',
       coldScreen.includes("useState(requestPrefill?.recipient ?? '')") && coldScreen.includes("useState(requestPrefill?.amountText ?? '')") &&
         coldScreen.includes('{requestPrefill && !replace ? <PaymentRequestNotice lines={requestPrefill.lines} /> : null}'));

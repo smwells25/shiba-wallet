@@ -66,6 +66,7 @@ import { createKeyVault } from '../src/wallet/storage.ts';
 import { formatUnits } from '../src/wallet/balances.ts';
 import { check, failed, memoryStore, passed, writeModuleCopies } from './harness.mjs';
 import { appSource } from './source-query.mjs';
+import { partsText, screenParts } from './screen-parts.mjs';
 
 // The English of a string-table entry (src/i18n/en.ts read by structure), with its placeholders filled:
 // the sentences of wallet/broadcast-outcome.ts live only in the table.
@@ -74,6 +75,19 @@ const catalogEnglish = (key, params) => appSource.catalogText(key, 'en', params)
 const HERE = dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = resolvePath(HERE, '..');
 const source = (rel) => readFileSync(join(APP_ROOT, rel), 'utf8');
+// The Cold sign screen's files (screen-parts.mjs: the screen, its views and every file under src/screens/coldSign/),
+// and their texts joined, for a pin that holds wherever in the screen the text is written. Its steps live in
+// cold-sign-flow.ts and are bound to the screen's state in useColdSignFlow.ts.
+const COLD_PARTS = screenParts(appSource, 'ColdSign');
+const coldText = () => partsText(appSource, COLD_PARTS);
+const COLD_FLOW = 'src/screens/coldSign/cold-sign-flow.ts';
+const COLD_HOOK = 'src/screens/coldSign/useColdSignFlow.ts';
+/** The text of `text` from `from` up to `to` (both must be found, in that order; '' otherwise). */
+const between = (text, from, to) => {
+  const i = text.indexOf(from);
+  const j = i < 0 ? -1 : text.indexOf(to, i);
+  return i < 0 || j < 0 ? '' : text.slice(i, j);
+};
 
 function thrown(fn) {
   try {
@@ -900,7 +914,7 @@ console.log('check-cold-aa: zero signing, zero secure-store reads');
   const code = (text) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   const forbidden = [/\bsignWith\b/, /requireLocalAuth/, /readPhrase/, /importedKeyVault/, /SecureStore/, /readSecureItem/, /\bvault\b/, /signEip1559/, /deriveAccount/, /\.sign\(/];
   const problems = (raw) => forbidden.filter((re) => re.test(code(raw))).map(String);
-  for (const rel of ['src/wallet/cold-aa.ts', 'src/screens/ColdSignScreen.tsx', 'src/screens/ColdSignViews.tsx']) {
+  for (const rel of ['src/wallet/cold-aa.ts', ...COLD_PARTS]) {
     check(`${rel}: never signs, never asks for the device check, never reads the phrase, a key or secure storage (source)`, problems(source(rel)).length === 0, problems(source(rel)).join(' '));
   }
   check('…mutant caught: a module that calls signWith', problems(source('src/wallet/cold-aa.ts') + '\nsignWith(x);').length === 1);
@@ -946,16 +960,24 @@ console.log('check-cold-aa: the screen wiring (source)');
   const screen = source('src/screens/ColdSignScreen.tsx');
   const views = source('src/screens/ColdSignViews.tsx');
   const send = source('src/screens/SendScreen.tsx');
-  const onAaShow = screen.slice(screen.indexOf('const onAaShow = async'), screen.indexOf('const onAaSignatureText'));
+  const flowText = source(COLD_FLOW);
+  const hookText = source(COLD_HOOK);
+  // The steps are in cold-sign-flow.ts (showSmart, submitSmart) and bound to the screen in useColdSignFlow.ts.
+  const showSmart = between(flowText, 'export async function showSmart(', '\n}\n');
+  const onAaShow = between(hookText, 'const onAaShow = async', 'const onAaSignatureText');
   check('"Show for the off-line signer": endpoint pinning, then the spending limits, then prepareColdAaRequest; a failure goes back to the form',
-    onAaShow.indexOf('aaEndpointStillQuoted()') > 0 && onAaShow.indexOf('aaEndpointStillQuoted()') < onAaShow.indexOf('spendingGateForQuote(') &&
-      onAaShow.indexOf('if (!allowed) return;') < onAaShow.indexOf('prepareColdAaRequest(') && /catch \(e\) \{[\s\S]*aaBackToForm\(\);/.test(onAaShow));
-  const onAaSubmit = screen.slice(screen.indexOf('const onAaSubmit = async'), screen.indexOf('const onReview = async'));
+    showSmart.indexOf('await endpointChange(quotedUrl);') > 0 && showSmart.indexOf('await endpointChange(quotedUrl);') < showSmart.indexOf('spendingGateForQuote(') &&
+      showSmart.indexOf("if (!allowed) return { kind: 'over-limit' };") < showSmart.indexOf('prepareColdAaRequest(') && showSmart.indexOf('spendingGateForQuote(') < showSmart.indexOf("if (!allowed) return { kind: 'over-limit' };") &&
+      onAaShow.includes('endpointChange: quotedEndpointChange') && /case 'failed': \{[\s\S]*aaBackToForm\(\);/.test(onAaShow));
+  const submitSmart = between(flowText, 'export async function submitSmart(', '\n}\n');
+  const onAaSubmit = between(hookText, 'const onAaSubmit = async', 'const onReview = async');
+  const waitFor = between(flowText, 'export async function waitForOperation(', '\n}\n');
   check('submission needs a checked signature, pins the endpoint, goes through submitColdAa, records the spend after acceptance, waits for the receipt',
-    onAaSubmit.includes('if (!aaQuote || !aaRequest || !aaSignature || !bundle || !from) return;') && onAaSubmit.indexOf('aaEndpointStillQuoted()') < onAaSubmit.indexOf('submitColdAa(') &&
-      onAaSubmit.indexOf('submitColdAa(') < onAaSubmit.indexOf('recordAcceptedSpend(') && onAaSubmit.includes('waitForAaReceipt(bundle, userOpHash, { timeoutMs: 120_000, pollMs: 3_000 })') &&
-      onAaSubmit.includes("if (d.back) aaBackToForm();"));
-  check('a scanned or pasted signature is checked against the STORED request', screen.includes('verifyColdAaSignature(text, aaRequest, nowSeconds());'));
+    onAaSubmit.includes('if (!aaQuote || !aaRequest || !aaSignature || !bundle || !from) return;') && submitSmart.indexOf('await endpointChange(quotedUrl);') > 0 &&
+      submitSmart.indexOf('await endpointChange(quotedUrl);') < submitSmart.indexOf('submitColdAa(') && submitSmart.indexOf('submitColdAa(') < submitSmart.indexOf('recordAcceptedSpend(') &&
+      onAaSubmit.includes('endpointChange: quotedEndpointChange') && waitFor.includes('waitForAaReceipt(input.bundle, input.userOpHash, { timeoutMs: 120_000, pollMs: 3_000 })') &&
+      onAaSubmit.includes('void waitForOperation({ bundle, userOpHash }, { waitForAaReceipt })') && onAaSubmit.includes("if (d.back) aaBackToForm();"));
+  check('a scanned or pasted signature is checked against the STORED request', coldText().includes('verifyColdAaSignature(text, aaRequest, nowSeconds());'));
   check('the request\'s codes use the smart-account kind ("SW-CU:") and its caption; the signature scanner hands its text to the smart-account handler',
     // Phase 23 item 8: the cold-aa sentences are shown through the string table (localize).
     screen.includes("<ColdSignPayloadQr payload={payload} caption={t('coldAa.requestCaption')} kind={COLD_AA_QR_KIND} />") &&
@@ -963,9 +985,9 @@ console.log('check-cold-aa: the screen wiring (source)');
   // The signature comes back in codes of the default kind (scripts/testnet/cold-signer.mjs writes every payload it
   // renders with splitColdSignQrParts), so this scanner passes no kind of its own.
   check('…the signature scanner of the smart-account view has the smart-account rationale and handler', /rationale=\{t\('coldAa\.scanRationale'\)\}\s*onComplete=\{onAaSignatureText\}/.test(screen));
-  check('the switch is offered only when coldOwnerAaRefusal allows it, never in replacement mode', screen.includes('const aaOffered = aaConfig !== null && from !== null && aaRefusal === null && !replace;') &&
+  check('the switch is offered only when coldOwnerAaRefusal allows it, never in replacement mode', coldText().includes('const aaOffered = aaConfig !== null && from !== null && aaRefusal === null && !replacing;') &&
     screen.includes("accessibilityLabel={t('coldAa.switch')}"));
-  check('Review and Max follow the switch', screen.includes('onPress={() => void (aaActive ? onAaReview() : onReview())}') && screen.includes('if (aaActive) return onAaMax();'));
+  check('Review and Max follow the switch', coldText().includes('onPress={() => void (aaActive ? onAaReview() : onReview())}') && coldText().includes('if (aaActive) return onAaMax();'));
   check('the confirm shows the Send screen\'s smart-account rows: "Will deploy with this send", the deposit note, the preview with every call, the risk card, the spending notice',
     ['Will deploy with this send', '<AaDepositNote', 'batch={quote.calls.map(', '<RiskWarnings url={url} wallet={quote.sender} {...aaRiskWarningTarget(quote)} transfersSubmittedByOthers={true} />', '<SpendingPolicyNotice owner={owner} quote={quote} from={owner} />', "{t('send.aa.estimatePassed')}"].every((s) => views.includes(s)));
   // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
@@ -1091,16 +1113,17 @@ console.log('check-cold-aa: a checked signature is dropped when its request expi
     check('a wait longer than setTimeout\'s limit is armed at the limit and re-armed', ft.live()[0].ms === ca.COLD_AA_EXPIRY_TIMER_MAX_MS);
   }
   // The screen: the watch runs while a checked signature is shown, drops it, shows the expired sentence; Submit re-checks.
-  const screen = source('src/screens/ColdSignScreen.tsx');
+  const screen = coldText();
   check('the screen watches the expiry while a checked signature is shown, then clears it (Submit disabled) and shows the engine\'s expired sentence',
     /useEffect\(\(\) => \{\n    if \(phase !== 'aa-show' \|\| !aaRequest \|\| !aaSignature\) return undefined;\n    return watchColdAaExpiry\(aaRequest, \(\) => \{\n      setAaSignature\(null\);\n      setSignatureError\(COLD_USEROP_EXPIRED\);\n    \}\);\n  \}, \[phase, aaRequest, aaSignature\]\);/.test(screen) &&
       // Phase 27 item 2: the same button, now also disabled while the pre-prompt guard runs (form changed in place).
       screen.includes("<Button title={t('coldAa.submit')} disabled={!aaSignature || prePrompt.stage !== 'idle'} onPress={onAaSubmitTap} />"));
-  const onAaSubmit = screen.slice(screen.indexOf('const onAaSubmit = async'), screen.indexOf('const onReview = async'));
+  // The step is submitSmart in cold-sign-flow.ts.
+  const submitSmart = between(source(COLD_FLOW), 'export async function submitSmart(', '\n}\n');
+  const expiredAt = submitSmart.indexOf("if (coldAaRequestExpired(request, nowSeconds())) return { kind: 'expired' };");
   check('…and Submit refuses an expired request itself, before the endpoint check and before submitColdAa',
-    onAaSubmit.indexOf('if (coldAaRequestExpired(aaRequest, nowSeconds())) {') > 0 &&
-      onAaSubmit.indexOf('if (coldAaRequestExpired(aaRequest, nowSeconds())) {') < onAaSubmit.indexOf('aaEndpointStillQuoted()') &&
-      onAaSubmit.indexOf('aaEndpointStillQuoted()') < onAaSubmit.indexOf('submitColdAa('));
+    expiredAt > 0 && expiredAt < submitSmart.indexOf('await endpointChange(quotedUrl);') &&
+      submitSmart.indexOf('await endpointChange(quotedUrl);') < submitSmart.indexOf('submitColdAa('));
 }
 
 // ===========================================================================
@@ -1134,14 +1157,20 @@ console.log('check-cold-aa: the smart-account Max reservation and the trim sente
   check('…without a reservation: the same amount, no reason, the old "fee rose" sentence',
     withoutReason.amount === withReason.amount && withoutReason.maxAdjustment?.reason === undefined &&
       /because the network fee rose after you tapped Max/.test(aa.aaMaxAdjustmentSentence(withoutReason, String) ?? ''));
-  const screen = source('src/screens/ColdSignScreen.tsx');
+  // The steps are maxSmart and reviewSmart in cold-sign-flow.ts; the hook keeps the figure in lastAaMax and hands
+  // reviewSmart a reader of it.
+  const flowText = source(COLD_FLOW);
+  const hookText = source(COLD_HOOK);
+  const maxSmart = between(flowText, 'export async function maxSmart(', '\n}\n');
+  const reviewSmart = between(flowText, 'export async function reviewSmart(', '\n}\n');
   check('ColdSignScreen: the native smart-account Max keeps its reservation (maxAaSendDetails) in lastAaMax',
-    screen.includes(': maxAaSendDetails(bundle, from, to);') &&
-      screen.includes('if (!token) lastAaMax.current = { text, owner: from, chain: evmChain.caip2, ...(reserved ? { reserved } : {}) };'));
+    maxSmart.includes(': maxAaSendDetails(bundle, owner, to);') && maxSmart.includes("return { kind: 'max', text: formatUnits(max, decimals, decimals), reserved };") &&
+      hookText.includes('if (!token) lastAaMax.current = { text: outcome.text, owner: from, chain: evmChain.caip2, ...(outcome.reserved ? { reserved: outcome.reserved } : {}) };'));
   check('…and passes it at Review only while the form holds that Max figure',
-    /const aaAmountIsLastMax =\s*lastAaMax\.current !== null &&\s*lastAaMax\.current\.text === amountText &&\s*lastAaMax\.current\.owner === from &&\s*lastAaMax\.current\.chain === evmChain\.caip2;/.test(screen) &&
-      screen.includes('fromMax: aaAmountIsLastMax,') &&
-      screen.includes('...(aaAmountIsLastMax && lastAaMax.current?.reserved ? { maxReserved: lastAaMax.current.reserved } : {}),'));
+    /const fromMax = last !== null && last\.text === amountText && last\.owner === owner && last\.chain === caip2;/.test(reviewSmart) &&
+      reviewSmart.includes('              fromMax,\n') &&
+      reviewSmart.includes('...(fromMax && lastNow?.reserved ? { maxReserved: lastNow.reserved } : {}),') &&
+      hookText.includes('owner: from, caip2: evmChain.caip2, keyChain: EVM_CHAIN_ID, lastMax: () => lastAaMax.current }'));
 }
 
 // ===========================================================================

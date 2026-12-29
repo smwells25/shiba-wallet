@@ -1,8 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect } from 'react';
 import { ActivityIndicator, Alert, Linking, Platform, StyleSheet, Switch, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { formatAssetId, type FungibleAsset } from '@shiba-wallet/core';
-import { randomBytes } from '@noble/hashes/utils.js';
+import { formatAssetId } from '@shiba-wallet/core';
 import type { RootStackParamList } from '../navigation';
 import { Button, WarningBox, WatchOnlyNotice, screenStyle, switchColors, useFieldLabels } from '../components';
 import { t, tx } from '../i18n/index';
@@ -11,99 +10,34 @@ import { ShareActions } from '../components/RecoveryViews';
 import { QrScanner } from '../components/QrScanner';
 import { BalanceChangePreview } from '../components/BalanceChangePreview';
 import { RiskWarnings } from '../components/RiskWarnings';
-import { SpendingPolicyNotice, confirmSpendingCheck, spendingGateForQuote } from '../components/SpendingPolicyViews';
+import { SpendingPolicyNotice } from '../components/SpendingPolicyViews';
 import { PendingTransactionsSection } from '../components/PendingTransactions';
 import { PaymentRequestNotice } from '../components/PaymentRequestViews';
 import { NOTE_VIEW_SCROLL_PROPS, TransactionNoteField, dismissKeyboardThenClose } from '../components/TransactionNoteField';
 import { ColdSignCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
-import { getEndpoint, withEndpoint } from '../config/networks';
 import { useTheme, type Theme } from '../theme';
 import { DetailRow, type DetailRowLook } from '../ui/DetailRow';
 import { ConsentSwitchRow, type ConsentSwitchRowLook } from '../ui/ConsentSwitchRow';
 import { layout, space, typeScale } from '../theme-tokens';
 import { useWallet } from '../wallet/WalletContext';
 import { usePrefs } from '../wallet/PrefsContext';
-import { formatUnits, parseUnits } from '../wallet/balances';
-import {
-  EVM_CHAIN_ID,
-  amountIsLastMax,
-  maxAdjustmentSentence,
-  maxEvmSendDetails,
-  type MaxEvmReservation,
-  checkReplacementBeforeApproval,
-  consumeMinimumFeeRehearsal,
-  minimumFeeRehearsalArmed,
-  minimumFeeRehearsalFeeLine,
-  minimumFeeRehearsalOf,
-  describeSendError,
-  prepareEvmReplacement,
-  prepareEvmSend,
-  quoteEndpointChange,
-  sendEvmReplacementWithSignature,
-  sendEvmWithSignature,
-  validateRecipient,
-  QUOTE_ENDPOINT_CHANGED_TITLE,
-  ReplacementRefusedError,
-  type EvmReplacementQuote,
-  type EvmSendQuote,
-  type LastMaxResult,
-  type SendResult,
-} from '../wallet/send';
-import { maxErc20Send, prepareErc20Send, type Erc20SendQuote } from '../wallet/send-erc20';
-import { listTokens } from '../wallet/tokens';
+import { formatUnits } from '../wallet/balances';
+import { EVM_CHAIN_ID, maxAdjustmentSentence, minimumFeeRehearsalFeeLine, minimumFeeRehearsalOf } from '../wallet/send';
 import { extractScannedAddress } from '../wallet/scan';
-import {
-  cancelRiskLine,
-  feeLine,
-  groupForHash,
-  loadPendingRegistry,
-  nonceGroups,
-  replacementSpendingInput,
-  shortHash,
-} from '../wallet/pending-transactions';
-import { evaluateBeforeSigning, recordAcceptedSpend, spendingInputForQuote } from '../wallet/spending-policy';
-import { COLD_USEROP_EXPIRED, coldUserOpDetails, serializeColdUserOpRequest, type ColdUserOpRequest } from '@shiba-wallet/chains-evm';
-import {
-  coldOwnerAaRefusal,
-  createColdOwnerAaClient,
-  getAaConfig,
-  maxAaErc20Send,
-  maxAaSendDetails,
-  type MaxAaReservation,
-  waitForAaReceipt,
-  type AaChainConfig,
-  type AaClientBundle,
-  type AaSendQuote,
-} from '../wallet/aa';
-import {
-  coldAaExpiryLine,
-  coldAaRequestExpired,
-  coldAaVerifiedLine,
-  describeColdAaError,
-  prepareColdAaRequest,
-  quoteColdAa,
-  readColdAaAccount,
-  submitColdAa,
-  verifyColdAaSignature,
-  watchColdAaExpiry,
-  type ColdAaAccount,
-} from '../wallet/cold-aa';
+import { cancelRiskLine, feeLine, shortHash } from '../wallet/pending-transactions';
+import { coldUserOpDetails, serializeColdUserOpRequest } from '@shiba-wallet/chains-evm';
+import { coldAaExpiryLine, coldAaVerifiedLine } from '../wallet/cold-aa';
 import {
   COLD_SIGN_INTRO,
   COLD_SIGN_PASTE_LABEL,
-  buildColdSignRequest,
   coldSignAccountRefusal,
-  coldSignBroadcastQuote,
-  coldSignSummary,
   coldSignTxFromQuote,
   coldSignVerifiedLine,
-  newColdSignRequestId,
   serializeColdSignRequest,
-  verifyColdSignSignature,
-  type ColdSignRequest,
-  type ColdSignVerified,
 } from '../wallet/cold-signing';
 import { COLD_AA_QR_KIND, ColdAaAccountCard, ColdAaConfirm, ColdSignPayloadQr, ColdSignScanButton } from './ColdSignViews';
+import { isReplacement } from './coldSign/cold-sign-flow';
+import { bindColdSignActions, useColdSignFlow } from './coldSign/useColdSignFlow';
 import { T } from '../i18n/T';
 import { Screen } from '../ui/Screen';
 import type { ScreenLayout } from '../ui/screen-style';
@@ -111,61 +45,10 @@ import { TextField, type TextFieldLook } from '../ui/TextField';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ColdSign'>;
 
-// The aa-* phases: the smart-account half (phase 23 item 5, wallet/cold-aa.ts).
-type Phase =
-  | 'form'
-  | 'quoting'
-  | 'review'
-  | 'show'
-  | 'sending'
-  | 'success'
-  | 'aa-review'
-  | 'aa-preparing'
-  | 'aa-show'
-  | 'aa-sending'
-  | 'aa-success';
-
-/** What the smart-account success view shows while the receipt is awaited (as the Send screen's). */
-interface ColdAaResult {
-  userOpHash: string;
-  receiptState: 'pending' | 'found' | 'timeout';
-  success: boolean | null;
-  txHash: string | null;
-}
-
-const nowSeconds = () => Math.floor(Date.now() / 1000);
-
-type ColdQuote = EvmSendQuote | Erc20SendQuote | EvmReplacementQuote;
-
 const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
-
-/**
- * A failure as the screen shows it: a replacement refusal by its own
- * sentence, anything else as the Send screen words it — including, for a
- * broadcast of a minimum-fee rehearsal quote that the node refused as
- * underpriced, the rehearsal note the Send screen adds (pass p22b:
- * describeSendError's minimumFeeRehearsal option, which this screen did not
- * pass).
- */
-function describeColdError(
-  e: unknown,
-  sendSymbol: string,
-  feeSymbol: string,
-  options: { minimumFeeRehearsal?: boolean } = {},
-): { title: string; detail: string } {
-  if (e instanceof ReplacementRefusedError || (e as { name?: unknown } | null)?.name === 'ReplacementRefusedError') {
-    return { title: tx('Not replaced'), detail: (e as Error).message };
-  }
-  const d = describeSendError(e, sendSymbol, feeSymbol, options);
-  return { title: d.title, detail: d.detail };
-}
 
 function Row({ label, value, monoValue = false, theme }: { label: string; value: string; monoValue?: boolean; theme: Theme }) {
   return <DetailRow look={ROW_LOOK} theme={theme} label={label} value={value} mono={monoValue} />;
-}
-
-function isReplacement(q: ColdQuote | null): q is EvmReplacementQuote {
-  return q !== null && q.kind === 'evm' && 'replacement' in q;
 }
 
 /**
@@ -183,6 +66,9 @@ function isReplacement(q: ColdQuote | null): q is EvmReplacementQuote {
  * same flow speeds up or cancels the watched address's pending transaction
  * (prepareEvmReplacement / checkReplacementBeforeApproval /
  * sendEvmReplacementWithSignature).
+ *
+ * The flow's state and its effects are in coldSign/useColdSignFlow.ts, its
+ * steps in coldSign/cold-sign-flow.ts; this file is the layout.
  *
  * This screen never signs: it never calls signWith, never asks for the
  * device check and never reads the recovery phrase, an imported key or any
@@ -202,7 +88,6 @@ export function ColdSignScreen({ route, navigation }: Props) {
   const symbol = evmChain.displaySymbol;
   const replace = route.params?.replace ?? null;
 
-  const [phase, setPhase] = useState<Phase>(replace ? 'quoting' : 'form');
   // Phase 27 item 2: the smart-account Show and Submit taps run under the
   // pre-prompt guard, so a second tap starts nothing and both buttons stay
   // disabled until the handler returns. Not the shared busy line: no device
@@ -211,160 +96,67 @@ export function ColdSignScreen({ route, navigation }: Props) {
   // asking you to approve" would be untrue. Since phase 28 item 1 each place
   // shows its own true line instead (ColdSignCheckNote, coldSignCheckText).
   const prePrompt = usePrePromptGuard();
-  const [tokens, setTokens] = useState<FungibleAsset[]>([]);
-  const [tokenId, setTokenId] = useState<string | null>(route.params?.tokenId ?? null);
-  const token = tokenId ? (tokens.find((t) => formatAssetId(t.assetId) === tokenId) ?? null) : null;
   // A payment link opened while this watch-only account was active (pass
   // p22b, deep-links.ts 'cold-sign'): its values only pre-fill the editable
   // fields, and its lines (DEEP_LINK_PAY_LINE first) show in the "Payment
   // request" box, as on the Send screen.
   const requestPrefill = route.params?.request ?? null;
-  const [recipient, setRecipient] = useState(requestPrefill?.recipient ?? '');
-  const [amountText, setAmountText] = useState(requestPrefill?.amountText ?? '');
-  // The amount text Max last wrote (and for which address): Review passes
-  // fromMax to prepareEvmSend only while the form still holds exactly it, as
-  // on the Send screen (a fee rise lowers a Max amount with a note; a typed
-  // amount is never changed).
-  const lastMax = useRef<LastMaxResult | null>(null);
-  const [maxBusy, setMaxBusy] = useState(false);
-  const [scannerOpen, setScannerOpen] = useState(false);
-  const [error, setError] = useState<{ title: string; detail: string } | null>(null);
-  const [quote, setQuote] = useState<ColdQuote | null>(null);
-  const [quotedUrl, setQuotedUrl] = useState<string | null>(null);
-  const [overrideSimulation, setOverrideSimulation] = useState(false);
-  const [request, setRequest] = useState<ColdSignRequest | null>(null);
-  const [verified, setVerified] = useState<ColdSignVerified | null>(null);
-  const [signatureText, setSignatureText] = useState('');
-  const [signatureError, setSignatureError] = useState<string | null>(null);
-  const [result, setResult] = useState<SendResult | null>(null);
-  // The smart-account half (phase 23 item 5): the watched owner's own Kernel
-  // v3.3 account, quoted and confirmed as on the Send screen, its operation
-  // signed off-line (wallet/cold-aa.ts). The bundle holds no key: its owner
-  // is an address on every path.
-  const [aaConfig, setAaConfig] = useState<AaChainConfig | null>(null);
-  const [smartAccount, setSmartAccount] = useState(false);
-  const [aaAccountState, setAaAccountState] = useState<{ key: string; account: ColdAaAccount | null; error: string | null } | null>(null);
-  const aaBundle = useRef<AaClientBundle | null>(null);
-  const lastAaMax = useRef<{ text: string; owner: string; chain: string; reserved?: MaxAaReservation } | null>(null);
-  const [aaQuote, setAaQuote] = useState<AaSendQuote | null>(null);
-  const [aaRequest, setAaRequest] = useState<ColdUserOpRequest | null>(null);
-  const [aaSignature, setAaSignature] = useState<string | null>(null);
-  const [aaResult, setAaResult] = useState<ColdAaResult | null>(null);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-
+  // The screen's title, set before the flow's own effects (its mount mark and
+  // its reads) run.
   useEffect(() => {
     navigation.setOptions({ title: t('home.link.coldSign') });
   }, [navigation]);
-
-  // The active network's tracked tokens (the same list the Send screen reads).
-  useEffect(() => {
-    let cancelled = false;
-    listTokens(evmChain.caip2).then(
-      (list) => {
-        if (!cancelled) setTokens(list);
-      },
-      () => {
-        if (!cancelled) setTokens([]);
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [evmChain.caip2]);
-
-  // The active network's smart-account settings (read only; the cold-owner
-  // client never uses a saved paymaster).
-  useEffect(() => {
-    let cancelled = false;
-    getAaConfig(evmChain.caip2).then(
-      (c) => {
-        if (!cancelled) setAaConfig(c);
-      },
-      () => {
-        if (!cancelled) setAaConfig(null);
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [evmChain.caip2]);
-  const aaRefusal = aaConfig && from ? coldOwnerAaRefusal(aaConfig, from) : null;
-  const aaOffered = aaConfig !== null && from !== null && aaRefusal === null && !replace;
-  const aaActive = aaOffered && smartAccount;
-  // The smart account's address, deployment, balance and deposit, read while
-  // the switch is on (node only, no bundler request).
-  const aaAccountKey = aaActive && aaConfig && from ? `${evmChain.caip2}|${from}` : null;
-  useEffect(() => {
-    if (!aaAccountKey || !aaConfig || !from) return;
-    let cancelled = false;
-    void (async () => {
-      try {
-        const outcome = await withEndpoint(EVM_CHAIN_ID, (ep) =>
-          readColdAaAccount(
-            createColdOwnerAaClient(aaConfig, { nodeUrl: ep.url, chainId: BigInt(evmChain.chainIdDecimal), ownerAddress: from }),
-            from,
-          ),
-        );
-        if (!cancelled) setAaAccountState({ key: aaAccountKey, account: outcome.value, error: null });
-      } catch (e) {
-        if (!cancelled) setAaAccountState({ key: aaAccountKey, account: null, error: e instanceof Error ? e.message : String(e) });
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [aaAccountKey, aaConfig, from, evmChain.chainIdDecimal]);
-  const aaAccountView = aaAccountState && aaAccountState.key === aaAccountKey ? aaAccountState : null;
-
-  const fail = (e: unknown, sym: string) => setError(describeColdError(e, sym, symbol));
-
-  // Replacement mode: price the speed-up or cancellation of the pending
-  // transaction with this hash, exactly as Activity's card does.
-  const replaceHash = replace?.hash ?? null;
-  const replaceAction = replace?.action ?? null;
-  useEffect(() => {
-    if (!replaceHash || !replaceAction || !from || refusal) return;
-    let cancelled = false;
-    void (async () => {
-      try {
-        const reg = await loadPendingRegistry();
-        const group = groupForHash(nonceGroups(reg.records, evmChain.caip2, from), replaceHash);
-        if (!group) throw new ReplacementRefusedError('This transaction is no longer listed as pending on this phone. Nothing was prepared.');
-        const url = (await getEndpoint(EVM_CHAIN_ID))?.url ?? null;
-        if (!url) throw new Error('No network endpoint is configured for this network.');
-        const q = await prepareEvmReplacement(url, group, replaceAction, evmChain.caip2);
-        if (cancelled) return;
-        setQuote(q);
-        setQuotedUrl(url);
-        setPhase('review');
-      } catch (e) {
-        if (cancelled) return;
-        setError(describeColdError(e, symbol, symbol));
-        setPhase('form');
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [replaceHash, replaceAction, from, refusal, evmChain.caip2, symbol]);
-
-  // Pass p23-coldaa finding 2: a checked signature stops being usable when
-  // the request expires. Drop the checked state then, so Submit is disabled
-  // and the expired sentence shows without a re-paste (the engine's
-  // submission would refuse it anyway, wallet/cold-aa.ts submitColdAa).
-  useEffect(() => {
-    if (phase !== 'aa-show' || !aaRequest || !aaSignature) return undefined;
-    return watchColdAaExpiry(aaRequest, () => {
-      setAaSignature(null);
-      setSignatureError(COLD_USEROP_EXPIRED);
-    });
-  }, [phase, aaRequest, aaSignature]);
+  // The flow's state and its effects (coldSign/useColdSignFlow.ts).
+  const flow = useColdSignFlow({
+    from,
+    refusal,
+    evmChain,
+    symbol,
+    replacing: replace,
+    initialTokenId: route.params?.tokenId ?? null,
+    requestPrefill,
+  });
+  const {
+    phase,
+    setPhase,
+    tokens,
+    tokenId,
+    setTokenId,
+    token,
+    recipient,
+    setRecipient,
+    amountText,
+    setAmountText,
+    maxBusy,
+    scannerOpen,
+    setScannerOpen,
+    error,
+    setError,
+    quote,
+    quotedUrl,
+    overrideSimulation,
+    setOverrideSimulation,
+    request,
+    verified,
+    setVerified,
+    signatureText,
+    setSignatureText,
+    signatureError,
+    setSignatureError,
+    result,
+    aaConfig,
+    smartAccount,
+    onSmartAccountSwitch,
+    aaRefusal,
+    aaOffered,
+    aaActive,
+    aaAccountView,
+    aaQuote,
+    aaRequest,
+    aaSignature,
+    setAaSignature,
+    aaResult,
+  } = flow;
 
   if (refusal || !from) {
     return (
@@ -377,464 +169,14 @@ export function ColdSignScreen({ route, navigation }: Props) {
   const recipientField = field('cold-recipient', 'Recipient address');
   const amountField = field('cold-amount', t('paymentRequest.amountField', { symbol: token ? token.symbol : symbol }));
   const signatureField = field('cold-signature', COLD_SIGN_PASTE_LABEL);
-  const decimals = token ? token.decimals : 18;
-  const sendSymbol = token ? token.symbol : symbol;
   const fmt = (wei: bigint) => formatUnits(wei, 18, 18);
 
-  // ------------------------------------------- the smart-account half
-  const aaContext = () => ({
-    deployed: aaQuote?.deployed ?? null,
-    sender: aaQuote?.sender ?? null,
-    bundlerUrl: aaConfig?.bundlerUrl ?? null,
-  });
-  const aaBackToForm = () => {
-    setAaQuote(null);
-    setAaRequest(null);
-    setAaSignature(null);
-    aaBundle.current = null;
-    setPhase('form');
-  };
-  /** The cold-owner bundle on the given endpoint (refuses before any request: wallet/aa.ts createColdOwnerAaClient). */
-  const aaBundleFor = (nodeUrl: string): AaClientBundle => {
-    if (!aaConfig || !from) throw new Error('Smart-account settings are not loaded.');
-    return createColdOwnerAaClient(aaConfig, { nodeUrl, chainId: BigInt(evmChain.chainIdDecimal), ownerAddress: from });
-  };
-
-  // Review from the smart account: the Send screen's smart-account quote
-  // (prepareAaSend / prepareAaErc20Send via wallet/cold-aa.ts quoteColdAa).
-  const onAaReview = async () => {
-    setError(null);
-    if (!from) return;
-    const validation = validateRecipient(EVM_CHAIN_ID, recipient);
-    if (!validation.ok) {
-      setError({ title: tx('Check the recipient'), detail: validation.error });
-      return;
-    }
-    let amount: bigint;
-    try {
-      amount = parseUnits(amountText, decimals);
-      if (amount <= 0n) throw new Error('Enter an amount greater than zero.');
-    } catch (e) {
-      setError({ title: tx('Check the amount'), detail: e instanceof Error ? e.message : tx('Invalid amount.') });
-      return;
-    }
-    // True only while the form still holds exactly the native Max figure for
-    // this owner and network (the Send screen's rule, aa.ts fromMax).
-    const aaAmountIsLastMax =
-      lastAaMax.current !== null &&
-      lastAaMax.current.text === amountText &&
-      lastAaMax.current.owner === from &&
-      lastAaMax.current.chain === evmChain.caip2;
-    setPhase('quoting');
-    try {
-      const outcome = await withEndpoint(EVM_CHAIN_ID, async (ep) => {
-        const bundle = aaBundleFor(ep.url);
-        const q = await quoteColdAa(
-          bundle,
-          from,
-          token
-            ? {
-                kind: 'erc20',
-                token: {
-                  contract: token.assetId.reference,
-                  recipient: validation.normalized,
-                  symbol: token.symbol,
-                  decimals: token.decimals,
-                  chainCaip2: token.assetId.chainId,
-                  amount,
-                },
-              }
-            : {
-                kind: 'native',
-                to: validation.normalized,
-                amount,
-                fromMax: aaAmountIsLastMax,
-                // What Max reserved, so a lowered amount says why (aa.ts
-                // prepareAaCalls option maxReserved, send.ts maxAdjustmentReason).
-                ...(aaAmountIsLastMax && lastAaMax.current?.reserved ? { maxReserved: lastAaMax.current.reserved } : {}),
-              },
-        );
-        return { bundle, q };
-      });
-      if (!mounted.current) return;
-      aaBundle.current = outcome.value.bundle;
-      setAaQuote(outcome.value.q);
-      setQuotedUrl(outcome.endpoint.url);
-      setPhase('aa-review');
-    } catch (e) {
-      if (!mounted.current) return;
-      const d = describeColdAaError(e, 'quote', { deployed: null, bundlerUrl: aaConfig?.bundlerUrl ?? null });
-      setError({ title: d.title, detail: d.detail });
-      setPhase('form');
-    }
-  };
-
-  // Max from the smart account, with the Send screen's smart-account rules
-  // (aa.ts maxAaSendDetails: the balance less a 1-wei transfer's worst-case
-  // fee; maxAaErc20Send: the whole token balance when the account's coin
-  // covers the fee). A native Max amount is lowered at Review if the fee rose.
-  const onAaMax = async () => {
-    setError(null);
-    lastAaMax.current = null;
-    if (!from) return;
-    setMaxBusy(true);
-    try {
-      const validation = validateRecipient(EVM_CHAIN_ID, recipient);
-      const to = validation.ok ? validation.normalized : from;
-      // The native Max keeps what it reserved for the fee (aa.ts
-      // maxAaSendDetails), so a lowered amount at Review says why.
-      const { amount: max, reserved } = (
-        await withEndpoint(EVM_CHAIN_ID, async (ep): Promise<{ amount: bigint; reserved?: MaxAaReservation }> => {
-          const bundle = aaBundleFor(ep.url);
-          return token
-            ? {
-                amount: await maxAaErc20Send(bundle, from, {
-                  contract: token.assetId.reference,
-                  recipient: to,
-                  symbol: token.symbol,
-                  decimals: token.decimals,
-                  chainCaip2: token.assetId.chainId,
-                }),
-              }
-            : maxAaSendDetails(bundle, from, to);
-        })
-      ).value;
-      if (max <= 0n) throw new Error(token ? `The smart account's ${token.symbol} balance is zero.` : 'The smart account balance is too small to cover the network fee.');
-      const text = formatUnits(max, decimals, decimals);
-      if (!mounted.current) return;
-      if (!token) lastAaMax.current = { text, owner: from, chain: evmChain.caip2, ...(reserved ? { reserved } : {}) };
-      setAmountText(text);
-    } catch (e) {
-      if (!mounted.current) return;
-      const d = describeColdAaError(e, 'quote', { deployed: null, bundlerUrl: aaConfig?.bundlerUrl ?? null });
-      setError({ title: d.title, detail: d.detail });
-    } finally {
-      if (mounted.current) setMaxBusy(false);
-    }
-  };
-
-  /** Quote pinning, as on the Send screen: still the endpoint the wallet would use. */
-  const aaEndpointStillQuoted = async (): Promise<boolean> => {
-    if (!quotedUrl) return false;
-    let currentUrl: string | null = null;
-    try {
-      currentUrl = (await getEndpoint(EVM_CHAIN_ID))?.url ?? null;
-    } catch {
-      currentUrl = null;
-    }
-    const changed = quoteEndpointChange(quotedUrl, currentUrl);
-    if (!changed) return true;
-    Alert.alert(QUOTE_ENDPOINT_CHANGED_TITLE, changed);
-    aaBackToForm();
-    return false;
-  };
-
-  // "Show for the off-line signer": the spending limits first (before the
-  // request exists, as the Send screen checks before signing), then the
-  // engine prepares the operation exactly as it would before a signature,
-  // with the Send screen's signedFeeGuard, and builds the request
-  // (wallet/cold-aa.ts prepareColdAaRequest). The quote is used up here.
+  // The handlers of this render: each runs a step of coldSign/cold-sign-flow.ts
+  // with the real effects (coldSign/useColdSignFlow.ts). Alerts are shown here.
+  const { onReview, onMax, onShow, onSignatureText, onBroadcast, onShowBack, onAaReview, onAaShow, onAaSignatureText, onAaSubmit, aaBackToForm } =
+    bindColdSignActions(flow, { from, evmChain, symbol, present: (title, detail) => Alert.alert(title, detail) });
   const onAaShowTap = () => void prePrompt.guard.run(() => onAaShow());
-  const onAaShow = async () => {
-    const bundle = aaBundle.current;
-    if (!aaQuote || !quotedUrl || !bundle || !from) return;
-    setError(null);
-    if (!(await aaEndpointStillQuoted())) return;
-    const allowed = await spendingGateForQuote({ chain: evmChain.caip2, owner: from, from, quote: aaQuote, url: quotedUrl });
-    if (!allowed) return;
-    setPhase('aa-preparing');
-    try {
-      const built = await prepareColdAaRequest({ bundle, owner: from, quote: aaQuote, nowSeconds: nowSeconds(), nativeSymbol: symbol });
-      if (!mounted.current) return;
-      setAaRequest(built);
-      setAaSignature(null);
-      setSignatureText('');
-      setSignatureError(null);
-      setPhase('aa-show');
-    } catch (e) {
-      if (!mounted.current) return;
-      const d = describeColdAaError(e, 'prepare', aaContext());
-      setError({ title: d.title, detail: d.detail });
-      // The quote was used (or found stale): Review quotes again.
-      aaBackToForm();
-    }
-  };
-
-  const onAaSignatureText = (text: string) => {
-    if (!aaRequest) return;
-    setSignatureError(null);
-    try {
-      verifyColdAaSignature(text, aaRequest, nowSeconds());
-      setAaSignature(text);
-    } catch (e) {
-      setAaSignature(null);
-      setSignatureError(e instanceof Error ? e.message : String(e));
-    }
-  };
-
-  // Submission: the engine re-checks the signature against the STORED
-  // request, the expiry and the chain, then the bundler floor and
-  // signedFeeGuard (a floor that rose means a fresh request, never a
-  // reprice), and only then eth_sendUserOperation (wallet/cold-aa.ts
-  // submitColdAa, which records the operation with kind 'cold-aa').
   const onAaSubmitTap = () => void prePrompt.guard.run(() => onAaSubmit());
-  const onAaSubmit = async () => {
-    const bundle = aaBundle.current;
-    if (!aaQuote || !aaRequest || !aaSignature || !bundle || !from) return;
-    setError(null);
-    // An expired request is refused here, before any request leaves the
-    // phone (the expiry timer above may not have run yet, e.g. right after
-    // a return from the background).
-    if (coldAaRequestExpired(aaRequest, nowSeconds())) {
-      setAaSignature(null);
-      setSignatureError(COLD_USEROP_EXPIRED);
-      return;
-    }
-    if (!(await aaEndpointStillQuoted())) return;
-    setPhase('aa-sending');
-    try {
-      const { userOpHash } = await submitColdAa({
-        bundle,
-        request: aaRequest,
-        quote: aaQuote,
-        signatureText: aaSignature,
-        nowSeconds: nowSeconds(),
-        // Counted before the broadcast (kept when the outcome is unknown).
-        spend: { chain: evmChain.caip2, owner: from, ...spendingInputForQuote(aaQuote, from) },
-      });
-      // Spending limits: recorded once the bundler accepted it (the
-      // passkey path's rule; this path bypasses sendAa's listeners) — found
-      // already counted before the broadcast, so nothing is added twice.
-      void recordAcceptedSpend({
-        scope: { chain: evmChain.caip2, owner: from },
-        ...spendingInputForQuote(aaQuote, from),
-        ref: userOpHash,
-      });
-      if (!mounted.current) return;
-      setAaResult({ userOpHash, receiptState: 'pending', success: null, txHash: null });
-      setPhase('aa-success');
-      void waitForAaReceipt(bundle, userOpHash, { timeoutMs: 120_000, pollMs: 3_000 }).then(
-        ({ summary }) =>
-          setAaResult((prev) =>
-            prev && prev.userOpHash === userOpHash ? { ...prev, receiptState: 'found', success: summary.success, txHash: summary.txHash } : prev,
-          ),
-        () => setAaResult((prev) => (prev && prev.userOpHash === userOpHash ? { ...prev, receiptState: 'timeout' } : prev)),
-      );
-    } catch (e) {
-      if (!mounted.current) return;
-      const d = describeColdAaError(e, 'submit', aaContext());
-      setError({ title: d.title, detail: d.detail });
-      if (d.back) aaBackToForm();
-      else setPhase('aa-show');
-    }
-  };
-
-  const onReview = async () => {
-    setError(null);
-    const validation = validateRecipient(EVM_CHAIN_ID, recipient);
-    if (!validation.ok) {
-      setError({ title: tx('Check the recipient'), detail: validation.error });
-      return;
-    }
-    let amount: bigint;
-    try {
-      amount = parseUnits(amountText, decimals);
-      if (amount <= 0n) throw new Error('Enter an amount greater than zero.');
-    } catch (e) {
-      setError({ title: tx('Check the amount'), detail: e instanceof Error ? e.message : tx('Invalid amount.') });
-      return;
-    }
-    setPhase('quoting');
-    try {
-      // The Send screen's quotes, through the same endpoint and failover rule.
-      const outcome = await withEndpoint<EvmSendQuote | Erc20SendQuote>(EVM_CHAIN_ID, (ep) =>
-        token
-          ? prepareErc20Send({
-              url: ep.url,
-              from,
-              to: validation.normalized,
-              contract: token.assetId.reference,
-              amount,
-              symbol: token.symbol,
-              decimals: token.decimals,
-              chainCaip2: token.assetId.chainId,
-            })
-          : // Settings → Developer's one-shot minimum-fee rehearsal (test networks
-            // only; prepareEvmSend ignores it elsewhere), so a cold-signed send
-            // can be left pending to rehearse a cold-signed Speed up / Cancel.
-            prepareEvmSend(ep.url, from, validation.normalized, amount, undefined, evmChain.caip2, {
-              fromMax: amountIsLastMax(lastMax.current, { text: amountText, from, chainId: EVM_CHAIN_ID }),
-              // What Max reserved, so a lowered amount says why (send.ts maxAdjustmentReason).
-              ...(amountIsLastMax(lastMax.current, { text: amountText, from, chainId: EVM_CHAIN_ID }) && lastMax.current?.reserved
-                ? { maxReserved: lastMax.current.reserved }
-                : {}),
-              ...(minimumFeeRehearsalArmed(evmChain.caip2) ? { minimumFee: true } : {}),
-            }),
-      );
-      if (!mounted.current) return;
-      setQuote(outcome.value);
-      setQuotedUrl(outcome.endpoint.url);
-      setOverrideSimulation(false);
-      setPhase('review');
-    } catch (e) {
-      if (!mounted.current) return;
-      fail(e, sendSymbol);
-      setPhase('form');
-    }
-  };
-
-  // Max, with the Send screen's own rule and functions (pass p22b): the
-  // native coin = the balance minus the worst-case fee (send.ts maxEvmSend);
-  // a token = its full balance, refused when the ETH balance cannot cover
-  // the fee (send-erc20.ts maxErc20Send). The recipient, when valid, is used
-  // for the estimate, as on the Send screen.
-  const onMax = async () => {
-    if (aaActive) return onAaMax();
-    setError(null);
-    lastMax.current = null;
-    setMaxBusy(true);
-    try {
-      const validation = validateRecipient(EVM_CHAIN_ID, recipient);
-      const to = validation.ok ? validation.normalized : undefined;
-      let max: bigint;
-      let reserved: MaxEvmReservation | null = null;
-      if (token) {
-        max = (
-          await withEndpoint(EVM_CHAIN_ID, (ep) => maxErc20Send(ep.url, from, token.assetId.reference, to, token.assetId.chainId))
-        ).value;
-        if (max <= 0n) throw new Error(`Your ${token.symbol} balance is zero.`);
-      } else {
-        const details = (await withEndpoint(EVM_CHAIN_ID, (ep) => maxEvmSendDetails(ep.url, from, to))).value;
-        max = details.amount;
-        reserved = details.reserved;
-      }
-      if (max <= 0n) throw new Error('Balance is too small to cover the network fee.');
-      const text = formatUnits(max, decimals, decimals);
-      if (!mounted.current) return;
-      if (!token) lastMax.current = { text, from, chainId: EVM_CHAIN_ID, ...(reserved ? { reserved } : {}) };
-      setAmountText(text);
-    } catch (e) {
-      if (!mounted.current) return;
-      fail(e, sendSymbol);
-    } finally {
-      if (mounted.current) setMaxBusy(false);
-    }
-  };
-
-  const onShow = async () => {
-    if (!quote || !quotedUrl) return;
-    setError(null);
-    // Spending limits, as on the Send screen and Activity's card: BEFORE the
-    // request exists (the off-line signer signs what it is shown).
-    let allowed: boolean;
-    if (isReplacement(quote)) {
-      const input = replacementSpendingInput({ fee: quote.fee, from: quote.replacement.from });
-      try {
-        const check = await evaluateBeforeSigning({
-          scope: { chain: evmChain.caip2, owner: from },
-          spender: input.spender,
-          calls: input.calls,
-          fee: input.fee,
-          url: null,
-        });
-        allowed = await confirmSpendingCheck(check);
-      } catch (e) {
-        Alert.alert(tx('Spending limits could not be checked'), t('coldSign.nothingPrepared', { error: e instanceof Error ? e.message : String(e) }));
-        return;
-      }
-    } else {
-      allowed = await spendingGateForQuote({ chain: evmChain.caip2, owner: from, from, quote, url: quotedUrl });
-    }
-    if (!allowed) return;
-    try {
-      const tx = coldSignTxFromQuote(quote);
-      const summary = coldSignSummary({
-        tx,
-        from,
-        nativeSymbol: symbol,
-        ...(quote.kind === 'erc20' ? { token: { symbol: quote.symbol, decimals: quote.decimals } } : {}),
-        fee: quote.fee,
-        ...(isReplacement(quote)
-          ? { replacement: { action: quote.replacement.recordedAction, replaces: quote.replacement.replaces } }
-          : {}),
-      });
-      const built = buildColdSignRequest({ tx, from, summary, requestId: newColdSignRequestId((n) => randomBytes(n)) });
-      setRequest(built);
-      setVerified(null);
-      setSignatureText('');
-      setSignatureError(null);
-      setPhase('show');
-    } catch (e) {
-      setError({ title: tx('The request could not be prepared'), detail: e instanceof Error ? e.message : String(e) });
-    }
-  };
-
-  const onSignatureText = (text: string) => {
-    if (!request) return;
-    setSignatureError(null);
-    try {
-      setVerified(verifyColdSignSignature(text, request));
-    } catch (e) {
-      setVerified(null);
-      setSignatureError(e instanceof Error ? e.message : String(e));
-    }
-  };
-
-  const onBroadcast = async () => {
-    if (!quote || !quotedUrl || !verified || !request) return;
-    setError(null);
-    // Quote pinning, as on the Send screen: the broadcast goes out through
-    // the endpoint the quote came from, and only while it is still the one
-    // the wallet would use.
-    let currentUrl: string | null = null;
-    try {
-      currentUrl = (await getEndpoint(EVM_CHAIN_ID))?.url ?? null;
-    } catch {
-      currentUrl = null;
-    }
-    const changed = quoteEndpointChange(quotedUrl, currentUrl);
-    if (changed) {
-      Alert.alert(QUOTE_ENDPOINT_CHANGED_TITLE, changed);
-      setPhase('form');
-      setQuote(null);
-      setRequest(null);
-      setVerified(null);
-      return;
-    }
-    setPhase('sending');
-    try {
-      let sent: SendResult;
-      if (isReplacement(quote)) {
-        // Still pending, nonce unused, fees still above every broadcast for
-        // this nonce (re-read now): the same checks as Activity's card.
-        const reg = await loadPendingRegistry();
-        const group = groupForHash(nonceGroups(reg.records, evmChain.caip2, from), quote.replacement.replaces);
-        if (!group) throw new ReplacementRefusedError('This transaction is no longer listed as pending on this phone. Nothing was sent.');
-        await checkReplacementBeforeApproval(quotedUrl, quote, group);
-        sent = await sendEvmReplacementWithSignature(quotedUrl, from, quote, verified.signature, evmChain.explorerTxBase);
-        const input = replacementSpendingInput({ fee: quote.fee, from: quote.replacement.from });
-        void recordAcceptedSpend({
-          scope: { chain: evmChain.caip2, owner: from },
-          spender: input.spender,
-          calls: input.calls,
-          fee: input.fee,
-          ref: sent.txid,
-        });
-      } else {
-        sent = await sendEvmWithSignature(quotedUrl, from, coldSignBroadcastQuote(quote), verified.signature, evmChain.explorerTxBase);
-      }
-      // One-shot: a minimum-fee rehearsal quote that was just sent turns the
-      // Developer option off, as on the Send screen.
-      consumeMinimumFeeRehearsal(quote);
-      if (!mounted.current) return;
-      setResult(sent);
-      setPhase('success');
-    } catch (e) {
-      if (!mounted.current) return;
-      setError(describeColdError(e, sendSymbol, symbol, { minimumFeeRehearsal: minimumFeeRehearsalOf(quote) !== null }));
-      setPhase('show');
-    }
-  };
 
   // ---------------------------------------------------------------- success
   if (phase === 'success' && result) {
@@ -1103,15 +445,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
         ) : (
           <>
             <Button title={t('coldSign.broadcast')} disabled={!verified} onPress={() => void onBroadcast()} />
-            <Button
-              title="Back"
-              variant="secondary"
-              onPress={() => {
-                setRequest(null);
-                setVerified(null);
-                setPhase('review');
-              }}
-            />
+            <Button title="Back" variant="secondary" onPress={onShowBack} />
           </>
         )}
         <Text style={[styles.hint, { color: theme.textMuted }]}>{t('coldSign.keptWhileOpen')}</Text>
@@ -1250,11 +584,7 @@ export function ColdSignScreen({ route, navigation }: Props) {
                   accessibilityLabel={t('coldAa.switch')}
                   accessibilityHint={t('coldAa.switch.hint')}
                   value={smartAccount}
-                  onValueChange={(v) => {
-                    setSmartAccount(v);
-                    setError(null);
-                    lastAaMax.current = null;
-                  }}
+                  onValueChange={onSmartAccountSwitch}
                 />
                 <Text importantForAccessibility="no" accessibilityElementsHidden style={[styles.body, { color: theme.text, flex: 1 }]}>{t('coldAa.switch')}</Text>
               </View>

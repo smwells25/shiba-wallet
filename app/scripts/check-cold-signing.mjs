@@ -58,6 +58,7 @@ import { prepareErc20Send, sendErc20 } from '../src/wallet/send-erc20.ts';
 import { createKeyVault } from '../src/wallet/storage.ts';
 import { check, failed, memoryStore, passed } from './harness.mjs';
 import { appSource } from './source-query.mjs';
+import { partsText, screenParts } from './screen-parts.mjs';
 
 // The English of a string-table entry (src/i18n/en.ts read by structure), with its placeholders filled:
 // the sentences of wallet/broadcast-outcome.ts live only in the table.
@@ -67,6 +68,19 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = resolvePath(HERE, '..');
 const REPO_ROOT = resolvePath(APP_ROOT, '..');
 const source = (rel) => readFileSync(join(APP_ROOT, rel), 'utf8');
+// The Cold sign screen's files (screen-parts.mjs: the screen, its views and every file under src/screens/coldSign/),
+// and their texts joined, for a pin that holds wherever in the screen the text is written. Its steps live in
+// cold-sign-flow.ts and are bound to the screen's state in useColdSignFlow.ts.
+const COLD_PARTS = screenParts(appSource, 'ColdSign');
+const coldText = () => partsText(appSource, COLD_PARTS);
+const COLD_FLOW = 'src/screens/coldSign/cold-sign-flow.ts';
+const COLD_HOOK = 'src/screens/coldSign/useColdSignFlow.ts';
+/** The text of `text` from `from` up to `to` (both must be found, in that order; '' otherwise). */
+const between = (text, from, to) => {
+  const i = text.indexOf(from);
+  const j = i < 0 ? -1 : text.indexOf(to, i);
+  return i < 0 || j < 0 ? '' : text.slice(i, j);
+};
 
 function thrown(fn) {
   try {
@@ -623,31 +637,43 @@ console.log('check-cold-signing: zero secure-store reads, no signing anywhere in
     forbidden(c1).length === 0 && forbidden(c2).length === 0 && !c1.bare.includes('expo-secure-store') && !c2.bare.includes('expo-secure-store'),
     [...forbidden(c1), ...forbidden(c2)].join(', '));
   const screen = source('src/screens/ColdSignScreen.tsx');
-  const views = source('src/screens/ColdSignViews.tsx');
   // Comments are stripped first: the screen's own doc comment says what it never calls.
   const code = (text) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   const screenProblems = (raw) => [/\bsignWith\b/, /requireLocalAuth/, /readPhrase/, /importedKeyVault/, /SecureStore/, /readSecureItem/, /\bvault\b/, /signEip1559/, /deriveAccount/].filter((re) => re.test(code(raw))).map(String);
+  // Every file of the screen: the screen, its views, and its flow and hook under src/screens/coldSign/.
+  const partProblems = COLD_PARTS.flatMap((rel) => screenProblems(source(rel)).map((p) => `${rel}: ${p}`));
   check('the screen and its views never sign, never ask for the device check, never read the phrase, a key or secure storage (source)',
-    screenProblems(screen).length === 0 && screenProblems(views).length === 0, screenProblems(screen).join(' '));
+    COLD_PARTS.length === 4 && COLD_PARTS.includes('src/screens/ColdSignViews.tsx') && partProblems.length === 0, `${COLD_PARTS.join(', ')} ${partProblems.join(' ')}`);
+  check('…mutant caught: the screen\'s hook importing the device check', screenProblems(`import { requireLocalAuth } from '../../wallet/biometric';\n${source(COLD_HOOK)}`).length === 1);
   check('…mutant caught: a screen that calls signWith', screenProblems(screen.replace('const { accounts, activeAccount } = useWallet();', 'const { accounts, activeAccount, signWith } = useWallet();')).length === 1);
   check('the screen takes only public data from the wallet context', screen.includes('const { accounts, activeAccount } = useWallet();'));
   check('the screen refuses every account but a watch-only one before anything else renders',
     /const refusal = coldSignAccountRefusal\(activeAccount\);[\s\S]*if \(refusal \|\| !from\) \{\s*return \(/.test(screen));
-  const onShow = screen.slice(screen.indexOf('const onShow = async'), screen.indexOf('const onSignatureText'));
+  // The steps are in cold-sign-flow.ts (showRegular, broadcastRegular, reviewRegular) and bound to the screen's
+  // state in useColdSignFlow.ts.
+  const flowText = source(COLD_FLOW);
+  const hookText = source(COLD_HOOK);
+  const onShow = between(flowText, 'export async function showRegular(', '\n}\n');
   check('the spending-limit gate runs BEFORE the request is built (as on Send, before signing)',
     onShow.indexOf('spendingGateForQuote(') > 0 && onShow.indexOf('evaluateBeforeSigning(') > 0 &&
-      onShow.indexOf('spendingGateForQuote(') < onShow.indexOf('buildColdSignRequest(') && onShow.indexOf('if (!allowed) return;') < onShow.indexOf('buildColdSignRequest('));
-  const onBroadcast = screen.slice(screen.indexOf('const onBroadcast = async'), screen.indexOf('// ---------------------------------------------------------------- success'));
+      onShow.indexOf('spendingGateForQuote(') < onShow.indexOf('buildColdSignRequest(') && onShow.indexOf("if (!allowed) return { kind: 'over-limit' };") < onShow.indexOf('buildColdSignRequest(') &&
+      onShow.indexOf('spendingGateForQuote(') < onShow.indexOf("if (!allowed) return { kind: 'over-limit' };"));
+  const broadcastStep = between(flowText, 'export async function broadcastRegular(', '\n}\n');
+  const onBroadcast = between(hookText, 'const onBroadcast = async', 'const onShowBack');
   check('the broadcast needs a verified signature, pins the quote\'s endpoint, re-checks a replacement, then uses the *WithSignature functions with the verified signature',
-    onBroadcast.includes('if (!quote || !quotedUrl || !verified || !request) return;') && onBroadcast.indexOf('quoteEndpointChange(') < onBroadcast.indexOf('setPhase(\'sending\')') &&
-      onBroadcast.indexOf('checkReplacementBeforeApproval(') < onBroadcast.indexOf('sendEvmReplacementWithSignature(') &&
-      onBroadcast.includes('verified.signature') && !/serializeSignedEip1559|signed\.rawHex/.test(onBroadcast));
-  check('a signature is checked against the STORED request (verifyColdSignSignature(text, request))', screen.includes('setVerified(verifyColdSignSignature(text, request));'));
+    onBroadcast.includes('if (!quote || !quotedUrl || !verified || !request) return;') && onBroadcast.includes('endpointChange: quotedEndpointChange') &&
+      hookText.includes('const quotedEndpointChange = (pinned: string) => endpointChange(pinned, { getEndpoint, quoteEndpointChange, keyChain: EVM_CHAIN_ID });') &&
+      broadcastStep.indexOf('await endpointChange(quotedUrl);') > 0 && broadcastStep.indexOf('await endpointChange(quotedUrl);') < broadcastStep.indexOf('progress();') &&
+      onBroadcast.includes('() => setPhase(AFTER.broadcast.sending)') &&
+      broadcastStep.indexOf('checkReplacementBeforeApproval(') < broadcastStep.indexOf('sendEvmReplacementWithSignature(') &&
+      onBroadcast.includes('signature: verified.signature') && !/serializeSignedEip1559|signed\.rawHex/.test(onBroadcast + broadcastStep));
+  check('a signature is checked against the STORED request (verifyColdSignSignature(text, request))', coldText().includes('setVerified(verifyColdSignSignature(text, request));'));
   check('the Send screen\'s own quote, preview, risk card, spending notice and pre-flight gate are used (source)',
-    ['prepareEvmSend(', 'prepareErc20Send(', '<BalanceChangePreview', '<RiskWarnings', '<SpendingPolicyNotice', 'validateRecipient(EVM_CHAIN_ID, recipient)', 'disabled={simulationFailed && !overrideSimulation}'].every((s) => screen.includes(s)));
+    ['prepareEvmSend(', 'prepareErc20Send(', '<BalanceChangePreview', '<RiskWarnings', '<SpendingPolicyNotice', 'const validation = validateRecipient(keyChain, input.recipient);', 'disabled={simulationFailed && !overrideSimulation}'].every((s) => coldText().includes(s)) &&
+      between(hookText, 'const onReview = async', 'const onMax = async').includes('keyChain: EVM_CHAIN_ID'));
   check('the Developer minimum-fee rehearsal applies to a native cold send (armed check, one-shot consume after the broadcast, the same warning)',
-    screen.includes('...(minimumFeeRehearsalArmed(evmChain.caip2) ? { minimumFee: true } : {}),') && onBroadcast.includes('consumeMinimumFeeRehearsal(quote);') &&
-      screen.includes("<WarningBox>{t('send.minimumFeeRehearsal.warning')}</WarningBox>"));
+    flowText.includes('...(minimumFeeRehearsalArmed(caip2) ? { minimumFee: true } : {}),') && between(hookText, 'const onReview = async', 'const onMax = async').includes('caip2: evmChain.caip2') &&
+      broadcastStep.includes('consumeMinimumFeeRehearsal(quote);') && coldText().includes("<WarningBox>{t('send.minimumFeeRehearsal.warning')}</WarningBox>"));
   check('the success view shows the pending card (Speed up / Cancel) and the note field', screen.includes('<PendingTransactionsSection from={from} onlyHash={result.txid} />') && screen.includes('<TransactionNoteField'));
   // Pass p22a finding 2: the asset chips showed no chosen state although the
   // amount label followed the chosen asset. Every chip in the "What to send"
@@ -681,27 +707,34 @@ console.log('check-cold-signing: zero secure-store reads, no signing anywhere in
 // ===========================================================================
 console.log('check-cold-signing: pass p22b (the rehearsal note on a refused broadcast, Max)');
 {
-  const screen = source('src/screens/ColdSignScreen.tsx');
-  const onBroadcast = screen.slice(screen.indexOf('const onBroadcast = async'), screen.indexOf('// ---------------------------------------------------------------- success'));
+  // The handlers are bound in useColdSignFlow.ts; the steps are in cold-sign-flow.ts.
+  const screen = coldText();
+  const hookText = source(COLD_HOOK);
+  const onBroadcast = between(hookText, 'const onBroadcast = async', 'const onShowBack');
   const rehearsalNoteOk = (src, body) =>
-    body.includes('setError(describeColdError(e, sendSymbol, symbol, { minimumFeeRehearsal: minimumFeeRehearsalOf(quote) !== null }));') &&
+    body.includes('setError(describeColdError(outcome.error, sendSymbol, symbol, { minimumFeeRehearsal: minimumFeeRehearsalOf(quote) !== null }));') &&
     src.includes('const d = describeSendError(e, sendSymbol, feeSymbol, options);');
   check('finding 4: a refused broadcast of a minimum-fee rehearsal quote gets the Send screen\'s rehearsal note (describeSendError minimumFeeRehearsal, from the quote)',
     rehearsalNoteOk(screen, onBroadcast));
-  check('…mutant caught: the old catch without the flag', !rehearsalNoteOk(screen, onBroadcast.replace('setError(describeColdError(e, sendSymbol, symbol, { minimumFeeRehearsal: minimumFeeRehearsalOf(quote) !== null }));', 'fail(e, sendSymbol);')));
+  check('…mutant caught: the old catch without the flag', !rehearsalNoteOk(screen, onBroadcast.replace('setError(describeColdError(outcome.error, sendSymbol, symbol, { minimumFeeRehearsal: minimumFeeRehearsalOf(quote) !== null }));', 'fail(outcome.error, sendSymbol);')));
   const { describeSendError, TX_UNDERPRICED_REHEARSAL_NOTE } = await import('../src/wallet/send.ts');
   const underpriced = new Error('RPC error -32000: transaction underpriced (eth_sendRawTransaction)');
   check('…and that flag is what adds the note (send.ts, the live refusal text)',
     describeSendError(underpriced, 'test ETH', 'test ETH', { minimumFeeRehearsal: true }).detail.includes(TX_UNDERPRICED_REHEARSAL_NOTE) &&
       !describeSendError(underpriced, 'test ETH', 'test ETH').detail.includes(TX_UNDERPRICED_REHEARSAL_NOTE));
-  const onMax = screen.slice(screen.indexOf('const onMax = async'), screen.indexOf('const onShow = async'));
+  // Max: the step maxRegular (cold-sign-flow.ts) and its handler (useColdSignFlow.ts); Review reads the figure Max
+  // wrote through the reader the handler hands reviewRegular, under the same id.
+  const flowText = source(COLD_FLOW);
+  const onMax = between(flowText, 'export async function maxRegular(', '\n}\n') + between(hookText, 'const onMax = async', 'const onShow = async');
   const maxOk = (body, src) =>
     body.includes('maxErc20Send(ep.url, from, token.assetId.reference, to, token.assetId.chainId)') &&
     // Since the p24-solana fix slice the native Max keeps what it reserved (maxEvmSendDetails), so a lowering says why.
     body.includes('maxEvmSendDetails(ep.url, from, to)') &&
     body.includes("throw new Error('Balance is too small to cover the network fee.');") &&
-    body.includes('if (!token) lastMax.current = { text, from, chainId: EVM_CHAIN_ID, ...(reserved ? { reserved } : {}) };') &&
-    src.includes('fromMax: amountIsLastMax(lastMax.current, { text: amountText, from, chainId: EVM_CHAIN_ID }),') &&
+    body.includes('if (!token) lastMax.current = { text: outcome.text, from, chainId: EVM_CHAIN_ID, ...(outcome.reserved ? { reserved: outcome.reserved } : {}) };') &&
+    body.includes('{ recipient, token, decimals, from, keyChain: EVM_CHAIN_ID }') &&
+    src.includes('fromMax: amountIsLastMax(last, { text: amountText, from, chainId: keyChain }),') &&
+    src.includes('{ recipient, amountText, decimals, token, from, caip2: evmChain.caip2, keyChain: EVM_CHAIN_ID, lastMax: () => lastMax.current }') &&
     src.includes('<WarningBox>{maxAdjustmentSentence(quote, (v) => `${fmt(v)} ${symbol}`)}</WarningBox>') &&
     /title=\{maxBusy \? '…' : 'Max'\}[\s\S]{0,80}onPress=\{\(\) => void onMax\(\)\}/.test(src);
   check('finding 7: Max with the Send screen\'s functions — native: maxEvmSend (balance less the worst-case fee), a token: maxErc20Send (its whole balance, refused when ETH cannot pay the fee); a native Max amount lowered at Review with the same sentence (fromMax, maxAdjustmentSentence)',
@@ -711,12 +744,12 @@ console.log('check-cold-signing: pass p22b (the rehearsal note on a refused broa
   const sendScreenSrc = readFileSync(new URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8');
   // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('Max reservation passed to Review on the off-line signer screen and on the Send screen',
-    screen.includes('? { maxReserved: lastMax.current.reserved }') &&
+    flowText.includes('...(amountIsLastMax(last, { text: amountText, from, chainId: keyChain }) && last?.reserved ? { maxReserved: last.reserved } : {}),') &&
       sendScreenSrc.includes('...(fromMax && lastEvmMax.current?.reserved ? { maxReserved: lastEvmMax.current.reserved } : {}),') &&
       sendScreenSrc.includes('maxEvmSendDetails(ep.url, account.address, validation?.ok ? validation.normalized : undefined),') &&
       sendScreenSrc.includes('...(evmReserved ? { reserved: evmReserved } : {}),'));
   check('…mutant caught: Review no longer told the amount came from Max',
-    !maxOk(onMax, screen.replace('fromMax: amountIsLastMax(lastMax.current, { text: amountText, from, chainId: EVM_CHAIN_ID }),', '')));
+    !maxOk(onMax, screen.replace('fromMax: amountIsLastMax(last, { text: amountText, from, chainId: keyChain }),', '')));
   check('…no copy of the Max arithmetic on the screen (no balance or fee figures computed there)', !/getBalance|gasLimit \*|\* quote\.maxFeePerGas/.test(onMax));
 }
 
@@ -914,7 +947,8 @@ console.log('check-cold-signing: a cold-signed broadcast with no answer (phase 2
   const twin = await rejection(() => send.sendEvmWithSignature(URL_A, WATCHED, { ...nativeQuote, nonce: 42n }, v.signature, null, { transport }));
   check('the same signature cannot be broadcast again from this phone (same quote, or a new quote object for the same transaction)',
     again?.name === 'BroadcastAlreadyHandedOverError' && twin?.name === 'BroadcastAlreadyHandedOverError' && sendRequests === 1);
-  const screen = readFileSync(new URL('../src/screens/ColdSignScreen.tsx', import.meta.url), 'utf8');
+  // The wording is describeColdError, in the screen's hook (useColdSignFlow.ts).
+  const screen = coldText();
   check('ColdSignScreen words every non-replacement failure through describeSendError (so the outcome-unknown mapping reaches it)',
     /const d = describeSendError\(e, sendSymbol, feeSymbol, options\);/.test(screen));
   off();

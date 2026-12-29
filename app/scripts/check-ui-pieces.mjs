@@ -915,8 +915,9 @@ const CONSENT_GATES = [
   ['src/screens/ApprovalsScreen.tsx', [
     ['const [overrideSimulation, setOverrideSimulation] = useState(false);', 1],
     ['const blocked = (simulationFailed || revoke.returnedFalse) && !overrideSimulation;', 1]]],
+  ['src/screens/coldSign/useColdSignFlow.ts', [
+    ['const [overrideSimulation, setOverrideSimulation] = useState(false);', 1]]],
   ['src/screens/ColdSignScreen.tsx', [
-    ['const [overrideSimulation, setOverrideSimulation] = useState(false);', 1],
     ['disabled={simulationFailed && !overrideSimulation}', 1]]],
   ['src/components/WcApprovalSheet.tsx', [
     ['const [overrideSimulation, setOverrideSimulation] = useState(false);', 1],
@@ -940,7 +941,7 @@ const GATE_MUTANTS = [
   ['Swap\'s gate inverted', 'src/screens/SwapScreen.tsx', 'const blocked = simulationFailed && !overrideSimulation;', 'const blocked = simulationFailed && overrideSimulation;'],
   ['Approvals\' consent state started on', 'src/screens/ApprovalsScreen.tsx', 'const [overrideSimulation, setOverrideSimulation] = useState(false);', 'const [overrideSimulation, setOverrideSimulation] = useState(true);'],
   ['Approvals\' gate inverted', 'src/screens/ApprovalsScreen.tsx', '&& !overrideSimulation;', '&& overrideSimulation;'],
-  ['Cold sign\'s consent state started on', 'src/screens/ColdSignScreen.tsx', 'const [overrideSimulation, setOverrideSimulation] = useState(false);', 'const [overrideSimulation, setOverrideSimulation] = useState(true);'],
+  ['Cold sign\'s consent state started on', 'src/screens/coldSign/useColdSignFlow.ts', 'const [overrideSimulation, setOverrideSimulation] = useState(false);', 'const [overrideSimulation, setOverrideSimulation] = useState(true);'],
   ['Cold sign\'s gate inverted', 'src/screens/ColdSignScreen.tsx', 'disabled={simulationFailed && !overrideSimulation}', 'disabled={simulationFailed && overrideSimulation}'],
   ['the approval sheet\'s "Send anyway" state started on', 'src/components/WcApprovalSheet.tsx', 'const [overrideSimulation, setOverrideSimulation] = useState(false);', 'const [overrideSimulation, setOverrideSimulation] = useState(true);'],
   ['the approval sheet\'s "Send anyway" gate inverted', 'src/components/WcApprovalSheet.tsx', '(simulationFailed && !overrideSimulation)', '(simulationFailed && overrideSimulation)'],

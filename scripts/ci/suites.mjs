@@ -265,6 +265,21 @@ export const APP_SCRIPTS = {
   // check-bridge-flow.mjs, and by check-bridge.mjs, check-lending.mjs and
   // check-wallet-words.mjs for the checks they make by behaviour).
   'bridge-trace.mjs': { kind: 'helper' },
+  // The Cold sign screen's flow separated from its layout
+  // (src/screens/coldSign/), held as the Bridge screen's is: every scenario
+  // against fixtures/cold-sign-trace-before.json (the screen closed while a
+  // call is held among them), the line that nothing signs on the phone on
+  // any path with mutants that hand the regular path a signer or the device
+  // prompt, mutants of the screen's files (the late-answer guards, the error
+  // wording, every value the screen hands to the hook and the steps, the
+  // order of the gates, the two paths and the account and network of the
+  // review handed in place of those of the moment), each step of
+  // cold-sign-flow.ts with recording fakes and planted mutants, and what
+  // cold-sign-flow.ts loads and reaches.
+  'check-cold-sign-flow.mjs': { kind: 'offline', summary: 'counts' },
+  // The Cold sign screen's table on flow-trace.mjs: its stand-ins, its world
+  // and its scenarios (used by check-cold-sign-flow.mjs).
+  'cold-sign-trace.mjs': { kind: 'helper' },
   // The stand-ins the Staking and Lend tables share (the views' pieces, the
   // pre-prompt guard, the wallet's and the preferences' contexts and the
   // signature, the digest of what a view draws).

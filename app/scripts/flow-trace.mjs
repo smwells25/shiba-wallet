@@ -30,15 +30,21 @@
 //     answers per function, consumed in order, or a failure per call
 //     (standInKit below makes such functions).
 //
-// A scenario mounts the screen and then does what a person does: types into a
+// A scenario mounts the screen (with the scenario's `route`, when it gives one,
+// as the screen's route prop) and then does what a person does: types into a
 // field, presses a button by its title, turns a switch. A step may also change
 // the world (what the stand-ins answer from then on) or the wallet's context
 // (['wallet', changes] in the trace: a new context value, so the screen
 // renders again, as React renders a context's consumers when its provider
-// gives a new value). After each step the trace gets
+// gives a new value), or close the screen (['unmount'] in the trace: every
+// effect's cleanup runs, the screen's own first and then its children's, each
+// in the order of its hooks, as React runs them when a screen leaves; nothing
+// is rendered after it, and a state set made after it is still recorded, so
+// a late answer applied to a closed screen shows). After each step the trace gets
 // ['view', { headers, buttons, renders }]: the headers and the buttons (with
 // their disabled state) of the view the person lands on, and how many renders
-// the step took.
+// the step took. A render that throws, on mount or on a later task, ends the
+// scenario with ['error', 'render: <message>'].
 //
 // Two more pieces serve the checks of a flow's steps and worlds:
 //
@@ -329,11 +335,20 @@ function loadScreen(table, world, overlay) {
       scheduled = true;
       setImmediate(() => {
         scheduled = false;
-        env.renderRoot();
+        // A render that throws on a later task is handed to the scenario's run
+        // (which records it and ends the scenario) instead of escaping.
+        try {
+          env.renderRoot();
+        } catch (e) {
+          env.renderFailed(e);
+        }
       });
     }
   };
   env.React = createReact({ stateChanged });
+  env.renderFailed = (e) => {
+    throw e;
+  };
   // A render asked for from outside the screen (a context's new value).
   env.requestRender = () => stateChanged({});
   env.isScheduled = () => scheduled;
@@ -444,7 +459,10 @@ async function runScenarioOf(table, scenario, { overlay = null, onView = null } 
       setOptions: (o) => world.trace.push(['call', 'navigation.setOptions', [shown(o)]]),
       navigate: (r) => world.trace.push(['call', 'navigation.navigate', [r]]),
       popToTop: () => world.trace.push(['call', 'navigation.popToTop', []]),
+      goBack: () => world.trace.push(['call', 'navigation.goBack', []]),
     };
+    // The route's parameters, when the scenario gives a route (a screen opened with parameters).
+    const props = scenario.route === undefined ? { navigation } : { navigation, route: scenario.route };
     let tree = null;
     /** Calls every component of the screen's files met in the tree, with hooks kept per place. */
     const expand = (node, path, effects) => {
@@ -462,9 +480,24 @@ async function runScenarioOf(table, scenario, { overlay = null, onView = null } 
       if (node.props && 'children' in node.props) return { ...node, props: { ...node.props, children: expand(node.props.children, `${path}:${String(node.type)}`, effects) } };
       return node;
     };
+    // Whether the screen is still open (an ['unmount'] step closes it).
+    let open = true;
+    env.unmount = () => {
+      open = false;
+      for (const inst of [root, ...children.values()]) {
+        for (const slot of inst.hooks) {
+          if (slot && typeof slot === 'object' && 'cleanup' in slot && typeof slot.cleanup === 'function') {
+            const cleanup = slot.cleanup;
+            slot.cleanup = undefined;
+            cleanup();
+          }
+        }
+      }
+    };
     env.renderRoot = () => {
+      if (!open) return;
       env.countRender();
-      const out = env.React.renderInstance(root, Screen, { navigation });
+      const out = env.React.renderInstance(root, Screen, props);
       const childEffects = [];
       tree = expand(out, 'root', childEffects);
       // React runs the effects of children before those of their parent.
@@ -486,9 +519,26 @@ async function runScenarioOf(table, scenario, { overlay = null, onView = null } 
       }]);
       if (onView) onView(els);
     };
+    // A render that throws (on mount, or on a later task after a set) ends the
+    // scenario with an ['error', 'render: ...'] event; nothing after it is done.
+    let renderError = null;
+    env.renderFailed = (e) => {
+      if (renderError === null) renderError = e;
+      open = false;
+    };
+    const renderStopped = () => {
+      if (renderError === null) return false;
+      world.trace.push(['error', `render: ${renderError instanceof Error ? renderError.message : String(renderError)}`]);
+      return true;
+    };
     let before = env.renders();
-    env.renderRoot();
+    try {
+      env.renderRoot();
+    } catch (e) {
+      env.renderFailed(e);
+    }
     await settle();
+    if (renderStopped()) return world.trace;
     view(before);
     for (const step of scenario.steps) {
       before = env.renders();
@@ -513,12 +563,16 @@ async function runScenarioOf(table, scenario, { overlay = null, onView = null } 
         } else if (step.wallet !== undefined) {
           if (typeof env.changeWallet !== 'function') throw new Error("this table's stand-ins give no wallet context to change (env.changeWallet)");
           env.changeWallet(step.wallet);
+        } else if (step.unmount === true) {
+          world.trace.push(['unmount']);
+          env.unmount();
         } else if (!step.world) throw new Error(`a step of no known kind: ${JSON.stringify(step)}`);
       } catch (e) {
         world.trace.push(['error', e.message]);
         return world.trace;
       }
       await settle();
+      if (renderStopped()) return world.trace;
       view(before);
     }
     return world.trace;

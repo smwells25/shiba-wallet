@@ -12,7 +12,11 @@
 // dependencies changed, the old cleanup first, a child's before its parent's;
 // a render on a macrotask, after every settled promise; an import without a
 // stand-in refused (and the loader's other refusals); the naming of state
-// variables; the steps of a scenario and the view recorded after each.
+// variables; the steps of a scenario and the view recorded after each; a
+// scenario's route handed to the screen; navigation.goBack recorded; a
+// screen closed (every cleanup run, nothing rendered after, a later set still
+// recorded); a render that throws on a later task ending the scenario with an
+// error event.
 //
 // check-flow-trace.mjs runs these rows with its own and plants broken copies
 // of the helper; check-swap-flow.mjs runs them before it holds the Swap
@@ -39,7 +43,7 @@ import { Button, TextField } from '../components';
 import { ask, log } from '../probe-effects';
 import { Child, Counter } from './probe/Child';
 
-export function ProbeScreen() {
+export function ProbeScreen({ navigation, route }) {
   const [first, setFirst] = useState('a');
   const renders = useRef(0);
   const [second, setSecond] = useState(() => 'b');
@@ -48,6 +52,7 @@ export function ProbeScreen() {
   const [other, setOther] = useState(0);
   renders.current += 1;
   log('render', first, second, count, dep, other, renders.current);
+  if (other === 99) throw new Error('broken render');
   if (count === 1) setCount(2);
   useEffect(() => {
     log('effect', dep);
@@ -67,6 +72,7 @@ export function ProbeScreen() {
       <Text accessibilityRole="header">{\`second \${second}\`}</Text>
       <Text accessibilityRole="header">{\`count \${count}\`}</Text>
       <Text>{\`tenfold \${tenfold} other \${other}\`}</Text>
+      <Text>{\`route \${route === undefined ? 'none' : route.params.from}\`}</Text>
       <Child dep={dep} onDep={onDep} />
       <Counter label="left" />
       <Counter label="right" />
@@ -77,7 +83,9 @@ export function ProbeScreen() {
       <Button title="Microtask" onPress={async () => { setFirst('m'); await Promise.resolve(); setOther(2); }} />
       <Button title="Macrotask" onPress={async () => { setFirst('t'); await new Promise((r) => setImmediate(r)); setOther(3); }} />
       <Button title="Ask" onPress={async () => { try { setOther(await ask(first)); } catch (e) { setOther(-1); } }} />
+      <Button title="Break" onPress={async () => { await new Promise((r) => setImmediate(r)); setOther(99); }} />
       <Button title="Lose" onPress={() => { void Promise.reject(new Error('lost')); }} />
+      <Button title="Back" onPress={() => navigation.goBack()} />
       <Button title="Disabled" disabled onPress={() => log('pressed while disabled')} />
       <Button title="Twin" onPress={() => log('twin pressed', 1)} />
       <Button title="Twin" onPress={() => log('twin pressed', 2)} />
@@ -198,7 +206,7 @@ export async function probeRows(ft) {
     row("mount: effects after the render, the child's before its parent's, the parent's in call order",
       json(logs(t).map((l) => l[0])) === json(['render', 'memo', 'child effect', 'effect', 'every render']), json(logs(t)));
     row('mount: the view names the headers and the buttons, a disabled one marked',
-      json(views(t)[0]?.buttons) === json(['Set second', 'Count', 'Dep', 'Two sets', 'Microtask', 'Macrotask', 'Ask', 'Lose', 'Disabled (disabled)', 'Twin', 'Twin']), json(views(t)[0]));
+      json(views(t)[0]?.buttons) === json(['Set second', 'Count', 'Dep', 'Two sets', 'Microtask', 'Macrotask', 'Ask', 'Break', 'Lose', 'Back', 'Disabled (disabled)', 'Twin', 'Twin']), json(views(t)[0]));
     row('the probe reads no file: its root folder does not exist', !existsSync(PROBE_ROOT), PROBE_ROOT);
     row("mount: the screen's own files compiled, the screen first, its folder's file next",
       json(probe.screenFilesLoaded()) === json([SCREEN, CHILD]), json(probe.screenFilesLoaded()));
@@ -300,6 +308,28 @@ export async function probeRows(ft) {
     row("a change of the wallet's context on a table with no wallet is an error event", t.at(-1)?.[0] === 'error' && /no wallet context/.test(t.at(-1)?.[1]), json(t.at(-1)));
     t = await run([{ press: 'Lose' }]);
     row('a rejection nobody handles is recorded in the trace', t.some((e) => json(e) === json(['unhandled rejection', 'lost'])), json(lastStep(t)));
+    const routeShown = async (scenario) => {
+      let shownText = null;
+      await probe.runScenario(scenario, { onView: (els) => { shownText = els.filter((e) => e.type === 'Text' && /^route /.test(ft.textOf(e))).map((e) => ft.textOf(e)); } });
+      return json(shownText);
+    };
+    const withRoute = await routeShown({ route: { params: { from: 'the list' } }, steps: [] });
+    const withoutRoute = await routeShown({ steps: [] });
+    row("a scenario's route is handed to the screen as its route prop; a scenario without one gives the screen no route",
+      withRoute === json(['route the list']) && withoutRoute === json(['route none']), `${withRoute} ${withoutRoute}`);
+    t = await run([{ press: 'Back' }]);
+    row('navigation.goBack is recorded as a call when the screen calls it',
+      json(lastStep(t).filter((e) => e[0] === 'call' && e[1].startsWith('navigation.'))) === json([['call', 'navigation.goBack', []]]), json(lastStep(t)));
+    t = await run([{ unmount: true }, { press: 'Dep' }]);
+    const closedAt = t.findIndex((e) => e[0] === 'unmount');
+    const afterClose = closedAt < 0 ? [] : t.slice(closedAt);
+    row("a step closes the screen: recorded, every effect's cleanup run once, nothing rendered after it, and a set made after it still recorded",
+      closedAt > 0 && json(logs(afterClose)) === json([['cleanup', 1]]) && json(kind(afterClose, 'set')) === json([['set', 'dep', 2]]) &&
+        views(afterClose).every((v) => v.renders === 0) && views(afterClose).length === 2,
+      json(afterClose));
+    t = await run([{ press: 'Break' }, { press: 'Count' }]);
+    row("a render that throws on a later task ends the scenario with an error event; the steps after it are not done",
+      json(t.at(-1)) === json(['error', 'render: broken render']) && !t.some((e) => json(e) === json(['press', 'Count'])), json(t.slice(-3)));
     let last = [];
     await run([], undefined, null, (els) => { last = els; });
     row('onView is given every element of the rendered tree, the made-up child expanded into its Text',
