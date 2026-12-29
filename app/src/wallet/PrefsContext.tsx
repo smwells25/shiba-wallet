@@ -7,7 +7,7 @@ import React, {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { AppPrefs, DEFAULT_PREFS, loadPrefs, savePrefs } from '../config/prefs';
+import { AppPrefs, DEFAULT_PREFS, loadPrefs, saveNetworkChoice, savePrefs, type NetworkChoicePatch } from '../config/prefs';
 import { appLockKind, appPinPresence, effectivePrefs, notificationsOffWithLock } from './duress';
 import {
   customEvmProfiles,
@@ -151,6 +151,16 @@ export function PrefsProvider({ children }: { children: React.ReactNode }) {
     setPrefs(next);
   }, []);
 
+  // The network choices are saved through saveNetworkChoice (config/prefs.ts):
+  // once the test-mode question is answered and the stored networks agree
+  // with the answer (testModeOf), a change that would leave that mode is
+  // refused with TestModeScopeError and nothing is written. Until then it
+  // saves exactly what `patch` saves.
+  const patchNetworks = useCallback(async (update: NetworkChoicePatch) => {
+    const next = await saveNetworkChoice(update);
+    setPrefs(next);
+  }, []);
+
   const value = useMemo<PrefsContextValue>(() => {
     const forced = effectivePrefs(prefs, appPinOn);
     return {
@@ -171,17 +181,17 @@ export function PrefsProvider({ children }: { children: React.ReactNode }) {
       // customNetworks is in the dependency list so a change to a custom
       // network's profile re-resolves the active one.
       evmChain: evmProfileFor(prefs.testNetwork),
-      setSepolia: (on) => patch({ sepolia: on }),
-      setTestNetwork: (network) => patch({ testNetwork: network }),
+      setSepolia: (on) => patchNetworks({ sepolia: on }),
+      setTestNetwork: (network) => patchNetworks({ testNetwork: network }),
       setHideAmounts: (on) => patch({ hideAmounts: on }),
       setAutoLockMs: (ms) => (appPinOn && ms === null ? Promise.reject(new Error(APP_PIN_FORCES_MESSAGE)) : patch({ autoLockMs: ms })),
       setShowFiat: (on) => patch({ showFiat: on }),
       setScreenProtection: (on) => patch({ screenProtection: on }),
-      setSolanaDevnet: (on) => patch({ solanaDevnet: on }),
-      setBitcoinSignet: (on) => patch({ bitcoinSignet: on }),
+      setSolanaDevnet: (on) => patchNetworks({ solanaDevnet: on }),
+      setBitcoinSignet: (on) => patchNetworks({ bitcoinSignet: on }),
       setNotifications: (on) => (appPinOn && on ? Promise.reject(new Error(notificationsOffWithLock(appLockKind.get()))) : patch({ notifications: on })),
     };
-  }, [ready, prefs, patch, customNetworks, appPinOn]);
+  }, [ready, prefs, patch, patchNetworks, customNetworks, appPinOn]);
 
   return <PrefsContext.Provider value={value}>{children}</PrefsContext.Provider>;
 }

@@ -392,6 +392,14 @@ export const APP_SCRIPTS = {
   // each combination in both languages, and where the banner and the marks are
   // drawn, each rule with its mutants (no network).
   'check-network-scope.mjs': { kind: 'offline', summary: 'counts' },
+  // Slice 36-29, first patch: the store and the rules of the one test mode.
+  // Every stored state read against a record of the tree before the slice
+  // (fixtures/test-mode-states-before.json), the answers, a downgrade, the
+  // scope of the network setters, the removal of a chosen custom network,
+  // Dogecoin in test mode, when the question may be shown, and the Dogecoin
+  // mainnet demonstration out of the mode's reach, each rule with its
+  // mutants (no network).
+  'check-test-mode.mjs': { kind: 'offline', summary: 'counts' },
   // The shared pieces of the app's check scripts (harness.mjs): the check
   // function's exact output and counting, the live counters as a script uses
   // them, the rejection helpers, the in-memory store, the mutant loader, and

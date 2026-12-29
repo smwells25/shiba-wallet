@@ -1,8 +1,9 @@
 import { AsyncStorage, readStoreItem, writeStoreItem, STORE_KEYS, type KeyValueStore } from '../wallet/store-keys.ts';
 // Explicit .ts extension: scripts/check-devmode.mjs loads this module under
 // Node's type stripping, which resolves relative specifiers literally.
-import { EVM_SEPOLIA, isCustomNetworkId, isTestProfileId, type EvmNetworkChoice, type TestNetworkId } from './evm-chain.ts';
+import { EVM_SEPOLIA, evmProfileFor, isCustomNetworkId, isTestProfileId, type EvmNetworkChoice, type TestNetworkId } from './evm-chain.ts';
 import { ensureCustomNetworksLoaded } from '../wallet/custom-networks.ts';
+import { t } from '../i18n/index.ts';
 
 /**
  * App preferences (phase 4, items 5 + 6; phase 6, item 2; phase 10, item
@@ -95,7 +96,25 @@ export interface AppPrefs {
    * (config/defaults.ts BITCOIN_SIGNET_NETWORK). Dogecoin is not affected.
    */
   bitcoinSignet: boolean;
+  /**
+   * The answer to the test-mode question (phase 36, slice 36-29;
+   * docs/OPEN_ITEMS.md H-28): 'on' (test networks everywhere), 'off' (main
+   * networks everywhere) or 'later' (dismissed, every chain stays where it
+   * was). Absent when the question was never answered, and absent from the
+   * result whenever the stored value is not one of the three, so a record
+   * without an answer reads exactly as it read before the field existed.
+   *
+   * The answer does not choose a network by itself: `testNetwork`,
+   * `solanaDevnet` and `bitcoinSignet` stay the only source of every
+   * network, for this build and for an older one. What the answer means is
+   * testModeOf below: it counts only while the three agree with it.
+   * Nothing in the app writes it yet (the first patch of the slice).
+   */
+  testMode?: TestModeAnswer;
 }
+
+/** An answer to the test-mode question. */
+export type TestModeAnswer = 'on' | 'off' | 'later';
 
 export const DEFAULT_PREFS: AppPrefs = {
   testNetwork: null,
@@ -124,6 +143,7 @@ function sanitize(parsed: unknown): AppPrefs {
   const autoLockOk =
     p.autoLockMs === null || AUTO_LOCK_CHOICES.some((c) => c.ms === p.autoLockMs);
   const testNetwork = sanitizeTestNetwork(p);
+  const testMode = sanitizeTestMode(p.testMode);
   return {
     testNetwork,
     sepolia: testNetwork !== null,
@@ -136,7 +156,15 @@ function sanitize(parsed: unknown): AppPrefs {
     notifications: p.notifications === true,
     solanaDevnet: p.solanaDevnet === true,
     bitcoinSignet: p.bitcoinSignet === true,
+    // Only a valid answer adds the field: a record without one keeps exactly
+    // the fields it had before the field existed.
+    ...(testMode === undefined ? {} : { testMode }),
   };
+}
+
+/** A stored answer to the test-mode question, or undefined for anything that is not one of the three. */
+function sanitizeTestMode(value: unknown): TestModeAnswer | undefined {
+  return value === 'on' || value === 'off' || value === 'later' ? value : undefined;
 }
 
 /**
@@ -172,14 +200,51 @@ function sanitizeTestNetwork(p: Record<string, unknown>): EvmNetworkChoice | nul
  * already sees the custom profiles. This is the single read path.
  */
 export async function loadPrefs(store: KeyValueStore = AsyncStorage): Promise<AppPrefs> {
+  return (await readPrefsRecord(store)).prefs;
+}
+
+/**
+ * Whether the stored preference record is absent (nothing stored: a new
+ * install, or a phone where no preference was ever saved), readable, or
+ * unreadable (stored but failing to read: the store threw, the value is
+ * empty, is not JSON, or is JSON that is not an object). In every
+ * unreadable case loadPrefs falls back to the defaults, that is, main
+ * networks everywhere; the test-mode question is not shown over such a
+ * record (testModeQuestionShown).
+ */
+export type PrefsRecordState = 'absent' | 'readable' | 'unreadable';
+
+/**
+ * loadPrefs with the state of the record beside it. `prefs` is exactly what
+ * loadPrefs returns for the same store (loadPrefs is this function's
+ * `prefs`), so telling the three states apart changes no caller's result.
+ */
+export async function readPrefsRecord(
+  store: KeyValueStore = AsyncStorage,
+): Promise<{ prefs: AppPrefs; record: PrefsRecordState }> {
   await ensureCustomNetworksLoaded(store);
   try {
     const raw = await readStoreItem(store, PREFS_KEY);
-    if (!raw) return { ...DEFAULT_PREFS };
-    return sanitize(JSON.parse(raw) as unknown);
+    if (raw === null) return { prefs: { ...DEFAULT_PREFS }, record: 'absent' };
+    if (raw === '') return { prefs: { ...DEFAULT_PREFS }, record: 'unreadable' };
+    const parsed = JSON.parse(raw) as unknown;
+    const isRecord = typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed);
+    return { prefs: sanitize(parsed), record: isRecord ? 'readable' : 'unreadable' };
   } catch {
-    return { ...DEFAULT_PREFS };
+    return { prefs: { ...DEFAULT_PREFS }, record: 'unreadable' };
   }
+}
+
+/** The stored preferences with `patch` applied, as savePrefs writes them. */
+function mergePrefs(current: AppPrefs, patch: Partial<AppPrefs>): AppPrefs {
+  const merged: Record<string, unknown> = { ...current, ...patch };
+  if (patch.testNetwork === undefined && typeof patch.sepolia === 'boolean') {
+    // A boolean-only patch (the original Sepolia toggle's setter): off means
+    // mainnet; on keeps the test network already chosen, else Sepolia.
+    merged.testNetwork = patch.sepolia ? (current.testNetwork ?? EVM_SEPOLIA.caip2) : null;
+  }
+  // When both are given, testNetwork wins and `sepolia` is re-derived from it.
+  return sanitize(merged);
 }
 
 /** Merges a partial update into the stored preferences and returns the result. */
@@ -188,16 +253,143 @@ export async function savePrefs(
   store: KeyValueStore = AsyncStorage,
 ): Promise<AppPrefs> {
   const current = await loadPrefs(store);
-  const merged: Record<string, unknown> = { ...current, ...patch };
-  if (patch.testNetwork === undefined && typeof patch.sepolia === 'boolean') {
-    // A boolean-only patch (the original Sepolia toggle's setter): off means
-    // mainnet; on keeps the test network already chosen, else Sepolia.
-    merged.testNetwork = patch.sepolia ? (current.testNetwork ?? EVM_SEPOLIA.caip2) : null;
-  }
-  // When both are given, testNetwork wins and `sepolia` is re-derived from it.
-  const next = sanitize(merged);
+  const next = mergePrefs(current, patch);
   await writeStoreItem(store, PREFS_KEY, JSON.stringify(next));
   return next;
+}
+
+// ---------------------------------------------------------------------------
+// The one test mode (phase 36, slice 36-29; docs/OPEN_ITEMS.md H-28)
+// ---------------------------------------------------------------------------
+
+/** True when the EVM choice is a test network (a test profile, or a network the user added that counts as one). */
+export function evmChoiceIsTest(choice: EvmNetworkChoice | null): boolean {
+  return evmProfileFor(choice).testnet;
+}
+
+/**
+ * The effective test mode: 'on' only when the stored answer is 'on' AND the
+ * EVM choice, Solana and Bitcoin are all on test networks; 'off' only when
+ * the answer is 'off' AND all three are on main networks; otherwise null,
+ * "not chosen": no answer, 'later', or an answer the stored networks
+ * contradict (an older build changed a switch). Only the effective mode is
+ * acted on, so a chain is never read on a network other than the one the
+ * three stored fields name.
+ */
+export function testModeOf(
+  prefs: Pick<AppPrefs, 'testMode' | 'testNetwork' | 'solanaDevnet' | 'bitcoinSignet'>,
+): 'on' | 'off' | null {
+  if (prefs.testMode === 'on' && evmChoiceIsTest(prefs.testNetwork) && prefs.solanaDevnet && prefs.bitcoinSignet) return 'on';
+  if (prefs.testMode === 'off' && !evmChoiceIsTest(prefs.testNetwork) && !prefs.solanaDevnet && !prefs.bitcoinSignet) return 'off';
+  return null;
+}
+
+/**
+ * What an answer writes, from the current preferences:
+ *  - 'on': the EVM choice is kept when it is a test network, else Ethereum
+ *    Sepolia; Solana devnet; Bitcoin signet;
+ *  - 'off': the EVM choice is kept when it is a main network the user
+ *    added, else Ethereum mainnet (null); Solana and Bitcoin on mainnet;
+ *  - 'later': the answer alone; every chain stays where it was.
+ */
+export function testModeAnswerPatch(current: AppPrefs, answer: TestModeAnswer): Partial<AppPrefs> {
+  if (answer === 'later') return { testMode: 'later' };
+  if (answer === 'on') {
+    return {
+      testNetwork: evmChoiceIsTest(current.testNetwork) ? current.testNetwork : (EVM_SEPOLIA.caip2 as TestNetworkId),
+      solanaDevnet: true,
+      bitcoinSignet: true,
+      testMode: 'on',
+    };
+  }
+  return {
+    testNetwork: current.testNetwork !== null && !evmChoiceIsTest(current.testNetwork) ? current.testNetwork : null,
+    solanaDevnet: false,
+    bitcoinSignet: false,
+    testMode: 'off',
+  };
+}
+
+/**
+ * Saves an answer to the test-mode question: ONE write of the whole record
+ * (the answer and the three network fields together), then the record is
+ * read back. `saved` is true only when the record read back carries the
+ * answer: for 'on' and 'off', when its effective mode is that answer. When
+ * it is false, `prefs` is what the store holds, and the networks are what
+ * it says. A write that throws rejects, and the record is as it was.
+ * Nothing in the app calls this yet (the first patch of slice 36-29).
+ */
+export async function saveTestModeAnswer(
+  answer: TestModeAnswer,
+  store: KeyValueStore = AsyncStorage,
+): Promise<{ saved: boolean; prefs: AppPrefs }> {
+  const current = await loadPrefs(store);
+  await savePrefs(testModeAnswerPatch(current, answer), store);
+  const back = await readPrefsRecord(store);
+  const saved = answer === 'later' ? back.prefs.testMode === 'later' : testModeOf(back.prefs) === answer;
+  return { saved, prefs: back.prefs };
+}
+
+/** The fields that choose a network: what the network setters of wallet/PrefsContext.tsx save. */
+export type NetworkChoicePatch = Partial<Pick<AppPrefs, 'testNetwork' | 'sepolia' | 'solanaDevnet' | 'bitcoinSignet'>>;
+
+/**
+ * Refusal of a network change that would leave the chosen test mode.
+ * The message is, for now, the existing entry "The network was not
+ * changed": this refusal cannot be reached until the question can be
+ * answered, and the second patch of slice 36-29 gives it words of its own.
+ */
+export class TestModeScopeError extends Error {
+  constructor() {
+    super(t('bridge.networkNotChanged'));
+    this.name = 'TestModeScopeError';
+  }
+}
+
+/**
+ * The scope rule: while the effective mode is 'on' or 'off', a change of a
+ * network field is allowed only when the mode stays what it is (in 'on',
+ * from one test network to another, as Bridge's switch does; in 'off', among
+ * the main networks). While the mode is not chosen, every change is allowed,
+ * exactly as before the mode existed.
+ */
+export function networkChoiceAllowed(current: AppPrefs, patch: NetworkChoicePatch): boolean {
+  const mode = testModeOf(current);
+  if (mode === null) return true;
+  return testModeOf(mergePrefs(current, patch)) === mode;
+}
+
+/**
+ * Saves a network change under the scope rule: throws TestModeScopeError
+ * (writing nothing) when networkChoiceAllowed refuses it; otherwise it is
+ * savePrefs, and where the mode is not chosen it writes exactly what
+ * savePrefs writes.
+ */
+export async function saveNetworkChoice(
+  patch: NetworkChoicePatch,
+  store: KeyValueStore = AsyncStorage,
+): Promise<AppPrefs> {
+  const current = await loadPrefs(store);
+  if (!networkChoiceAllowed(current, patch)) throw new TestModeScopeError();
+  return savePrefs(patch, store);
+}
+
+/**
+ * Whether the test-mode question may be shown: once the preferences are
+ * read, while the app is not locked, with a wallet, over a record that is
+ * absent or readable (never over one that cannot be read, whose networks
+ * are the defaults' and not the user's), and only while no answer is
+ * stored. So it is asked once: 'later', 'on' and 'off' each end it. Nothing
+ * draws the question yet (the second patch of slice 36-29).
+ */
+export function testModeQuestionShown(input: {
+  prefsReady: boolean;
+  unlocked: boolean;
+  hasWallet: boolean;
+  record: PrefsRecordState;
+  testMode: TestModeAnswer | undefined;
+}): boolean {
+  return input.prefsReady && input.unlocked && input.hasWallet && input.record !== 'unreadable' && input.testMode === undefined;
 }
 
 /**

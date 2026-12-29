@@ -4,7 +4,7 @@ import { AsyncStorage, readStoreItem, writeStoreItem, STORE_KEYS } from '../wall
 // literally (Metro accepts both forms).
 import type { NetworkDefault } from './defaults.ts';
 import { networkDefaultFor, resolveActiveNetworks } from './defaults.ts';
-import { loadPrefs } from './prefs.ts';
+import { loadPrefs, testModeOf, type AppPrefs } from './prefs.ts';
 import { blockbookHeaders, getBlockbookConfig } from '../wallet/blockbook.ts';
 import type { KeyValueStore } from '../wallet/tokens.ts';
 import { assertSecureEndpointUrl } from './endpoint-url.ts';
@@ -143,6 +143,27 @@ export interface NetworkEndpoint {
   ignoredReason?: string;
 }
 
+/**
+ * True when the slot's network is Dogecoin's (the only Blockbook network,
+ * ./defaults.ts) and the effective test mode is 'on' (./prefs.ts
+ * testModeOf). Dogecoin has no test network, so in test mode it resolves to
+ * no endpoint: no balance is read and no send is made on Dogecoin's main
+ * network while every other chain is on a test network
+ * (docs/OPEN_ITEMS.md H-28). The stored Blockbook endpoint is kept and
+ * comes back with any other mode. The Dogecoin mainnet demonstration
+ * (scripts/testnet/doge-mainnet-demo.mjs) is not affected: it passes its
+ * own endpoint to wallet/send.ts, which loads neither this module nor
+ * ./prefs.ts.
+ */
+function dogecoinWithheld(prefs: AppPrefs, network: NetworkDefault): boolean {
+  return network.kind === 'blockbook' && testModeOf(prefs) === 'on';
+}
+
+/** A slot without an endpoint: the shape an unconfigured Blockbook chain resolves to. */
+function noEndpoint(slot: string, network: NetworkDefault): NetworkEndpoint {
+  return { forChainId: slot, network, url: null, isOverride: false };
+}
+
 /** Resolves one active network (slot) to its effective endpoint. */
 async function resolveSlot(
   slot: string,
@@ -202,7 +223,9 @@ export async function getEndpoint(
   const match = resolveActiveNetworks(prefs.testNetwork, prefs.solanaDevnet, prefs.bitcoinSignet).find(
     (e) => e.slot === chainId || e.network.chainId === chainId,
   );
-  return match ? resolveSlot(match.slot, match.network, overrides, store) : undefined;
+  if (!match) return undefined;
+  if (dogecoinWithheld(prefs, match.network)) return noEndpoint(match.slot, match.network);
+  return resolveSlot(match.slot, match.network, overrides, store);
 }
 
 /** Resolves every chain's effective endpoint (Settings list, Home refresh). */
@@ -213,7 +236,7 @@ export async function getAllEndpoints(
   const [overrides, prefs] = await Promise.all([loadOverrides(store), loadPrefs(store)]);
   return Promise.all(
     resolveActiveNetworks(prefs.testNetwork, prefs.solanaDevnet, prefs.bitcoinSignet).map(({ slot, network }) =>
-      resolveSlot(slot, network, overrides, store),
+      dogecoinWithheld(prefs, network) ? noEndpoint(slot, network) : resolveSlot(slot, network, overrides, store),
     ),
   );
 }
@@ -271,7 +294,9 @@ export async function peekEndpointHealth(options: { store?: KeyValueStore } = {}
   const out: EndpointHealthPeek[] = [];
   for (const { slot, network } of resolveActiveNetworks(prefs.testNetwork, prefs.solanaDevnet, prefs.bitcoinSignet)) {
     let overrideUrl: string | null = null;
-    if (network.kind === 'blockbook') {
+    if (dogecoinWithheld(prefs, network)) {
+      overrideUrl = null;
+    } else if (network.kind === 'blockbook') {
       overrideUrl = (await getBlockbookConfig(network.chainId, store)).url;
     } else {
       overrideUrl = checkStoredOverride(overrides[network.chainId]).url ?? null;

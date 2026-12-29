@@ -5,6 +5,7 @@ import { AsyncStorage, readStoreItem, writeStoreItem, STORE_KEYS } from './store
 // literally.
 import {
   EVM_PROFILES,
+  EVM_SEPOLIA,
   EVM_TEST_PROFILES,
   KNOWN_PUBLIC_TEST_CHAIN_IDS,
   isKnownPublicTestChainId,
@@ -12,6 +13,7 @@ import {
   retiredPublicTestChain,
   setCustomEvmProfiles,
   type EvmChainProfile,
+  type TestNetworkId,
 } from '../config/evm-chain.ts';
 import { assertSecureEndpointUrl } from '../config/endpoint-url.ts';
 import { FRESHNESS_BOUND_SECONDS, assessHeadFreshness, type FetchLike } from '../config/endpoint-probe.ts';
@@ -1218,12 +1220,22 @@ export interface RemovalReport {
   networkRemoved: boolean;
   /** True when the active choice was switched back to Ethereum mainnet. */
   switchedToMainnet: boolean;
+  /**
+   * Present, and true, only when the active choice was switched to Ethereum
+   * Sepolia: the removed network was the choice while the effective test
+   * mode was 'on' (config/prefs.ts testModeOf), where Ethereum mainnet would
+   * leave the mode. describeRemoval does not put it into words yet; the
+   * second patch of phase 36 slice 36-29 adds that sentence.
+   */
+  switchedToSepolia?: true;
 }
 
 /**
  * Removes a custom network: (1) if it is the active choice, the choice
- * becomes Ethereum mainnet (config/prefs.ts); (2) each remover deletes the
- * chain's entries in its store; (3) the network is deleted from the list
+ * becomes Ethereum mainnet (config/prefs.ts), or Ethereum Sepolia while the
+ * effective test mode is 'on' (config/prefs.ts testModeOf); (2) each
+ * remover deletes the chain's entries in its store; (3) the network is
+ * deleted from the list
  * and the registry. When any remover fails, the network stays listed (so
  * nothing is orphaned silently and Remove can be repeated) and the report
  * names the failures. Throws for a read-only list or an unknown network.
@@ -1241,9 +1253,15 @@ export async function removeCustomNetwork(
     const target = book.networks.find((n) => `eip155:${n.chainId}` === caip2);
     if (!target) throw new Error('That network is not in your list of custom networks.');
 
-    const { loadPrefs, savePrefs } = await import('../config/prefs.ts');
+    const { loadPrefs, savePrefs, testModeOf } = await import('../config/prefs.ts');
     let switchedToMainnet = false;
-    if ((await loadPrefs(store)).testNetwork === caip2) {
+    let switchedToSepolia = false;
+    const prefsNow = await loadPrefs(store);
+    if (prefsNow.testNetwork === caip2 && testModeOf(prefsNow) === 'on') {
+      // In test mode the choice stays on a test network.
+      await savePrefs({ testNetwork: EVM_SEPOLIA.caip2 as TestNetworkId }, store);
+      switchedToSepolia = true;
+    } else if (prefsNow.testNetwork === caip2) {
       await savePrefs({ testNetwork: null }, store);
       switchedToMainnet = true;
     }
@@ -1254,6 +1272,7 @@ export async function removeCustomNetwork(
       failed: [],
       networkRemoved: false,
       switchedToMainnet,
+      ...(switchedToSepolia ? { switchedToSepolia: true as const } : {}),
     };
     for (const remover of removers) {
       try {
@@ -1302,17 +1321,20 @@ export function describeRemoval(name: string, report: RemovalReport): string {
  * Replaces a damaged list with an empty one (the explicit way out of the
  * read-only state). Data kept for those chains stays on the phone unused
  * and comes back if the same chain id is added again. If a custom network
- * was the active choice, the choice becomes Ethereum mainnet.
+ * was the active choice, the choice becomes Ethereum mainnet, or Ethereum
+ * Sepolia while the effective test mode is 'on' (config/prefs.ts testModeOf).
  */
 export async function resetCustomNetworks(store: CustomNetworkStore = AsyncStorage): Promise<void> {
   return serialized(store, async () => {
-    const { loadPrefs, savePrefs } = await import('../config/prefs.ts');
-    // Read the choice while the registry still knows the networks: once it
-    // is empty, a stored custom choice would read as the legacy fallback.
+    const { loadPrefs, savePrefs, testModeOf } = await import('../config/prefs.ts');
+    // Read the choice, and the mode, while the registry still knows the
+    // networks: once it is empty, a stored custom choice would read as the
+    // legacy fallback.
     const before = await loadPrefs(store);
     const customChosen = before.testNetwork !== null && !EVM_PROFILES.some((p) => p.caip2 === before.testNetwork);
+    const onBefore = testModeOf(before) === 'on';
     await writeStoreItem(store, CUSTOM_NETWORKS_KEY, JSON.stringify({ version: STORE_VERSION, networks: [] }));
     await refreshRegistry(store);
-    if (customChosen) await savePrefs({ testNetwork: null }, store);
+    if (customChosen) await savePrefs({ testNetwork: onBefore ? (EVM_SEPOLIA.caip2 as TestNetworkId) : null }, store);
   });
 }
