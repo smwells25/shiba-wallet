@@ -100,6 +100,10 @@ const PREPARED_FEE = 21n;
 const PREPARED_MAX_FEE_PER_GAS = 3n * 10n ** 9n;
 const PREPARED_GAS_LIMIT = 7n;
 const PREPARED_TOTAL_EXTRA = 28n;
+/** The regular account's fee in a world with `longFee`: more than six significant digits, so a confirm shortens it. */
+const LONG_FEE = 123_456_789_012_345n;
+/** What the worst-case total adds to the amount in a world with `longFee` (more than the fee, as PREPARED_TOTAL_EXTRA is). */
+const LONG_TOTAL_EXTRA = 234_567_890_123_457n;
 const AA_SENDER_BALANCE = 10n ** 18n;
 const AA_FEE = 5n;
 const AA_DEPOSIT = 9n;
@@ -138,6 +142,8 @@ const profileOf = (caip2) => sharedProfileOf(caip2, 'staking-trace');
  *   tracked      whether stETH is on the tracked token list
  *   pollError    whether the allowance poll reports a failed poll
  *   deployed, sponsored   the smart-account quote's
+ *   longFee      the regular account's quotes carry LONG_FEE as their fee and
+ *                LONG_TOTAL_EXTRA over the amount as their worst-case total
  *   receipt      what the receipt of a UserOperation says: { success, txHash }
  */
 const DEFAULTS = Object.freeze({ chain: SEPOLIA, url: NODE_URL, aa: false });
@@ -218,10 +224,10 @@ function makeStandIns(world, env) {
       to,
       amount,
       data: kind === 'approve' ? '0x095ea7b3' : plan.main.data,
-      fee: PREPARED_FEE,
+      fee: world.longFee ? LONG_FEE : PREPARED_FEE,
       maxFeePerGas: PREPARED_MAX_FEE_PER_GAS,
       gasLimit: PREPARED_GAS_LIMIT,
-      total: amount + PREPARED_TOTAL_EXTRA,
+      total: amount + (world.longFee ? LONG_TOTAL_EXTRA : PREPARED_TOTAL_EXTRA),
       simulation: world.simulationFails ? { ok: false, reason: 'execution reverted: STAKE_LIMIT' } : { ok: true },
     };
   };
@@ -482,6 +488,7 @@ export function scenarios() {
     'regular: the network changed while the screen was open': { steps: [{ type: 'amount', text: TYPED }, { world: { network: OTHER_NETWORK }, press: T.review }] },
     'regular: the endpoint moved before the review': { steps: [{ type: 'amount', text: TYPED }, { world: { url: MOVED_URL }, press: T.review }] },
     'regular: Back': { steps: [...toConfirm(), { press: T.back }] },
+    'regular: a fee and a total of more than six significant digits, then Back': { world: { longFee: true }, steps: [...toConfirm(), { press: T.back }] },
     'regular: the pre-flight simulation fails, the button is disabled': { world: { simulationFails: true }, steps: [...toConfirm(), { press: T.send(stake) }] },
 
     // The stake from the regular account (onSend).
@@ -610,6 +617,8 @@ export const STAKING_WORLD_RULE = Object.freeze({
       preparedMaxFeePerGas: PREPARED_MAX_FEE_PER_GAS,
       preparedGasLimit: PREPARED_GAS_LIMIT,
       preparedTotalExtra: PREPARED_TOTAL_EXTRA,
+      longFee: world.longFee ? LONG_FEE : null,
+      longTotalExtra: world.longFee ? LONG_TOTAL_EXTRA : null,
       smartAccountBalance: AA_SENDER_BALANCE,
       smartAccountFee: AA_FEE,
       smartAccountDeposit: AA_DEPOSIT,

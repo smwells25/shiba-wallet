@@ -4276,5 +4276,7 @@ export const en = {
   'confirm.summary.lend.supply': 'You supply {amount} to Aave on {network}, from {source}.',
   'confirm.summary.lend.withdraw': 'You withdraw {amount} from Aave on {network}, to {source}.',
   'confirm.summary.lend.withdrawAll': 'You withdraw all your {symbol} from Aave on {network} (now {amount}, plus interest until it is included), to {source}.',
+  'confirm.summary.staking.approve': 'You allow {contract} to take exactly {amount} {symbol} from {source} on {network}. The next step uses all of it.',
+  'confirm.summary.staking.action': '{action} on {network}, from {source}.',
   // ---- END the summary sentences of the one confirm layout ----
 } as const;

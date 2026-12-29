@@ -2764,6 +2764,14 @@
     "en": "You withdraw all your {symbol} from Aave on {network} (now {amount}, plus interest until it is included), to {source}."
   },
   {
+    "id": "confirm.summary.staking.action",
+    "en": "{action} on {network}, from {source}."
+  },
+  {
+    "id": "confirm.summary.staking.approve",
+    "en": "You allow {contract} to take exactly {amount} {symbol} from {source} on {network}. The next step uses all of it."
+  },
+  {
     "id": "connections.browser.intro",
     "en": "Sites opened from Apps (test networks only). Each is connected for one account on one network; disconnecting stops it from seeing your address until you connect again. A site that is open in Apps can also be disconnected from the Connection button on its browser bar."
   },

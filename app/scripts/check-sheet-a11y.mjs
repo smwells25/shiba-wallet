@@ -763,8 +763,9 @@ const spokenProblems = (q) => spokenAttributes(q).filter((a) => a.english.length
 const SPOKEN_FILES = { bridge: 'src/screens/BridgeScreen.tsx', staking: 'src/screens/StakingScreen.tsx', lend: 'src/screens/LendScreen.tsx' };
 const FROM_SPOKEN = "spoken={`${t('send.row.from')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`}";
 const OWNER_SPOKEN = "spoken={`${t('send.aa.row.owner')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`}";
-/** Lend's owner row, folded under "Details": the same sentence as the `spoken` property of rowDetailItem's argument. */
-const LEND_OWNER_SPOKEN = "spoken: `${t('send.aa.row.owner')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`";
+/** The owner and "From account" rows of Lend and Staking, folded under "Details": the same sentences as the `spoken` property of rowDetailItem's argument. */
+const OWNER_SPOKEN_ITEM = "spoken: `${t('send.aa.row.owner')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`";
+const FROM_SPOKEN_ITEM = "spoken: `${t('send.row.from')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`";
 const withFile = (rel, from, to) => {
   const text = readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
   const m = mutate(text, from, to);
@@ -775,24 +776,24 @@ const caughtBySpokenCheck = (q, rel) => q !== null && spokenProblems(q).some((p)
 check('…(mutant) a Bridge account row\'s spoken label written in English again (the old template) is caught',
   caughtBySpokenCheck(withFile(SPOKEN_FILES.bridge, FROM_SPOKEN, "spoken={`From account: ${activeAccount?.name ?? 'unknown'}, ${spokenShortAddress(account.address)}`}"), SPOKEN_FILES.bridge));
 check('…(mutant) a Staking owner row\'s spoken label given as a bare string literal is caught',
-  caughtBySpokenCheck(withFile(SPOKEN_FILES.staking, OWNER_SPOKEN, 'spoken="Owner account (signs)"'), SPOKEN_FILES.staking));
+  caughtBySpokenCheck(withFile(SPOKEN_FILES.staking, OWNER_SPOKEN_ITEM, "spoken: 'Owner account (signs)'"), SPOKEN_FILES.staking));
 check('…(mutant) only the fallback name put back as the English literal "unknown" is caught',
-  caughtBySpokenCheck(withFile(SPOKEN_FILES.lend, LEND_OWNER_SPOKEN, "spoken: `${t('send.aa.row.owner')}: ${activeAccount?.name ?? 'unknown'}, ${spokenShortAddress(account.address)}`"), SPOKEN_FILES.lend));
+  caughtBySpokenCheck(withFile(SPOKEN_FILES.lend, OWNER_SPOKEN_ITEM, "spoken: `${t('send.aa.row.owner')}: ${activeAccount?.name ?? 'unknown'}, ${spokenShortAddress(account.address)}`"), SPOKEN_FILES.lend));
 check('…(mutant) the label joined with + from an English literal, or written as a template without placeholders, is caught',
-  caughtBySpokenCheck(withFile(SPOKEN_FILES.lend, LEND_OWNER_SPOKEN, "spoken: 'Owner account (signs): ' + (activeAccount?.name ?? t('settings.unknown'))"), SPOKEN_FILES.lend) &&
+  caughtBySpokenCheck(withFile(SPOKEN_FILES.lend, OWNER_SPOKEN_ITEM, "spoken: 'Owner account (signs): ' + (activeAccount?.name ?? t('settings.unknown'))"), SPOKEN_FILES.lend) &&
     caughtBySpokenCheck(withFile(SPOKEN_FILES.bridge, OWNER_SPOKEN, 'spoken={`Owner account (signs)`}'), SPOKEN_FILES.bridge));
 check('…(mutant) English text in a placeholder of t() is caught',
   caughtBySpokenCheck(withFile(SPOKEN_FILES.bridge, FROM_SPOKEN, "spoken={t('wc.approve.available', { button: 'From account' })}"), SPOKEN_FILES.bridge));
 check('…(mutant) a localize() of a text that is not a table entry is caught; one of a table entry is not',
-  caughtBySpokenCheck(withFile(SPOKEN_FILES.staking, FROM_SPOKEN, "spoken={localize('From the account')}"), SPOKEN_FILES.staking) &&
-    !caughtBySpokenCheck(withFile(SPOKEN_FILES.staking, FROM_SPOKEN, "spoken={localize('From account')}"), SPOKEN_FILES.staking));
+  caughtBySpokenCheck(withFile(SPOKEN_FILES.staking, FROM_SPOKEN_ITEM, "spoken: localize('From the account')"), SPOKEN_FILES.staking) &&
+    !caughtBySpokenCheck(withFile(SPOKEN_FILES.staking, FROM_SPOKEN_ITEM, "spoken: localize('From account')"), SPOKEN_FILES.staking));
 check('…(mutant) a new screen whose row speaks an English template over several lines is caught',
   caughtBySpokenCheck(createSourceQuery({ base: appSource, overlay: { 'src/screens/MutantSpokenScreen.tsx':
     "import { Row } from './StakingViews';\nexport function M({ total, theme }) {\n  return (\n    <Row\n      label=\"Total\"\n      value={total}\n      spoken={`Total: ${\n        total\n      }`}\n      theme={theme}\n    />\n  );\n}\n" } }), 'src/screens/MutantSpokenScreen.tsx'));
 
 // The nine account rows of the Bridge, Staking and Lend confirms: each spoken label, evaluated from its source, is in
 // English word for word the sentence it was before, and in Spanish the table's words; the row's visible label, value
-// and address line are the same attributes as before. Lend's three are folded under "Details": each is a call of
+// and address line are the same attributes as before. Lend's three and Staking's three are folded under "Details": each is a call of
 // rowDetailItem whose first argument holds the same label (through tx), value, address line and spoken sentence.
 /** The rowDetailItem calls of a file, each as the row's props: { rel, text(name), attributes } like a JSX element's. */
 function rowDetailItemRows(q, rel) {

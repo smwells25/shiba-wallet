@@ -90,6 +90,7 @@ const appModule = (rel) => import(pathToFileURL(join(APP_ROOT, rel)).href);
 /** The screens this helper knows: the flow table, its record, and the Screen keys of the review steps. */
 export const SCREENS = Object.freeze({
   lend: { table: './lend-trace.mjs', fixture: 'scripts/fixtures/lend-trace-before.json', reviewKeys: ['lend-approve', 'lend-confirm', 'lend-aa-confirm'] },
+  staking: { table: './staking-trace.mjs', fixture: 'scripts/fixtures/staking-trace-before.json', reviewKeys: ['staking-approve', 'staking-confirm', 'staking-aa-confirm'] },
 });
 
 /** The figures of the base that the FeeTotalRows of the tree stand for (see --write-figures). */

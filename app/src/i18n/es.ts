@@ -4269,5 +4269,7 @@ export const es: Readonly<Partial<Record<StringId, string>>> = {
   'confirm.summary.lend.supply': 'Depositas {amount} en Aave en {network}, desde {source}.',
   'confirm.summary.lend.withdraw': 'Retiras {amount} de Aave en {network}, a {source}.',
   'confirm.summary.lend.withdrawAll': 'Retiras todos tus {symbol} de Aave en {network} (ahora {amount}, más los intereses hasta que se incluya), a {source}.',
+  'confirm.summary.staking.approve': 'Permites que {contract} tome exactamente {amount} {symbol} de {source} en {network}. El paso siguiente lo usa todo.',
+  'confirm.summary.staking.action': '{action} en {network}, desde {source}.',
   // ---- END the summary sentences of the one confirm layout ----
 };

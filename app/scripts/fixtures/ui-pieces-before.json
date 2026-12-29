@@ -5617,19 +5617,6 @@
     "component": "src/screens/StakingViews.tsx#Row",
     "within": "StakingScreen",
     "attributes": {
-     "label": "\"From account\"",
-     "value": "{activeAccount?.name ?? '—'}",
-     "sub": "{account.address}",
-     "spoken": "{`${t('send.row.from')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "StakingScreen",
-    "attributes": {
      "label": "\"Token\"",
      "value": "{plan.approval.token}",
      "mono": "true",
@@ -5654,127 +5641,8 @@
     "component": "src/screens/StakingViews.tsx#Row",
     "within": "StakingScreen",
     "attributes": {
-     "label": "{t('send.row.maxFeePaidIn', { symbol })}",
-     "value": "{`${exact18(eoaQuote.fee)} ${symbol}`}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "StakingScreen",
-    "attributes": {
-     "label": "\"From account\"",
-     "value": "{activeAccount?.name ?? '—'}",
-     "sub": "{account.address}",
-     "spoken": "{`${t('send.row.from')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "StakingScreen",
-    "attributes": {
-     "label": "{plan.contractLabel}",
-     "value": "{eoaQuote.to}",
-     "mono": "true",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "StakingScreen",
-    "attributes": {
-     "label": "{t('send.row.maxFeePaidIn', { symbol })}",
-     "value": "{`${exact18(eoaQuote.fee)} ${symbol}`}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "StakingScreen",
-    "attributes": {
-     "label": "\"Total (worst case)\"",
-     "value": "{`${exact18(eoaQuote.total)} ${symbol}`}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "StakingScreen",
-    "attributes": {
-     "label": "\"Owner account (signs)\"",
-     "value": "{activeAccount?.name ?? '—'}",
-     "sub": "{account.address}",
-     "spoken": "{`${t('send.aa.row.owner')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "StakingScreen",
-    "attributes": {
-     "label": "{aaSenderLabel(aaQuote)}",
-     "value": "{aaQuote.sender}",
-     "mono": "true",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "StakingScreen",
-    "attributes": {
-     "key": "{`${i}-${c.to}`}",
-     "label": "{t('staking.aa.call', { n: i + 1, count: aaQuote.calls.length })}",
-     "value": "{c.to}",
-     "sub": "{c.value > 0n ? t('swap.aa.calldataValue', { bytes: c.data.length, value: exact18(c.value), symbol }) : t('swap.aa.calldata', { bytes: c.data.length })}",
-     "mono": "true",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "StakingScreen",
-    "attributes": {
-     "label": "{t('send.aa.row.smartBalance', { symbol })}",
-     "value": "{`${exact18(aaQuote.senderBalance)} ${symbol}`}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "StakingScreen",
-    "attributes": {
-     "label": "\"Deployment\"",
-     "value": "{aaQuote.deployed ? 'Already deployed' : 'Will deploy with this operation'}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "StakingScreen",
-    "attributes": {
-     "label": "{aaQuote.sponsored ? 'Network fee' : 'Max network fee (bundler estimate)'}",
-     "value": "{aaQuote.sponsored ? 'Sponsored — you pay 0' : `${exact18(aaQuote.fee)} ${symbol}`}",
+     "label": "\"Network fee\"",
+     "value": "\"Sponsored — you pay 0\"",
      "theme": "{theme}"
     },
     "spreads": [],

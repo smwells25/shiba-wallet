@@ -963,6 +963,8 @@ const CONFIRM_LAYOUT_WORDS = {
   'confirm.summary.lend.withdraw': ['You withdraw {amount} from Aave on {network}, to {source}.', 'Retiras {amount} de Aave en {network}, a {source}.'],
   'confirm.summary.lend.withdrawAll': ['You withdraw all your {symbol} from Aave on {network} (now {amount}, plus interest until it is included), to {source}.',
     'Retiras todos tus {symbol} de Aave en {network} (ahora {amount}, más los intereses hasta que se incluya), a {source}.'],
+  'confirm.summary.staking.approve': ['You allow {contract} to take exactly {amount} {symbol} from {source} on {network}. The next step uses all of it.', 'Permites que {contract} tome exactamente {amount} {symbol} de {source} en {network}. El paso siguiente lo usa todo.'],
+  'confirm.summary.staking.action': ['{action} on {network}, from {source}.', '{action} en {network}, desde {source}.'],
 };
 const CONFIRM_LAYOUT_NEW = Object.keys(CONFIRM_LAYOUT_WORDS);
 const NETWORK_SCOPE_NEW = ['banner.scope.evm', 'banner.scope.othersMain', 'banner.scope.bitcoinTest', 'banner.scope.solanaTest',

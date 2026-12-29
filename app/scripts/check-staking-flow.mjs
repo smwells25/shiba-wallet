@@ -45,9 +45,24 @@
 //
 //   node scripts/check-staking-flow.mjs --record
 //
-// which refuses a tree that has src/screens/staking/staking-flow.ts. It is not
-// brought up to date from a later tree: a change of what the screen does is a
-// change of the record, made and reviewed on its own.
+// which refuses a tree that has src/screens/staking/staking-flow.ts. A later
+// tree brings it up to date in two cases only, by the modes of
+// flow-rerecord.mjs (whose header says each condition):
+//
+//   node scripts/check-staking-flow.mjs --re-record
+//
+// when only what the screen draws changed: it refuses, and writes nothing,
+// unless the scenarios are the same and every event other than the drawing
+// (and a view's headers) is the record's; it prints each view drawn
+// differently. And
+//
+//   node scripts/check-staking-flow.mjs --add-scenarios
+//
+// for a scenario new in staking-trace.mjs, run on the screen code the record
+// was taken from: it refuses unless every recorded scenario gives its
+// recorded trace in full. A change of what the screen does (a step, an
+// argument, a button, an alert) is refused by both: it is a change of the
+// record, made and reviewed on its own.
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -58,6 +73,7 @@ import { WALLET_PROVIDER_FILES } from './wallet-provider-source.mjs';
 import { scenarioConfusableProblems } from './flow-trace.mjs';
 import * as FLOW_TRACE from './flow-trace.mjs';
 import { probeRows } from './flow-trace-probe.mjs';
+import { reRecordCommand } from './flow-rerecord.mjs';
 import { STAKING_WORLD_RULE, runScenario, scenarios, screenFilesLoaded } from './staking-trace.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -65,6 +81,7 @@ const FIXTURE_FILE = join(HERE, 'fixtures', 'staking-trace-before.json');
 const FLOW_FILE = 'src/screens/staking/staking-flow.ts';
 const HOOK_FILE = 'src/screens/staking/useStakingFlow.ts';
 const SCREEN_FILE = 'src/screens/StakingScreen.tsx';
+const SUMMARY_FILE = 'src/screens/staking/staking-summary.ts';
 const readApp = (rel) => readFileSync(join(APP_ROOT, rel), 'utf8');
 const json = (v) => JSON.stringify(v);
 const jsonBig = (v) => JSON.stringify(v ?? null, (_k, x) => (typeof x === 'bigint' ? `${x}n` : x));
@@ -100,6 +117,9 @@ if (process.argv.includes('--record')) {
   console.log(`recorded ${Object.keys(traces).length} scenarios to ${FIXTURE_FILE}`);
   process.exit(0);
 }
+
+// --re-record and --add-scenarios (flow-rerecord.mjs): each exits when asked for, and returns otherwise.
+await reRecordCommand({ argv: process.argv, who: 'check-staking-flow', fixtureFile: FIXTURE_FILE, flowFile: FLOW_FILE, appRoot: APP_ROOT, tracesOf: () => tracesOf() });
 
 /** The first difference between two traces, as text; '' when they are the same. */
 function firstDifference(want, got) {
@@ -199,8 +219,8 @@ async function screenMutant(what, rel, pairs, names) {
   check(name, diffs.length > 0 && !loadError, loadError ? `the mutant did not load: ${loadError}` : diffs[0] ?? 'every scenario named ran as recorded');
 }
 
-check("the helper compiles the screen's own files and no other: the screen, its hook and its flow",
-  json(screenFilesLoaded().sort()) === json([SCREEN_FILE, FLOW_FILE, HOOK_FILE].sort()), json(screenFilesLoaded()));
+check("the helper compiles the screen's own files and no other: the screen, its hook, its flow and its summary sentences",
+  json(screenFilesLoaded().sort()) === json([SCREEN_FILE, FLOW_FILE, HOOK_FILE, SUMMARY_FILE].sort()), json(screenFilesLoaded()));
 {
   /** The first event of a scenario run with `line` put first in the hook's file. */
   const firstEventWith = async (line) => (await runScenario(scenarios()['regular: Back'], { overlay: { [HOOK_FILE]: `${line}\n${readApp(HOOK_FILE)}` } }))[0];

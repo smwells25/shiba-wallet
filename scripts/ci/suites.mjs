@@ -495,16 +495,18 @@ export const APP_SCRIPTS = {
   // The one confirm layout as the screens' review steps use it: the phrase
   // for the paying account, a row folded under "Details" held to the Row it
   // stands for, the re-record mode of the flow suites, and the review steps
-  // of Lend run in every scenario of its flow table (the order of the layout,
-  // nothing that warns folded, the summary, the fee in base units, the amount
-  // that leaves exact where a fee is shortened, every fee the exact figure of
-  // the record before, fixtures/confirm-figures-before.json); with mutants of
-  // every rule (no network).
+  // of Lend and Staking run in every scenario of their flow tables (the order
+  // of the layout, nothing that warns folded, the summary, the fee in base
+  // units, the amount that leaves exact where a fee or total is shortened,
+  // every fee and total the exact figure of the record before,
+  // fixtures/confirm-figures-before.json); with mutants of every rule (no
+  // network).
   'check-confirm-layout.mjs': { kind: 'offline', summary: 'counts' },
   // The re-record mode a flow suite offers beside --record: a record brought
   // up to date from a later tree when only the drawing changed, and new
   // scenarios added on the code the record was taken from (used by
-  // check-lend-flow.mjs; held by check-confirm-layout.mjs).
+  // check-lend-flow.mjs and check-staking-flow.mjs; held by
+  // check-confirm-layout.mjs).
   'flow-rerecord.mjs': { kind: 'helper' },
   // A review helper, run by hand: the facts a screen's review steps tell a
   // person on a base commit and on the tree, compared without their order
