@@ -14077,6 +14077,243 @@
    }
   }
  },
+ "ConfirmDetails headings, tones and selectable lines lang=en theme=symbolic": {
+  "closed": {
+   "el": "View",
+   "props": {
+    "style": {
+     "gap": 8
+    }
+   },
+   "children": {
+    "array": [
+     {
+      "el": "Pressable",
+      "props": {
+       "accessibilityLabel": "Details",
+       "accessibilityRole": "button",
+       "accessibilityState": {
+        "expanded": false
+       },
+       "onPress": "ƒ",
+       "style": {
+        "alignItems": "center",
+        "flexDirection": "row",
+        "gap": 8,
+        "minHeight": 48,
+        "minWidth": 48
+       }
+      },
+      "children": {
+       "array": [
+        {
+         "el": "Text",
+         "props": {
+          "accessibilityElementsHidden": true,
+          "importantForAccessibility": "no",
+          "style": {
+           "color": "theme.accent",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "▸"
+        },
+        {
+         "el": "Text",
+         "props": {
+          "style": {
+           "color": "theme.accent",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "Details"
+        }
+       ]
+      }
+     },
+     null
+    ]
+   }
+  },
+  "open": {
+   "el": "View",
+   "props": {
+    "style": {
+     "gap": 8
+    }
+   },
+   "children": {
+    "array": [
+     {
+      "el": "Pressable",
+      "props": {
+       "accessibilityLabel": "Details",
+       "accessibilityRole": "button",
+       "accessibilityState": {
+        "expanded": true
+       },
+       "onPress": "ƒ",
+       "style": {
+        "alignItems": "center",
+        "flexDirection": "row",
+        "gap": 8,
+        "minHeight": 48,
+        "minWidth": 48
+       }
+      },
+      "children": {
+       "array": [
+        {
+         "el": "Text",
+         "props": {
+          "accessibilityElementsHidden": true,
+          "importantForAccessibility": "no",
+          "style": {
+           "color": "theme.accent",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "▾"
+        },
+        {
+         "el": "Text",
+         "props": {
+          "style": {
+           "color": "theme.accent",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "Details"
+        }
+       ]
+      }
+     },
+     {
+      "array": [
+       {
+        "el": "Text",
+        "key": "0",
+        "props": {
+         "accessibilityLabel": "What this sends, heading",
+         "accessibilityRole": "header",
+         "style": {
+          "color": "theme.textMuted",
+          "fontSize": 13,
+          "fontWeight": "600",
+          "marginTop": 4
+         }
+        },
+        "children": "What this sends"
+       },
+       {
+        "el": "Text",
+        "key": "1",
+        "props": {
+         "accessibilityLabel": "Supply 1.5 USDC to the pool",
+         "selectable": true,
+         "style": {
+          "color": "theme.text",
+          "fontSize": 13,
+          "lineHeight": 19
+         }
+        },
+        "children": "Supply 1.5 USDC to the pool 0xBfC9…2Eff."
+       },
+       {
+        "el": "Text",
+        "key": "2",
+        "props": {
+         "style": {
+          "color": "theme.textMuted",
+          "fontSize": 13,
+          "lineHeight": 19
+         }
+        },
+        "children": "Worst case at 3 gwei."
+       },
+       {
+        "el": "Text",
+        "key": "3",
+        "props": {
+         "accessibilityRole": "header",
+         "style": {
+          "color": "theme.textMuted",
+          "fontSize": 13,
+          "fontWeight": "600",
+          "marginTop": 4
+         }
+        },
+        "children": "Written into the call"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "closedAgain": {
+   "el": "View",
+   "props": {
+    "style": {
+     "gap": 8
+    }
+   },
+   "children": {
+    "array": [
+     {
+      "el": "Pressable",
+      "props": {
+       "accessibilityLabel": "Details",
+       "accessibilityRole": "button",
+       "accessibilityState": {
+        "expanded": false
+       },
+       "onPress": "ƒ",
+       "style": {
+        "alignItems": "center",
+        "flexDirection": "row",
+        "gap": 8,
+        "minHeight": 48,
+        "minWidth": 48
+       }
+      },
+      "children": {
+       "array": [
+        {
+         "el": "Text",
+         "props": {
+          "accessibilityElementsHidden": true,
+          "importantForAccessibility": "no",
+          "style": {
+           "color": "theme.accent",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "▸"
+        },
+        {
+         "el": "Text",
+         "props": {
+          "style": {
+           "color": "theme.accent",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "Details"
+        }
+       ]
+      }
+     },
+     null
+    ]
+   }
+  }
+ },
  "FeeTotalRow exact lang=en theme=symbolic": {
   "closed": {
    "el": "View",
@@ -15239,6 +15476,243 @@
          }
         },
         "children": "The simulation of this transfer passed."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "closedAgain": {
+   "el": "View",
+   "props": {
+    "style": {
+     "gap": 8
+    }
+   },
+   "children": {
+    "array": [
+     {
+      "el": "Pressable",
+      "props": {
+       "accessibilityLabel": "Detalles",
+       "accessibilityRole": "button",
+       "accessibilityState": {
+        "expanded": false
+       },
+       "onPress": "ƒ",
+       "style": {
+        "alignItems": "center",
+        "flexDirection": "row",
+        "gap": 8,
+        "minHeight": 48,
+        "minWidth": 48
+       }
+      },
+      "children": {
+       "array": [
+        {
+         "el": "Text",
+         "props": {
+          "accessibilityElementsHidden": true,
+          "importantForAccessibility": "no",
+          "style": {
+           "color": "theme.accent",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "▸"
+        },
+        {
+         "el": "Text",
+         "props": {
+          "style": {
+           "color": "theme.accent",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "Detalles"
+        }
+       ]
+      }
+     },
+     null
+    ]
+   }
+  }
+ },
+ "ConfirmDetails headings, tones and selectable lines lang=es theme=symbolic": {
+  "closed": {
+   "el": "View",
+   "props": {
+    "style": {
+     "gap": 8
+    }
+   },
+   "children": {
+    "array": [
+     {
+      "el": "Pressable",
+      "props": {
+       "accessibilityLabel": "Detalles",
+       "accessibilityRole": "button",
+       "accessibilityState": {
+        "expanded": false
+       },
+       "onPress": "ƒ",
+       "style": {
+        "alignItems": "center",
+        "flexDirection": "row",
+        "gap": 8,
+        "minHeight": 48,
+        "minWidth": 48
+       }
+      },
+      "children": {
+       "array": [
+        {
+         "el": "Text",
+         "props": {
+          "accessibilityElementsHidden": true,
+          "importantForAccessibility": "no",
+          "style": {
+           "color": "theme.accent",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "▸"
+        },
+        {
+         "el": "Text",
+         "props": {
+          "style": {
+           "color": "theme.accent",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "Detalles"
+        }
+       ]
+      }
+     },
+     null
+    ]
+   }
+  },
+  "open": {
+   "el": "View",
+   "props": {
+    "style": {
+     "gap": 8
+    }
+   },
+   "children": {
+    "array": [
+     {
+      "el": "Pressable",
+      "props": {
+       "accessibilityLabel": "Detalles",
+       "accessibilityRole": "button",
+       "accessibilityState": {
+        "expanded": true
+       },
+       "onPress": "ƒ",
+       "style": {
+        "alignItems": "center",
+        "flexDirection": "row",
+        "gap": 8,
+        "minHeight": 48,
+        "minWidth": 48
+       }
+      },
+      "children": {
+       "array": [
+        {
+         "el": "Text",
+         "props": {
+          "accessibilityElementsHidden": true,
+          "importantForAccessibility": "no",
+          "style": {
+           "color": "theme.accent",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "▾"
+        },
+        {
+         "el": "Text",
+         "props": {
+          "style": {
+           "color": "theme.accent",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "Detalles"
+        }
+       ]
+      }
+     },
+     {
+      "array": [
+       {
+        "el": "Text",
+        "key": "0",
+        "props": {
+         "accessibilityLabel": "What this sends, heading",
+         "accessibilityRole": "header",
+         "style": {
+          "color": "theme.textMuted",
+          "fontSize": 13,
+          "fontWeight": "600",
+          "marginTop": 4
+         }
+        },
+        "children": "What this sends"
+       },
+       {
+        "el": "Text",
+        "key": "1",
+        "props": {
+         "accessibilityLabel": "Supply 1.5 USDC to the pool",
+         "selectable": true,
+         "style": {
+          "color": "theme.text",
+          "fontSize": 13,
+          "lineHeight": 19
+         }
+        },
+        "children": "Supply 1.5 USDC to the pool 0xBfC9…2Eff."
+       },
+       {
+        "el": "Text",
+        "key": "2",
+        "props": {
+         "style": {
+          "color": "theme.textMuted",
+          "fontSize": 13,
+          "lineHeight": 19
+         }
+        },
+        "children": "Worst case at 3 gwei."
+       },
+       {
+        "el": "Text",
+        "key": "3",
+        "props": {
+         "accessibilityRole": "header",
+         "style": {
+          "color": "theme.textMuted",
+          "fontSize": 13,
+          "fontWeight": "600",
+          "marginTop": 4
+         }
+        },
+        "children": "Written into the call"
        }
       ]
      }
@@ -16533,6 +17007,243 @@
    }
   }
  },
+ "ConfirmDetails headings, tones and selectable lines lang=en theme=light": {
+  "closed": {
+   "el": "View",
+   "props": {
+    "style": {
+     "gap": 8
+    }
+   },
+   "children": {
+    "array": [
+     {
+      "el": "Pressable",
+      "props": {
+       "accessibilityLabel": "Details",
+       "accessibilityRole": "button",
+       "accessibilityState": {
+        "expanded": false
+       },
+       "onPress": "ƒ",
+       "style": {
+        "alignItems": "center",
+        "flexDirection": "row",
+        "gap": 8,
+        "minHeight": 48,
+        "minWidth": 48
+       }
+      },
+      "children": {
+       "array": [
+        {
+         "el": "Text",
+         "props": {
+          "accessibilityElementsHidden": true,
+          "importantForAccessibility": "no",
+          "style": {
+           "color": "#a65d13",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "▸"
+        },
+        {
+         "el": "Text",
+         "props": {
+          "style": {
+           "color": "#a65d13",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "Details"
+        }
+       ]
+      }
+     },
+     null
+    ]
+   }
+  },
+  "open": {
+   "el": "View",
+   "props": {
+    "style": {
+     "gap": 8
+    }
+   },
+   "children": {
+    "array": [
+     {
+      "el": "Pressable",
+      "props": {
+       "accessibilityLabel": "Details",
+       "accessibilityRole": "button",
+       "accessibilityState": {
+        "expanded": true
+       },
+       "onPress": "ƒ",
+       "style": {
+        "alignItems": "center",
+        "flexDirection": "row",
+        "gap": 8,
+        "minHeight": 48,
+        "minWidth": 48
+       }
+      },
+      "children": {
+       "array": [
+        {
+         "el": "Text",
+         "props": {
+          "accessibilityElementsHidden": true,
+          "importantForAccessibility": "no",
+          "style": {
+           "color": "#a65d13",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "▾"
+        },
+        {
+         "el": "Text",
+         "props": {
+          "style": {
+           "color": "#a65d13",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "Details"
+        }
+       ]
+      }
+     },
+     {
+      "array": [
+       {
+        "el": "Text",
+        "key": "0",
+        "props": {
+         "accessibilityLabel": "What this sends, heading",
+         "accessibilityRole": "header",
+         "style": {
+          "color": "#5c6470",
+          "fontSize": 13,
+          "fontWeight": "600",
+          "marginTop": 4
+         }
+        },
+        "children": "What this sends"
+       },
+       {
+        "el": "Text",
+        "key": "1",
+        "props": {
+         "accessibilityLabel": "Supply 1.5 USDC to the pool",
+         "selectable": true,
+         "style": {
+          "color": "#16181d",
+          "fontSize": 13,
+          "lineHeight": 19
+         }
+        },
+        "children": "Supply 1.5 USDC to the pool 0xBfC9…2Eff."
+       },
+       {
+        "el": "Text",
+        "key": "2",
+        "props": {
+         "style": {
+          "color": "#5c6470",
+          "fontSize": 13,
+          "lineHeight": 19
+         }
+        },
+        "children": "Worst case at 3 gwei."
+       },
+       {
+        "el": "Text",
+        "key": "3",
+        "props": {
+         "accessibilityRole": "header",
+         "style": {
+          "color": "#5c6470",
+          "fontSize": 13,
+          "fontWeight": "600",
+          "marginTop": 4
+         }
+        },
+        "children": "Written into the call"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "closedAgain": {
+   "el": "View",
+   "props": {
+    "style": {
+     "gap": 8
+    }
+   },
+   "children": {
+    "array": [
+     {
+      "el": "Pressable",
+      "props": {
+       "accessibilityLabel": "Details",
+       "accessibilityRole": "button",
+       "accessibilityState": {
+        "expanded": false
+       },
+       "onPress": "ƒ",
+       "style": {
+        "alignItems": "center",
+        "flexDirection": "row",
+        "gap": 8,
+        "minHeight": 48,
+        "minWidth": 48
+       }
+      },
+      "children": {
+       "array": [
+        {
+         "el": "Text",
+         "props": {
+          "accessibilityElementsHidden": true,
+          "importantForAccessibility": "no",
+          "style": {
+           "color": "#a65d13",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "▸"
+        },
+        {
+         "el": "Text",
+         "props": {
+          "style": {
+           "color": "#a65d13",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "Details"
+        }
+       ]
+      }
+     },
+     null
+    ]
+   }
+  }
+ },
  "FeeTotalRow exact lang=en theme=light": {
   "closed": {
    "el": "View",
@@ -17695,6 +18406,243 @@
          }
         },
         "children": "The simulation of this transfer passed."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "closedAgain": {
+   "el": "View",
+   "props": {
+    "style": {
+     "gap": 8
+    }
+   },
+   "children": {
+    "array": [
+     {
+      "el": "Pressable",
+      "props": {
+       "accessibilityLabel": "Detalles",
+       "accessibilityRole": "button",
+       "accessibilityState": {
+        "expanded": false
+       },
+       "onPress": "ƒ",
+       "style": {
+        "alignItems": "center",
+        "flexDirection": "row",
+        "gap": 8,
+        "minHeight": 48,
+        "minWidth": 48
+       }
+      },
+      "children": {
+       "array": [
+        {
+         "el": "Text",
+         "props": {
+          "accessibilityElementsHidden": true,
+          "importantForAccessibility": "no",
+          "style": {
+           "color": "#a65d13",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "▸"
+        },
+        {
+         "el": "Text",
+         "props": {
+          "style": {
+           "color": "#a65d13",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "Detalles"
+        }
+       ]
+      }
+     },
+     null
+    ]
+   }
+  }
+ },
+ "ConfirmDetails headings, tones and selectable lines lang=es theme=light": {
+  "closed": {
+   "el": "View",
+   "props": {
+    "style": {
+     "gap": 8
+    }
+   },
+   "children": {
+    "array": [
+     {
+      "el": "Pressable",
+      "props": {
+       "accessibilityLabel": "Detalles",
+       "accessibilityRole": "button",
+       "accessibilityState": {
+        "expanded": false
+       },
+       "onPress": "ƒ",
+       "style": {
+        "alignItems": "center",
+        "flexDirection": "row",
+        "gap": 8,
+        "minHeight": 48,
+        "minWidth": 48
+       }
+      },
+      "children": {
+       "array": [
+        {
+         "el": "Text",
+         "props": {
+          "accessibilityElementsHidden": true,
+          "importantForAccessibility": "no",
+          "style": {
+           "color": "#a65d13",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "▸"
+        },
+        {
+         "el": "Text",
+         "props": {
+          "style": {
+           "color": "#a65d13",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "Detalles"
+        }
+       ]
+      }
+     },
+     null
+    ]
+   }
+  },
+  "open": {
+   "el": "View",
+   "props": {
+    "style": {
+     "gap": 8
+    }
+   },
+   "children": {
+    "array": [
+     {
+      "el": "Pressable",
+      "props": {
+       "accessibilityLabel": "Detalles",
+       "accessibilityRole": "button",
+       "accessibilityState": {
+        "expanded": true
+       },
+       "onPress": "ƒ",
+       "style": {
+        "alignItems": "center",
+        "flexDirection": "row",
+        "gap": 8,
+        "minHeight": 48,
+        "minWidth": 48
+       }
+      },
+      "children": {
+       "array": [
+        {
+         "el": "Text",
+         "props": {
+          "accessibilityElementsHidden": true,
+          "importantForAccessibility": "no",
+          "style": {
+           "color": "#a65d13",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "▾"
+        },
+        {
+         "el": "Text",
+         "props": {
+          "style": {
+           "color": "#a65d13",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "Detalles"
+        }
+       ]
+      }
+     },
+     {
+      "array": [
+       {
+        "el": "Text",
+        "key": "0",
+        "props": {
+         "accessibilityLabel": "What this sends, heading",
+         "accessibilityRole": "header",
+         "style": {
+          "color": "#5c6470",
+          "fontSize": 13,
+          "fontWeight": "600",
+          "marginTop": 4
+         }
+        },
+        "children": "What this sends"
+       },
+       {
+        "el": "Text",
+        "key": "1",
+        "props": {
+         "accessibilityLabel": "Supply 1.5 USDC to the pool",
+         "selectable": true,
+         "style": {
+          "color": "#16181d",
+          "fontSize": 13,
+          "lineHeight": 19
+         }
+        },
+        "children": "Supply 1.5 USDC to the pool 0xBfC9…2Eff."
+       },
+       {
+        "el": "Text",
+        "key": "2",
+        "props": {
+         "style": {
+          "color": "#5c6470",
+          "fontSize": 13,
+          "lineHeight": 19
+         }
+        },
+        "children": "Worst case at 3 gwei."
+       },
+       {
+        "el": "Text",
+        "key": "3",
+        "props": {
+         "accessibilityRole": "header",
+         "style": {
+          "color": "#5c6470",
+          "fontSize": 13,
+          "fontWeight": "600",
+          "marginTop": 4
+         }
+        },
+        "children": "Written into the call"
        }
       ]
      }
@@ -18989,6 +19937,243 @@
    }
   }
  },
+ "ConfirmDetails headings, tones and selectable lines lang=en theme=dark": {
+  "closed": {
+   "el": "View",
+   "props": {
+    "style": {
+     "gap": 8
+    }
+   },
+   "children": {
+    "array": [
+     {
+      "el": "Pressable",
+      "props": {
+       "accessibilityLabel": "Details",
+       "accessibilityRole": "button",
+       "accessibilityState": {
+        "expanded": false
+       },
+       "onPress": "ƒ",
+       "style": {
+        "alignItems": "center",
+        "flexDirection": "row",
+        "gap": 8,
+        "minHeight": 48,
+        "minWidth": 48
+       }
+      },
+      "children": {
+       "array": [
+        {
+         "el": "Text",
+         "props": {
+          "accessibilityElementsHidden": true,
+          "importantForAccessibility": "no",
+          "style": {
+           "color": "#f0942f",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "▸"
+        },
+        {
+         "el": "Text",
+         "props": {
+          "style": {
+           "color": "#f0942f",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "Details"
+        }
+       ]
+      }
+     },
+     null
+    ]
+   }
+  },
+  "open": {
+   "el": "View",
+   "props": {
+    "style": {
+     "gap": 8
+    }
+   },
+   "children": {
+    "array": [
+     {
+      "el": "Pressable",
+      "props": {
+       "accessibilityLabel": "Details",
+       "accessibilityRole": "button",
+       "accessibilityState": {
+        "expanded": true
+       },
+       "onPress": "ƒ",
+       "style": {
+        "alignItems": "center",
+        "flexDirection": "row",
+        "gap": 8,
+        "minHeight": 48,
+        "minWidth": 48
+       }
+      },
+      "children": {
+       "array": [
+        {
+         "el": "Text",
+         "props": {
+          "accessibilityElementsHidden": true,
+          "importantForAccessibility": "no",
+          "style": {
+           "color": "#f0942f",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "▾"
+        },
+        {
+         "el": "Text",
+         "props": {
+          "style": {
+           "color": "#f0942f",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "Details"
+        }
+       ]
+      }
+     },
+     {
+      "array": [
+       {
+        "el": "Text",
+        "key": "0",
+        "props": {
+         "accessibilityLabel": "What this sends, heading",
+         "accessibilityRole": "header",
+         "style": {
+          "color": "#9aa3b0",
+          "fontSize": 13,
+          "fontWeight": "600",
+          "marginTop": 4
+         }
+        },
+        "children": "What this sends"
+       },
+       {
+        "el": "Text",
+        "key": "1",
+        "props": {
+         "accessibilityLabel": "Supply 1.5 USDC to the pool",
+         "selectable": true,
+         "style": {
+          "color": "#eceef2",
+          "fontSize": 13,
+          "lineHeight": 19
+         }
+        },
+        "children": "Supply 1.5 USDC to the pool 0xBfC9…2Eff."
+       },
+       {
+        "el": "Text",
+        "key": "2",
+        "props": {
+         "style": {
+          "color": "#9aa3b0",
+          "fontSize": 13,
+          "lineHeight": 19
+         }
+        },
+        "children": "Worst case at 3 gwei."
+       },
+       {
+        "el": "Text",
+        "key": "3",
+        "props": {
+         "accessibilityRole": "header",
+         "style": {
+          "color": "#9aa3b0",
+          "fontSize": 13,
+          "fontWeight": "600",
+          "marginTop": 4
+         }
+        },
+        "children": "Written into the call"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "closedAgain": {
+   "el": "View",
+   "props": {
+    "style": {
+     "gap": 8
+    }
+   },
+   "children": {
+    "array": [
+     {
+      "el": "Pressable",
+      "props": {
+       "accessibilityLabel": "Details",
+       "accessibilityRole": "button",
+       "accessibilityState": {
+        "expanded": false
+       },
+       "onPress": "ƒ",
+       "style": {
+        "alignItems": "center",
+        "flexDirection": "row",
+        "gap": 8,
+        "minHeight": 48,
+        "minWidth": 48
+       }
+      },
+      "children": {
+       "array": [
+        {
+         "el": "Text",
+         "props": {
+          "accessibilityElementsHidden": true,
+          "importantForAccessibility": "no",
+          "style": {
+           "color": "#f0942f",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "▸"
+        },
+        {
+         "el": "Text",
+         "props": {
+          "style": {
+           "color": "#f0942f",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "Details"
+        }
+       ]
+      }
+     },
+     null
+    ]
+   }
+  }
+ },
  "FeeTotalRow exact lang=en theme=dark": {
   "closed": {
    "el": "View",
@@ -20151,6 +21336,243 @@
          }
         },
         "children": "The simulation of this transfer passed."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "closedAgain": {
+   "el": "View",
+   "props": {
+    "style": {
+     "gap": 8
+    }
+   },
+   "children": {
+    "array": [
+     {
+      "el": "Pressable",
+      "props": {
+       "accessibilityLabel": "Detalles",
+       "accessibilityRole": "button",
+       "accessibilityState": {
+        "expanded": false
+       },
+       "onPress": "ƒ",
+       "style": {
+        "alignItems": "center",
+        "flexDirection": "row",
+        "gap": 8,
+        "minHeight": 48,
+        "minWidth": 48
+       }
+      },
+      "children": {
+       "array": [
+        {
+         "el": "Text",
+         "props": {
+          "accessibilityElementsHidden": true,
+          "importantForAccessibility": "no",
+          "style": {
+           "color": "#f0942f",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "▸"
+        },
+        {
+         "el": "Text",
+         "props": {
+          "style": {
+           "color": "#f0942f",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "Detalles"
+        }
+       ]
+      }
+     },
+     null
+    ]
+   }
+  }
+ },
+ "ConfirmDetails headings, tones and selectable lines lang=es theme=dark": {
+  "closed": {
+   "el": "View",
+   "props": {
+    "style": {
+     "gap": 8
+    }
+   },
+   "children": {
+    "array": [
+     {
+      "el": "Pressable",
+      "props": {
+       "accessibilityLabel": "Detalles",
+       "accessibilityRole": "button",
+       "accessibilityState": {
+        "expanded": false
+       },
+       "onPress": "ƒ",
+       "style": {
+        "alignItems": "center",
+        "flexDirection": "row",
+        "gap": 8,
+        "minHeight": 48,
+        "minWidth": 48
+       }
+      },
+      "children": {
+       "array": [
+        {
+         "el": "Text",
+         "props": {
+          "accessibilityElementsHidden": true,
+          "importantForAccessibility": "no",
+          "style": {
+           "color": "#f0942f",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "▸"
+        },
+        {
+         "el": "Text",
+         "props": {
+          "style": {
+           "color": "#f0942f",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "Detalles"
+        }
+       ]
+      }
+     },
+     null
+    ]
+   }
+  },
+  "open": {
+   "el": "View",
+   "props": {
+    "style": {
+     "gap": 8
+    }
+   },
+   "children": {
+    "array": [
+     {
+      "el": "Pressable",
+      "props": {
+       "accessibilityLabel": "Detalles",
+       "accessibilityRole": "button",
+       "accessibilityState": {
+        "expanded": true
+       },
+       "onPress": "ƒ",
+       "style": {
+        "alignItems": "center",
+        "flexDirection": "row",
+        "gap": 8,
+        "minHeight": 48,
+        "minWidth": 48
+       }
+      },
+      "children": {
+       "array": [
+        {
+         "el": "Text",
+         "props": {
+          "accessibilityElementsHidden": true,
+          "importantForAccessibility": "no",
+          "style": {
+           "color": "#f0942f",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "▾"
+        },
+        {
+         "el": "Text",
+         "props": {
+          "style": {
+           "color": "#f0942f",
+           "fontSize": 15,
+           "fontWeight": "600"
+          }
+         },
+         "children": "Detalles"
+        }
+       ]
+      }
+     },
+     {
+      "array": [
+       {
+        "el": "Text",
+        "key": "0",
+        "props": {
+         "accessibilityLabel": "What this sends, heading",
+         "accessibilityRole": "header",
+         "style": {
+          "color": "#9aa3b0",
+          "fontSize": 13,
+          "fontWeight": "600",
+          "marginTop": 4
+         }
+        },
+        "children": "What this sends"
+       },
+       {
+        "el": "Text",
+        "key": "1",
+        "props": {
+         "accessibilityLabel": "Supply 1.5 USDC to the pool",
+         "selectable": true,
+         "style": {
+          "color": "#eceef2",
+          "fontSize": 13,
+          "lineHeight": 19
+         }
+        },
+        "children": "Supply 1.5 USDC to the pool 0xBfC9…2Eff."
+       },
+       {
+        "el": "Text",
+        "key": "2",
+        "props": {
+         "style": {
+          "color": "#9aa3b0",
+          "fontSize": 13,
+          "lineHeight": 19
+         }
+        },
+        "children": "Worst case at 3 gwei."
+       },
+       {
+        "el": "Text",
+        "key": "3",
+        "props": {
+         "accessibilityRole": "header",
+         "style": {
+          "color": "#9aa3b0",
+          "fontSize": 13,
+          "fontWeight": "600",
+          "marginTop": 4
+         }
+        },
+        "children": "Written into the call"
        }
       ]
      }

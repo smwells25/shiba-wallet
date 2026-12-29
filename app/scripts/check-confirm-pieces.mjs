@@ -441,6 +441,15 @@ const ITEMS = [
   { kind: 'row', label: 'Call data', value: '0xa9059cbb', mono: true, sub: '4 bytes', valueSpoken: { accessibilityLabel: 'Call data starting a9059cbb' } },
   { kind: 'line', text: 'The simulation of this transfer passed.', spoken: { accessibilityLabel: 'Simulation passed' } },
 ];
+/** The later kinds and flags: a heading, a sentence kept in the text colour and selectable, and a sentence muted by name. */
+const KIND_ITEMS = [
+  { kind: 'heading', text: 'What this sends', spoken: { accessibilityLabel: 'What this sends, heading' } },
+  { kind: 'line', text: 'Supply 1.5 USDC to the pool 0xBfC9…2Eff.', selectable: true, tone: 'text', spoken: { accessibilityLabel: 'Supply 1.5 USDC to the pool' } },
+  { kind: 'line', text: 'Worst case at 3 gwei.', tone: 'muted' },
+  { kind: 'heading', text: 'Written into the call' },
+];
+/** Both lists of items the disclosure is drawn with, by name. */
+const ITEM_LISTS = { ITEMS, KIND_ITEMS };
 const FEE_CASES = {
   exact: { label: 'Network fee', feeOrTotal: 21000000000000n, decimals: 18, symbol: 'ETH' },
   shortened: { label: 'Network fee', feeOrTotal: 123456789012345678n, decimals: 18, symbol: 'ETH' },
@@ -501,6 +510,12 @@ async function piecesRecord(p) {
       }
       out[`ConfirmDetails lang=${lang} theme=${theme}`] = RT.session({ theme: THEMES[theme], lang }, (s) => {
         const closed = s.mount(h(Details, { items: ITEMS, theme: THEMES[theme], look: LOOK }));
+        const open = s.press();
+        const closedAgain = s.press();
+        return { closed, open, closedAgain };
+      });
+      out[`ConfirmDetails headings, tones and selectable lines lang=${lang} theme=${theme}`] = RT.session({ theme: THEMES[theme], lang }, (s) => {
+        const closed = s.mount(h(Details, { items: KIND_ITEMS, theme: THEMES[theme], look: LOOK }));
         const open = s.press();
         const closedAgain = s.press();
         return { closed, open, closedAgain };
@@ -659,10 +674,10 @@ const RULE = {
   detailsControl: 'ConfirmDetails\' control is a button named "Details" (the entry confirm.details, in the app\'s language) whose state says collapsed, then expanded once pressed',
   detailsTarget: 'ConfirmDetails\' control has a touch target of at least 48 by 48 dp (minWidth and minHeight)',
   detailsArrow: 'ConfirmDetails\' arrow (▸ closed, ▾ open) is hidden from a screen reader, and the label is drawn beside it; both in the accent colour',
-  detailsOpen: 'opened, ConfirmDetails draws each item in order, a row exactly as DetailRow draws it and a line as muted text with its speech; pressed again, it closes',
-  detailsData: 'the items of ConfirmDetails are closed data: each kind of ConfirmDetailItem holds only a kind, texts, flags and speech props (no element, component or function), the piece takes only items, theme and look, and draws nothing else it is given',
+  detailsOpen: 'opened, ConfirmDetails draws each item in order: a row exactly as DetailRow draws it; a line as text with its speech, muted unless its tone is "text", selectable only when it says so; a heading as muted semibold text with the header role and its speech; pressed again, it closes',
+  detailsData: 'the items of ConfirmDetails are closed data: each kind of ConfirmDetailItem holds only a kind, texts, flags, the tone "muted" or "text" and speech props (no element, component or function), the piece takes only items, theme and look, and draws nothing else it is given',
   detailsSites: 'no place of the app gives ConfirmDetails children, a spread, an element or a piece that warns or asks (a notice, a warning box, a consent switch, a simulation override, a risk or balance preview), and its file imports none of them (H-28: nothing that warns or asks is drawn inside the fold)',
-  detailsTypes: 'the type checker refuses an element given to ConfirmDetails as an item and as a child, and accepts plain items',
+  detailsTypes: 'the type checker refuses an element given to ConfirmDetails as an item, as a child and as a heading\'s text, and a line in a tone other than muted or text, and accepts plain items of every kind',
   feeExact: 'FeeTotalRow with a figure of at most six significant digits draws exactly what DetailRow draws with the exact figure and the symbol',
   feeShortened: 'FeeTotalRow with a longer figure draws the label, then a button whose text is "≤ " and the figure rounded up with the symbol, spoken "at most" and that figure (confirm.spoken.atMost), with the hint confirm.exact.hint, a polite live region, a collapsed state and a target of at least 48 by 48 dp; no exact line yet',
   feeOpen: 'pressed, FeeTotalRow\'s button is expanded, its spoken name also carries the exact line, and the exact line (confirm.exact: the exact figure with the symbol) is drawn right after it, selectable and muted; pressed again, the line goes and the name is "at most" alone',
@@ -839,9 +854,10 @@ const RULES = [
     }
     return out;
   }],
-  [RULE.detailsClosed, async (p) => detailsSteps(p, ({ closed }) => {
+  [RULE.detailsClosed, async (p) => detailsSteps(p, ({ closed, items }) => {
     const kids = childList(closed.children);
-    return kids.length === 1 && kids[0].el === 'Pressable' && !textsOf(closed).some((x) => /Nonce|Call data|simulation/.test(x)) ? null : `closed draws ${json(textsOf(closed))}`;
+    const itemTexts = items.flatMap((item) => (item.kind === 'row' ? [item.label, item.value] : [item.text]));
+    return kids.length === 1 && kids[0].el === 'Pressable' && !textsOf(closed).some((x) => itemTexts.includes(x)) ? null : `closed draws ${json(textsOf(closed))}`;
   })],
   [RULE.detailsControl, async (p) => detailsSteps(p, ({ closed, open, lang }) => {
     const c = childList(closed.children)[0];
@@ -866,10 +882,18 @@ const RULES = [
   })],
   [RULE.detailsOpen, async (p) => {
     const DetailRow = await p.get(DETAIL_ROW_REL, 'DetailRow');
-    return detailsSteps(p, ({ open, closedAgain, theme, themeName, lang }) => {
+    return detailsSteps(p, ({ open, closedAgain, theme, themeName, lang, items }) => {
       const kids = childList(open.children);
-      const rows = ITEMS.map((item) => {
-        if (item.kind === 'line') return { el: 'Text', props: { ...(item.spoken ?? {}), style: { color: theme.textMuted, fontSize: 13, lineHeight: 19 } }, children: item.text };
+      const rows = items.map((item) => {
+        if (item.kind === 'line') {
+          const colour = item.tone === 'text' ? theme.text : theme.textMuted;
+          return { el: 'Text', props: { ...(item.spoken ?? {}), ...(item.selectable === true ? { selectable: true } : {}), style: { color: colour, fontSize: 13, lineHeight: 19 } }, children: item.text };
+        }
+        if (item.kind === 'heading') {
+          // The stand-in lists a host's props in the order of their names.
+          const props = Object.fromEntries(Object.entries({ accessibilityRole: 'header', ...(item.spoken ?? {}), style: { color: theme.textMuted, fontSize: 13, fontWeight: '600', marginTop: 4 } }).sort(([x], [y]) => (x < y ? -1 : 1)));
+          return { el: 'Text', props, children: item.text };
+        }
         const { kind, ...rest } = item;
         void kind;
         return RT.session({ theme, lang }, (s) => s.mount(h(DetailRow, { look: LOOK, theme, ...rest })));
@@ -1095,22 +1119,24 @@ function sameSpeechAsWarning(warning, other, hasGlyph) {
 async function detailsSteps(p, rule) {
   const Details = await p.get(DETAILS_REL, 'ConfirmDetails');
   const out = [];
-  for (const themeName of Object.keys(THEMES)) {
-    for (const lang of ['en', 'es']) {
-      const theme = THEMES[themeName];
-      const steps = RT.session({ theme, lang }, (s) => {
-        const closed = s.mount(h(Details, { items: ITEMS, theme, look: LOOK }));
-        const open = s.press();
-        const closedAgain = s.press();
-        return { closed, open, closedAgain };
-      });
-      let problem;
-      try {
-        problem = rule({ ...steps, theme, themeName, lang });
-      } catch (e) {
-        problem = `the rule could not read the drawing: ${e.message}`;
+  for (const [listName, items] of Object.entries(ITEM_LISTS)) {
+    for (const themeName of Object.keys(THEMES)) {
+      for (const lang of ['en', 'es']) {
+        const theme = THEMES[themeName];
+        const steps = RT.session({ theme, lang }, (s) => {
+          const closed = s.mount(h(Details, { items, theme, look: LOOK }));
+          const open = s.press();
+          const closedAgain = s.press();
+          return { closed, open, closedAgain };
+        });
+        let problem;
+        try {
+          problem = rule({ ...steps, theme, themeName, lang, items });
+        } catch (e) {
+          problem = `the rule could not read the drawing: ${e.message}`;
+        }
+        if (problem) out.push(`${listName} theme=${themeName} lang=${lang}: ${problem}`);
       }
-      if (problem) out.push(`theme=${themeName} lang=${lang}: ${problem}`);
     }
   }
   return out;
@@ -1182,7 +1208,7 @@ async function resultSteps(p, rule) {
 }
 
 /** The property types a kind of ConfirmDetailItem may hold, as written: texts, flags and speech props. */
-const ITEM_PROPERTY_TYPES = new Set(['string', 'string | null', 'boolean', 'DetailRowSpoken']);
+const ITEM_PROPERTY_TYPES = new Set(['string', 'string | null', 'boolean', 'DetailRowSpoken', "'muted' | 'text'"]);
 
 /** Rule detailsData on the source: the item kinds hold only data, and the piece takes only items, theme and look. */
 function detailsTypeProblems(q) {
@@ -1273,7 +1299,9 @@ const PROBE = `import { ConfirmDetails } from '../ui/ConfirmDetails';
 import { Notice } from '../ui/Notice';
 import { detailRowLooks } from '../ui/detail-row-looks';
 import { lightTheme } from '../theme-palette';
-export const accepted = <ConfirmDetails items={[{ kind: 'row', label: 'Nonce', value: '7' }, { kind: 'line', text: 'Gas: 21000' }]} theme={lightTheme} look={detailRowLooks.plain} />;
+export const accepted = <ConfirmDetails items={[{ kind: 'row', label: 'Nonce', value: '7' }, { kind: 'line', text: 'Gas: 21000' }, { kind: 'heading', text: 'What this sends' }, { kind: 'line', text: 'Supply 1 USDC', selectable: true, tone: 'text' }, { kind: 'line', text: 'Worst case', tone: 'muted' }]} theme={lightTheme} look={detailRowLooks.plain} />;
+export const elementAsHeading = <ConfirmDetails items={[{ kind: 'heading', text: <Notice tone="danger">Funds may be lost.</Notice> }]} theme={lightTheme} look={detailRowLooks.plain} />;
+export const warningTone = <ConfirmDetails items={[{ kind: 'line', text: 'Funds may be lost.', tone: 'danger' }]} theme={lightTheme} look={detailRowLooks.plain} />;
 export const elementAsItem = <ConfirmDetails items={[<Notice tone="danger">Funds may be lost.</Notice>]} theme={lightTheme} look={detailRowLooks.plain} />;
 export const elementAsChild = <ConfirmDetails items={[]} theme={lightTheme} look={detailRowLooks.plain}><Notice tone="warning">Check the address.</Notice></ConfirmDetails>;
 `;
@@ -1312,6 +1340,8 @@ function typeProbeProblems(q) {
   const out = [];
   if (errorLines.has(lineOf('accepted')) || [1, 2, 3, 4].some((l) => errorLines.has(l))) out.push(`plain items are refused: ${diagnostics.map((d) => ts.flattenDiagnosticMessageText(d.messageText, ' ')).join(' | ').slice(0, 300)}`);
   if (!errorLines.has(lineOf('elementAsItem'))) out.push('an element given as an item compiles');
+  if (!errorLines.has(lineOf('elementAsHeading'))) out.push('an element given as a heading\'s text compiles');
+  if (!errorLines.has(lineOf('warningTone'))) out.push('a folded line in a tone other than muted or text compiles');
   if (!errorLines.has(lineOf('elementAsChild'))) out.push('an element given as a child compiles');
   return out;
 }
@@ -1387,7 +1417,20 @@ const MUTANTS = [
   { id: 'details-arrow-spoken', what: 'the disclosure\'s arrow left to a screen reader', rules: [RULE.detailsArrow],
     edits: [[DETAILS_REL, '<Text accessibilityElementsHidden importantForAccessibility="no" style={[styles.controlText, { color: theme.accent }]}>', '<Text style={[styles.controlText, { color: theme.accent }]}>']] },
   { id: 'details-line-in-text-colour', what: 'a folded line drawn in the text colour', rules: [RULE.detailsOpen],
-    edits: [[DETAILS_REL, '<Text key={i} {...item.spoken} style={[styles.line, { color: theme.textMuted }]}>', '<Text key={i} {...item.spoken} style={[styles.line, { color: theme.text }]}>']] },
+    edits: [[DETAILS_REL, "style={[styles.line, { color: item.tone === 'text' ? theme.text : theme.textMuted }]}", 'style={[styles.line, { color: theme.text }]}']] },
+  { id: 'details-tone-ignored', what: 'a folded line whose tone is "text" drawn muted', rules: [RULE.detailsOpen],
+    edits: [[DETAILS_REL, "style={[styles.line, { color: item.tone === 'text' ? theme.text : theme.textMuted }]}", 'style={[styles.line, { color: theme.textMuted }]}']] },
+  { id: 'details-selectable-ignored', what: 'a folded line that asks to be selectable drawn without it', rules: [RULE.detailsOpen],
+    edits: [[DETAILS_REL, '          {...(item.selectable === true ? { selectable: true } : {})}\n', '']] },
+  { id: 'details-heading-without-role', what: 'a folded heading drawn without the header role', rules: [RULE.detailsOpen],
+    edits: [[DETAILS_REL, '<Text key={i} accessibilityRole="header" {...item.spoken} style={[styles.heading,', '<Text key={i} {...item.spoken} style={[styles.heading,']] },
+  { id: 'details-heading-with-element', what: 'the heading kind carrying an element', rules: [RULE.detailsData], typeOnly: true,
+    edits: [[DETAILS_REL, "      readonly kind: 'heading';\n      readonly text: string;\n", "      readonly kind: 'heading';\n      readonly text: string;\n      readonly icon?: React.ReactNode;\n"]] },
+  { id: 'details-heading-text-element', what: 'a heading\'s text typed to take an element', rules: [RULE.detailsData, RULE.detailsTypes], typeOnly: true,
+    edits: [[DETAILS_REL, "import { useState } from 'react';", "import { useState, type ReactElement } from 'react';"],
+      [DETAILS_REL, "      readonly kind: 'heading';\n      readonly text: string;\n", "      readonly kind: 'heading';\n      readonly text: string | ReactElement;\n"]] },
+  { id: 'details-tone-widened', what: 'a folded line allowed a warning tone', rules: [RULE.detailsData, RULE.detailsTypes], typeOnly: true,
+    edits: [[DETAILS_REL, "      readonly tone?: 'muted' | 'text';", "      readonly tone?: 'muted' | 'text' | 'danger';"]] },
   { id: 'details-kind-with-element', what: 'a kind of folded line that carries an element', rules: [RULE.detailsData], typeOnly: true,
     edits: [[DETAILS_REL, "      readonly kind: 'line';\n      readonly text: string;\n", "      readonly kind: 'line';\n      readonly text: string;\n      readonly icon?: React.ReactNode;\n"]] },
   { id: 'details-draws-children', what: 'the disclosure drawing children it is given', rules: [RULE.detailsData],

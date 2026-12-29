@@ -2,12 +2,19 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Theme } from '../theme';
 import { useI18n } from '../i18n/useI18n.ts';
-import { lineHeight, space, typeScale } from '../theme-tokens';
+import { fontWeight, lineHeight, space, typeScale } from '../theme-tokens';
 import { DetailRow, type DetailRowLook, type DetailRowSpoken } from './DetailRow';
 
 /**
  * One line folded under "Details": a label-and-value row (drawn by DetailRow,
- * with the look the screen gives) or a plain sentence.
+ * with the look the screen gives), a plain sentence, or a heading over the
+ * lines that follow it.
+ *
+ * A sentence is drawn muted by default. `tone: 'text'` keeps a sentence that
+ * a screen draws in the text colour today in that colour inside the fold, and
+ * `selectable: true` lets its text be selected and copied, as a call line can
+ * be today. A heading is drawn with the header role, so a screen reader can
+ * still move to it by heading once the fold is open.
  *
  * WHY THIS IS DATA AND NOT ELEMENTS. The standing decision on the one confirm
  * layout (H-28 in docs/OPEN_ITEMS.md) is that nothing that warns, asks for an
@@ -35,6 +42,13 @@ export type ConfirmDetailItem =
     }
   | {
       readonly kind: 'line';
+      readonly text: string;
+      readonly spoken?: DetailRowSpoken;
+      readonly selectable?: boolean;
+      readonly tone?: 'muted' | 'text';
+    }
+  | {
+      readonly kind: 'heading';
       readonly text: string;
       readonly spoken?: DetailRowSpoken;
     };
@@ -101,7 +115,18 @@ function detailItem(item: ConfirmDetailItem, i: number, theme: Theme, look: Deta
       );
     case 'line':
       return (
-        <Text key={i} {...item.spoken} style={[styles.line, { color: theme.textMuted }]}>
+        <Text
+          key={i}
+          {...item.spoken}
+          {...(item.selectable === true ? { selectable: true } : {})}
+          style={[styles.line, { color: item.tone === 'text' ? theme.text : theme.textMuted }]}
+        >
+          {item.text}
+        </Text>
+      );
+    case 'heading':
+      return (
+        <Text key={i} accessibilityRole="header" {...item.spoken} style={[styles.heading, { color: theme.textMuted }]}>
           {item.text}
         </Text>
       );
@@ -130,5 +155,10 @@ const styles = StyleSheet.create({
   line: {
     fontSize: typeScale.footnote.fontSize,
     lineHeight: lineHeight.footnote,
+  },
+  heading: {
+    fontSize: typeScale.footnote.fontSize,
+    fontWeight: fontWeight.semibold,
+    marginTop: space.xs,
   },
 });
