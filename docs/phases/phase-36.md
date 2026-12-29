@@ -7274,3 +7274,260 @@ the wipe (the phrase's state declared in the Danger zone as well;
 does something else and on a wipe not awaited are kept.
 
 What is left: Q-69 and C-131.
+
+### The thirteenth push of phase 36 (2026-12-29)
+
+Under the same answer (H-05), the CTO pushed `150b541..b67b240` at 10:03
+UTC on 2026-12-29: five commits, e4dda91 (slice 36-22), 58bcf5b (slice
+36-11b), 5469ae8 (slice 36-22b), 12c1797 (slice 36-15) and b67b240 (the
+records of the twelfth push, of the four slices, of the emulator pass
+p36-emu3 and of the reviewers' answers). The checks before the push, all
+on b67b240: the whole offline runner in the main checkout, read before
+the push, ALL GREEN in one run (engine 1,833; app 20,261 across 108
+suites, 2 live-only skipped; repository suites 3,693 across 21; engine
+types 0 errors across 5 packages; 143 steps passed, 2 skipped; 653.5 s),
+the checkout clean and at b67b240 before and after; the secret scan of
+each of the five trees, clean (924 files in the first three, 936 in the
+two last, 7 binary files skipped); the CTO's own search of the 5,973
+added lines and the 297 message lines, with nothing found but lines
+looked at one by one: values of 64 hexadecimal digits that are one byte
+repeated (the stand-in hashes of the Bridge record), the 62 SHA-256
+digests of the wallet provider's record, five SHA-256 values of a
+record's children, and one address of a public block explorer with a
+stand-in hash; the search for the private matter of H-04, nothing; no
+commit from before the history of 2026-12-26 was rebuilt reachable from
+main. CI on b67b240: "completed, success", read at 10:18 UTC through
+.local/helpers/ci-check.sh.
+
+The message of slice 36-15's commit was amended once, straight after the
+commit, before anything was built on it or any builder was told of it,
+to re-wrap one line longer than 72 columns; the tree (88caefeb) is the
+one the whole run was made on, and 12c1797 is the only commit of the
+slice on main.
+
+A CORRECTION OF TWO COMMIT MESSAGES, which cannot be changed now that
+they are pushed: the messages of 58bcf5b (slice 36-11b) and 5469ae8
+(slice 36-22b) say of their whole runs "the only whole run at the time".
+What is established is less: each run was started while no other whole
+run was going; that no builder started one of its own before it ended
+was not watched. The entries of the two slices say it that way.
+
+### p36-s12 (2026-12-29): Cold sign's flow apart from its layout (stage 3, slice 36-12; commit ceea825)
+
+Built by the builder of slices 36-8 to 36-11b. MEANT TO LEAVE BEHAVIOUR
+AS IT IS. The builder's patch (patch id
+2af3ca04c4642d2498bf1596ec4f537880c63807; 16 files), made against the
+commit of slice 36-15, applies unchanged on the commit of the records
+that followed it and is committed as handed back.
+
+WHAT MOVED. app/src/screens/ColdSignScreen.tsx (1,463 lines) keeps the
+layout (793 lines). Its steps that have an effect are functions that
+receive their effects and return an outcome, in
+app/src/screens/coldSign/cold-sign-flow.ts (765 lines; it imports types
+only): the replacement's quote, the regular account's review, Max, the
+request shown as a QR code and the broadcast of what was scanned back;
+the smart account's review, Max, request and submission, and the wait
+for its receipt. The state, the effects in their old order and the
+binding of the steps are in coldSign/useColdSignFlow.ts (710 lines);
+every alert goes through one presenter that the screen hands in.
+ColdSignViews.tsx, wallet/cold-signing.ts and wallet/cold-aa.ts are
+untouched. The folder is coldSign and not cold-sign because the helper
+that lists a screen's files counts only a folder whose name begins with
+a lower-case letter and has no hyphen rule for it; two property names
+avoid defining a member named `replace`, which the reach lists of two
+suites would otherwise take for every string's `.replace()`.
+
+THE PLAN WAS WRONG ABOUT SIGNING, and the brief with it. The plan's line
+for this slice says "the regular path signs nothing on the phone; the
+smart-account path and the replacement do". The builder found, and the
+CTO read in the old screen, that NO path of Cold sign signs on the
+phone: the screen never called the wallet's signer or the device prompt,
+and its own comment said so ("This screen never signs"). The smart
+account's operation and the replacement are also signed by the off-line
+signer and scanned back. The new suite holds it by behaviour over all
+146 scenarios: no call of the signer, of the device prompt or of the key
+vault, while at least ten broadcasts and five submissions take place;
+four mutants that hand a step a signer, ask for the prompt or import the
+vault each fail that line.
+
+THE ORDER OF THE GATES, as the builder read it from the old screen and
+as the record holds it. The regular Show: for a replacement the spending
+limits are evaluated and, when over, asked about, a failure of the check
+being shown as "Spending limits could not be checked"; otherwise the
+spending gate; then the request is built with a new id. The broadcast:
+the endpoint compared with the quoted one (a change returns to the
+form); for a replacement the pending registry read again, a transaction
+no longer pending refused, the replacement checked again, sent and
+recorded for the limits; otherwise the scanned signature sent through
+the quoted endpoint; the rehearsal option consumed. The smart account's
+Show: the endpoint, the spending gate, the request prepared. Its Submit:
+the request's expiry, the endpoint, the submission, the accepted spend
+recorded, the wait for the receipt.
+
+HOW SAMENESS IS SHOWN. A new tracer, cold-sign-trace.mjs, runs the
+screen under Node in 146 scenarios (every phase, both accounts and the
+replacement, every refusal, each scan outcome, a change of account and
+of network between the review and the last step, the screen closed
+during each of eight held calls and during the first reads and the wait
+for a receipt); the record of the tree before is
+app/scripts/fixtures/cold-sign-trace-before.json, and the new suite
+check-cold-sign-flow (417 checks) holds the tree after to it, runs each
+step with recording fakes, and plants 138 mutants of the app's code
+beside those of its own rules. The shared helper flow-trace.mjs gains a
+step that closes the screen, the screen's route parameters, and a render
+that throws recorded as the scenario's end (check-flow-trace 123 to 134;
+each of the five other flow suites gains the four rows of the helper's
+rules it repeats, their records unchanged). check-cold-aa (146 to 148)
+and check-cold-signing (111 to 112) follow their pins into the flow file
+and the hook and scan every file of the screen for a forbidden import;
+check-inbox reads every file of the screen; check-ui-pieces names the
+hook as the place of the consent state with its mutant still planted;
+two fields of check-ui-containers' record change, two inline handlers
+being named ones now.
+
+THE CTO'S REVIEW. The record taken by the CTO on a fresh tree at the
+commit before, with only the tracer and the helper added, is
+byte-identical to the fixture (146 scenarios). The broadcast, the two
+requests, the submission and the signature handlers were read against
+the old handlers, and every line the slice adds to the screen. The
+converted pins were read. Of 38 mutants of the CTO's in the flow file,
+the hook and the screen (the endpoint, the limits, the replacement's
+second check, what is recorded for the limits, the expiry, the receipt,
+which signature stands for which request, what the screen hands the
+hook), 37 fail a named line of check-cold-sign-flow. The one that
+survives drops the clearing of the smart account's bundle on the way
+back to the form; nothing reads the bundle before the next review sets
+it again, so no behaviour changes with it. - The staged secret scan
+clean; the search for the private matter of H-04 nothing; the whole
+offline runner on the tree committed, started while no other whole run
+was going: ALL GREEN in one run (10:43:29 to 10:56:22 UTC): engine 1,833
+passed; app 20,712 passed across 109 suites, 2 live-only skipped; repo
+3,693 passed across 21 suites; engine types 0 errors; 144 steps passed,
+2 skipped; 772.0 s. The tree on main equals the one the run was made on.
+
+WHAT THE BUILDER FOUND AND DID NOT CHANGE (C-132): the broadcast is made
+for the account of the moment and nothing compares it with the account
+of the review (a wrong signer is refused by the send itself); a spending
+check that throws is an unhandled rejection on the regular Show and on
+the smart account's Show; a network change while a replacement is open
+quotes again; after the screen is closed an accepted spend is still
+recorded and a receipt's result still set; the smart account's scan
+button names no kind of code; two guards and three branches cannot be
+reached from the screen and are held by rows on the steps instead; the
+title is now set before the flow's mounted mark and not after it, which
+no traced call shows.
+
+NOT ESTABLISHED: nothing was run on a device; the helper's React is a
+stand-in.
+
+### p36-s31 (2026-12-29): the pieces of the one confirm layout (decision 5, slice 36-31, its first half; commit 932704f)
+
+Built by a fourth builder beside the screen slices, from the CTO's brief
+(.local/p36/BRIEF-36-31.md) and the reviewers' answers for the confirm
+layout (C-130). THE PLAN CHANGES HERE: slice 36-31 adds the pieces only,
+under app/src/ui, and no screen uses them yet; no box changes its tone.
+The tones are applied to the boxes by a later slice of their own
+(working name 36-31b), once the screens now being rebuilt have landed,
+with a fixture of every box's tone; of the eleven boxes the reviewers
+proposed for the info tone, nine move and two stay warnings
+(dca.whileOpen and sessions.recurring.whileOpen); the one Multisig line
+stays unfolded until Q-68 is answered; what a screen does in place when
+a send fails, and Q-67, belong to slice 36-34.
+
+THE PIECES. Notice.tsx: a notice box in three tones, danger, warning and
+info; the info tone is never spoken as a warning; the danger tone
+carries a warning sign that is hidden from a screen reader.
+WarningBox.tsx stays byte for byte as it is (check-sheet-a11y pins its
+source); Notice's warning tone is a second implementation of it, and the
+slice that applies the tones makes WarningBox a wrapper.
+ConfirmSummary.tsx: the summary sentence. ConfirmDetails.tsx: the
+"Details" fold, closed when drawn, which takes data only (a row, or a
+plain line), so that nothing that warns or asks can be drawn inside it
+(H-28). fee-total-figure.ts: a fee or a total shortened to six
+significant digits, rounded up only, with bigints alone; it refuses a
+figure that is not a bigint, a negative one, and decimals that are not a
+whole number of zero or more. FeeTotalRow.tsx: an exact figure drawn as
+a detail row draws it; a shortened one as a button marked "≤", spoken
+"at most", with the exact figure shown on a press. ResultView.tsx: the
+five states a send ends in (sent, sent to the bundler, included,
+reverted, not known); when the outcome is not known it offers "Back"
+only, takes no children and draws nothing that sends. Four new entries,
+English with a Spanish draft (H-02): confirm.details "Details",
+confirm.exact "Exact: {amount}", confirm.exact.hint "Shows the exact
+figure", confirm.spoken.atMost "at most {amount}".
+
+HOW IT IS HELD. A new suite, check-confirm-pieces (78 checks), draws
+every piece under a stand-in React of its own (state, refs, effects,
+timers, the focus event) in 210 recorded cases
+(app/scripts/fixtures/confirm-pieces-record.json); it holds WarningBox
+and Notice's warning tone to a record of WarningBox taken before Notice
+existed (app/scripts/fixtures/warning-box-before.json, 72 cases: what is
+drawn, what a screen reader is told, the focus events with their delays
+and cancellations); the amount rule to a table (the reviewers' 28 worked
+examples and the edges) and a seeded property check; the fold to its
+types, a rule on the source and the type checker; with 44 planted
+mutants, all caught by the builder's count. check-devmode gains the
+contrast of the two new tones in both palettes, with three mutants (499
+to 508); check-i18n gains a named group for the four entries (505 as
+before).
+
+ONE THING CHANGES FOR A USER: "Details" is now an entry of the string
+table, so a text that is exactly that word and passes through the table
+is shown as "Detalles" in Spanish. No file of the app passes that word
+today (the builder's search, repeated by the CTO on the tree before);
+whether outside data can reach the table as exactly that word is not
+established.
+
+THE CTO'S REVIEW. The builder's patch (patch id
+30894d89879cb65abdec7d0ed35d8f6a8812c2a1; 15 files), made against the
+commit of the records before slice 36-12, was applied on the commit of
+slice 36-12 with a three-way merge that needed no manual change (the
+patch committed: .local/p36/slices/p36-s31-cto.patch, patch id
+4c4798970fa2b5adea8f7f309708c183d7deca5d). Every piece and the four
+entries were read. The record of WarningBox, taken again by the CTO on
+the bare tip with only the suite's file added, is byte-identical to the
+fixture (72 cases). The amount rule was compared by the CTO with a
+reference written on the decimal text, with the properties checked
+beside it (never below the exact figure; exact when not shortened; at
+most six significant digits; rounded up by less than one unit of the
+sixth digit; the refusals): 30,871 cases, none differs. Of 33 mutants of
+the CTO's in the six pieces, WarningBox and the two tables (the tones'
+speech, the focus controller, the fold's state and its data-only rule,
+the row's exact line, the rounding, the result's buttons and notices,
+one changed character of WarningBox, an entry's words), all 33 fail a
+named line. - The staged secret scan clean; the search for the private
+matter of H-04 nothing; the whole offline runner on the tree committed,
+started while no other whole run was going: ALL GREEN in one run
+(11:06:39 to 11:19:52 UTC): engine 1,833 passed; app 20,799 passed
+across 110 suites, 2 live-only skipped; repo 3,693 passed across 21
+suites; engine types 0 errors; 145 steps passed, 2 skipped; 791.7 s. The
+tree on main equals the one the run was made on.
+
+WHAT IS LEFT (C-133). Nothing was drawn on a device: how the pieces
+look, how Android draws the warning sign (U+26A0 without a variation
+selector, the glyph RiskWarnings.tsx already uses), and how TalkBack or
+VoiceOver read the shortened row, the fold and the notices are not
+established; the live region the row uses is Android's alone. The look
+values are provisional and for the reviewers at the first emulator pass
+after a screen uses the pieces: the summary's weight, the accent
+"Details" label with its arrow, the 48-high button of a shortened
+figure, which makes that row taller than an exact one. ResultView draws
+the title of a reverted send in the success colour, as screens do today;
+whether that stays is the reviewers'. What the danger tone says to a
+screen reader outside the speech context is open and is, until decided,
+what a warning says. A warning sentence handed to the fold as plain text
+cannot be stopped by types; the rule for callers comes with the slices
+that use the fold. The stand-in React does not model StrictMode's double
+effects.
+
+AFTER IT, slice 36-32 was briefed to the same builder
+(.local/p36/BRIEF-36-32.md, outside the repository): the one layout on
+the reviews of Lend, Staking, Handle and Bridge, one patch per screen in
+that order. THE CTO'S READING OF ITS SCOPE: the review before the press
+only, in the reviewers' order (the network badge, the summary sentence
+and the rows a person checks, the fee and the total, everything that
+warns or asks, a closed "Details", the buttons); no step of a flow
+changes; no result screen changes and no failure moves into the screen,
+both being slice 36-34's; no box changes its tone; nothing that is a
+warning today is folded; Handle joins the layout, as the reviewer
+judged.
