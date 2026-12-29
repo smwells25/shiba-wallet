@@ -16,11 +16,16 @@
 //   4. no wallet module asks one of these ten methods with a hand-cast
 //      `(await transport('<method>', …)) as …` any more;
 //   5. planted mutations of node-reads.ts, each caught by a named check;
-//   6. the call sites that no other suite pins: the request each sends and
-//      what it does with an answer, with planted mutations of those sites.
+//   6. eight call sites, each with a rule of its own: the request it sends
+//      and what it does with an answer, with planted mutations of those
+//      sites.
 //
-// The call sites keep what they did before with every answer: the evidence
-// of slice 36-45 holds a table of their outcomes before and after the move.
+// Every call site of the ten reads, these eight included, is held against a
+// recorded table by check-node-read-sites.mjs: the requests it sends and its
+// outcome for each kind of answer. The table's rows, but for one probe added
+// afterwards (the bridge's header read at a block of its own), are the rows
+// taken on the tree before the reads moved into node-reads.ts, which were
+// equal after the move.
 //
 //   export PATH="$HOME/.nvm/versions/node/v24.21.0/bin:$PATH"
 //   node scripts/check-node-reads.mjs
@@ -288,12 +293,16 @@ for (const [label, pairs, expected] of MUTATIONS) {
 }
 
 // ---------------------------------------------------------------------------
-console.log('\ncheck-node-reads: 6. call sites the other suites do not pin: the request each sends, and what it does with an answer');
+console.log('\ncheck-node-reads: 6. eight call sites, each with a rule of its own: the request it sends, and what it does with an answer');
 // ---------------------------------------------------------------------------
 // Each rule takes the module of its own file (the real one, or a mutant of
 // it) and calls the exported function that makes the read, with stand-in
-// transports. The other call sites of the ten reads are pinned by the suites
-// of their own modules.
+// transports. These rules were written when the reads moved, for the eight
+// sites where a mutation planted then was caught by no suite of the site's
+// own module; later mutations showed that other sites have such gaps too.
+// Every call site of the ten reads, these eight included, is held against a
+// recorded table of its requests and outcomes by check-node-read-sites.mjs;
+// the suites of the modules pin some of the sites as well, not all.
 const SITE = '0x' + '34'.repeat(20);
 const BLOCK = { number: '0x100', timestamp: '0x65', hash: '0x' + '11'.repeat(32), baseFeePerGas: '0x3b9aca00', transactions: [] };
 
