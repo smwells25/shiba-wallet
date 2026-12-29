@@ -89,9 +89,13 @@ Collected on 2026-11-20 from the phase records:
   fingerprint (its wallet's phrase is in biometric-protected storage and
   written nowhere); never run an engine build in the checkout Metro
   serves from (Metro runs from an isolated git worktree with real dist
-  copies); never press BACK in loops; scroll Settings only with slow
-  swipes at the screen edge and never fling near the Danger zone; type
-  secrets only through the ADBKeyboard IME and redact every UI dump;
+  copies); never press BACK in loops; scroll the Settings index and
+  every sub-screen of Settings only with slow swipes at the screen edge
+  and never fling (the index's last row opens the Danger zone, which
+  holds the wipe); on the real wallet never open the Danger zone row and
+  never press "Show recovery phrase" (Settings → Accounts and backup →
+  Backup); type secrets only through the ADBKeyboard IME and redact
+  every UI dump;
   never run a Gradle build while driving the AVD (2026-10-10: the
   watchdog killed system_server) — build first, close Gradle, then drive;
   READ `adb shell dumpsys window | grep isKeyguardShowing` BEFORE ANY
@@ -181,8 +185,9 @@ Collected on 2026-11-20 from the phase records:
   Since phase 17 item 0 the app blocks screenshots everywhere by default.
   ON THE EMULATOR IT STAYS OFF (the Chairperson's request, 2026-10-11:
   the secure flag blanks the emulator window for a human watching it
-  live): turn Settings → Privacy → "Hide in the app switcher and block
-  screenshots" OFF if a pass finds it on, and leave it OFF at the end;
+  live): turn Settings → Privacy & security → Privacy → "Hide in the
+  app switcher and block screenshots" OFF if a pass finds it on, and
+  leave it OFF at the end;
   a pass that needs to prove the protection itself turns it on for that
   step only and off again afterwards. Since the lock-on-launch fix
   (phase 20, 2026-10-12) a COLD RELAUNCH SHOWS "Shiba Wallet is locked"

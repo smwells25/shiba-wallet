@@ -75,7 +75,7 @@ answer:
 | An EVM network you add yourself | Only the RPC address you entered for it |
 
 The Ethereum test networks are used only when you choose one under
-**Settings → Developer → Test network**; Bitcoin signet and Solana devnet
+**Settings → Networks → Test network**; Bitcoin signet and Solana devnet
 only while **Use Bitcoin signet** or **Use Solana devnet** is on in the
 same section.
 
@@ -89,7 +89,7 @@ and Solana addresses to each other. An ENS name you type is resolved
 through the same provider; a name whose resolver would send the wallet to
 another server (CCIP-Read) is refused, not followed.
 
-You can replace any default with a provider you choose in **Settings →
+You can replace any default with a provider you choose in **Settings → Networks →
 Network endpoints**. The app then sends these requests only to your
 provider for that network, with one exception: while the Bridge screen
 follows a transfer to or from another network (section 2.9), it reads that
@@ -126,7 +126,7 @@ requests can reach you on any screen.
   "Open items" below.
 
 The app ships with our WalletConnect project id. You can replace it with
-your own in **Settings → WalletConnect**.
+your own in **Settings → Connections → WalletConnect**.
 
 ### 2.3 Prices (on by default, can be turned off)
 
@@ -143,7 +143,7 @@ CoinGecko roughly when that transfer happened.
 Price alerts, if you set any, use the same price requests while the
 wallet is open; with no alert set, no price is requested for them.
 
-Turn this off with **Settings → Prices → Show fiat values**. When it is
+Turn this off with **Settings → Prices and swaps → Prices → Show fiat values**. When it is
 off, the app makes no request to CoinGecko at all. Assets on test
 networks are never priced. If you add an optional CoinGecko key in Settings, the app
 sends it only to `api.coingecko.com`.
@@ -212,7 +212,7 @@ platform and your settings, not by Shiba Wallet; we have not verified it.
 
 ### 2.8 Local reminders (off by default; nothing leaves your phone)
 
-If you turn on Settings → Privacy → Notifications ("Remind me when
+If you turn on Settings → Privacy & security → Notifications ("Remind me when
 something is due"), the wallet asks your phone to show a reminder when
 one of your recurring payments falls due, and an alert when the takeover
 check on the Inheritance screen finds that a recovery of one of your
@@ -384,7 +384,7 @@ phrase alone after an owner change.
 - No recovery phrase or private key, ever
 
 Because we hold no data about you, there is nothing for us to delete or
-export on request. To remove everything from your phone, use **Settings →
+export on request. To remove everything from your phone, use **Settings → Danger zone →
 Wipe wallet from this device** or uninstall the app. Data that third-party services keep
 about your requests (section 2) is governed by their own privacy
 policies; contact them directly. Transactions you broadcast are recorded
@@ -394,8 +394,8 @@ on public blockchains permanently and cannot be deleted by anyone.
 
 ## 5. Biometric protection: the trade-off
 
-You can choose **Settings → Recovery phrase protection → Protect with
-biometrics**. After that, your phone's operating system requires a
+You can choose **Settings → Accounts and backup → Recovery phrase protection →
+Protect with biometrics**. After that, your phone's operating system requires a
 fingerprint or face match every time the app reads the recovery phrase,
 including for every approval.
 
@@ -420,15 +420,15 @@ app never sees or stores biometric data.
 
 | Control | Where | Effect |
 |---|---|---|
-| Show fiat values | Settings → Prices | Off: no requests to CoinGecko |
-| Hide amounts | Home (eye icon) or Settings | Masks balances on screen. It does not change any network request |
-| Network endpoints | Settings → Network endpoints | Replace any default provider with your own |
-| WalletConnect project id | Settings → WalletConnect | Use your own Reown project id |
+| Show fiat values | Settings → Prices and swaps | Off: no requests to CoinGecko |
+| Hide amounts | Home (eye icon) or Settings → Privacy & security | Masks balances on screen. It does not change any network request |
+| Network endpoints | Settings → Networks → Network endpoints | Replace any default provider with your own |
+| WalletConnect project id | Settings → Connections → WalletConnect | Use your own Reown project id |
 | Disconnect dApps | Connections | Ends a WalletConnect session |
-| Optional services | Settings (indexers, Blockbook, bundler, paymaster, swaps) | Off until you enter them; Clear removes them |
-| Recovery phrase protection | Settings | Opt in to biometric-bound storage (section 5) |
-| Auto-lock | Settings | Locks the app after it has been in the background |
-| Wipe wallet from this device | Settings | Deletes the phrase, keys and app data from this phone |
+| Optional services | Settings → Networks (indexers, Blockbook), Settings → Smart account (bundler, paymaster) and Settings → Prices and swaps (swaps) | Off until you enter them; Clear removes them |
+| Recovery phrase protection | Settings → Accounts and backup | Opt in to biometric-bound storage (section 5) |
+| Auto-lock | Settings → Privacy & security | Locks the app after it has been in the background |
+| Wipe wallet from this device | Settings → Danger zone | Deletes the phrase, keys and app data from this phone |
 
 ---
 

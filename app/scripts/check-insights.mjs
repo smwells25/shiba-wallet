@@ -677,12 +677,12 @@ console.log('check-insights: DEMO step 51 names the exact labels (phase 26 item 
     set.indexOf('<Button title="Open the inbox" variant="secondary"') < set.indexOf('<AppPinSection scrollTo={scrollToSection} />') &&
     portfolio.includes("<Button title={t('insights.open')} variant=\"secondary\"") &&
     step(d).includes(`Portfolio → **${en['insights.open']}**`) &&
-    step(d).includes(`Settings → **Privacy** → **${en['insights.open']}**, the button directly after **Open the inbox**`);
+    step(d).includes(`Settings → **Privacy & security** → **${en['insights.open']}**, the button directly after **Open the inbox**`);
   // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
-  check('wiring: DEMO step 51: Portfolio → Risk overview, and Settings → Privacy → Risk overview right after "Open the inbox" — the labels the source draws', ok(demo, settings));
+  check('wiring: DEMO step 51: Portfolio → Risk overview, and Settings → Privacy & security → Risk overview right after "Open the inbox" — the labels the source draws', ok(demo, settings));
   // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('wiring: …mutant caught: the old vague wording ("the row after") back in the step',
-    !ok(demo.replace('Settings → **Privacy** → **Risk overview**, the button directly after **Open the inbox**', 'Settings → Privacy, the row after "Open the inbox"'), settings));
+    !ok(demo.replace('Settings → **Privacy & security** → **Risk overview**, the button directly after **Open the inbox**', 'Settings → Privacy, the row after "Open the inbox"'), settings));
   // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('wiring: …mutant caught: the Settings button moved away from "Open the inbox"',
     !ok(demo, settings.replace("<Button title={t('insights.open')} variant=\"secondary\"", '{/* moved */}')));

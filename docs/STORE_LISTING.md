@@ -267,7 +267,7 @@ price claims.
   assert which rating the questionnaire will produce.
 - **Review notes (App Store "App Review Information"; Play "App access"):**
   explain that there is no login; that the reviewer can create a new
-  wallet in the app; that Settings → Developer → Test network shows
+  wallet in the app; that Settings → Networks → Test network shows
   the test-network features without real funds; that sending needs a
   funded address (offer a Sepolia address funded by the team, never a
   phrase); and that WalletConnect can be tried by pairing with any public
@@ -330,7 +330,7 @@ states its reasoning.
   answer this question with counsel's guidance.
 - Do you provide a way for users to request that their data is deleted?
   The developer holds no user data. All data on the phone is removed by
-  Settings → Wipe wallet from this device or by uninstalling. Data held by
+  Settings → Danger zone → Wipe wallet from this device or by uninstalling. Data held by
   third-party providers is under their policies. Answer with counsel; the
   form's options should be checked when the account exists.
 - Data types: Financial info → Other financial info (collected, required,

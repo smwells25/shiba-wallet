@@ -1057,7 +1057,7 @@ run; a second Ctrl-C quits without ending it.
 
 ### The first pairing, for the presenter
 
-Before the run: the app is in Sepolia test mode (Settings, Developer), the
+Before the run: the app is in Sepolia test mode (Settings → Networks, Test network: Ethereum Sepolia), the
 active account is the smart account's owner (for the demonstration,
 Account 1), and the smart account holds enough test USDC for the item and
 can pay its fee. The app serves a smart-account connection only while its
@@ -1066,7 +1066,7 @@ owner is the active account (wc-controller.ts).
 1. Start the run. It prints the banner and, once the relay has the
    proposal, the pairing link.
 2. Copy the link (the whole line starting with `wc:`).
-3. In the app: Settings, then the "Connected apps" button, which opens the
+3. In the app: Settings → Connections, then the "Connected apps" button, which opens the
    "Connected apps" screen. Under "Connect a dApp with WalletConnect",
    paste the link into the "WalletConnect pairing link" field and tap
    "Connect". (On the emulator, getting the text into the field is the

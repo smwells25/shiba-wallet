@@ -639,7 +639,7 @@ All five were decided on 2026-10-14; section 7 records the answers.
 
 ### 6.1 Scope
 
-An app PIN (at least 6 digits) set from Settings → Privacy → "Duress PIN";
+An app PIN (at least 6 digits) set from Settings → Privacy & security → "Duress PIN";
 a duress PIN that differs from it; a decoy wallet with its own phrase in its
 own secure-store slot and its own scope (Stage 1) for every per-wallet record;
 the PIN screen at every launch and return; test and main networks alike (it
@@ -768,7 +768,7 @@ it takes and marks it for confirmation.
 
 "A duress PIN only makes sense once an app PIN is enabled." So the order is:
 
-1. **App PIN, opt-in.** Settings → Privacy offers an app PIN. While it is
+1. **App PIN, opt-in.** Settings → Privacy & security offers an app PIN. While it is
    off, nothing changes: the lock stays the device's own biometric / PIN
    prompt, as recorded in `lock.ts` and threat-model row T-09. While it is
    on, the app's own PIN pad (section 2.3, items 5–8; section 6.2–6.3) is
@@ -869,7 +869,7 @@ is on, not only when a duress PIN exists.** The reasons:
    dismissed in time; any slip contradicts the decoy.
 2. **(b) as literally written would itself reveal the duress PIN.** If
    reminders worked with an app PIN alone but stopped when a duress PIN was
-   added, the Settings → Notifications section would read differently in a
+   added, the Settings → Privacy & security → Notifications section would read differently in a
    wallet that has a duress PIN than in one that does not — and under the
    decoy, the coercer would see "reminders unavailable" in a wallet that
    (by its own Settings) has only an app PIN. Rule 1 (section 1.2) and the
@@ -1322,7 +1322,7 @@ Intel Core i7-9750H, the installed `@noble/hashes` 2.4.0 and `@scure/bip39`
 
 #### 8.2.1 What it is
 
-When the app lock is turned on (Settings → Privacy, today the section
+When the app lock is turned on (Settings → Privacy & security, today the section
 "App PIN", `duress.ts` line 290), the user chooses its kind: a 6-digit PIN
 (as built) or a passphrase. The kind belongs to the whole lock: the app
 secret and the duress secret are both PINs or both passphrases (section

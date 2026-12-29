@@ -354,7 +354,13 @@ is installed.
 
 Where it sits: a new section in Settings, below "Session keys"
 (`app/src/screens/SettingsScreen.tsx` lines 2690 to 2706 show that
-section's form), opening a new screen. The user-facing name ("Budgets for
+section's form), opening a new screen. (*Note added on 2026-12-29:* the
+file and lines cited are those of the screen as it was when this was
+written. Since phase 36 Settings is an index of sub-screens, and the
+"Session keys" section, `app/src/screens/settings/SessionKeysSection.tsx`,
+is drawn on Settings → Smart account,
+`app/src/screens/settings/SettingsSmartAccountScreen.tsx`; the new
+section goes below it there.) The user-facing name ("Budgets for
 an agent" is used below) is the reviewing team's to choose; the
 feature's internal name stays "mandate". "Spending limits" is already
 the name of an app-enforced feature (`app/src/i18n/en.ts` line 967) and

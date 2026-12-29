@@ -458,15 +458,17 @@ vault.
 The checks that read the Home, Send and Settings screens ask their
 questions through `app/scripts/screen-parts.mjs`, so that they keep
 holding when a screen is split into several files. Settings is split:
-its route file draws section components written in
-`app/src/screens/settings/`, and a check that needs its text reads
-`readScreen(appSource, 'Settings', 'ScrollView')`, never the route file
-by its path. That reading has each section's JSX where the screen draws
-it. A check of Settings whose name begins with "wiring:" pins how the
-present screen is put together and may be dropped on purpose by a
-rebuild; every other check is a rule to keep. A sweep that lists the
-files of `app/src/screens` or `app/src/components` reads their
-subfolders too. The helper treats these files as one screen's parts:
+its route file is an index of rows, each row opens a sub-screen, and the
+sub-screens draw section components written in `app/src/screens/settings/`;
+a check that needs its text reads
+`readScreen(appSource, 'Settings', 'ScrollView')`, which includes the
+sub-screens, never a route file by its path. That reading has each
+section's JSX where the screen draws it. A check of Settings whose name
+begins with "wiring:" pins how the present screen is put together and
+may be dropped on purpose by a rebuild; every other check is a rule to
+keep. A sweep that lists the files of `app/src/screens` or
+`app/src/components` reads their subfolders too. The helper treats these
+files as one screen's parts:
 
 - the route file, `app/src/screens/<Name>Screen.tsx`, which must exist;
 - its views file, `app/src/screens/<Name>Views.tsx`, when there is one;
@@ -520,8 +522,8 @@ from the screen; it follows only `navigate('Route')` and `push('Route')`
 calls that name the route as a string, so an index driven by data is not
 followed. `composedText` and `readScreen` write out the element each
 sub-screen returns after the route's own, so a check that reads a
-screen's text reads its sub-screens too. No screen has a sub-screen
-today.
+screen's text reads its sub-screens too. Settings is the only
+screen with sub-screens today: eleven, one for each row of its index.
 
 check-settings-split asks its rules over "places": the route's scroll
 and the element each sub-screen returns. Every child the scroll drew

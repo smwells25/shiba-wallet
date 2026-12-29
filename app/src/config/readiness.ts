@@ -62,7 +62,7 @@ import { translateIn } from '../i18n/index.ts';
  *    one-line assertFeatureAllowed call at its entry point.
  *
  * There is deliberately NO developer override: nothing a user can toggle
- * changes a status. Sepolia test mode (Settings → Developer) is where the
+ * changes a status. Sepolia test mode (Settings → Networks) is where the
  * gated features run.
  *
  * Every evidence id must exist in docs/THREAT_MODEL.md; scripts/

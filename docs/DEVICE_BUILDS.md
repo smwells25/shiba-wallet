@@ -521,7 +521,7 @@ networks and must match the upstream's `eth_chainId`, or it does not
 start. It stops by itself after 60 minutes (`--max-minutes`), accepts at
 most 5 operations (`--max-ops`), and stops on Ctrl-C or SIGTERM.
 
-**What to enter in the throwaway wallet** (Settings, the smart-account
+**What to enter in the throwaway wallet** (Settings → Smart account → Account Abstraction, the smart-account
 bundler URL of the same network). The start prints the address once; its
 path is a random token made at each start, so it changes every run and
 must not be written into any record:
@@ -593,7 +593,7 @@ On a **development** build (real phones, iOS and Android):
    `disableDeviceFallback: false`). On iOS, check that the Face ID prompt
    shows the `NSFaceIDUsageDescription` text from `app/app.json`.
 2. **The protected phrase class on iOS** (never run anywhere yet): Settings
-   → Recovery phrase protection → Protect with biometrics; one prompt per
+   → Accounts and backup → Recovery phrase protection → Protect with biometrics; one prompt per
    reveal and per approval; then re-enrol Face ID on a throwaway wallet
    and confirm the app shows the unreadable-phrase message rather than "no
    wallet" (`docs/THREAT_MODEL.md` 3.2.4–3.2.5).
@@ -631,7 +631,7 @@ that can be installed directly):
 The app blocks capture on the two screens that display the recovery
 phrase: `app/src/screens/BackupScreen.tsx` calls
 `usePreventScreenCapture()` for as long as the screen is mounted, and
-`app/src/screens/SettingsScreen.tsx` calls
+`app/src/screens/settings/SettingsAccountsScreen.tsx` (Settings → Accounts and backup) calls
 `preventScreenCaptureAsync('seed-reveal')` while the revealed phrase is
 shown and `allowScreenCaptureAsync('seed-reveal')` when it is hidden or
 the screen unmounts. Both screens render the phrase inline, not in a
@@ -706,7 +706,7 @@ Since phase 17 the whole app is protected by default, not only the
 phrase screens: `app/src/wallet/screen-protection.ts` calls
 `preventScreenCaptureAsync('app-wide')` at launch (and, on iOS,
 `enableAppSwitcherProtectionAsync(1.0)`, which blurs the app-switcher
-preview) while Settings → Privacy → "Hide in the app switcher and block
+preview) while Settings → Privacy & security → Privacy → "Hide in the app switcher and block
 screenshots" is on. The key is distinct from the phrase screens' keys,
 and the library releases the flag only when no key is held
 (`node_modules/expo-screen-capture/src/ScreenCapture.ts` lines 63-72), so
@@ -774,7 +774,7 @@ that is already deployed and holds a little test ETH.
 
 1. In Expo Go: Home shows the Passkey link for the deployed Kernel
    account; the screen shows the development-build note and no Add or
-   Test button. Settings → Passkey shows the same note.
+   Test button. Settings → Smart account → Passkey shows the same note.
 2. In the development build with the rpId still the placeholder: the same
    note appears (the gate is the rpId, not only the binary).
 3. With the domain configured: Add passkey shows the platform sheet for
