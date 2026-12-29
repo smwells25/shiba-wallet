@@ -45,6 +45,7 @@ import { partHolding, partsText, screenParts } from './screen-parts.mjs';
 import { runScenario as runStakingScenario, scenarios as stakingScenarios } from './staking-trace.mjs';
 import { WORLD_CONSTANTS as LEND_WORLD, runScenario as runLendScenario, scenarios as lendScenarios } from './lend-trace.mjs';
 import { runScenario as runHandleScenario, scenarios as handleScenarios } from './handle-trace.mjs';
+import { runScenario as runBridgeScenario, scenarios as bridgeScenarios } from './bridge-trace.mjs';
 
 async function rejection(fn) {
   try {
@@ -1071,7 +1072,8 @@ console.log('check-lending: mutation checks (each mutant must be caught)');
     // handler's own next step (the phase change that hides the confirm, or the WalletConnect hand-over).
     const GUARDED_PROMPTS = [
       // The Lend screen's smart-account confirm is checked by behaviour below, as the Staking screen's is.
-      ['src/screens/BridgeScreen.tsx', 'const onAaSend = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('aa-sending');"],
+      // The Bridge screen's smart-account confirm is checked by behaviour below too (its step is
+      // bridge/bridge-flow.ts sendFromSmartAccount since slice 36-11).
       // The Swap screen's smart-account step: its 'signing' progress is what moves the screen to 'aa-sending'
       // (SWAP_PHASE_AFTER.smartSwap.signing; check-swap-flow.mjs checks that mapping by behaviour).
       ['src/screens/swap/swap-flow.ts', 'export async function swapFromSmartAccount(', 'await requireLocalAuth(', "progress({ kind: 'signing' });"],
@@ -1110,17 +1112,18 @@ console.log('check-lending: mutation checks (each mutant must be caught)');
     };
     const readApp = (f) => read(f);
     const badSites = sitesOk(readApp);
-    check('phase 29 item 1 (b): every guarded device prompt (15 sites in 11 files, and the Staking, Lend and Handle screens\' below) is followed by afterDeviceApproval right before the handler\'s next step',
+    check('phase 29 item 1 (b): every guarded device prompt (14 sites in 10 files, and the Staking, Lend, Handle and Bridge screens\' below) is followed by afterDeviceApproval right before the handler\'s next step',
       badSites.length === 0, badSites.join('; '));
-    // The Staking, Lend and Handle screens' smart-account confirms, by behaviour: each screen run under Node
-    // (staking-trace.mjs, lend-trace.mjs and handle-trace.mjs, the tables check-staking-flow.mjs, check-lend-flow.mjs
-    // and check-handle-flow.mjs hold to their records). Right after the device prompt comes afterDeviceApproval with the
+    // The Staking, Lend, Handle and Bridge screens' smart-account confirms, by behaviour: each screen run under Node
+    // (staking-trace.mjs, lend-trace.mjs, handle-trace.mjs and bridge-trace.mjs, the tables check-staking-flow.mjs,
+    // check-lend-flow.mjs, check-handle-flow.mjs and check-bridge-flow.mjs hold to their records). Right after the device prompt comes afterDeviceApproval with the
     // guard's step, and right after it the phase change that hides the confirm ('aa-sending'); nothing the run records
     // (a call or a state set) comes between.
     const BY_BEHAVIOUR = [
       { screen: 'Staking', run: runStakingScenario, scenario: () => stakingScenarios()['smart: success, the receipt found, then the explorer and Done'] },
       { screen: 'Lend', run: runLendScenario, scenario: () => lendScenarios()['smart: success, the receipt found, then the explorer and Done'] },
       { screen: 'Handle', run: runHandleScenario, scenario: () => handleScenarios()['prepare (smart): one operation, then the wait'] },
+      { screen: 'Bridge', run: runBridgeScenario, scenario: () => bridgeScenarios()['smart: test ETH, one operation, the receipt found, then Done'] },
     ];
     const approvedProblem = async ({ run, scenario }, overlay = null) => {
       const trace = (await run(scenario(), { overlay })).filter((e) => e[0] !== 'drawn');
@@ -1149,7 +1152,7 @@ console.log('check-lending: mutation checks (each mutant must be caught)');
       const screens = readdirSync(join(APP_ROOT, 'src/screens'), { recursive: true }).filter((n) => n.endsWith('.tsx')).sort().map((n) => `src/screens/${n}`);
       const flowFiles = readdirSync(join(APP_ROOT, 'src/screens'), { recursive: true }).filter((n) => n.endsWith('.ts')).sort().map((n) => `src/screens/${n}`);
       const guarded = screens.filter((f) => read(f).includes('usePrePromptGuard()') && !f.endsWith('ColdSignScreen.tsx'));
-      // The Staking, Lend and Handle screens' parts are counted together, screen by screen: one call in all of a screen's parts
+      // The Staking, Lend, Handle and Bridge screens' parts are counted together, screen by screen: one call in all of a screen's parts
       // (its one guarded prompt, checked by behaviour above), wherever it is written.
       const byBehaviour = BY_BEHAVIOUR.map((e) => ({ screen: e.screen, parts: screenParts(appSource, e.screen) }));
       const files = [...guarded, ...flowFiles, 'src/wallet/WalletConnectContext.tsx'].filter((f) => !byBehaviour.some((b) => b.parts.includes(f)));
@@ -1184,8 +1187,17 @@ console.log('check-lending: mutation checks (each mutant must be caught)');
     // Source mutants of the sweep (text replaced in memory, not counted with the module mutants above): the call
     // removed from one site, moved after the phase change at another, and removed from the WalletConnect provider.
     // (The Lend confirm's "approved" stage removed is caught by behaviour above.)
-    const bridgeSrc = read('src/screens/BridgeScreen.tsx');
-    check(`MUTANT (${'the "approved" stage removed from the Bridge confirm'}) is caught (source)`, sitesOk((f) => f === 'src/screens/BridgeScreen.tsx' ? bridgeSrc.replace("    await afterDeviceApproval(step);\n    setPhase('aa-sending');", "    setPhase('aa-sending');") : read(f)).length === 1);
+    // The Bridge confirm's, by behaviour since slice 36-11 (its step moved to bridge/bridge-flow.ts): the screen's
+    // hook hands the step an "approved" stage that does nothing, in place of the guard's afterDeviceApproval.
+    {
+      const BRIDGE_HOOK = 'src/screens/bridge/useBridgeFlow.ts';
+      const hookSrc = read(BRIDGE_HOOK);
+      const from = '        requireLocalAuth,\n        afterDeviceApproval,\n';
+      const found = hookSrc.split(from).length === 2
+        ? await approvedProblem(BY_BEHAVIOUR.find((e) => e.screen === 'Bridge'), { [BRIDGE_HOOK]: hookSrc.replace(from, () => '        requireLocalAuth,\n        afterDeviceApproval: async () => undefined,\n') })
+        : 'mutant not built';
+      check(`MUTANT (${'the "approved" stage removed from the Bridge confirm'}) is caught (behaviour)`, found !== '' && !found.startsWith('the scenario did not run') && found !== 'mutant not built', found);
+    }
     // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
     const sendSrc = read('src/screens/SendScreen.tsx');
     check(`MUTANT (${'the Send confirm\'s phase set before the "approved" line is drawn'}) is caught (source)`, sitesOk((f) => f === 'src/screens/SendScreen.tsx' ? sendSrc.replace("    if (quote.kind === 'aa') await afterDeviceApproval(step);\n    setPhase('sending');", "    setPhase('sending');\n    if (quote.kind === 'aa') await afterDeviceApproval(step);") : read(f)).length === 1);

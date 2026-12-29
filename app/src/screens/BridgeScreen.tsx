@@ -1,68 +1,42 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Switch, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { httpTransport as evmHttpTransport } from '@shiba-wallet/chains-evm';
 import type { RootStackParamList } from '../navigation';
 import { spokenShortAddress, withShortAddresses } from '../a11y';
 import { Button, ImportedKeyNotice, TestNetworksOnlyCard, WarningBox, screenStyle, switchColors, useFieldLabels } from '../components';
-import { callWithFailover, getEndpoint, type NetworkEndpoint, type UsableEndpoint } from '../config/networks';
+import { getEndpoint, type NetworkEndpoint, type UsableEndpoint } from '../config/networks';
 import { readinessGate } from '../config/readiness';
-import { sanitizeEndpointMessage } from '../config/endpoint-probe';
 import { useTheme } from '../theme';
 import { T } from '../i18n/T';
-import { localize, t, translateIn, tx } from '../i18n/index';
+import { localize, t, tx } from '../i18n/index';
 import { useI18n } from '../i18n/useI18n';
 import { BalanceChangePreview } from '../components/BalanceChangePreview';
 import { RiskWarnings } from '../components/RiskWarnings';
-import { SpendingPolicyNotice, spendingGateForQuote } from '../components/SpendingPolicyViews';
+import { SpendingPolicyNotice } from '../components/SpendingPolicyViews';
 import { AaDepositNote } from '../components/AaDepositNote';
 import { NOTE_VIEW_SCROLL_PROPS, TransactionNoteField, dismissKeyboardThenClose } from '../components/TransactionNoteField';
 import { PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
-import { afterDeviceApproval, type PrePromptStep } from '../wallet/pre-prompt-guard';
 import { useWallet } from '../wallet/WalletContext';
 import { useOwnEvmAddresses } from '../wallet/useOwnAddresses';
 import { usePrefs } from '../wallet/PrefsContext';
-import { requireLocalAuth } from '../wallet/biometric';
-import { AsyncStorage } from '../wallet/store-keys';
-import { parseUnits } from '../wallet/balances';
 import { multisigRouteRefusal, watchOnlyRouteRefusal } from '../wallet/watch-only';
-import { waitForAllowance } from '../wallet/swap';
 import { evmProfileByCaip2 } from '../config/evm-chain';
-import {
-  EVM_CHAIN_ID,
-  QUOTE_ENDPOINT_CHANGED_TITLE,
-  describeSendError,
-  quoteEndpointChange,
-  sendEvm,
-  type EvmSendQuote,
-  type SendResult,
-} from '../wallet/send';
+import { EVM_CHAIN_ID } from '../wallet/send';
 import {
   aaAccountTypeLabel,
   aaSenderLabel,
-  checkAaQuoteBeforeApproval,
   createAaClientFromConfig,
-  describeAaError,
   effectiveAaAccountType,
-  fetchUserOpReceipt,
   getAaConfig,
   isAaConfigured,
-  resolveAaSender,
-  sendAa,
-  waitForAaReceipt,
   type AaChainConfig,
   type AaClientBundle,
-  type AaSendQuote,
 } from '../wallet/aa';
 import {
   BRIDGE_ASSETS,
-  BRIDGE_TRACK_INTERVAL_MS,
-  BridgeRefusal,
-  broadcastStamped,
   bridgeAmountHint,
   bridgeAmountPlaceholder,
   bridgeApprovePromptTitle,
-  bridgeAssetDecimals,
   bridgeAssetLabel,
   bridgeConfirmModel,
   bridgeMintBlocker,
@@ -71,12 +45,6 @@ import {
   bridgeMintCallSpoken,
   bridgeMintRecipientLine,
   bridgeSpokenText,
-  bridgeMintPromptTitle,
-  bridgeNeedsApproval,
-  defaultBridgeAsset,
-  prepareBridgeApprove,
-  prepareBridgeMint,
-  trackedPatch,
   usdcRecipientNote,
   usdcSmartRecipientUnavailable,
   bridgeChoiceNote,
@@ -84,99 +52,45 @@ import {
   bridgeProviderChoiceHint,
   bridgeButtonsNeedProviderLine,
   chosenBridgeProvider,
-  withBridgeQuoteDeadline,
   bridgeOfferFor,
   bridgePromptTitle,
   bridgeProviderRows,
   bridgeRetryBlocker,
   bridgeRetryCall,
-  bridgeRetryPromptTitle,
   bridgeSourceFeeLines,
   bridgeSwitchButtonTitle,
   bridgeSwitchTarget,
-  bridgeTransferFinal,
-  defaultChainTransport,
+  defaultBridgeAsset,
   listBridgeTransfers,
   loadBridgeTransfers,
-  prepareBridgeAa,
-  prepareBridgeRetry,
-  prepareBridgeSend,
-  quoteBridge,
-  recordBridgeTransfer,
-  resetBridgeTransfers,
   regularRecipientNote,
   smartAccountRecipientNote,
   subscribeBridgeTransfers,
   upgradedAccountRecipientNote,
-  trackBridgeTransfer,
-  bridgeCheckErrorText,
-  updateBridgeTransfer,
   type BridgeAssetChoice,
   type BridgeOffer,
   type BridgePlan,
-  type BridgeReaders,
   type BridgeTransferRecord,
 } from '../wallet/bridge';
 import { NetworkBadge, Row, exact18 } from './StakingViews';
 import { confirmStyles as styles, confirmContent } from '../ui/confirm-styles';
-import { BridgeWarning, ProviderRadioRow, TransferStatusCard, TrustStatementCard, type ProviderRowQuote } from './BridgeViews';
+import { BridgeWarning, ProviderRadioRow, TransferStatusCard, TrustStatementCard } from './BridgeViews';
 import { Screen } from '../ui/Screen';
 import { screenContentStyle } from '../ui/screen-style';
 import { TextField } from '../ui/TextField';
 import { confirmFieldLook } from '../ui/text-field-looks';
+import {
+  bindBridgeActions,
+  bindRecordStepActions,
+  bridgeRecordTrackable,
+  errorText,
+  useBridgeFlow,
+  useBridgeTracking,
+  useMintBalance,
+  useRecordStep,
+} from './bridge/useBridgeFlow';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Bridge'>;
-
-/**
- * The readers the adapters need: the active network's endpoint for the
- * active network, the built-in default endpoints (with failover) for every
- * other network, and the configured bundler of the sending network for a
- * smart-account transfer whose bundle transaction is not known yet.
- */
-function bridgeReadersFor(activeChainIdDecimal: string, sourceUrl: string | null): BridgeReaders {
-  return {
-    transportFor: (chainId: number) =>
-      sourceUrl !== null && String(chainId) === activeChainIdDecimal ? evmHttpTransport(sourceUrl) : defaultChainTransport(chainId),
-    userOpReceipt: async ({ chainId, userOpHash }) => {
-      const config = await getAaConfig(`eip155:${chainId}`);
-      if (!config.bundlerUrl) throw new Error('No bundler is configured for that network any more, so the smart-account operation’s receipt cannot be read.');
-      return fetchUserOpReceipt(config.bundlerUrl, userOpHash);
-    },
-  };
-}
-
-/** Whether tracking can ask about a record: it has a source transaction, or an operation to resolve it from. */
-function bridgeRecordTrackable(record: BridgeTransferRecord): boolean {
-  return !bridgeTransferFinal(record) && (record.sourceTxHash !== null || record.userOpHash !== null);
-}
-
-/**
- * Asks where one recorded transfer is and stores the answer (or the error,
- * as plain text) on the record. A transfer already being checked is
- * skipped, so the 15-second timer and "Check now" never overlap.
- */
-async function checkBridgeRecord(
-  record: BridgeTransferRecord,
-  readers: BridgeReaders,
-  inFlight: Set<string>,
-  busy: (id: string, on: boolean) => void,
-): Promise<void> {
-  if (inFlight.has(record.id)) return;
-  inFlight.add(record.id);
-  busy(record.id, true);
-  try {
-    const status = await trackBridgeTransfer(record, readers);
-    // The status, and a CCTP transfer's checked attested message, so a restart can offer the mint again.
-    updateBridgeTransfer(record.id, trackedPatch(record, status, Date.now()));
-  } catch (e) {
-    // This wallet's own refusals are shown whole; only node and endpoint
-    // errors are cut to their first sentence (pass p23-cctp-recheck).
-    updateBridgeTransfer(record.id, { checkedAt: Date.now(), checkError: bridgeCheckErrorText(e) });
-  } finally {
-    inFlight.delete(record.id);
-    busy(record.id, false);
-  }
-}
 
 /**
  * The smart-account bundle, built from the node URL it is pinned to (its
@@ -210,23 +124,6 @@ function offerOrError(caip2: string, asset: BridgeAssetChoice, refused: boolean)
   } catch (e) {
     return { offer: null, error: errorText(e) };
   }
-}
-
-type Phase = 'form' | 'preparing' | 'approve' | 'approving' | 'confirm' | 'sending' | 'aa-confirm' | 'aa-sending' | 'success';
-
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
-/**
- * A refusal (this wallet's or the provider's own, shown verbatim) is its
- * own sentence; anything else in the send screens' wording with the
- * network's coin name.
- */
-function describeBridgeError(e: unknown, symbol: string): string {
-  const name = (e as { name?: unknown } | null)?.name;
-  if (e instanceof BridgeRefusal || name === 'BridgeRefusal' || name === 'FeatureNotAllowedError') return errorText(e);
-  const { title, detail } = describeSendError(e, symbol, symbol);
-  const clean = sanitizeEndpointMessage(detail);
-  return clean === '' ? title : `${title}\n${clean}`;
 }
 
 /**
@@ -268,29 +165,18 @@ export function BridgeScreen({ navigation }: Props) {
   const keyless = activeAccount?.watchOnly === true ? watchOnlyRouteRefusal('Bridge') : activeAccount?.multisig === true ? multisigRouteRefusal('Bridge') : null;
 
   const [endpoint, setEndpoint] = useState<NetworkEndpoint | null | undefined>(undefined);
-  const [phase, setPhase] = useState<Phase>('form');
+  // The flow's state (the phase, the form's error and quotes, what a confirm shows, the result): bridge/useBridgeFlow.ts.
+  const flow = useBridgeFlow();
+  const { phase, formError, setFormError, rowQuotes, setRowQuotes, quoting, result, aaResult, sentNetwork, sentRecordId } = flow;
+  const { plan, eoaQuote, aaQuote, quotedUrl, notice, approveTxid } = flow.review;
   // Phase 27 item 2: the smart-account confirm's busy state while the checks before the device prompt run.
   const prePrompt = usePrePromptGuard();
   const [destination, setDestination] = useState<number | null>(null);
   // The asset (the user's input, like the destination chip); the provider is never chosen for the user.
   const [assetPick, setAssetPick] = useState<BridgeAssetChoice | null>(null);
   const [recipientPick, setRecipientPick] = useState<'regular' | 'smart-account'>('regular');
-  const [notice, setNotice] = useState<string | null>(null);
-  const [approveTxid, setApproveTxid] = useState<string | null>(null);
   const [providerId, setProviderId] = useState<string | null>(null);
   const [amountText, setAmountText] = useState('');
-  const [formError, setFormError] = useState<string | null>(null);
-  const [rowQuotes, setRowQuotes] = useState<{ key: string; byProvider: Record<string, ProviderRowQuote | string> } | null>(null);
-  const [quoting, setQuoting] = useState(false);
-  const [plan, setPlan] = useState<BridgePlan | null>(null);
-  const [eoaQuote, setEoaQuote] = useState<EvmSendQuote | null>(null);
-  const [aaQuote, setAaQuote] = useState<AaSendQuote | null>(null);
-  const [quotedUrl, setQuotedUrl] = useState<string | null>(null);
-  const [result, setResult] = useState<SendResult | null>(null);
-  const [aaResult, setAaResult] = useState<{ userOpHash: string; receiptState: 'pending' | 'found' | 'timeout'; success: boolean | null; txHash: string | null } | null>(null);
-  const [sentNetwork, setSentNetwork] = useState<string | null>(null);
-  const [sentRecordId, setSentRecordId] = useState<string | null>(null);
-  const preparedFrom = useRef<string | null>(null);
 
   const [aaConfig, setAaConfig] = useState<AaChainConfig | null>(null);
   const [aaEnabled, setAaEnabled] = useState(false);
@@ -311,15 +197,9 @@ export function BridgeScreen({ navigation }: Props) {
     setFormError(null);
     setAaEnabled(false);
   }
-  /** Makes the transfer's receiving network the active one, through the preference Settings → Developer writes. */
-  const switchNetwork = (target: Parameters<typeof setTestNetwork>[0]) => {
-    setTestNetwork(target).catch((e: unknown) => Alert.alert(tx('The network was not changed'), errorText(e)));
-  };
-
-  // Transfers sent from this screen (stored per wallet; wallet/bridge.ts), and which are being checked.
+  // Transfers sent from this screen (stored per wallet; wallet/bridge.ts).
   const [records, setRecords] = useState<BridgeTransferRecord[]>(() => listBridgeTransfers());
   const [recordsReadOnly, setRecordsReadOnly] = useState(false);
-  const [checking, setChecking] = useState<Record<string, boolean>>({});
   useEffect(() => subscribeBridgeTransfers(() => setRecords(listBridgeTransfers())), []);
   useEffect(() => {
     let cancelled = false;
@@ -331,24 +211,6 @@ export function BridgeScreen({ navigation }: Props) {
       cancelled = true;
     };
   }, []);
-  const onResetTransfers = () => {
-    Alert.alert(tx('Reset the transfer list?'), tx('This forgets every bridge transfer listed on this phone. Nothing on the network changes.'), [
-      { text: tx('Cancel'), style: 'cancel' },
-      {
-        text: tx('Reset'),
-        style: 'destructive',
-        onPress: () => {
-          void resetBridgeTransfers(AsyncStorage)
-            .then(() => loadBridgeTransfers())
-            .then(
-              (r) => setRecordsReadOnly(r.readOnly),
-              () => setRecordsReadOnly(true),
-            );
-        },
-      },
-    ]);
-  };
-
   useEffect(() => {
     navigation.setOptions({ title: tx('Bridge (test networks)') });
   }, [navigation]);
@@ -416,33 +278,11 @@ export function BridgeScreen({ navigation }: Props) {
   const accountIndex = activeAccount?.index ?? null;
   const aa = useBridgeAaBundle(aaActive || recipientKind === 'smart-account', url, aaConfig, accountIndex, ownerAddress, evmChain.chainIdDecimal);
 
-  /** The readers for the adapters: the given endpoint for the active network, the built-in defaults elsewhere. */
-  const readersFor = (sourceUrl: string | null): BridgeReaders => bridgeReadersFor(evmChain.chainIdDecimal, sourceUrl);
-
   // Tracking: every 15 s while this screen is open, each transfer that is
-  // not delivered or failed is asked again (one check per transfer at a
-  // time, never overlapping). The effect depends on primitives only, so a
-  // re-render does not restart the timer.
-  const checkingRef = useRef<Set<string>>(new Set());
+  // not delivered or failed is asked again (bridge/useBridgeFlow.ts useBridgeTracking).
   const trackingOn = gate === null && keyless === null;
   const chainIdDecimal = evmChain.chainIdDecimal;
-  const markChecking = (id: string, busy: boolean) => setChecking((c) => ({ ...c, [id]: busy }));
-  const checkTransfer = (record: BridgeTransferRecord) =>
-    checkBridgeRecord(record, bridgeReadersFor(chainIdDecimal, url), checkingRef.current, markChecking);
-  useEffect(() => {
-    if (!trackingOn) return;
-    const inFlight = checkingRef.current;
-    const busy = (id: string, on: boolean) => setChecking((c) => ({ ...c, [id]: on }));
-    const tick = () => {
-      const readers = bridgeReadersFor(chainIdDecimal, url);
-      for (const r of listBridgeTransfers()) {
-        if (bridgeRecordTrackable(r)) void checkBridgeRecord(r, readers, inFlight, busy);
-      }
-    };
-    tick();
-    const timer = setInterval(tick, BRIDGE_TRACK_INTERVAL_MS);
-    return () => clearInterval(timer);
-  }, [trackingOn, chainIdDecimal, url]);
+  const { checking, checkTransfer } = useBridgeTracking(trackingOn, chainIdDecimal, url);
 
   // ------------------------------------------------------------ guards
   if (gate) {
@@ -474,247 +314,32 @@ export function BridgeScreen({ navigation }: Props) {
     );
   }
 
-  // ------------------------------------------------------------ helpers
-  const currentEndpoint = async (): Promise<UsableEndpoint> => {
-    const fresh = await getEndpoint(EVM_CHAIN_ID);
-    if (!fresh || fresh.url === null) {
-      setEndpoint(fresh ?? null);
-      throw new Error('No Ethereum endpoint is configured. Set one in Settings → Network endpoints.');
-    }
-    if (fresh.network.chainId !== caip2) throw new Error('The network changed while this screen was open. Start again.');
-    if (fresh.url !== url) setEndpoint(fresh);
-    return { ...fresh, url: fresh.url };
-  };
-
-  const pinnedEndpointProblem = async (pinned: string): Promise<string | null> => {
-    let current: string | null = null;
-    try {
-      current = (await getEndpoint(EVM_CHAIN_ID))?.url ?? null;
-    } catch {
-      current = null;
-    }
-    return quoteEndpointChange(pinned, current);
-  };
-
-  const backToForm = (message: string) => {
-    setFormError(message === '' ? null : message);
-    setNotice(null);
-    setApproveTxid(null);
-    setPlan(null);
-    setEoaQuote(null);
-    setAaQuote(null);
-    setPhase('form');
-  };
-
-  const parseAmount = (): bigint | null => {
-    try {
-      const amount = parseUnits(amountText, bridgeAssetDecimals(asset));
-      if (amount <= 0n) throw new Error('Enter an amount greater than zero.');
-      return amount;
-    } catch (e) {
-      setFormError(errorText(e));
-      return null;
-    }
-  };
-
-  /** Quotes one provider for the form's choices (no send path involved). */
-  const quotePlan = async (amount: bigint, provider: string, sourceUrl: string): Promise<BridgePlan> => {
-    if (chosenDestination === null) throw new BridgeRefusal('Choose the network to send to.');
-    const bundle = aa.bundle;
-    // The smart account's address (the sender, or the USDC recipient when chosen).
-    const smartAddress = bundle && (aaActive || recipientKind === 'smart-account') ? await resolveAaSender(bundle, account.address) : null;
-    if (recipientKind === 'smart-account' && smartAddress === null) throw new BridgeRefusal('The smart account could not be read just now; go back and try again.');
-    // Test ETH always goes to the regular account; USDC to the regular account or the chosen smart account.
-    const recipient = recipientKind === 'smart-account' && smartAddress !== null ? smartAddress : account.address;
-    if (aaActive && bundle && smartAddress !== null) {
-      return quoteBridge({
-        caip2,
-        destinationChainId: chosenDestination,
-        providerId: provider,
-        amount,
-        sender: smartAddress,
-        senderKind: 'smart-account',
-        recipient,
-        recipientKind,
-        nativeSymbol: symbol,
-        readers: readersFor(sourceUrl),
-      });
-    }
-    return quoteBridge({
-      caip2,
-      destinationChainId: chosenDestination,
-      providerId: provider,
-      amount,
-      sender: account.address,
-      senderKind: 'regular',
-      recipient,
-      recipientKind,
-      nativeSymbol: symbol,
-      readers: readersFor(sourceUrl),
-    });
-  };
-
+  // ------------------------------------------------------------ handlers
   const rowQuoteKey = `${chosenDestination ?? ''}|${amountText.trim()}|${aaActive ? 'aa' : 'eoa'}|${caip2}|${asset}|${recipientKind}`;
-  const onGetQuotes = async () => {
-    setFormError(null);
-    const amount = parseAmount();
-    if (amount === null) return;
-    setQuoting(true);
-    const byProvider: Record<string, ProviderRowQuote | string> = {};
-    try {
-      const start = await currentEndpoint();
-      for (const row of rows.filter((r) => r.selectable)) {
-        try {
-          // Bounded (pass p28-emu3): a row that does not answer in time shows the timeout sentence as its warning.
-          const { value } = await withBridgeQuoteDeadline(callWithFailover(start, (ep) => quotePlan(amount, row.id, ep.url)));
-          const model = bridgeConfirmModel(value);
-          byProvider[row.id] = { fee: model.feeLines.map((f) => `${f.value}`).join(' + '), arrives: `${model.arrives}.` };
-        } catch (e) {
-          byProvider[row.id] = describeBridgeError(e, symbol);
-        }
-      }
-      setRowQuotes({ key: rowQuoteKey, byProvider });
-    } catch (e) {
-      setFormError(describeBridgeError(e, symbol));
-    } finally {
-      setQuoting(false);
-    }
-  };
-
-  const onReview = async () => {
-    setFormError(null);
-    if (!chosenProvider) {
-      setFormError('No provider can be chosen for this pair of networks.');
-      return;
-    }
-    const amount = parseAmount();
-    if (amount === null) return;
-    setPhase('preparing');
-    if (aaActive) {
-      try {
-        const bundle = aa.bundle;
-        const aaUrl = aa.url;
-        if (!bundle || !aaUrl) throw new Error('The smart-account session expired; go back and try again.');
-        // Bounded (pass p28-emu3): only the race's result is used, so an answer after the deadline is dropped.
-        const prepared = await withBridgeQuoteDeadline(
-          (async () => {
-            const p = await quotePlan(amount, chosenProvider, aaUrl);
-            return { p, q: await prepareBridgeAa(bundle, account.address, p) };
-          })(),
-        );
-        preparedFrom.current = account.address;
-        setPlan(prepared.p);
-        setAaQuote(prepared.q);
-        setQuotedUrl(aaUrl);
-        setPhase('aa-confirm');
-      } catch (e) {
-        const described = e instanceof BridgeRefusal || !aaType ? null : describeAaError(e, { accountType: aaType, deployed: null });
-        backToForm(described ? `${described.title}\n${described.detail}` : describeBridgeError(e, symbol));
-      }
-      return;
-    }
-    try {
-      const start = await currentEndpoint();
-      // Bounded (pass p28-emu3), as on the smart-account path.
-      const outcome = await withBridgeQuoteDeadline(callWithFailover(start, async (ep) => {
-        const p = await quotePlan(amount, chosenProvider, ep.url);
-        // USDC through CCTP: step 1 is the exact approval, unless an unused approval of at least the amount is
-        // already in place; the burn's pre-flight can pass only after it.
-        if (p.approval && (await bridgeNeedsApproval(evmHttpTransport(ep.url), p))) {
-          return { p, q: await prepareBridgeApprove(ep.url, account.address, p), step: 'approve' as const };
-        }
-        return { p, q: await prepareBridgeSend(ep.url, account.address, p), step: 'main' as const };
-      }));
-      if (outcome.switched) setEndpoint(outcome.endpoint);
-      preparedFrom.current = account.address;
-      setQuotedUrl(outcome.endpoint.url);
-      setPlan(outcome.value.p);
-      setEoaQuote(outcome.value.q);
-      setPhase(outcome.value.step === 'approve' ? 'approve' : 'confirm');
-    } catch (e) {
-      backToForm(describeBridgeError(e, symbol));
-    }
-  };
-
-  /** The regular account's USDC step 1 of 2: the exact approval, then the burn quoted once it is confirmed. */
-  const onApprove = async () => {
-    if (!quotedUrl || !eoaQuote || !plan?.approval) return;
-    const approval = plan.approval;
-    const approveUrl = quotedUrl;
-    const changed = await pinnedEndpointProblem(approveUrl);
-    if (changed) {
-      Alert.alert(QUOTE_ENDPOINT_CHANGED_TITLE, changed);
-      backToForm('Please review again.');
-      return;
-    }
-    if (!eoaQuote.simulation.ok) {
-      Alert.alert(tx('Not sent'), t('staking.preflightFailed', { reason: eoaQuote.simulation.reason }));
-      return;
-    }
-    // As on the Staking screen, the approval itself moves nothing; the spending limits are checked on the burn.
-    const auth = await requireLocalAuth(bridgeApprovePromptTitle(plan, t));
-    if (!auth.ok) {
-      Alert.alert(tx('Not approved'), auth.message);
-      return;
-    }
-    setPhase('approving');
-    try {
-      const sent = await signWith(EVM_CHAIN_ID, preparedFrom.current ?? '', (signer) => sendEvm(approveUrl, signer, eoaQuote, evmChain.explorerTxBase));
-      setApproveTxid(sent.txid);
-      const confirmed = await waitForAllowance(approveUrl, approval.token, account.address, approval.spender, approval.amount);
-      if (!confirmed) {
-        backToForm(t('bridge.approval.notConfirmed', { txid: sent.txid }));
-        return;
-      }
-      const burn = await prepareBridgeSend(approveUrl, account.address, plan);
-      setEoaQuote(burn);
-      setNotice('Approval confirmed. The burn was quoted after the approval; these are its final numbers.');
-      setPhase('confirm');
-    } catch (e) {
-      const { title, detail } = describeSendError(e, symbol, symbol);
-      Alert.alert(title, detail);
-      setPhase('approve');
-    }
-  };
-
-  /** The regular account: one transaction, value = amount + messaging fee. */
-  const onSend = async () => {
-    if (!quotedUrl || !eoaQuote || !plan) return;
-    const sendUrl = quotedUrl;
-    const changed = await pinnedEndpointProblem(sendUrl);
-    if (changed) {
-      Alert.alert(QUOTE_ENDPOINT_CHANGED_TITLE, changed);
-      backToForm('Please review again.');
-      return;
-    }
-    if (!eoaQuote.simulation.ok) {
-      Alert.alert(tx('Not sent'), t('staking.preflightFailed', { reason: eoaQuote.simulation.reason }));
-      return;
-    }
-    const withinLimits = await spendingGateForQuote({ chain: caip2, owner: account.address, from: preparedFrom.current ?? account.address, quote: eoaQuote, url: sendUrl });
-    if (!withinLimits) return;
-    const auth = await requireLocalAuth(bridgePromptTitle(plan, t));
-    if (!auth.ok) {
-      Alert.alert(tx('Not sent'), auth.message);
-      return;
-    }
-    setPhase('sending');
-    try {
-      // The sent time is stamped where the broadcast returns (pass p21b, finding 8; bridge.ts broadcastStamped).
-      const { value: sent, sentAt } = await signWith(EVM_CHAIN_ID, preparedFrom.current ?? '', (signer) =>
-        broadcastStamped(() => sendEvm(sendUrl, signer, eoaQuote, evmChain.explorerTxBase)),
-      );
-      const record = recordBridgeTransfer(plan, { sourceTxHash: sent.txid, userOpHash: null, sentAt });
-      setSentRecordId(record.id);
-      setSentNetwork(caip2);
-      setResult(sent);
-      setPhase('success');
-    } catch (e) {
-      const { title, detail } = describeSendError(e, symbol, symbol);
-      Alert.alert(title, detail);
-      setPhase('confirm');
-    }
-  };
+  // The handlers of this render: each runs a step of bridge/bridge-flow.ts with the real effects (bridge/useBridgeFlow.ts).
+  const { currentEndpoint, backToForm, switchNetwork, onResetTransfers, onGetQuotes, onReview, onApprove, onSend, onAaSend, onDone } = bindBridgeActions(flow, {
+    owner: account.address,
+    evmChain,
+    symbol,
+    url,
+    payer: aaActive ? 'smart' : 'regular',
+    recipientKind,
+    chosenDestination,
+    chosenProvider,
+    selectableRowIds: rows.filter((r) => r.selectable).map((r) => r.id),
+    asset,
+    amountText,
+    setAmountText,
+    rowQuoteKey,
+    bundle: aa.bundle,
+    bundleUrl: aa.url,
+    aaType,
+    setEndpoint,
+    setRecordsReadOnly,
+    setTestNetwork,
+    signWith,
+    present: (...alert) => Alert.alert(...alert),
+  });
 
   /**
    * The smart account: the same call as one operation, under the pre-prompt guard (phase 27 item 2, as on the Lend
@@ -724,65 +349,6 @@ export function BridgeScreen({ navigation }: Props) {
    * device prompt.
    */
   const onAaSendTap = () => void prePrompt.guard.run((step) => onAaSend(step));
-  const onAaSend = async (step: PrePromptStep) => {
-    const bundle = aa.bundle;
-    if (!aaQuote || !plan || !bundle) return;
-    const bundleUrl = aa.url;
-    const changed = bundleUrl ? await pinnedEndpointProblem(bundleUrl) : null;
-    if (changed) {
-      Alert.alert(QUOTE_ENDPOINT_CHANGED_TITLE, changed);
-      backToForm('Please review again.');
-      return;
-    }
-    try {
-      await checkAaQuoteBeforeApproval(bundle.bundler, aaQuote);
-    } catch (e) {
-      const d = describeAaError(e, { accountType: aaQuote.accountType, deployed: aaQuote.deployed }) ?? describeSendError(e, symbol, symbol);
-      Alert.alert(d.title, d.detail);
-      backToForm('Please review again.');
-      return;
-    }
-    step('final');
-    const withinLimits = await spendingGateForQuote({ chain: caip2, owner: account.address, from: account.address, quote: aaQuote, url: bundleUrl ?? url });
-    if (!withinLimits) return;
-    const auth = await requireLocalAuth(bridgePromptTitle(plan, t));
-    if (!auth.ok) {
-      Alert.alert(tx('Not sent'), auth.message);
-      return;
-    }
-    await afterDeviceApproval(step);
-    setPhase('aa-sending');
-    try {
-      const {
-        value: { userOpHash },
-        sentAt,
-      } = await signWith(EVM_CHAIN_ID, preparedFrom.current ?? '', (signer) => broadcastStamped(() => sendAa(bundle, signer, aaQuote, { kind: 'bridge' })));
-      const record = recordBridgeTransfer(plan, { sourceTxHash: null, userOpHash, sentAt });
-      setSentRecordId(record.id);
-      setSentNetwork(caip2);
-      setAaResult({ userOpHash, receiptState: 'pending', success: null, txHash: null });
-      setPhase('success');
-      void waitForAaReceipt(bundle, userOpHash, { timeoutMs: 120_000, pollMs: 3_000 }).then(
-        ({ summary }) => {
-          setAaResult((prev) => (prev && prev.userOpHash === userOpHash ? { ...prev, receiptState: 'found', success: summary.success, txHash: summary.txHash } : prev));
-          if (summary.success === false) {
-            updateBridgeTransfer(record.id, {
-              sourceTxHash: summary.txHash,
-              checkedAt: Date.now(),
-              status: { state: 'failed', detail: translateIn('en', 'bridge.userop.reverted') },
-            });
-          } else if (summary.txHash) {
-            updateBridgeTransfer(record.id, { sourceTxHash: summary.txHash });
-          }
-        },
-        () => setAaResult((prev) => (prev && prev.userOpHash === userOpHash ? { ...prev, receiptState: 'timeout' } : prev)),
-      );
-    } catch (e) {
-      const d = describeAaError(e, { accountType: aaQuote.accountType, deployed: aaQuote.deployed }) ?? describeSendError(e, symbol, symbol);
-      Alert.alert(d.title, d.detail);
-      backToForm('Please review again.');
-    }
-  };
 
   const sendingView = (text: string) => (
     <View style={styles.center}>
@@ -868,22 +434,7 @@ export function BridgeScreen({ navigation }: Props) {
         {sentNetwork && !aaResult && result ? <TransactionNoteField network={sentNetwork} txid={result.txid} userOpHash={null} /> : null}
         <Button
           title="Done"
-          onPress={() =>
-            dismissKeyboardThenClose(() => {
-              setResult(null);
-              setAaResult(null);
-              setSentNetwork(null);
-              setSentRecordId(null);
-              setPlan(null);
-              setEoaQuote(null);
-              setAaQuote(null);
-              setAmountText('');
-              setRowQuotes(null);
-              setNotice(null);
-              setApproveTxid(null);
-              setPhase('form');
-            })
-          }
+          onPress={() => dismissKeyboardThenClose(onDone)}
         />
       </Screen>
     );
@@ -1304,47 +855,13 @@ function RetryPanel({
 }) {
   const theme = useTheme();
   useI18n();
-  const [quote, setQuote] = useState<{ q: EvmSendQuote; url: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const step = useRecordStep();
+  const { quote, busy, error } = step;
   const blocker = bridgeRetryBlocker(activeCaip2, record);
   if (record.retryTxHash) return null;
   if (blocker) return <BlockerWithSwitch text={blocker} activeCaip2={activeCaip2} record={record} onSwitchNetwork={onSwitchNetwork} />;
-  const prepare = async () => {
-    setError(null);
-    setBusy(true);
-    try {
-      const ep = await currentEndpoint();
-      const q = await prepareBridgeRetry(ep.url, fromAddress, record);
-      setQuote({ q, url: ep.url });
-    } catch (e) {
-      setError(describeBridgeError(e, symbol));
-    } finally {
-      setBusy(false);
-    }
-  };
-  const send = async () => {
-    if (!quote) return;
-    if (!quote.q.simulation.ok) {
-      setError(t('staking.preflightFailed', { reason: quote.q.simulation.reason }));
-      return;
-    }
-    const auth = await requireLocalAuth(bridgeRetryPromptTitle(record));
-    if (!auth.ok) {
-      setError(auth.message);
-      return;
-    }
-    setBusy(true);
-    try {
-      const sent = await signWith(EVM_CHAIN_ID, fromAddress, (signer) => sendEvm(quote.url, signer, quote.q, explorerTxBase || null));
-      updateBridgeTransfer(record.id, { retryTxHash: sent.txid });
-    } catch (e) {
-      const { title, detail } = describeSendError(e, symbol, symbol);
-      setError(`${title} ${detail}`);
-    } finally {
-      setBusy(false);
-    }
-  };
+  // The panel's handlers: bridge/bridge-flow.ts prepareRecordStep and sendRecordStep, with the real effects (bridge/useBridgeFlow.ts).
+  const { prepare, send } = bindRecordStepActions(step, { kind: 'retry', record, fromAddress, symbol, explorerTxBase, signWith, currentEndpoint });
   return (
     <View style={screenContentStyle(confirmContent)}>
       {quote ? (
@@ -1398,66 +915,19 @@ function MintPanel({
 }) {
   const theme = useTheme();
   useI18n();
-  const [quote, setQuote] = useState<{ q: EvmSendQuote; url: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [balance, setBalance] = useState<bigint | null>(null);
+  const step = useRecordStep();
+  const { quote, busy, error } = step;
   const onDestination = activeCaip2 === record.destinationCaip2;
-  useEffect(() => {
-    if (!onDestination || balanceUrl === null) return;
-    let cancelled = false;
-    evmHttpTransport(balanceUrl)('eth_getBalance', [fromAddress, 'latest'])
-      .then(
-        (b) => {
-          if (!cancelled && typeof b === 'string' && /^0x[0-9a-fA-F]+$/.test(b)) setBalance(BigInt(b));
-        },
-        () => undefined,
-      );
-    return () => {
-      cancelled = true;
-    };
-  }, [onDestination, fromAddress, balanceUrl]);
+  // The regular account's coin on the receiving network (bridge/useBridgeFlow.ts useMintBalance).
+  const balance = useMintBalance(onDestination, fromAddress, balanceUrl);
   // The wallet's own addresses on this (the receiving) network, with names, for the recipient line (pass p28-emu1 finding 3).
   const ownAddresses = useOwnEvmAddresses();
   const blocker = bridgeMintBlocker(activeCaip2, record, balance, symbol);
   const mintCallLine = bridgeMintCallLine(record);
   const mintRecipientLine = bridgeMintRecipientLine(record, fromAddress, ownAddresses);
   if (blocker) return <BlockerWithSwitch text={blocker} activeCaip2={activeCaip2} record={record} onSwitchNetwork={onSwitchNetwork} />;
-  const prepare = async () => {
-    setError(null);
-    setBusy(true);
-    try {
-      const ep = await currentEndpoint();
-      const q = await prepareBridgeMint(ep.url, fromAddress, record);
-      setQuote({ q, url: ep.url });
-    } catch (e) {
-      setError(describeBridgeError(e, symbol));
-    } finally {
-      setBusy(false);
-    }
-  };
-  const send = async () => {
-    if (!quote) return;
-    if (!quote.q.simulation.ok) {
-      setError(t('staking.preflightFailed', { reason: quote.q.simulation.reason }));
-      return;
-    }
-    const auth = await requireLocalAuth(bridgeMintPromptTitle(record));
-    if (!auth.ok) {
-      setError(auth.message);
-      return;
-    }
-    setBusy(true);
-    try {
-      const sent = await signWith(EVM_CHAIN_ID, fromAddress, (signer) => sendEvm(quote.url, signer, quote.q, explorerTxBase || null));
-      updateBridgeTransfer(record.id, { retryTxHash: sent.txid });
-    } catch (e) {
-      const { title, detail } = describeSendError(e, symbol, symbol);
-      setError(`${title} ${detail}`);
-    } finally {
-      setBusy(false);
-    }
-  };
+  // The panel's handlers: bridge/bridge-flow.ts prepareRecordStep and sendRecordStep, with the real effects (bridge/useBridgeFlow.ts).
+  const { prepare, send, back } = bindRecordStepActions(step, { kind: 'mint', record, fromAddress, symbol, explorerTxBase, signWith, currentEndpoint });
   return (
     <View style={screenContentStyle(confirmContent)}>
       {quote ? (
@@ -1511,10 +981,7 @@ function MintPanel({
           <Button
             title="Back"
             variant="secondary"
-            onPress={() => {
-              setQuote(null);
-              setError(null);
-            }}
+            onPress={back}
             disabled={busy}
           />
         </>

@@ -7,6 +7,7 @@
   "symbol": "A token or coin symbol, alone or after an amount.",
   "same in Spanish": "A term written the same way in Spanish (NFT, dApp, URL) or a placeholder that is the same in every language (example.com).",
   "technical": "A technical placeholder or identifier (an URL pattern, a JSON shape, a URI scheme, a protocol, network or staking-provider name, an ENS name pattern, a typed parameter value of a wallet module, or the identifiers of a multisig status line).",
+  "localized where shown": "An English table entry stored in a state that a screen renders through the accessor (localize, or a component that localizes its text), set in another file than the one that renders it: the flow hook of a screen separated from its layout (slice 36-11, src/screens/bridge/useBridgeFlow.ts). The scan reads one file at a time, so it sees the setter but not where the state is shown.",
   "pinned by check-…": "An older suite pins this exact source text; migrating it would mean weakening that suite, so it stays English until that pin is revisited.",
   "not migrated in p29-K": "Not yet migrated: slice p29-K took the carried leftovers and the first-run and everyday screens first and left the other files for a later sweep. Slice p29-L migrated those files, so no entry carries this reason any longer; the reason stays defined for any text found later."
  },
@@ -410,6 +411,16 @@
    "src/components/ConnectedAppsNotice.tsx",
    "Dismiss",
    "not migrated in p29-K"
+  ],
+  [
+   "src/screens/bridge/useBridgeFlow.ts",
+   "No provider can be chosen for this pair of networks.",
+   "localized where shown"
+  ],
+  [
+   "src/screens/bridge/useBridgeFlow.ts",
+   "Approval confirmed. The burn was quoted after the approval; these are its final numbers.",
+   "localized where shown"
   ]
  ]
 }

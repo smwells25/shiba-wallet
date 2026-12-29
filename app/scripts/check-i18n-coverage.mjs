@@ -60,7 +60,7 @@ function caught(name, wasCaught) {
 
 const isEntry = (text) => I.idOfEnglish(text) !== null || I.localizeIn('es', text) !== text;
 const ALLOW = JSON.parse(readFileSync(join(HERE, 'fixtures', 'i18n-coverage-allow.json'), 'utf8'));
-const REASON = /^(prompt title|shared or stored text|brand|symbol|same in Spanish|technical|pinned by check-[a-z0-9-]+|not migrated in p29-K)$/;
+const REASON = /^(prompt title|shared or stored text|brand|symbol|same in Spanish|technical|localized where shown|pinned by check-[a-z0-9-]+|not migrated in p29-K)$/;
 const reasonKey = (r) => (r.startsWith('pinned by check-') ? 'pinned by check-…' : r);
 const keyOf = (file, text) => `${file}\u0000${text}`;
 

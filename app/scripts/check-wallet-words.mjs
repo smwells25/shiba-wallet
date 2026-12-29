@@ -48,7 +48,11 @@
 //      translates an English entry again is rendered so), renders in English
 //      and in Spanish what the record says, and no such place is added or
 //      lost; a place hands on English (translateIn('en', key)) only where
-//      ENGLISH_PLACES lists it, with the reason;
+//      ENGLISH_PLACES lists it, with the reason. A place whose code moved
+//      out of the screen's .tsx file into a flow hook (src/screens/bridge/
+//      useBridgeFlow.ts, slice 36-11) keeps its row and its listed place
+//      under the old names, held by behaviour instead (MOVED_PLACES: the
+//      screen run under Node by bridge-trace.mjs);
 //   4. the language can change while the app runs: the component that shows
 //      a moved sentence through t() (the nearest function whose name starts
 //      with a capital letter; a render helper inside it runs in its render)
@@ -79,6 +83,7 @@ import ts from 'typescript';
 import { BROADCAST_TIMEOUT_MS, BroadcastTimeoutError, BroadcastUnansweredError, LAYERZERO_OFT_PROVIDER_ID, serializeSessionKeyGrant } from '@shiba-wallet/chains-evm';
 import { check, failed, memoryStore, passed, writeModuleCopies } from './harness.mjs';
 import { appSource, createSourceQuery } from './source-query.mjs';
+import { runScenario as runBridgeScenario, scenarios as bridgeScenarios } from './bridge-trace.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const APP = join(HERE, '..');
@@ -652,7 +657,8 @@ const OWN_NAMES = new Map([
 // (translateIn('en', key)) whatever the app's language, each with the
 // reason: "file › component › key". Each showed the constant's English before
 // the move, and the screen rows pin what it shows in either language. Any
-// other place shows a moved sentence through t().
+// other place shows a moved sentence through t(). A place listed in
+// MOVED_PLACES below is held by behaviour, not found by the scan.
 const ENGLISH_PLACES = new Map([
   ['src/components/AccountSwitcher.tsx › add › accounts.importedWas',
     'the alert title was the constant, handed to Alert.alert untranslated, so it stays English with the app in Spanish (Settings → Accounts shows the same title through t())'],
@@ -681,6 +687,63 @@ const ENGLISH_PLACES = new Map([
   ['src/screens/settings/WalletConnectSection.tsx › WalletConnectSection › settings.wc.clear.label',
     'AaField gives the label to its Button, which translates an English entry, and as it is to the button of the confirm dialog, so the dialog\'s button was English with the app in Spanish before the move and stays so'],
 ]);
+
+// The places whose code left the screen's .tsx file for a flow hook (a .ts
+// file the scan does not read, and where the sentence is handed on through a
+// function the receiver rules do not know), each held by behaviour under the
+// name it had: "file › component › key" → { row, scenario, read }. The screen
+// is run under Node (its table on flow-trace.mjs) with the app's language
+// changed to the one asked for right before the handler makes the sentence;
+// `read` takes, from the run's trace, the text the place hands on. The row
+// renders that text through the receiver the place had, so it stays the row
+// the record holds; the listed place holds only when that text is the
+// English entry in either language.
+const BRIDGE_REVERTED_PLACE = 'src/screens/BridgeScreen.tsx › onAaSend › bridge.userop.reverted';
+const MOVED_PLACES = new Map([
+  [BRIDGE_REVERTED_PLACE, {
+    // The smart account's operation reverted: the hook (useBridgeFlow.ts followReceipt) stores the record's
+    // status detail, which bridgeStatusSentence shows later through localize.
+    row: "src/screens/BridgeScreen.tsx › onAaSend › when summary.success === false › a stored bridge record's status detail (bridgeStatusSentence shows it through localize) › bridge.userop.reverted #1",
+    key: 'bridge.userop.reverted',
+    scenario: 'smart: the operation reverted on-chain',
+    read: (trace) => trace.filter((e) => e[0] === 'call' && e[1] === 'updateBridgeTransfer' && e[2][1]?.status?.state === 'failed').map((e) => e[2][1].status.detail),
+    show: (lang, text) => I.localizeIn(lang, text),
+  }],
+]);
+
+/** What a moved place hands on, run with the app's language set to `lang` right before it makes the sentence; `overlay` replaces texts of the screen's files. */
+async function movedPlaceText(place, lang, overlay = null) {
+  const m = MOVED_PLACES.get(place);
+  const base = bridgeScenarios()[m.scenario];
+  if (!base) throw new Error(`no bridge-trace scenario "${m.scenario}"`);
+  const trace = await runBridgeScenario({ ...base, world: { ...base.world, languageAtReceipt: lang } }, { overlay });
+  const bad = trace.find((e) => e[0] === 'error');
+  if (bad) throw new Error(`the scenario "${m.scenario}" did not run: ${JSON.stringify(bad).slice(0, 200)}`);
+  const texts = m.read(trace);
+  if (texts.length !== 1) throw new Error(`the scenario "${m.scenario}" handed on ${texts.length} texts at ${place}`);
+  return texts[0];
+}
+
+/** The problem with a moved place handing on English ('' when it hands on the English entry in both languages). */
+async function movedPlaceProblem(place, overlay = null) {
+  const english = I.translateIn('en', MOVED_PLACES.get(place).key);
+  const out = [];
+  for (const lang of ['en', 'es']) {
+    const text = await movedPlaceText(place, lang, overlay).catch((e) => `(${e.message})`);
+    if (text !== english) out.push(`with the app in ${lang === 'en' ? 'English' : 'Spanish'} it hands on ${JSON.stringify(text)}`);
+  }
+  return out.join('; ');
+}
+
+const movedRowCache = new Map();
+/** The screen rows of the moved places, rendered by behaviour (the tree's own files), as screenRows gives the others. */
+function movedPlaceRows() {
+  return [...MOVED_PLACES].map(([place, m]) => ['screen', m.row, async (lang) => {
+    if (!movedRowCache.has(lang)) movedRowCache.set(lang, await movedPlaceText(place, lang).catch((e) => `(${e.message})`));
+    const text = movedRowCache.get(lang);
+    return text.startsWith('(') ? text : m.show(lang, text);
+  }]);
+}
 
 // ---------------------------------------------------------------------------
 // Rendering
@@ -2023,7 +2086,7 @@ console.log('check-wallet-words: the moved constants');
 }
 
 console.log('check-wallet-words: every moved sentence, rendered in English and in Spanish, against the record');
-const renderedNow = await renderRows([...behaviourRows(REAL), ...screenRows(appSource, REAL, {})]);
+const renderedNow = await renderRows([...behaviourRows(REAL), ...screenRows(appSource, REAL, {}), ...movedPlaceRows()]);
 {
   const diff = compare(renderedNow);
   for (const s of SECTIONS) {
@@ -2051,7 +2114,13 @@ console.log('check-wallet-words: a change of language re-renders every place tha
   check('no place shows a moved sentence in another way (from a constant, a t() whose parameters are not literals, or English at a place not listed)',
     otherForms.length === 0 && tSites.every((s) => s.params !== null), otherForms.map((s) => `${s.rel}:${s.line} ${s.name ?? s.key}`).join(', '));
   const english = sites.filter((s) => s.form === 'english');
-  const listedOnce = [...ENGLISH_PLACES.keys()].filter((place) => english.filter((s) => englishPlace(s) === place).length !== 1);
+  const listedOnce = [];
+  for (const place of ENGLISH_PLACES.keys()) {
+    if (MOVED_PLACES.has(place)) {
+      const problem = await movedPlaceProblem(place);
+      if (problem !== '' || english.some((s) => englishPlace(s) === place)) listedOnce.push(`${place} (by behaviour: ${problem || 'also found by the scan'})`);
+    } else if (english.filter((s) => englishPlace(s) === place).length !== 1) listedOnce.push(place);
+  }
   check(`each of the ${ENGLISH_PLACES.size} places listed as handing on English is there exactly once, with its reason`,
     listedOnce.length === 0 && [...ENGLISH_PLACES.values()].every((why) => why.length >= 20), listedOnce.join(', '));
   const unknownReceivers = sites.filter((s) => s.receiver.show === null);
@@ -2190,7 +2259,7 @@ async function mutant(label, sections, build) {
   check(`mutant caught: ${label} (by the rows of: ${sections.join(', ')})`, caughtBy.length === sections.length, `differences: ${SECTIONS.map((s) => `${s} ${diff[s].length}`).join(', ')}`);
 }
 
-const renderEnv = async (env, q = appSource) => renderRows([...behaviourRows(env), ...screenRows(q, env, {})]);
+const renderEnv = async (env, q = appSource) => renderRows([...behaviourRows(env), ...screenRows(q, env, {}), ...movedPlaceRows()]);
 const enText = (key) => appSource.catalogText(key, 'en');
 const esText = (key) => appSource.catalogText(key, 'es');
 /** A pair that changes one word of an entry in a table's source: the entry's text with its first word of four or more letters doubled. */
@@ -2467,7 +2536,6 @@ try {
     ...[
       [ASW, 'add', 'accounts.watchedWas', "Alert.alert(translateIn('en', 'accounts.watchedWas'), watched)", "Alert.alert(t('accounts.watchedWas'), watched)"],
       [ASW, 'AccountSwitcher', 'switcher.scroll.moreBelow', "message: translateIn('en', 'switcher.scroll.moreBelow'),", "message: t('switcher.scroll.moreBelow'),"],
-      ['src/screens/BridgeScreen.tsx', 'onAaSend', 'bridge.userop.reverted', "detail: translateIn('en', 'bridge.userop.reverted') }", "detail: t('bridge.userop.reverted') }"],
       ['src/screens/MultisigScreen.tsx', 'onReviewCreate', 'multisig.phraseSignerOnly', "setError(translateIn('en', 'multisig.phraseSignerOnly'))", "setError(t('multisig.phraseSignerOnly'))"],
     ].map(([rel, within, key, from, to]) => [`a listed English place gone (${rel} › ${within} hands on ${key} through t())`, () => {
       const q = overlaid(rel, from, to);
@@ -2489,6 +2557,19 @@ try {
       check(`mutant caught: ${label}`, caught() === true);
     } catch (e) {
       check(`mutant could be built: ${label}`, false, e instanceof Error ? e.message : String(e));
+    }
+  }
+  // The listed place whose code moved to the Bridge screen's flow hook, by behaviour: the hook hands on the
+  // sentence through t() instead, and the listed place no longer holds.
+  {
+    const label = 'a listed English place gone (src/screens/BridgeScreen.tsx › onAaSend hands on bridge.userop.reverted through t())';
+    const HOOK = 'src/screens/bridge/useBridgeFlow.ts';
+    const from = "translateIn('en', 'bridge.userop.reverted')";
+    const text = appSource.text(HOOK);
+    if (text.split(from).length - 1 !== 1) check(`mutant could be built: ${label}`, false, `mutation anchor not found once in ${HOOK}: ${from}`);
+    else {
+      const problem = await movedPlaceProblem(BRIDGE_REVERTED_PLACE, { [HOOK]: text.replace(from, "t('bridge.userop.reverted')") });
+      check(`mutant caught: ${label}`, problem !== '' && !problem.includes('did not run'), problem);
     }
   }
 }

@@ -238,6 +238,18 @@ export const APP_SCRIPTS = {
   // check-handle-flow.mjs, and by check-handle.mjs, check-aa.mjs and
   // check-lending.mjs for the checks they make by behaviour).
   'handle-trace.mjs': { kind: 'helper' },
+  // The Bridge screen's flow separated from its layout (src/screens/bridge/),
+  // held as the Handle screen's is: every scenario against
+  // fixtures/bridge-trace-before.json, each step of bridge-flow.ts with
+  // recording fakes and planted mutants (among them the paying account and
+  // the source and destination networks, nodes and accounts handed in place
+  // of one another), the presenter, the review object and what
+  // bridge-flow.ts loads and reaches.
+  'check-bridge-flow.mjs': { kind: 'offline', summary: 'counts' },
+  // The Bridge screen's table on flow-trace.mjs (used by
+  // check-bridge-flow.mjs, and by check-bridge.mjs, check-lending.mjs and
+  // check-wallet-words.mjs for the checks they make by behaviour).
+  'bridge-trace.mjs': { kind: 'helper' },
   // The stand-ins the Staking and Lend tables share (the views' pieces, the
   // pre-prompt guard, the wallet's and the preferences' contexts and the
   // signature, the digest of what a view draws).

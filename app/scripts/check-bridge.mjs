@@ -184,7 +184,8 @@ import { spokenShortAddress, withShortAddresses } from '../src/a11y.ts';
 import { en as EN_TABLE } from '../src/i18n/en.ts';
 import { check, failed, memoryStore, passed } from './harness.mjs';
 import { appSource } from './source-query.mjs';
-import { readScreen } from './screen-parts.mjs';
+import { readScreen, screenParts } from './screen-parts.mjs';
+import { WORLD_CONSTANTS as BRIDGE_WORLD, runScenario as runBridgeScenario, scenarios as bridgeScenarios } from './bridge-trace.mjs';
 import { setActiveLanguage } from '../src/i18n/index.ts';
 
 // The fixed sentences of the bridge live only in the string table
@@ -244,6 +245,73 @@ async function bridgeMutant(from, to, ...more) {
   const file = join(MUTANT_DIR, `m${mutantCount}-bridge.ts`);
   writeFileSync(file, rewritten);
   return import(pathToFileURL(file).href);
+}
+
+// What the Bridge screen does is read from runs of the screen under Node (bridge-trace.mjs, the table that
+// check-bridge-flow.mjs holds to its record), wherever its steps are written: the route file, its views or the files
+// under src/screens/bridge/ (the screen's parts). Slice 36-11 moved the screen's handlers out of BridgeScreen.tsx
+// (bridge/bridge-flow.ts and bridge/useBridgeFlow.ts); each check that pinned their text is now a check of what the
+// screen does, under the same name with "(behaviour)" added (or in place of "(source)"). What the route file still
+// draws is pinned there as before.
+const BRIDGE_PARTS = screenParts(appSource, 'Bridge');
+const BW = BRIDGE_WORLD;
+/** The id of the first stored transfer of a scenario (bridge-trace.mjs recordOf). */
+const RECORD_ID = `bridge-${BW.SENT_AT}-1`;
+/** The transaction id of the n-th send of a run (bridge-trace.mjs numbers them in order). */
+const txOf = (n) => `0x${n.toString(16).padStart(2, '0').repeat(32)}`;
+/** The title of the confirm (and of its device prompt) of the scenarios' test-ETH transfer to Arbitrum Sepolia. */
+const nativeTitle = (senderKind) =>
+  bridgePromptTitle({ quote: { amountIn: BW.NATIVE_AMOUNT }, nativeSymbol: 'test ETH', destinationLabel: 'Arbitrum Sepolia', providerLabel: 'LayerZero (Stargate)', senderKind, asset: 'native' });
+const BRIDGE_RUNS = new Map();
+/**
+ * One scenario of bridge-trace.mjs run, without its drawn views; `overlay` replaces the text of a part (a mutant) and
+ * `world` replaces fields of the scenario's world (a variant of it). A run of the tree as it is is kept for reuse.
+ */
+async function bridgeRun(name, overlay = null, world = null) {
+  const scenario = bridgeScenarios()[name];
+  if (!scenario) throw new Error(`no bridge-trace scenario "${name}"`);
+  const plain = overlay === null && world === null;
+  if (plain && BRIDGE_RUNS.has(name)) return BRIDGE_RUNS.get(name);
+  const run = world === null ? scenario : { ...scenario, world: { ...scenario.world, ...world } };
+  const trace = (await runBridgeScenario(run, { overlay })).filter((e) => e[0] !== 'drawn');
+  const bad = trace.find((e) => e[0] === 'error');
+  if (bad) throw new Error(`the scenario "${name}" did not run: ${JSON.stringify(bad)}`);
+  if (plain) BRIDGE_RUNS.set(name, trace);
+  return trace;
+}
+/** The calls of a trace named in `names`, each as [name, ...arguments]. */
+const callsNamed = (trace, names) => trace.filter((e) => e[0] === 'call' && names.includes(e[1])).map((e) => [e[1], ...e[2]]);
+/** The first call named `name` of a trace as [name, ...arguments], or [] when there is none. */
+const firstCall = (trace, name) => callsNamed(trace, [name])[0] ?? [];
+/** The index of the first call named `name` in a trace (-1 when none). */
+const callAt = (trace, name) => trace.findIndex((e) => e[0] === 'call' && e[1] === name);
+/** The values a trace sets the state `name` to, in order. */
+const setsOf = (trace, name) => trace.filter((e) => e[0] === 'set' && e[1] === name).map((e) => e[2]);
+/** The trace after the n-th press of the button titled `title` (n from 1). */
+const afterPress = (trace, title, n = 1) => {
+  let seen = 0;
+  const at = trace.findIndex((e) => e[0] === 'press' && e[1] === title && ++seen === n);
+  return at < 0 ? [] : trace.slice(at + 1);
+};
+/**
+ * A mutant of the screen's code: each way names the code as one way of writing the screen has it ([anchor, the text
+ * in its place]); the first way found exactly once in exactly one part is used. Null when none is (not built).
+ */
+const bridgeScreenMutant = (...ways) => {
+  for (const [anchor, to] of ways) {
+    const holding = BRIDGE_PARTS.filter((f) => source(f).includes(anchor));
+    if (holding.length !== 1) continue;
+    const text = source(holding[0]);
+    if (text.split(anchor).length === 2) return { [holding[0]]: text.replace(anchor, () => to) };
+  }
+  return null;
+};
+/** Runs a behaviour check (`problem`, '' when it holds) against a mutant of the screen; caught when it then names a problem. */
+async function caughtByBehaviour(label, problem, ...ways) {
+  const overlay = bridgeScreenMutant(...ways);
+  const found = overlay === null ? 'mutant not built' : await problem(overlay).catch((e) => `threw: ${e.message}`);
+  if (overlay !== null) mutantCount += 1;
+  check(`${label} (behaviour): ${found.slice(0, 160)}`, overlay !== null && found !== '' && !found.startsWith('threw'));
 }
 
 // ---------------------------------------------------------------------------
@@ -1242,16 +1310,34 @@ console.log('check-bridge: a smart-account transfer resolved from the bundler’
   await mNo.resetBridgeTransfers();
   await mHash.resetBridgeTransfers();
 
-  // The screen asks the configured bundler through aa.ts and tracks transfers that have only an operation hash (source).
+  // The screen asks the configured bundler through aa.ts and tracks transfers that have only an operation hash
+  // (behaviour: the reader and the timer are in screens/bridge/useBridgeFlow.ts since slice 36-11). The route file
+  // still draws "Check now" by the same rule.
   const screen = readFileSync(join(APP_ROOT, 'src/screens/BridgeScreen.tsx'), 'utf8');
-  const wired = (src) =>
-    src.includes('return fetchUserOpReceipt(config.bundlerUrl, userOpHash);') && src.includes('const config = await getAaConfig(`eip155:${chainId}`);') &&
-    src.includes('return !bridgeTransferFinal(record) && (record.sourceTxHash !== null || record.userOpHash !== null);') &&
-    src.includes('if (bridgeRecordTrackable(r)) void checkBridgeRecord(r, readers, inFlight, busy);') && src.includes('{bridgeRecordTrackable(r) ? (') &&
-    !src.includes('r.sourceTxHash !== null ? (');
-  check('the screen: the bundler reader is built from aa.ts fetchUserOpReceipt with the sending network’s configured bundler, and the timer and "Check now" include a transfer known only by its operation (source)', wired(screen));
-  check('MUTANT (the timer skipping transfers without a source hash, as before) is caught',
-    !wired(screen.replace('if (bridgeRecordTrackable(r)) void checkBridgeRecord', 'if (!bridgeTransferFinal(r) && r.sourceTxHash !== null) void checkBridgeRecord')));
+  // The sending network is Ethereum Sepolia; the scenario runs with it active, and a variant of it with OP Sepolia
+  // active, so that the bundler of the active network cannot pass for the sending network's.
+  const bundlerProblem = async (overlay) => {
+    const problems = [];
+    for (const world of [null, { chain: BW.OP_SEPOLIA }]) {
+      const tr = await bridgeRun("records: a smart account's transfer without its bundle transaction (the receipt through the bundler)", overlay, world);
+      const where = world === null ? '' : ' (OP Sepolia active)';
+      const tracked = callsNamed(tr, ['trackBridgeTransfer']).filter((c) => c[1] === RECORD_ID).length;
+      if (tracked < 2) problems.push(`the transfer known only by its operation was tracked ${tracked} times${where} (at mount, and again once the endpoint was read: 2)`);
+      const asked = callsNamed(tr, ['getAaConfig', 'fetchUserOpReceipt']);
+      const at = asked.findIndex((c) => c[0] === 'fetchUserOpReceipt');
+      if (at < 1 || asked[at - 1][1] !== BW.SEPOLIA || asked[at][1] !== BW.BUNDLER_URL || asked[at][2] !== BW.USER_OP_HASH) {
+        problems.push(`the receipt was not asked of the sending network's configured bundler${where}: ${JSON.stringify(asked)}`);
+      }
+    }
+    return problems.join('; ');
+  };
+  const bundlerFound = await bundlerProblem(null);
+  check('the screen: the bundler reader is built from aa.ts fetchUserOpReceipt with the sending network’s configured bundler, and the timer and "Check now" include a transfer known only by its operation (behaviour)',
+    bundlerFound === '' && screen.includes('{bridgeRecordTrackable(r) ? (') && !screen.includes('r.sourceTxHash !== null ? ('), bundlerFound);
+  await caughtByBehaviour('MUTANT (the timer skipping transfers without a source hash, as before) is caught', bundlerProblem,
+    ['if (bridgeRecordTrackable(r)) void checkBridgeRecord(', 'if (bridgeRecordTrackable(r) && r.sourceTxHash !== null) void checkBridgeRecord(']);
+  await caughtByBehaviour('MUTANT (the receipt asked of the active network\'s bundler, not the sending network\'s) is caught', bundlerProblem,
+    ['const config = await getAaConfig(`eip155:${chainId}`);', 'const config = await getAaConfig(`eip155:${activeChainIdDecimal}`);']);
   await resetBridgeTransfers();
   resetChains();
 }
@@ -1323,59 +1409,155 @@ console.log('check-bridge: the screen, the route gates, Home and the navigator (
     ["{tx('Who verifies:')} </Text>", "{tx('Who controls:')} </Text>", "{tx('If it does not arrive:')} </Text>", "{tx('Fee (quoted just now):')} </Text>", '{row.measured}', '{row.timeSource}', '{localize(row.note)}'].every((s) => views.includes(s)) &&
       EN_TABLE['bridge.trust.verifies'] === 'Who verifies:' && EN_TABLE['bridge.trust.controls'] === 'Who controls:' &&
       EN_TABLE['bridge.trust.refund'] === 'If it does not arrive:' && EN_TABLE['bridge.row.feeQuoted'] === 'Fee (quoted just now):');
-  check('both send paths ask the device with the prompt title, after the spending limits',
-    (screen.match(/const auth = await requireLocalAuth\(bridgePromptTitle\(plan, t\)\);/g) ?? []).length === 2 &&
-      screen.indexOf('spendingGateForQuote({ chain: caip2, owner: account.address, from: preparedFrom.current') < screen.indexOf('requireLocalAuth(bridgePromptTitle(plan, t))'));
-  check('the regular account sends through sendEvm with the quote from prepareBridgeSend; the smart account through sendAa with prepareBridgeAa',
-    /sendEvm\(sendUrl, signer, eoaQuote, evmChain\.explorerTxBase\)/.test(screen) && /sendAa\(bundle, signer, aaQuote, \{ kind: 'bridge' \}\)/.test(screen) &&
-      screen.includes('prepareBridgeSend(ep.url, account.address, p)') && screen.includes('prepareBridgeAa(bundle, account.address, p)'));
-  check('the smart account is checked against the bundler’s fee floor before the device prompt', screen.indexOf('checkAaQuoteBeforeApproval(bundle.bundler, aaQuote)') < screen.indexOf("sendAa(bundle, signer, aaQuote, { kind: 'bridge' })"));
+  // The handlers are in screens/bridge/ since slice 36-11: what they do is read from runs of the screen (behaviour).
+  const regularSend = await bridgeRun('regular: review, send, then the explorer and Done');
+  const smartSend = await bridgeRun('smart: test ETH, one operation, the receipt found, then Done');
+  const promptAfterGate = (tr, title) => {
+    const after = afterPress(tr, title);
+    const gate = callAt(after, 'spendingGateForQuote');
+    const auth = callAt(after, 'requireLocalAuth');
+    return gate >= 0 && auth > gate && after[auth][2][0] === title;
+  };
+  check('both send paths ask the device with the prompt title, after the spending limits (behaviour)',
+    promptAfterGate(regularSend, nativeTitle('regular')) && promptAfterGate(smartSend, nativeTitle('smart-account')));
+  const regPrep = firstCall(regularSend, 'prepareBridgeSend');
+  const regSend = firstCall(regularSend, 'sendEvm');
+  const aaPrep = firstCall(smartSend, 'prepareBridgeAa');
+  const aaSend = firstCall(smartSend, 'sendAa');
+  check('the regular account sends through sendEvm with the quote from prepareBridgeSend; the smart account through sendAa with prepareBridgeAa (behaviour)',
+    regPrep[1] === BW.NODE_URL && same(regPrep[2], BW.OWNER) && regSend[1] === BW.NODE_URL && regSend[3] === setsOf(regularSend, 'eoaQuote')[0] &&
+      callsNamed(regularSend, ['sendAa']).length === 0 && same(aaPrep[2], BW.OWNER) && aaSend[1] === aaPrep[1] && aaSend[3] === setsOf(smartSend, 'aaQuote')[0] &&
+      aaSend[4]?.kind === 'bridge' && callsNamed(smartSend, ['sendEvm']).length === 0,
+    JSON.stringify([regPrep, regSend, aaPrep, aaSend]));
+  const aaAfter = afterPress(smartSend, nativeTitle('smart-account'));
+  const floorAt = callAt(aaAfter, 'checkAaQuoteBeforeApproval');
+  check('the smart account is checked against the bundler’s fee floor before the device prompt (behaviour)',
+    floorAt >= 0 && floorAt < callAt(aaAfter, 'requireLocalAuth') && callAt(aaAfter, 'requireLocalAuth') < callAt(aaAfter, 'sendAa') &&
+      aaAfter[floorAt][2][1] === setsOf(smartSend, 'aaQuote')[0]);
   check('the confirms (regular, the USDC approval step, smart account, and the mint since pass p23-mint): the preview (eth_simulateV1; the smart account’s batch), the risk card, the spending notice and the pre-flight result',
     (screen.match(/<BalanceChangePreview\b/g) ?? []).length === 4 && (screen.match(/<RiskWarnings /g) ?? []).length === 4 && screen.includes('Pre-flight simulation passed (eth_call).') &&
       screen.includes('batch={aaQuote.calls.length > 1 ? aaQuote.calls.map((c) => ({ from: aaQuote.sender, to: c.to, value: c.value, data: c.data })) : undefined}'));
-  check('the recipient: the regular account, or the smart account only when chosen for USDC on a verified network (both paths pass it with its kind)',
-    screen.includes("const recipient = recipientKind === 'smart-account' && smartAddress !== null ? smartAddress : account.address;") &&
-      (screen.match(/\n\s+recipient,\n\s+recipientKind,/g) ?? []).length === 2 &&
+  // Who receives: the choice is drawn by the route file; the quote it asks for is read from runs (behaviour).
+  const recipientProblem = async (overlay) => {
+    const quoted = async (name) => firstCall(await bridgeRun(name, overlay), 'quoteBridge')[1] ?? {};
+    const toSmart = await quoted('approve: USDC to the smart account, from the regular account');
+    const regular = await quoted('regular: review, send, then the explorer and Done');
+    const fromSmart = await quoted('smart: USDC, the approval and the burn in one operation');
+    const ok = same(toSmart.recipient, BW.SMART) && toSmart.recipientKind === 'smart-account' && same(toSmart.sender, BW.OWNER) &&
+      same(regular.recipient, BW.OWNER) && regular.recipientKind === 'regular' && same(fromSmart.recipient, BW.OWNER) && fromSmart.recipientKind === 'regular';
+    return ok ? '' : `the quotes asked for (recipient, kind, sender): ${JSON.stringify([toSmart, regular, fromSmart].map((q) => [q.recipient, q.recipientKind, q.sender]))}`;
+  };
+  const recipientFound = await recipientProblem(null);
+  check('the recipient: the regular account, or the smart account only when chosen for USDC on a verified network (both paths pass it with its kind) (behaviour)',
+    recipientFound === '' &&
       screen.includes("const smartRecipientPossible = asset === 'usdc' && aaOffered && aaType === 'kernel-v3.3';") &&
       screen.includes('const smartRecipientOffered = smartRecipientPossible && destinationProfile?.kernelV33Verified === true;') &&
-      screen.includes("const recipientKind: 'regular' | 'smart-account' = smartRecipientOffered && recipientPick === 'smart-account' ? 'smart-account' : 'regular';"));
-  check('the USDC regular path: the allowance read, step 1 the exact approval with its own prompt, the burn quoted only once the allowance is in place',
-    screen.includes('if (p.approval && (await bridgeNeedsApproval(evmHttpTransport(ep.url), p))) {') &&
-      screen.includes('const auth = await requireLocalAuth(bridgeApprovePromptTitle(plan, t));') &&
-      screen.indexOf('waitForAllowance(approveUrl, approval.token, account.address, approval.spender, approval.amount)') < screen.indexOf('const burn = await prepareBridgeSend(approveUrl, account.address, plan);') &&
-      screen.indexOf('const burn = await prepareBridgeSend(approveUrl, account.address, plan);') > 0);
+      screen.includes("const recipientKind: 'regular' | 'smart-account' = smartRecipientOffered && recipientPick === 'smart-account' ? 'smart-account' : 'regular';"),
+    recipientFound);
+  await caughtByBehaviour('MUTANT (the smart account chosen as the recipient, the quote asked for the regular account) is caught', recipientProblem,
+    ["const recipient = recipientKind === 'smart-account' && smartAddress !== null ? smartAddress : owner;", 'const recipient = owner;']);
+  const usdcPathProblem = async (overlay) => {
+    const problems = [];
+    const approveTitle = bridgeApprovePromptTitle({ approval: { amount: BW.USDC_AMOUNT }, asset: 'usdc', nativeSymbol: 'test ETH' });
+    const run = await bridgeRun('approve: approve, the burn quoted after it, send, then Done', overlay);
+    const need = callAt(run, 'bridgeNeedsApproval');
+    const approvePrep = callAt(run, 'prepareBridgeApprove');
+    if (need < 0 || approvePrep < need || callAt(run, 'prepareBridgeSend') < approvePrep) problems.push('the review did not read the allowance and quote step 1 before any burn');
+    const after = afterPress(run, approveTitle);
+    const auth = callAt(after, 'requireLocalAuth');
+    const wait = callAt(after, 'waitForAllowance');
+    const burn = callAt(after, 'prepareBridgeSend');
+    if (auth < 0 || after[auth][2][0] !== approveTitle) problems.push('the approval was not asked with its own prompt');
+    if (wait < auth || JSON.stringify(after[wait][2]) !== JSON.stringify([BW.NODE_URL, BW.USDC, BW.OWNER, BW.TOKEN_MESSENGER, `${BW.USDC_AMOUNT}n`])) problems.push(`the allowance wait: ${JSON.stringify(after[wait]?.[2])}`);
+    if (burn < wait || after[burn][2][0] !== BW.NODE_URL || !same(after[burn][2][1], BW.OWNER)) problems.push('the burn was not quoted after the allowance was in place');
+    const inPlace = await bridgeRun('approve: an approval already in place, the burn at once', overlay);
+    if (callAt(inPlace, 'bridgeNeedsApproval') < 0 || callAt(inPlace, 'prepareBridgeApprove') >= 0 || callAt(inPlace, 'prepareBridgeSend') < 0) problems.push('an approval in place did not lead to the burn at once');
+    const late = await bridgeRun('approve: the allowance not confirmed in time', overlay);
+    if (callAt(afterPress(late, approveTitle), 'prepareBridgeSend') >= 0) problems.push('the burn was quoted although the allowance was not confirmed');
+    return problems.join('; ');
+  };
+  const usdcPathFound = await usdcPathProblem(null);
+  check('the USDC regular path: the allowance read, step 1 the exact approval with its own prompt, the burn quoted only once the allowance is in place (behaviour)',
+    usdcPathFound === '', usdcPathFound);
   check('the asset chips render every asset; changing the asset clears the destination, the provider and the recipient choice',
     screen.includes('{BRIDGE_ASSETS.map((a) => (') && /setAssetPick\(a\);\s*setDestination\(null\);\s*setProviderId\(null\);\s*setRecipientPick\('regular'\);/.test(screen));
-  check('the Mint panel: shown for an attested CCTP transfer with no mint sent yet, its own prompt, prepareBridgeMint, and the blocker from bridgeMintBlocker',
-    screen.includes('{bridgeMintCall(r) && !r.retryTxHash ? (') && screen.includes('requireLocalAuth(bridgeMintPromptTitle(record))') &&
-      screen.includes('prepareBridgeMint(ep.url, fromAddress, record)') && screen.includes('const blocker = bridgeMintBlocker(activeCaip2, record, balance, symbol);') &&
+  const mintRun = await bridgeRun('mint: from a stored record, switch to the receiving network, prepare, mint');
+  const mintButton = EN_TABLE['bridge.mint.button'].replace('{destination}', 'Base Sepolia');
+  const mintPrep = callsNamed(afterPress(mintRun, mintButton, 1), ['prepareBridgeMint'])[0] ?? [];
+  const mintAfter = afterPress(mintRun, mintButton, 2);
+  const mintAuth = firstCall(mintAfter, 'requireLocalAuth');
+  const mintStored = callsNamed(mintAfter, ['updateBridgeTransfer']).find((c) => c[2]?.retryTxHash !== undefined) ?? [];
+  check('the Mint panel: shown for an attested CCTP transfer with no mint sent yet, its own prompt, prepareBridgeMint, and the blocker from bridgeMintBlocker (behaviour)',
+    screen.includes('{bridgeMintCall(r) && !r.retryTxHash ? (') && screen.includes('const blocker = bridgeMintBlocker(activeCaip2, record, balance, symbol);') &&
       screen.includes("title={t('bridge.mint.button', { destination: record.destinationLabel })}") && EN_TABLE['bridge.mint.button'] === 'Mint on {destination}' &&
-      screen.includes('updateBridgeTransfer(record.id, { retryTxHash: sent.txid });'));
-  check('tracking stores the status with trackedPatch (a CCTP transfer’s attested message kept for a restart)', screen.includes('updateBridgeTransfer(record.id, trackedPatch(record, status, Date.now()));'));
+      mintPrep[1] === BW.NODE_URL && same(mintPrep[2], BW.OWNER) && mintPrep[3]?.id === RECORD_ID &&
+      mintAuth[1] === bridgeMintPromptTitle({ destinationLabel: 'Base Sepolia' }) && mintStored[1] === RECORD_ID && mintStored[2]?.retryTxHash === txOf(1),
+    JSON.stringify([mintPrep.slice(0, 3), mintAuth, mintStored]));
+  const trackedProblem = async (overlay) => {
+    const tr = await bridgeRun('records: a transfer in flight at mount, tracked, then Check now', overlay);
+    const patches = callsNamed(tr, ['updateBridgeTransfer']).map((c) => c[2]);
+    const ok = patches.length >= 3 &&
+      patches.every((p) => JSON.stringify(Object.keys(p).sort()) === '["attested","checkError","checkedAt","status"]' && p.checkError === null && p.checkedAt === BW.NOW_MS);
+    return ok ? '' : `the stored patches: ${JSON.stringify(patches).slice(0, 200)}`;
+  };
+  const trackedFound = await trackedProblem(null);
+  check('tracking stores the status with trackedPatch (a CCTP transfer’s attested message kept for a restart) (behaviour)', trackedFound === '', trackedFound);
+  await caughtByBehaviour('MUTANT (tracking stores the status without trackedPatch, so the attested message is not kept) is caught', trackedProblem,
+    ['updateBridgeTransfer, trackedPatch, bridgeCheckErrorText, now:',
+      'updateBridgeTransfer, trackedPatch: ((_r: unknown, status: unknown, at: number) => ({ status, checkedAt: at, checkError: null })) as unknown as typeof trackedPatch, bridgeCheckErrorText, now:']);
   check('the smart-account sentence is shown on the form before Review (Kernel), the EIP-7702 one for an upgraded account',
     screen.includes("aaActive && aaType === 'kernel-v3.3' ? (\n              <WarningBox>{smartAccountRecipientNote(account.address, destinationLabel)}</WarningBox>") &&
       screen.includes('upgradedAccountRecipientNote(account.address, destinationLabel)'));
-  check('a sent transfer is recorded and followed: the record, the note field, the 15-second tracking',
-    screen.includes('recordBridgeTransfer(plan, { sourceTxHash: sent.txid, userOpHash: null, sentAt })') &&
-      screen.includes('recordBridgeTransfer(plan, { sourceTxHash: null, userOpHash, sentAt })') &&
-      screen.includes('}, [trackingOn, chainIdDecimal, url]);') &&
-      screen.includes('<TransactionNoteField network={sentNetwork} txid={result.txid} userOpHash={null} />') &&
-      screen.includes('setInterval(tick, BRIDGE_TRACK_INTERVAL_MS)'));
+  const recRegular = firstCall(regularSend, 'recordBridgeTransfer');
+  const recSmart = firstCall(smartSend, 'recordBridgeTransfer');
+  // The tracking timer is started at mount and started again once the endpoint is read (its effect depends on the URL).
+  const intervalRestarted = (tr) => {
+    const cleared = tr.findIndex((e) => e[0] === 'interval cleared' && e[1] === BRIDGE_TRACK_INTERVAL_MS);
+    return cleared > 0 && tr.slice(0, cleared).some((e) => e[0] === 'interval' && e[1] === BRIDGE_TRACK_INTERVAL_MS) &&
+      tr.slice(cleared + 1).some((e) => e[0] === 'interval' && e[1] === BRIDGE_TRACK_INTERVAL_MS);
+  };
+  check('a sent transfer is recorded and followed: the record, the note field, the 15-second tracking (behaviour)',
+    recRegular[1] === setsOf(regularSend, 'plan')[0] && recRegular[2]?.sourceTxHash === txOf(1) && recRegular[2]?.userOpHash === null && recRegular[2]?.sentAt === BW.NOW_MS &&
+      recSmart[1] === setsOf(smartSend, 'plan')[0] && recSmart[2]?.sourceTxHash === null && recSmart[2]?.userOpHash === BW.USER_OP_HASH && recSmart[2]?.sentAt === BW.NOW_MS &&
+      BRIDGE_TRACK_INTERVAL_MS === 15_000 && intervalRestarted(regularSend) &&
+      screen.includes('<TransactionNoteField network={sentNetwork} txid={result.txid} userOpHash={null} />'),
+    JSON.stringify([recRegular, recSmart]));
   // The read-only sentence is shown in two places (the form and the card of a sent transfer); both are counted.
   const READ_ONLY_BOX = "<WarningBox>{t('bridge.records.readOnly')}</WarningBox>";
   const transfersPinOk = (src) => src.includes('loadBridgeTransfers().then(') && src.split(READ_ONLY_BOX).length - 1 === 2 &&
-    src.includes('<Button title="Reset the transfer list" variant="secondary" onPress={onResetTransfers} />') && src.includes('resetBridgeTransfers(AsyncStorage)');
-  check('the screen loads the stored transfers when it opens, and offers "Reset the transfer list" with the read-only sentence when the list is damaged (in both places)',
-    transfersPinOk(screen));
+    src.includes('<Button title="Reset the transfer list" variant="secondary" onPress={onResetTransfers} />');
+  // The reset itself is in screens/bridge/ since slice 36-11 (behaviour): the confirm's Reset forgets the list in the
+  // app's storage, then reads it again.
+  const resetRun = await bridgeRun('records: the list cannot be read, Reset');
+  const resetAt = resetRun.findIndex((e) => e[0] === 'alert button' && e[1] === 'Reset');
+  const afterReset = resetAt < 0 ? [] : resetRun.slice(resetAt + 1);
+  const resetOk = resetRun.find((e) => e[0] === 'call')?.[1] === 'loadBridgeTransfers' && setsOf(resetRun, 'recordsReadOnly')[0] === true &&
+    JSON.stringify(firstCall(afterReset, 'resetBridgeTransfers')) === '["resetBridgeTransfers","#AsyncStorage"]' &&
+    callAt(afterReset, 'loadBridgeTransfers') > callAt(afterReset, 'resetBridgeTransfers') && setsOf(afterReset, 'recordsReadOnly').at(-1) === false;
+  check('the screen loads the stored transfers when it opens, and offers "Reset the transfer list" with the read-only sentence when the list is damaged (in both places) (behaviour)',
+    transfersPinOk(screen) && resetOk);
   check('MUTANT (one of the two read-only sentences shows the records note instead) is caught by the source pin',
     screen.includes(READ_ONLY_BOX) && !transfersPinOk(screen.replace(READ_ONLY_BOX, "<WarningBox>{t('bridge.records.note')}</WarningBox>")));
-  check('a smart-account operation that reverted is stored as failed (it carries the time it was learned)',
-    /updateBridgeTransfer\(record\.id, \{\n\s+sourceTxHash: summary\.txHash,\n\s+checkedAt: Date\.now\(\),\n\s+status: \{ state: 'failed'/.test(screen));
+  const revertProblem = async (overlay) => {
+    const tr = await bridgeRun('smart: the operation reverted on-chain', overlay);
+    const patch = callsNamed(tr, ['updateBridgeTransfer']).map((c) => c[2]).find((p) => p.status !== undefined);
+    const ok = patch?.status?.state === 'failed' && patch.checkedAt === BW.NOW_MS && patch.sourceTxHash === BW.BUNDLE_TX_HASH && patch.status.detail === BRIDGE_USEROP_REVERTED;
+    return ok ? '' : `the stored patch: ${JSON.stringify(patch)}`;
+  };
+  const revertFound = await revertProblem(null);
+  check('a smart-account operation that reverted is stored as failed (it carries the time it was learned) (behaviour)', revertFound === '', revertFound);
+  await caughtByBehaviour('MUTANT (a reverted operation stored as not known yet) is caught', revertProblem,
+    ["status: { state: 'failed', detail: revertedDetail }", "status: { state: 'unknown', detail: revertedDetail }"]);
   const walletCtx = source('src/wallet/WalletContext.tsx');
   check('the wipe forgets the stored transfers on both paths (with an app PIN: for each wallet), and opening the other wallet clears the list in memory',
     walletCtx.includes('await resetBridgeTransfers(store).catch(() => undefined);') && walletCtx.includes('await resetBridgeTransfers(AsyncStorage).catch(() => undefined);') &&
       /setActiveStoreProfile\(profile\);[\s\S]{0,400}void resetBridgeTransfers\(\);/.test(walletCtx));
-  check('the retry panel sends retryReceiveToken through prepareBridgeRetry with its own prompt', screen.includes('prepareBridgeRetry(ep.url, fromAddress, record)') && screen.includes('requireLocalAuth(bridgeRetryPromptTitle(record))'));
+  const retryRun = await bridgeRun('retry: from a stored record, switch to the receiving network, prepare, send');
+  const retryPrep = callsNamed(afterPress(retryRun, 'Prepare the delivery transaction'), ['prepareBridgeRetry'])[0] ?? [];
+  const retryAuth = firstCall(afterPress(retryRun, 'Send the delivery transaction'), 'requireLocalAuth');
+  check('the retry panel sends retryReceiveToken through prepareBridgeRetry with its own prompt (behaviour)',
+    retryPrep[1] === BW.NODE_URL && same(retryPrep[2], BW.OWNER) && retryPrep[3]?.id === RECORD_ID && retryAuth[1] === bridgeRetryPromptTitle({ destinationLabel: 'Arbitrum Sepolia' }),
+    JSON.stringify([retryPrep.slice(0, 3), retryAuth]));
   check('the OP-stack fee rows come from bridgeSourceFeeLines', screen.includes('bridgeSourceFeeLines(eoaQuote, symbol)'));
   check('App.tsx registers Bridge with the title "Bridge (test networks)"; navigation.ts lists it',
     app.includes("<Stack.Screen name=\"Bridge\" component={BridgeScreen} options={{ title: 'Bridge (test networks)' }} />") && /\n  Bridge: undefined;/.test(nav));
@@ -1599,11 +1781,19 @@ console.log('check-bridge: the emulator pass p21b findings (provider choice, spo
   const aaRec = recordBridgeTransfer(planA, { sourceTxHash: null, userOpHash: aaStamped.value.userOpHash, sentAt: aaStamped.sentAt });
   await receiptWait;
   check('…the smart account: stamped when the bundler took the operation (7,000), unchanged by the receipt wait that ends later', aaRec.sentAt === 7_000 && clock === 120_000);
-  check('…the screen stamps inside the signing callback on both paths and records that time (source)',
-    screen.includes('broadcastStamped(() => sendEvm(sendUrl, signer, eoaQuote, evmChain.explorerTxBase)),') &&
-      screen.includes("broadcastStamped(() => sendAa(bundle, signer, aaQuote, { kind: 'bridge' }))") &&
-      screen.includes('recordBridgeTransfer(plan, { sourceTxHash: sent.txid, userOpHash: null, sentAt })') &&
-      screen.includes('recordBridgeTransfer(plan, { sourceTxHash: null, userOpHash, sentAt })'));
+  // Inside the signing callback: the stamp is taken after signWith begins and before the broadcast it wraps; the record
+  // carries that time (the runs' clock is one fixed instant, NOW_MS).
+  const stampedInside = async (name, title, broadcast) => {
+    const after = afterPress(await bridgeRun(name), title);
+    const sign = callAt(after, 'signWith');
+    const stamp = callAt(after, 'broadcastStamped');
+    const sent = callAt(after, broadcast);
+    const rec = callAt(after, 'recordBridgeTransfer');
+    return sign >= 0 && stamp > sign && sent > stamp && rec > sent && after[rec][2][1]?.sentAt === BW.NOW_MS;
+  };
+  check('…the screen stamps inside the signing callback on both paths and records that time (behaviour)',
+    (await stampedInside('regular: review, send, then the explorer and Done', nativeTitle('regular'), 'sendEvm')) &&
+      (await stampedInside('smart: test ETH, one operation, the receipt found, then Done', nativeTitle('smart-account'), 'sendAa')));
   const m8b = await bridgeMutant('  const value = await broadcast();\n  return { value, sentAt: now() };', '  const sentAt = now();\n  const value = await broadcast();\n  return { value, sentAt };');
   clock = 1_000;
   const early = await m8b.broadcastStamped(async () => {
@@ -2331,8 +2521,13 @@ console.log('check-bridge: the emulator pass p23-cctp findings (the Home link, t
     bridgeSwitchSentence('Base Sepolia') === 'To send it from this wallet, make Base Sepolia the active network with the button below (the same choice as Settings → Developer → Test network); this screen stays open and this transfer stays listed here.' &&
       bridgeSwitchButtonTitle('Base Sepolia') === 'Switch to Base Sepolia');
   // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
-  check('wiring: the screen switches through the same preference Settings → Developer writes (PrefsContext setTestNetwork)',
-    screen.includes('const { evmChain, setTestNetwork } = usePrefs();') && screen.includes('setTestNetwork(target).catch(') &&
+  // The switch itself is in screens/bridge/useBridgeFlow.ts since slice 36-11 (behaviour): the panel's button writes the
+  // receiving network through the preference, and a refusal to write it is told.
+  const switchRun = await bridgeRun('mint: from a stored record, switch to the receiving network, prepare, mint');
+  const switchFails = await bridgeRun('mint: the switch of network fails');
+  check('wiring: the screen switches through the same preference Settings → Developer writes (PrefsContext setTestNetwork) (behaviour)',
+    screen.includes('const { evmChain, setTestNetwork } = usePrefs();') && firstCall(afterPress(switchRun, 'Switch to Base Sepolia'), 'setTestNetwork')[1] === BW.BASE_SEPOLIA &&
+      firstCall(afterPress(switchFails, 'Switch to Base Sepolia'), 'Alert.alert')[1] === 'The network was not changed' &&
       settings.includes('onPress={() => void setTestNetwork(choice.value)}'));
   check('the button sits beside both the mint and the delivery sentence, only when a switch target exists',
     (screen.match(/<BlockerWithSwitch text=\{blocker\} activeCaip2=\{activeCaip2\} record=\{record\} onSwitchNetwork=\{onSwitchNetwork\} \/>/g) ?? []).length === 2 &&
@@ -2631,10 +2826,19 @@ console.log('check-bridge: pass p23-cctp-recheck — usedNonces decides the mint
       bridgeCheckErrorText(new BridgeRefusal('')) === 'No details were given.');
   check('…and the panel line carries the whole refusal', bridgeStatusSentence({ status: null, checkError: bridgeCheckErrorText(new BridgeRefusal(BRIDGE_LOG_TOO_OLD_CCTP)), destinationLabel: 'Base Sepolia' }) ===
     `The transfer could not be checked just now: ${BRIDGE_LOG_TOO_OLD_CCTP}`);
-  const screenSrc = source('src/screens/BridgeScreen.tsx');
-  const checkFn = screenSrc.slice(screenSrc.indexOf('async function checkBridgeRecord('), screenSrc.indexOf('function useBridgeAaBundle('));
-  check('the screen stores bridgeCheckErrorText(e) as the check error and no longer passes it through sanitizeEndpointMessage',
-    /checkError: bridgeCheckErrorText\(e\)/.test(checkFn) && !/sanitizeEndpointMessage/.test(checkFn));
+  // The tracking's refusal as the screen stores it (behaviour; the tracking is in screens/bridge/ since slice 36-11): a
+  // refusal of two sentences, from a variant of the scenario with that refusal.
+  const checkErrorProblem = async (overlay) => {
+    const tr = await bridgeRun('records: tracking refused, the refusal kept whole', overlay, { refuse: { trackBridgeTransfer: [BRIDGE_LOG_TOO_OLD_CCTP] } });
+    const kept = callsNamed(tr, ['updateBridgeTransfer']).map((c) => c[2]).find((p) => typeof p.checkError === 'string');
+    return kept?.checkError === BRIDGE_LOG_TOO_OLD_CCTP ? '' : `the check error stored: ${JSON.stringify(kept?.checkError)}`;
+  };
+  const checkErrorFound = await checkErrorProblem(null);
+  check('the screen stores bridgeCheckErrorText(e) as the check error and no longer passes it through sanitizeEndpointMessage (behaviour)', checkErrorFound === '', checkErrorFound);
+  // The runs stand in for endpoint-probe.ts's sanitizer with the identity (bridge-trace.mjs), so the mutant cuts the
+  // check error to its first sentence itself, as sanitizeEndpointMessage does.
+  await caughtByBehaviour('MUTANT (the screen cuts the check error to its first sentence again, as sanitizeEndpointMessage does) is caught', checkErrorProblem,
+    ['bridgeCheckErrorText, now: () => Date.now() };', "bridgeCheckErrorText: (e: unknown) => `${bridgeCheckErrorText(e).split('. ')[0]}.`, now: () => Date.now() };"]);
   // (6) Stargate: nothing within the week searched → the span stated, Scan beside it; the next poll reuses the settled answers.
   resetChains();
   await resetBridgeTransfers();
@@ -2884,9 +3088,15 @@ console.log('check-bridge: pass p23-cctp-recheck — usedNonces decides the mint
     const panel = mintPanelSrc(screenAll);
     const backAt = panel.indexOf('title="Back"');
     const backBlock = panel.slice(backAt, panel.indexOf('/>', backAt));
-    check('p23-bridge-recheck finding 3: the mint confirm has its own Back button: it drops the quote and the error, disabled while busy; the confirm button says "Mint on <network>" and the prompt title is unchanged',
-      backAt > 0 && /variant="secondary"/.test(backBlock) && /setQuote\(null\);/.test(backBlock) && /setError\(null\);/.test(backBlock) && /disabled=\{busy\}/.test(backBlock) &&
-        panel.includes('requireLocalAuth(bridgeMintPromptTitle(record))') && !panel.includes('<Button title={bridgeMintPromptTitle(record)}') &&
+    // What Back does and the prompt's title are read from runs (behaviour; the panel's handlers are in screens/bridge/
+    // since slice 36-11); the buttons are drawn by the route file.
+    const mintBack = await bridgeRun('mint: on the receiving network at mount, prepared, then Back');
+    const afterBack = afterPress(mintBack, 'Back');
+    const backDrops = setsOf(mintBack, 'quote').some((q) => q !== null) && setsOf(afterBack, 'quote').at(-1) === null && setsOf(afterBack, 'error').at(-1) === null;
+    const mintPrompt = firstCall(afterPress(await bridgeRun('mint: from a stored record, switch to the receiving network, prepare, mint'), 'Mint on Base Sepolia', 2), 'requireLocalAuth')[1];
+    check('p23-bridge-recheck finding 3: the mint confirm has its own Back button: it drops the quote and the error, disabled while busy; the confirm button says "Mint on <network>" and the prompt title is unchanged (behaviour)',
+      backAt > 0 && /variant="secondary"/.test(backBlock) && /onPress=\{back\}/.test(backBlock) && backDrops && /disabled=\{busy\}/.test(backBlock) &&
+        mintPrompt === bridgeMintPromptTitle({ destinationLabel: 'Base Sepolia' }) && !panel.includes('<Button title={bridgeMintPromptTitle(record)}') &&
         EN_TABLE['bridge.mint.button'] === 'Mint on {destination}');
     check('MUTANT (p23-bridge-recheck finding 3: the confirm button titled with the prompt title again) is caught by the source pin',
       !mintPanelOk(screenAll.replace("<Button title={t('bridge.mint.button', { destination: record.destinationLabel })} onPress={() => void send()}", '<Button title={bridgeMintPromptTitle(record)} onPress={() => void send()}')));
@@ -2918,10 +3128,31 @@ console.log('check-bridge: pass p23-cctp-recheck — usedNonces decides the mint
     !mintPanelOk(screenAll.replace(`              accessibilityLabel={bridgeMintCallSpoken(mintCallLine)}`, '              accessibilityLabel={undefined}').replace(MINT_PIECES[6], `${MINT_PIECES[6]}{/* accessibilityLabel={bridgeMintCallSpoken(mintCallLine)} */}`)));
 
   // (5) The "(checking…)" mark: shown from before the first await until the finally, and every poll reads the network.
-  const checkFnSrc = screenAll.slice(screenAll.indexOf('async function checkBridgeRecord('), screenAll.indexOf('function useBridgeAaBundle('));
-  check('finding 5: checkBridgeRecord sets the mark before awaiting the tracking and clears it in finally',
-    checkFnSrc.indexOf('busy(record.id, true);') > 0 && checkFnSrc.indexOf('busy(record.id, true);') < checkFnSrc.indexOf('await trackBridgeTransfer(record, readers)') &&
-      /finally \{\s*inFlight\.delete\(record\.id\);\s*busy\(record\.id, false\);/.test(checkFnSrc));
+  // By behaviour (checkBridgeRecord is in screens/bridge/bridge-flow.ts since slice 36-11): a tracking that fails, then
+  // one that answers; the mark is up before each tracking is asked and down after each is stored, the failed one too.
+  const markProblem = async (overlay) => {
+    const tr = await bridgeRun('records: tracking fails, the error kept on the record', overlay);
+    const problems = [];
+    let from = 0;
+    for (const which of ['failed', 'answered']) {
+      const ask = tr.findIndex((e, i) => i >= from && e[0] === 'call' && e[1] === 'trackBridgeTransfer');
+      const on = tr.findIndex((e, i) => i >= from && e[0] === 'set' && e[1] === 'checking' && e[2]?.[RECORD_ID] === true);
+      const stored = tr.findIndex((e, i) => i > ask && e[0] === 'call' && e[1] === 'updateBridgeTransfer');
+      const off = tr.findIndex((e, i) => i > stored && e[0] === 'set' && e[1] === 'checking' && e[2]?.[RECORD_ID] === false);
+      if (ask < 0 || on < 0 || on > ask) problems.push(`the ${which} tracking was asked without the mark up first`);
+      if (stored < 0 || off < 0) problems.push(`the mark was not taken down after the ${which} tracking`);
+      if (which === 'failed' && !(typeof tr[stored]?.[2]?.[1]?.checkError === 'string')) problems.push('the first tracking did not fail');
+      from = Math.max(off, ask) + 1;
+    }
+    return problems.join('; ');
+  };
+  const markFound = await markProblem(null);
+  check('finding 5: checkBridgeRecord sets the mark before awaiting the tracking and clears it in finally (behaviour)', markFound === '', markFound);
+  await caughtByBehaviour('MUTANT (finding 5: the mark not taken down in finally) is caught', markProblem,
+    ['    inFlight.delete(record.id);\n    busy(record.id, false);\n', '    inFlight.delete(record.id);\n']);
+  await caughtByBehaviour('MUTANT (finding 5: the mark set only once the tracking answered) is caught', markProblem,
+    ['  busy(record.id, true);\n  try {\n    const status = await trackBridgeTransfer(record, readers);\n',
+      '  try {\n    const status = await trackBridgeTransfer(record, readers);\n    busy(record.id, true);\n']);
   setLive();
   {
     const { rec: r } = await loadLive();
@@ -2949,17 +3180,17 @@ console.log('check-bridge: pass p23-cctp-recheck — usedNonces decides the mint
 // ---------------------------------------------------------------------------
 {
   const { readFileSync: readGuardSrc } = await import('node:fs');
-  const guardOrder = (src, handlerStart, checkCall, gate) => {
-    const h = src.indexOf(handlerStart);
-    const c = src.indexOf(checkCall, h);
-    const f = src.indexOf("step('final');", c);
-    const g = src.indexOf(gate, f);
-    return h > 0 && c > h && f > c && g > f;
-  };
   const guardScreen0 = readGuardSrc(new URL("../src/screens/BridgeScreen.tsx", import.meta.url), 'utf8');
-  check("phase 27 item 2: Bridge (smart account) \u2014 onAaSend runs under the guard: the bundler check, then \"final\", then the device prompt",
+  // The order is read from a run (behaviour; the handler is in screens/bridge/ since slice 36-11); the route file
+  // still holds the guard and the tap handler.
+  const guardAfter = afterPress(await bridgeRun('smart: test ETH, one operation, the receipt found, then Done'), nativeTitle('smart-account'));
+  const guardAt = callAt(guardAfter, 'guard.run');
+  const bundlerAt = callAt(guardAfter, 'checkAaQuoteBeforeApproval');
+  const finalAt = guardAfter.findIndex((e) => e[0] === 'call' && e[1] === 'step' && e[2][0] === 'final');
+  const promptAt = callAt(guardAfter, 'requireLocalAuth');
+  check("phase 27 item 2: Bridge (smart account) \u2014 onAaSend runs under the guard: the bundler check, then \"final\", then the device prompt (behaviour)",
     guardScreen0.includes('const prePrompt = usePrePromptGuard();') && guardScreen0.includes("const onAaSendTap = () => void prePrompt.guard.run((step) => onAaSend(step));") &&
-      guardOrder(guardScreen0, "const onAaSend = async (step: PrePromptStep) => {", "await checkAaQuoteBeforeApproval(bundle.bundler, aaQuote);", "requireLocalAuth(bridgePromptTitle(plan, t))"));
+      guardAt === 0 && bundlerAt > guardAt && finalAt > bundlerAt && promptAt > finalAt);
   check("phase 27 item 2: Bridge (smart account) \u2014 Approve and Back disabled while the guard runs, the busy line between them", guardScreen0.includes("<Button title={bridgePromptTitle(plan)} onPress={onAaSendTap} disabled={prePrompt.stage !== 'idle'} />\n            <PrePromptCheckNote stage={prePrompt.stage} />\n            <Button title=\"Back\" variant=\"secondary\" onPress={() => backToForm('')} disabled={prePrompt.stage !== 'idle'} />"));
   check("phase 27 item 2: Bridge (smart account) \u2014 no confirm button still calls the handler outside the guard",
     ["onPress={() => void onAaSend()}"].every((old) => !guardScreen0.includes(old)));
@@ -3081,32 +3312,42 @@ console.log('check-bridge: pass p23-cctp-recheck — usedNonces decides the mint
   const scr = source('src/screens/BridgeScreen.tsx');
   // Pass p29-B added automaticallyAdjustKeyboardInsets (iOS; checked in check-notes.mjs).
   const FORM_SCROLL = '<Screen key="bridge-form" style={screenStyle(theme)} layout={confirmContent} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>';
-  const AA_BOUND = 'const prepared = await withBridgeQuoteDeadline(\n          (async () => {\n            const p = await quotePlan(amount, chosenProvider, aaUrl);\n            return { p, q: await prepareBridgeAa(bundle, account.address, p) };\n          })(),\n        );';
-  const EOA_BOUND = 'const outcome = await withBridgeQuoteDeadline(callWithFailover(start, async (ep) => {';
-  const ROW_BOUND = 'const { value } = await withBridgeQuoteDeadline(callWithFailover(start, (ep) => quotePlan(amount, row.id, ep.url)));';
   const LINE_JSX = '{buttonsNeedProvider ? <Text style={[styles.hint, { color: theme.text }]}>{buttonsNeedProvider}</Text> : null}';
+  // What the route file draws: the form keeps taps while the keyboard is open, and the line sits right above Get quotes.
   const pinsOk = (src) => {
-    const review = src.slice(src.indexOf('const onReview = async () => {'), src.indexOf('const onApprove = async () => {'));
-    const quotes = src.slice(src.indexOf('const onGetQuotes = async () => {'), src.indexOf('const onReview = async () => {'));
     const line = src.indexOf(LINE_JSX);
     const getQuotes = src.indexOf("<Button title={quoting ? 'Getting quotes…' : 'Get quotes'}");
-    return src.includes(FORM_SCROLL) && review.includes(AA_BOUND) && review.includes(EOA_BOUND) && quotes.includes(ROW_BOUND) &&
-      // Nothing on either path awaits the quote outside the bound.
-      (review.match(/await quotePlan\(/g) ?? []).length === 2 && (review.match(/quotePlan\(/g) ?? []).length === 2 && (quotes.match(/quotePlan\(/g) ?? []).length === 1 &&
-      review.indexOf('setPlan(prepared.p);') > review.indexOf(AA_BOUND) &&
-      src.includes('const buttonsNeedProvider = bridgeButtonsNeedProviderLine(rows, chosenProvider);') && line > 0 && getQuotes > line && getQuotes - line < 200 &&
-      // The smart-account path still shows a BridgeRefusal (the timeout) whole instead of describing it as a smart-account error.
-      review.includes('const described = e instanceof BridgeRefusal || !aaType ? null : describeAaError(');
+    return src.includes(FORM_SCROLL) && src.includes('const buttonsNeedProvider = bridgeButtonsNeedProviderLine(rows, chosenProvider);') && line > 0 && getQuotes > line && getQuotes - line < 200;
   };
-  check('p28-emu3 (source): the form keeps taps while the keyboard is open, Review (both paths) and each Get quotes row are bounded, the quote is used only from the bound, and the line sits right above Get quotes',
-    pinsOk(scr));
+  // What the handlers do (behaviour; they are in screens/bridge/ since slice 36-11): with a node that never answers the
+  // quote, the deadline ends Review on both paths and each Get quotes row with the timeout sentence; no plan is kept
+  // (the quote is used only from the bound); the smart-account path shows the BridgeRefusal whole instead of describing
+  // it as a smart-account error.
+  const boundProblem = async (overlay) => {
+    const problems = [];
+    const ended = async (name) => {
+      const tr = await bridgeRun(name, overlay);
+      return setsOf(tr, 'formError').at(-1) === TIMEOUT_LINE && setsOf(tr, 'phase').at(-1) === 'form' && !setsOf(tr, 'plan').some((p) => p !== null) &&
+        callsNamed(tr, ['describeAaError']).length === 0;
+    };
+    if (!(await ended('regular: the deadline passes at the review'))) problems.push('the regular-account Review was not ended by the deadline');
+    if (!(await ended('smart: the deadline passes at the review'))) problems.push('the smart-account Review was not ended by the deadline');
+    const rows = await bridgeRun('form: Get quotes, the deadline passes', overlay);
+    if (setsOf(rows, 'rowQuotes').at(-1)?.byProvider?.['layerzero-oft'] !== TIMEOUT_LINE || setsOf(rows, 'quoting').at(-1) !== false) problems.push('the Get quotes row was not ended by the deadline');
+    return problems.join('; ');
+  };
+  const boundFound = await boundProblem(null);
+  check('p28-emu3 (behaviour): the form keeps taps while the keyboard is open, Review (both paths) and each Get quotes row are bounded, the quote is used only from the bound, and the line sits right above Get quotes',
+    pinsOk(scr) && boundFound === '', boundFound);
   check('MUTANT (the form back on the default tap handling) is caught by the source pin', !pinsOk(scr.replace(FORM_SCROLL, FORM_SCROLL.replace(' keyboardShouldPersistTaps="handled"', ''))));
-  check('MUTANT (the regular-account Review unbounded) is caught by the source pin',
-    !pinsOk(scr.replace(EOA_BOUND, 'const outcome = await (callWithFailover(start, async (ep) => {')));
-  check('MUTANT (a Get quotes row unbounded) is caught by the source pin',
-    !pinsOk(scr.replace(ROW_BOUND, 'const { value } = await callWithFailover(start, (ep) => quotePlan(amount, row.id, ep.url));')));
+  await caughtByBehaviour('MUTANT (the regular-account Review unbounded) is caught', boundProblem,
+    ['const outcome = await withBridgeQuoteDeadline(callWithFailover(start, async (ep) => {', 'const outcome = await ((w) => w)(callWithFailover(start, async (ep) => {']);
+  await caughtByBehaviour('MUTANT (the smart-account Review unbounded) is caught', boundProblem,
+    ['const prepared = await withBridgeQuoteDeadline(\n', 'const prepared = await ((w) => w)(\n']);
+  await caughtByBehaviour('MUTANT (a Get quotes row unbounded) is caught', boundProblem,
+    ['const { value } = await withBridgeQuoteDeadline(callWithFailover(start, (ep) => quote(amount, id, ep.url)));', 'const { value } = await callWithFailover(start, (ep) => quote(amount, id, ep.url));']);
   check('MUTANT (the line above the buttons not drawn) is caught by the source pin', !pinsOk(scr.replace(LINE_JSX, '')));
-  mutantCount += 4;
+  mutantCount += 2;
 }
 console.log(`\ncheck-bridge: ${passed} passed, ${failed} failed (${mutantCount} mutants)`);
 process.exit(failed === 0 ? 0 : 1);
