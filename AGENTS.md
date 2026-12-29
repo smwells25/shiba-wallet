@@ -340,14 +340,14 @@ by the runner before and after and by mutations; the key vault is not
 restructured (H-24); no dependency upgrade; nothing cited as evidence is
 removed. THE CUT IS C (H-27): Home, "Pay from" and the first run and
 backup go to a phase 38 after the mandate; the rest of the amended plan
-is the phase. DONE (commits: phase-36.md): 36-1 to 36-6, 36-8, 36-9,
-36-16, 36-18, 36-19, 36-26, the first batch of 36-20, the repairs 36-43,
-36-44, 36-46 and 36-47, the emulator pass p36-emu1. IN WORK: 36-7 (the
-vault's prompt tables, H-24), 36-10 (Handle's flow), the emulator pass
-p36-emu2 on the real wallet. NEXT, never two on one file: the flow
-slices 36-11 on (C-105 lists them). OWED: a second emulator pass, on a
+is the phase. DONE (commits: phase-36.md): 36-1 to 36-10, 36-16, 36-18,
+36-19, 36-26, 36-45, the first batch of 36-20, the repairs 36-43, 36-44,
+36-46 and 36-47, the emulator passes p36-emu1 and p36-emu2 on the real
+wallet. IN WORK: 36-11 (Bridge's flow), 36-21 (the clipboard and file
+wrappers), the second batch of 36-20. NEXT, never two on one file: the
+flow slices 36-12 on (C-105 lists them). OWED: the emulator pass on a
 throwaway wallet (C-106). WAITING FOR THE CHAIRPERSON: the five status
-words (Q-02), a SOL send under Pending (Q-61). No agent uses `git
-stash`. For new code: docs/CONTRIBUTING.md. Counts: engine 1,833; app
-18,933 across 99 suites; repo suites 3,693 across 21. What is open:
-docs/OPEN_ITEMS.md.
+words (Q-02), a SOL send under Pending (Q-61), Handle refusing a changed
+account (Q-62). No agent uses `git stash`. For new code:
+docs/CONTRIBUTING.md. Counts: engine 1,833; app 19,559 across 103
+suites; repo suites 3,693 across 21. What is open: docs/OPEN_ITEMS.md.

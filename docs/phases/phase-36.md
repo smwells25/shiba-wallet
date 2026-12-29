@@ -5281,3 +5281,616 @@ the two reads of the app lock's section both wallets.
 Not established: nothing was seen on a device. For an emulator pass: one
 send's prompt in English and in Spanish on the real wallet, cancelled;
 the fallback's "Cancelar"; Lend's prompt with the Lend form (C-106).
+
+### p36-s45 (2026-12-29): the app's reads of a node's answers through one typed function per method (stage 3, slice 36-45; commit 6fadfd3)
+
+Built by the builder of slice 36-18, whose app's part this is (C-109
+(1)). The patch, made against the commit of the records of slice 36-6
+(e85864d), is applied unchanged (patch id
+d0400348ac054f27e56363d2c192bd4a0d08401b; 24 files, 682 lines added and
+54 removed).
+
+What it does. The wallet modules of the app asked a node for ten
+JSON-RPC methods by hand and cast the answer in place: `(await
+transport('eth_getBalance', …)) as string` and the like, in 34 places of
+18 files (the register had counted thirty in seventeen files before the
+slice was begun; the builder's search found 34 in 18, and the patch and
+the table below agree with the builder). Each of those reads now goes
+through one function per method in the new app/src/wallet/node-reads.ts
+(106 lines, importing nothing), which sends the same one request and
+does with the answer exactly what the call site did. Four are quantity
+reads, which return `BigInt` of the answer with `BigInt`'s own reading
+of every answer, the wrong ones included (`ethBlockNumber`,
+`ethChainId`, `ethGetTransactionCount`, `ethGetBalance`). Six hand the
+answer on unchanged, typed as `Unchecked<T>`, so that a caller can see
+in the type that nothing has checked it (`ethGetCode`,
+`ethGetBlockByNumber`, `ethGetTransactionReceipt`,
+`ethGetTransactionByHash`, `ethGetUserOperationReceipt`, `ethGetLogs`).
+NOTHING IS REPAIRED: an answer that was let through is let through, and
+an error a caller saw is the error it sees. Nothing in packages/
+changes, and no sentence of the app.
+
+WHAT A USER SEES: nothing.
+
+The checks the slice brings. A new suite,
+app/scripts/check-node-reads.mjs (62 checks, registered in
+scripts/ci/suites.mjs): the one request each read sends, for sixteen
+kinds of answer; the quantity reads equal to `BigInt` of the answer and
+the others handing on the very same value; a scan that no hand-cast of
+the ten methods is left in the wallet modules outside the new file;
+thirteen planted mutants of the module and nine of call sites that no
+other suite held. check-aa-split takes the two changed functions
+(`prepareAaCalls` of aa.ts, `verifyAaFactory` of aa-config.ts), the
+added imports, and the new file in the order of evaluation. One mutant
+of check-operation-inclusion is anchored on the call as it is written
+now. Four entries of the reviewed blind-spot lists
+(app/scripts/fixtures/blind-spots.json) are struck, aa.ts no longer
+calling `bundle.node` itself, and none is added: the new file's
+parameter is named `transport`, which those lists hold already.
+
+What the CTO verified:
+
+- The whole diff of the source read: node-reads.ts and each of the 34
+  moved call sites against the line it replaces (the method, the
+  parameters and their order, the block tag, what is done with the
+  answer). A transport is a closure in every place it is made
+  (`httpTransport` builds one and uses no receiver), so handing
+  `bundle.node` on as a value changes nothing. The two reads of the
+  authority's nonce in aa.ts feed only the stub authorization of the
+  bundler's estimate, which carries a dummy signature; nothing the
+  wallet signs is made from them.
+- A TABLE OF THE 34 READS' OUTCOMES, taken by the CTO with the builder's
+  script on a fresh tree at e85864d and on the tree with the patch: for
+  every read, seventeen kinds of answer (a well-formed one, null, no
+  answer, the numbers 5 and 1.5, true, a decimal string, an empty
+  string, a bare `0x`, a hex string of odd length, a string that is not
+  hex, an upper-case `0X` prefix, spaces around the string, an empty
+  list, an empty object, a transport that rejects and one that throws at
+  once) and the kinds of that read's own (a receipt without logs, a
+  block without a number, another chain's id and the like); for each,
+  every request in order and the value or the error that comes back. 702
+  rows; the two files are byte-identical and equal to the builder's
+  (SHA-256
+  a4fd9a23f674b9be95fca122a5285eab6135b0ae7bb12d686ec2bb2bec3f4755). The
+  table is evidence of the slice, kept beside it; it is not a suite.
+- The new suite read, and the changed lines of the two others; the
+  blind-spot lists only shrink.
+- The CTO's own 34 mutants in the app's code, one for each moved read,
+  every one planted: 25 fail a named line; two end a module's own suite
+  with an uncaught error and no named line (the bridge's header block,
+  the staking chain id); SEVEN SURVIVE every suite run for them, each
+  the block tag of a moved read (sessions.ts twice, recovery.ts,
+  multisig.ts twice, passkeys.ts, and the base fee read of send.ts). The
+  suites of those modules did not change in the slice, so the old lines
+  were held no better, by that reasoning; the mutants were not run on
+  the tree before. Run against the table above, eight of the nine change
+  it and the bridge's does not. The follow-up asked of the builder is
+  entry p36-s45b.
+- The patch on e85864d gives the tree the runner ran on; the staged
+  secret scan clean (24 files); the search for the private matter of
+  H-04 nothing; the whole offline runner, alone, on the tree committed:
+  ALL GREEN, engine 1,833; app 18,995 across 100 suites (2 live-only
+  skipped); repository suites 3,693 across 21; engine types 0 errors;
+  135 steps passed, 2 skipped; 627.8 s. The tree on main equals the one
+  the runner ran on.
+
+LEFT OPEN (C-120): (1) TWENTY-ONE DIRECT REQUESTS OF THE SAME TEN
+METHODS stay outside the new file (by the CTO's search: one in
+BridgeScreen.tsx and twenty in fourteen wallet modules: bridge.ts with
+five, risk.ts and aa-display.ts with two each, and one each in
+inclusion.ts, lending.ts, delegation.ts, activity-sentences.ts,
+aa-config.ts, aa-submit.ts, handle.ts, multisig.ts, approvals.ts,
+cold-aa.ts and token-history.ts). Each keeps the answer as `unknown` and
+checks it itself; none was a hand-cast, so none was in the slice. (2)
+Eleven hand-casts of an `eth_call` answer stay (erc20.ts, send-nft.ts,
+multisig.ts, swap.ts, token-gas.ts, recovery.ts, aa-client.ts and four
+in staking.ts), the engine's readers being their slice, and four of
+vendor methods (`pimlico_getUserOperationGasPrice` in aa-config.ts,
+`pm_getPaymasterStubData` twice in token-gas.ts,
+`alchemy_getAssetTransfers` in risk.ts). (3) THE QUANTITY READS ACCEPT
+WHAT `BigInt` ACCEPTS, as before: a decimal string is read as that
+decimal number, `true` as 1, an empty string, an empty list and `'0x'`
+as 0, a string with spaces around it and an upper-case `0X` prefix as
+their number; a null answer throws "Cannot convert null to a BigInt"
+(the kind of C-109 (3)). A node that lies with a well-formed answer can
+do the same; these reads trust the node for the value. (4) THE CODE READ
+HANDS ON WHAT IS NOT A STRING: where a caller asks only whether the code
+is empty (`!code || code === '0x'`), an answer of `true`, of a list or
+of `'12'` counts as code being there (the session install's check of the
+account and the factory check of aa-config.ts, by the table). (5) The
+quantity reads are `async` functions, which adds one turn of the
+microtask queue before the caller goes on; the table's order of requests
+is unchanged. (6) handle.ts has three of the moved reads; slice 36-10
+(Handle's flow), in work on an older base, is made again on this commit
+if it touches those lines. A repair of (3) or (4) changes what a read
+answers and is a change with its own vectors (C-109), not part of this
+slice.
+
+Not established: nothing was seen on a device, and the slice gives an
+emulator pass nothing of its own to look at beyond the screens working
+as before; the table reaches only the paths its stand-ins reach.
+
+### p36-s7 (2026-12-29): the key vault's own prompt titles read by key (stage 2, slice 36-7; commit f38d719)
+
+Built by the builder of slices 36-4 to 36-6, under the Chairperson's
+answer of 2026-12-28 (H-24) and section 4.1 of the plan: the two tables
+of prompt sentences in the key vault's file may read the string table,
+and nothing else of that file changes. The patch, made against the
+commit of slice 36-6 (84df0a7), applies unchanged on the commit of slice
+36-45 (6fadfd3) and is committed there (patch id
+1ca7c0ebedd968efd1223cb11ea4f105af7dae3f; 11 files, 2,784 lines added
+and 37 removed, of which 1,950 lines are the record).
+
+What it does. The eleven entries of `PROMPTS` and the two of
+`RECORDS_BACKUP_PROMPTS` in app/src/wallet/storage.ts were English
+sentences. Each is now a getter that reads its entry of the string table
+in the app's language at the moment it is used (`prompt.vault.*` and
+`prompt.recordsBackup.*`, thirteen new entries in en.ts and es.ts, in a
+delimited block of their own after the block of slice 36-6). A title
+reaches the secure store only as `authenticationPrompt`, the heading of
+the system's prompt. IN storage.ts THE CHANGE IS: the two tables; one
+import, of the string table's module, which loads en.ts and es.ts and no
+file of the wallet; and three comments. No option, no key name, no use
+of the tables, no gate and no other line changes, and the fallback for
+an empty title is written as before. With this slice the list of device
+prompts left in English, which check-device-prompts keeps, is empty.
+
+WHAT A USER SEES. In English, nothing: every title is the sentence it
+was. In Spanish, the vault's prompts are in Spanish for the first time:
+protecting the recovery phrase and confirming it, the signing read of
+the phrase, the check of a wallet already stored, a session key written
+and used, an imported key protected, confirmed, used to sign, revealed
+and removed, and the records backup made and opened. They are drafts
+that no Spanish reader has reviewed; they use the Spanish app's own
+words ("clave privada" 28 times in es.ts, "clave de sesión" 15, "frase
+de recuperación" 122, "copia de seguridad" 31).
+
+The builder's three searches, asked for before any change: no read of a
+table is taken once at module load and kept, anywhere under app/src; no
+logic depends on a title's text (the phrase ticket is keyed by the
+approval's target, and no title is stored); the string table's module
+has no cycle with the vault. One suite needed a change for the import:
+check-key-import makes mutant copies of storage.ts in another folder and
+now points their import at the real string table.
+
+The checks the slice brings. A new suite,
+app/scripts/check-vault-prompts.mjs (83 checks), with a record,
+app/scripts/fixtures/vault-prompts-before.json: fourteen scenarios that
+between them run every operation of the vault that passes a title of the
+two tables, against a recording stand-in of the secure store, on Android
+and on iOS, for the real wallet and for the second wallet (56 rows). The
+record holds every call the vault makes (get, set, delete) with its key
+name, every option and a digest of the value, every prompt the stand-in
+shows, and what each operation answers. In English the tree must give
+the record byte for byte; in Spanish the same but for the titles, each
+the draft of its entry; the second wallet's is the real one's with every
+key name in its profile. The suite also pins that each entry is a
+getter, the file's imports, the string table's closure, and the nineteen
+lines that use the tables. check-device-prompts counts a title read from
+the tables as translated only where the file imports the table by its
+own name from storage.ts; check-i18n takes the thirteen entries and
+their block.
+
+What the CTO verified:
+
+- The whole diff read; in storage.ts every changed line. The thirteen
+  English entries compared with the removed sentences: equal. One local
+  constant named `t` inside one function of storage.ts (`const t =
+  ticket;`) shadows the import there; the getters are at module level
+  and are not affected.
+- THE RECORD TAKEN BY THE CTO, with the suite's own recorder, on a fresh
+  tree at the commit before (6fadfd3): 4 runs of 14 scenarios, 1,950
+  lines, byte for byte the patch's fixture (SHA-256
+  6602678f60e82dda13413b45a2426879847b872f9f05f6580d08e0a0f2e11056). On
+  that tree the suite fails ten checks, each one about the change itself
+  (the Spanish titles, the getters, the string table's entries, the
+  import), and passes the 56 English rows.
+- The CTO's own TWENTY-TWO mutants in the app's code, every one planted:
+  TWENTY-TWO fail a named line; twelve first in a suite of their own
+  subject (check-storage, check-key-import, check-records-backup,
+  check-recurring), nine first in the new suite, one in check-i18n.
+  Among them: an entry reading another entry; a title kept from its
+  first use, so that a change of language would not reach the next
+  prompt; a blank title no longer falling back; the phrase or an
+  imported key always read under one title; the protected phrase written
+  under the standard options; the records backup's gate and read asked
+  with the other title.
+- The patch on 6fadfd3 gives the tree the runner ran on; the staged
+  secret scan clean (11 files); the search for the private matter of
+  H-04 nothing; the whole offline runner, alone, on the tree committed:
+  ALL GREEN, engine 1,833; app 19,085 across 101 suites (2 live-only
+  skipped); repository suites 3,693 across 21; 136 steps passed, 2
+  skipped; 607.3 s. The tree on main equals the one the runner ran on.
+
+Decided by the CTO at the review: the builder found that two Spanish
+notes ('sessions.recurring.payPrompt' and 'dca.confirmEach') quote the
+session key's prompt title in English, which a Spanish user's phone now
+shows in Spanish. The mismatch is made by this slice, so the builder was
+asked for a second patch (36-7b) in which the Spanish notes quote the
+Spanish title, with a check; until it is committed the two Spanish notes
+name a title the phone does not show.
+
+LEFT OPEN (C-121): (1) THE SPANISH DRAFTS OF THE 13 TITLES ARE NOT
+REVIEWED (C-119 (1) for the other 68). (2) The two Spanish notes above,
+until 36-7b. (3) NOT ESTABLISHED: whether a system prompt cuts a long
+title; the longest Spanish title has 70 characters, the longest English
+51. (4) NOT ESTABLISHED: that the stored language is in force before the
+first vault prompt after a cold start (C-119 (5)). (5) That
+`authenticationPrompt` is only the prompt's heading rests on the plan's
+reading of the installed expo-secure-store; the record comes from a
+stand-in. (6) The lint rules were not run against the local `t` of
+storage.ts.
+
+Not established: nothing was seen on a device. For an emulator pass on a
+throwaway wallet, with the app in Spanish: the prompts when the phrase
+is protected in Settings, the signing prompt of a send, an imported
+key's reveal and removal prompts, the records backup's export prompt,
+each title shown whole; then the next prompt in English after the
+language is switched back with the app running (C-106).
+
+### p36-s10 (2026-12-29): the Wallet handle screen's flow apart from its layout (stage 3, slice 36-10; commit 3644bf0)
+
+Built by the builder of slices 36-8 and 36-9, on their model. The patch,
+made against the commit of slice 36-6 (84df0a7), applies unchanged on
+the commit of slice 36-7 (f38d719), beneath which slice 36-45 moved
+three reads of app/src/wallet/handle.ts, and is committed there (patch
+id a2d1d3de314ff59c29156671cafe543b3a8fea3a; 11 files, 11,662 lines
+added and 784 removed, of which 7,693 lines are the record).
+
+What it does. The handlers of HandleScreen.tsx (1,574 lines, now 943)
+move to two new files under app/src/screens/handle/. handle-flow.ts (640
+lines, importing types only) holds the steps, each a function that
+receives its effects and returns an outcome and presents nothing:
+quoting a job; the gates before the signature (for a registration the
+register gate, for a renewal the renewal gate, then for every job the
+spending limits and the device prompt); the send from the regular
+account; the send as one smart-account operation under the pre-prompt
+guard; the reads after an included step; the form's check of a name, the
+stored registration, the card's next step and the renewal's review.
+useHandleFlow.ts (793 lines) holds the state, with what a review or a
+confirm shows as one object, and the handlers that bind the steps to the
+real effects, map each outcome to the phase and message the screen has
+always shown for it, and present every alert through one presenter the
+screen hands in. Which account pays is one input, the job's path.
+
+WHAT A USER SEES: nothing. No gate, order, argument of a signature or
+sentence changes.
+
+The checks the slice brings. app/scripts/handle-trace.mjs runs the
+screen under Node on flow-trace.mjs, with recording stand-ins, through
+128 scenarios: every signing path (the three prepare transactions or one
+operation; register and the reverse record; revoke on both accounts; the
+sub-name and the smart account's own reverse record; the renewal on both
+accounts), every refusal, each stage of the gates before the prompt, a
+cancelled prompt, the endpoint moving between quote and send. The record
+of what the screen did before the slice is
+app/scripts/fixtures/handle-trace-before.json. The new suite
+check-handle-flow (384 checks) holds the tree to the record, runs each
+step with recording fakes, and plants mutants in the flow, the hook and
+the screen. check-handle replaces 27 checks that pinned the screen's
+text by checks of behaviour through the trace, each under the name it
+had (247 to 265 checks); check-aa holds Handle's fee-floor check and
+check-lending its guarded prompt by behaviour. A list of reviewed blind
+spots is added for handle-flow.ts (29 entries, each an effect,
+`progress` or `step` received as a parameter).
+
+What the CTO verified:
+
+- The old handlers read against the two new files, handler by handler.
+  Where a handler presented an alert from inside a gate (the cancelled
+  prompt's "Not sent"), the step now returns the outcome and the hook
+  presents it when the gate has returned; nothing the trace records
+  comes between. Every `try` that wrapped a handler's later steps has
+  its counterpart, so an error after an included step still ends in the
+  same sentence.
+- THE RECORD TAKEN BY THE CTO, with the suite's own recorder, on a fresh
+  tree before the slice (the tree of slice 36-7): 128 scenarios,
+  2,005,331 bytes, byte for byte the patch's fixture (SHA-256
+  a774244823348fc76ffcaa6741a9121938b7b4e3a0bd17dc0e45951581b9420b, the
+  builder's figure too). The builder recorded it on 84df0a7; the CTO's
+  tree also holds slices 36-45 and 36-7, so the record is unchanged by
+  those two as well.
+- The removed checks of check-handle compared with the added ones by
+  name: each has its successor. The changes of check-aa, check-lending,
+  the blind-spot list and the registry read.
+- The CTO's own 42 mutants in the app's code (the two new files and the
+  screen), every one planted, every one failing a named line: 40 in
+  check-handle-flow and one in check-handle by the script's rule; the
+  42nd (the stored registration kept after it is done) was reported as
+  not caught by the script, whose rule drops a failing line that holds
+  the word "anchor", and the three rows of the record that fail for it
+  quote that word as data; planted by hand, check-handle-flow fails five
+  lines for it, three of them rows of the record.
+- The patch on f38d719 gives the tree the runner ran on; the staged
+  secret scan clean (11 files); the search for the private matter of
+  H-04 nothing; the whole offline runner, alone, on the tree committed:
+  ALL GREEN, engine 1,833; app 19,490 across 102 suites (2 live-only
+  skipped); repository suites 3,693 across 21; 137 steps passed, 2
+  skipped; 503.9 s. The tree on main equals the one the runner ran on.
+
+FOUND BY THE BUILDER AND NOT CHANGED, each as the screen did before the
+slice and now held by a scenario: (1) ON THE REGULAR ACCOUNT THE
+SIGNATURE IS ASKED FOR THE ADDRESS OF THE MOMENT, not for the address
+the quote was prepared for: in the scenario where the account changes
+between the confirm and the send, the transaction is signed for the new
+account. Lend refuses there; Handle never did. (2) THE SEND CHECKS AGAIN
+THE ENDPOINT'S ADDRESS BUT NOT ITS NETWORK: with another network behind
+the same address the send goes on. (3) A device prompt that throws
+leaves an unhandled rejection, in three scenarios (the kind of C-115
+(1)). (4) A failed Reset of the damaged store returns to the main view
+in silence. (5) A smart-account operation that failed with no
+transaction is named by its operation hash. (6) The smart account's
+spending check is asked with the owner's regular address as the sender,
+not the smart account's. (7) The regular account's refusal for a failed
+simulation cannot be reached, its button being disabled. (8) After the
+bundler's fee floor rose the main view scrolls to the card. A repair of
+(1) or (2) changes a flow that signs, so it is put to the Chairperson
+(Q-62) and nothing is built for it.
+
+LEFT OPEN (C-122): the eight findings above; ONE OF THE BUILDER'S 75
+MUTANTS SURVIVES, the refusal of a smart-held name's renewal when there
+is no smart-account session, a branch no scenario reaches (the screen
+lists a smart-held name only together with a session, by the builder's
+reading; whether a device can reach it is not established); the
+stand-ins of the trace answer for app/src/wallet/handle.ts's reads, so
+the trace holds the screen and its flow, not that module (its own suite
+and check-node-read-sites do).
+
+Not established: nothing was seen on a device. For an emulator pass, on
+Ethereum Sepolia: a registration from the regular account and from the
+smart account; a renewal on each, with Back from its review; revoke; the
+sub-name and the smart account's reverse record; a cancelled prompt
+("Not sent"); the Forget and Reset alerts with their buttons; where the
+main view scrolls after a refusal, a renewal stop and a success; the
+smart account's busy line before the prompt (C-106). Both ENS names of
+the real wallet have expired and are not renewed (H-10), so what of this
+the real wallet can show is for the pass's brief to settle.
+
+### p36-s45b (2026-12-29): every moved call site of a node read held against a recorded table (stage 3, the follow-up of slice 36-45; commit 7f3764f)
+
+Asked of the builder of slice 36-45 after the CTO's mutants of that
+slice: seven changes of a moved read's block tag survived every suite
+run for them, and two more ended a module's own suite with an uncaught
+error and no named line (entry p36-s45). The patch is checks only:
+nothing under app/src or packages changes (patch id
+fae673d97e215ede9c2ab6fa52e41f5db1529fee, made on the tree of slice
+36-45 and applied on the commit of slice 36-10 (3644bf0) with one
+sentence of a comment corrected by the CTO, as said below; 4 files,
+1,562 lines added and 7 removed, of which 722 lines are the table).
+
+What it brings. A new suite, app/scripts/check-node-read-sites.mjs (66
+checks, about three seconds), which is the table of slice 36-45's
+evidence made into a check. For each of the 34 call sites of the ten
+typed reads, the exported function that makes the read is called with
+stand-in transports, once for each kind of answer, and every request it
+sends (method, parameters in order, block tag, which transport) and its
+outcome are compared with a recorded table,
+app/scripts/fixtures/node-read-sites.tsv (722 rows, SHA-256
+0a083a7d27fefab5b8045f01d7064dc1fa8b8ed5b8bb595aa29b40b3e71ea253). A
+call site is named by its file, its enclosing function, the method and
+its occurrence, never by a line number. The suite first reads the source
+and requires that the call sites of the typed reads under app/src are
+exactly the ones it probes, so a new call site without a probe fails a
+named line. It plants fifteen mutants, the CTO's nine among them, each
+caught by the check of its own call site, and before them a control for
+each mutated file: an unchanged copy, loaded as a mutant is, must answer
+as recorded. The bridge's header read, whose block tag the first table
+did not reach, gets a second probe at a block of its own (20 rows). In
+check-node-reads the sentence that the other call sites are pinned by
+the suites of their own modules is replaced by what is true: eight sites
+have a rule there, every site is held by the new suite, and the modules'
+own suites pin some sites, not all.
+
+What the CTO verified:
+
+- THE TABLE IS THE ONE FROM BEFORE THE MOVE: 702 of its 722 rows equal,
+  in order and column for column but for the label, the table the CTO
+  took on e85864d before slice 36-45 (compared by a script of the CTO's
+  own); the labels map one to one (34 old, 34 new); the 20 other rows
+  are the new bridge probe, which was recorded after the move. Recorded
+  again by the CTO on the tree with the patch, the fixture is
+  byte-identical.
+- The suite read: the probes' frame, the scan of call sites, the
+  record's refusals, the mutants and their controls. The scan finds a
+  call by the read's own name; a read called under another name (an
+  alias or a namespace import) would not be counted as a call site. None
+  exists today.
+- One sentence of the patch corrected by the CTO in a comment of
+  check-node-reads.mjs: it said the table was recorded on the tree
+  before the move, which holds for 702 rows and not for the 20 of the
+  probe added afterwards. No other line of the patch is changed.
+- The CTO's 34 mutants of slice 36-45 run again on the tree with the
+  patch, the new suite among the suites run for each: 34 of 34 fail a
+  named line, the nine that no named line caught before among them, each
+  by the check of its own call site in check-node-read-sites; the tree
+  afterwards is the tree before.
+- The staged secret scan clean; the search for the private matter of
+  H-04 nothing; the whole offline runner, alone, on the tree committed:
+  ALL GREEN, engine 1,833; app 19,556 across 103 suites (2 live-only
+  skipped); repository suites 3,693 across 21; 138 steps passed, 2
+  skipped; 549.5 s. The tree on main equals the one the runner ran on.
+
+LEFT OPEN (added to C-120): (1) the table reaches what its stand-ins
+reach: for some reads the "valid" row ends at a later refusal of a
+stand-in (the passkey's and the guardian's valid rows end at an
+unanswered `eth_call`), so the path past the read is not held there. (2)
+THE FIXTURE PINS THE OUTCOME OF ABOUT 25 FUNCTIONS for these answers: a
+later slice that changes one of them on purpose records the table again,
+and the difference of the fixture is what its reviewer reads. (3) The
+mutants of the suite run against a copy of the module loaded apart;
+twelve mutated files have a control, the six other probed files have
+none. (4) The 21 direct requests of the same methods that never were
+hand-casts (C-120 (1)) are outside the new suite as they are outside
+node-reads.ts.
+
+Not established: nothing was seen on a device; the suite is stand-ins
+only.
+
+### p36-s7b (2026-12-29): the two Spanish notes quote the title the phone shows (stage 2, the follow-up of slice 36-7; commit 08d6187)
+
+Asked of the builder of slice 36-7 by the CTO's review of that slice:
+the note of a recurring payment and the note of a recurring swap tell
+the user the words of the session key's prompt, and since slice 36-7 the
+Spanish app shows that prompt in Spanish while the two Spanish notes
+still quoted the English. The patch, made against the builder's tree of
+slice 36-7, applies unchanged on the commit of slice 36-45b (7f3764f)
+and is committed there (patch id
+188d13d7b451157f7628da3d0a58e806c1ea9c89; 3 files, 32 lines added and 6
+removed).
+
+What it does. In app/src/i18n/es.ts the entries
+`sessions.recurring.payPrompt` and `dca.confirmEach` quote "Usar la
+clave de sesión", word for word the Spanish draft of
+`prompt.vault.sessionKeyRead`, where they quoted "Use the session key".
+Nothing else of the two entries changes, no English entry changes, and
+nothing under app/src/wallet changes. check-vault-prompts (83 checks to
+86) holds, in English and in Spanish, that each of the two notes quotes
+between double quotes the title of its own language, and that the
+Spanish notes do not quote the English one; two mutants are planted in
+the suite.
+
+WHAT A USER SEES. In English, nothing. In Spanish, the two notes on the
+review of a recurring payment and of a recurring swap name the prompt by
+the words the phone then shows. A change of wording in an unreviewed
+draft, made on the review's proposal and reported, not asked first.
+
+A RECORD WAS CHANGED BY HAND, AND THE CTO ACCEPTS IT AS THE NAMED
+CHANGE. The record of check-wallet-words
+(app/scripts/fixtures/wallet-words-before.json) holds the two notes in
+Spanish in four fields (the two constants and the two rows of the
+screens). The suite's header says that after a deliberate rewording the
+record is taken again from the reworded tree and the change named in its
+review; its `--record` mode refuses a recording that changes a row the
+record holds. The builder therefore replaced the quoted words in those
+four fields alone. The CTO read the four changed lines: each differs
+from the line before only in the quoted words, and the English field
+beside it is untouched. Run on the reworded tree the suite passes its
+222 checks, which is the suite saying that the four fields equal what
+the code gives; with one of the four put back, it fails. That the header
+and the recording mode do not agree is C-121 (2).
+
+What the CTO verified:
+
+- The whole diff read. The builder's search of both tables and of every
+  line under app/src and app/scripts for the thirteen titles in both
+  languages: only these two notes quote a title.
+- The suites run by the CTO on the tree with the patch:
+  check-vault-prompts 86, check-wallet-words 222, check-i18n 505,
+  check-recurring 260, check-dca 223, check-sessions green.
+- The CTO's own six mutants: a Spanish note quoting the English title
+  again; a Spanish note quoting other Spanish words; the title reworded
+  in its own entry alone, in Spanish and in English; an English note
+  quoting other words; one of the four fields of the record put back.
+  Six of six fail a named line (check-vault-prompts for the five in the
+  tables, with check-wallet-words, check-i18n or check-dca beside it;
+  check-wallet-words for the record).
+- The staged secret scan clean; the search for the private matter of
+  H-04 nothing; the whole offline runner, alone, on the tree committed:
+  ALL GREEN, engine 1,833; app 19,559 across 103 suites (2 live-only
+  skipped); repository suites 3,693 across 21; 138 steps passed, 2
+  skipped; 448.0 s. The tree on main equals the one the runner ran on.
+
+FOUND BY THE BUILDER, read by the CTO in the code, not changed (C-112
+(7)): the confirmation dialogs of a recurring payment and of a recurring
+swap are built in English whatever the language, their last sentence
+being the English entry of these notes (app/src/wallet/recurring.ts and
+dca.ts), so a Spanish user reads "Use the session key" in the dialog and
+"Usar la clave de sesión" on the prompt after it.
+
+Not established: nothing was seen on a device (C-106); the Spanish
+wording is an unreviewed draft.
+
+### p36-emu2 (2026-12-28 and 29): the emulator pass on the real wallet owed to slices 36-4, 36-5 and 36-8
+
+What the pass was for (C-106, the first of its two passes): that the
+screens of the second and third batches of slice 36-4, the Staking form
+and its two reviews after slice 36-8, and the lock screen and the lock's
+sections of Settings after slice 36-5 show what they showed, in English
+and in Spanish; and the question left by pass p36-emu1 about pages 4 to
+17 of Sessions (C-112 (1)). One agent drove the AVD "shiba" from 20:50
+UTC on 2026-12-28 to 01:59 UTC on 2026-12-29: the real wallet in Expo Go
+under the old code (d6da7af, the Metro it found), then under the new
+code (43e62d4, a new Metro, a cold start), the same screens captured in
+both and compared. The new code is the commit of slice 36-5: it does not
+hold slices 36-46, 36-9, 36-6, 36-45, 36-7 or 36-10, which were
+committed or built while the pass ran.
+
+Result. 266 pairs of screens (a picture and the screen's text with its
+bounds for each), by the pass's count 127 in English and 139 in Spanish.
+By the CTO's count of the pass's list 183 pairs are identical in picture
+and in text. In the 83 others the pass names the cause, and no pair
+differs in a word: the block numbers of Approvals' searched range, the
+live gas price and fee on the two recurring forms and on the Staking
+reviews, the text cursor, a loading spinner caught on Guardians' first
+page (its text identical), and bounds one pixel apart with equal texts
+on Sessions and Portfolio. The pass checked every differing pair once
+more with each number replaced by a placeholder and found all texts
+equal. No screen under the new code says that a record could not be
+read, is damaged or was reset. Home shows the balances it showed,
+Settings' list of accounts is the list of pass p36-emu1, and the Inbox
+shows 17 unread as before. Metro's output under the new code has no
+error line and five warnings of the kind it had before (a package's
+exports falling back to file-based resolution); no red or yellow screen
+appeared.
+
+C-112 (1) IS ANSWERED. Pages 4 to 17 of Sessions were captured twice
+under the same old code, the second time after leaving the screen and
+returning by the same steps: pages 6 to 17 differ between the two
+captures by bounds one pixel apart, with equal texts and equal lists of
+elements, as the old and the new code differed in pass p36-emu1. The
+difference comes from where the scroll stops, not from the stores or the
+code. The CTO read the list of this comparison (consoles/cmp-E.txt of
+the pass's folder) and found what the pass reports.
+
+Reviews reached, none confirmed. A send of 1 wei from Account 2's smart
+account, which is not deployed and holds nothing, ends at the refusal
+"Your smart account needs funds first", identical before and after; the
+confirm of a first send that deploys an account could not be reached,
+because every smart account of the real wallet that is not deployed
+holds 0 wei. The Staking review was reached with 1 wei, once with the
+regular account paying and once with the smart account, in both
+languages, and left by its Back. While exploring before the captures the
+pass also reached the Send review of Account 3 (deployed) and left it by
+Back. Nothing was signed, sent or stored; no confirm button was pressed;
+Expo Go's data was not cleared; no Gradle ran; the fingerprint was used
+to unlock the app after cold starts, each time after the keyguard was
+read as not showing. The language and the active account were changed
+and put back.
+
+What the CTO checked afterwards: the emulator (41599) and its caffeinate
+(41881) running; the keyguard not showing; Expo Go in front; Metro one
+node process (56073) listening on 8081 from the worktree wt-app51 at
+43e62d4; port 8081 forwarded alone; nothing on 8082; the pass's marker
+file gone; the old Metro (89595) gone; the evidence in a folder only the
+owner can read (.local/p36/emu2: 600 files before, 564 after, 24 of Part
+2); the CTO's own search of the kept text files finds no run of 32 or
+more hex characters but four public test addresses in one tool, no uuid,
+and no URL with a path left unmasked. The pictures of the four pages
+that show the built-in WalletConnect project id were deleted by the pass
+and those pages are kept as masked text only.
+
+Found by the pass and not caused by these commits (the same before and
+after; added to C-112): in the Spanish app the refusal of a send from a
+smart account without funds is English, and so are four lines of the
+Staking review ("You send", "You receive", the simulation line and the
+note on stETH's rebasing). The two recurring forms show no preview of a
+balance change before Review, so that item of C-106 has nothing to show
+without pressing Review, which the pass did not do.
+
+The pass's own mistakes, by its account: one system Back too many on
+Home sent Expo Go to the launcher (reopened by its link, on Home, not
+locked, no reload); one redirect wrote temporary files into the
+scratchpad, which it removed; long addresses typed through adb lost
+characters and were typed again in pieces, each value read back before
+the next step. And one of pass p36-emu1, found now: its masking step
+changed two of the tools it kept (.local/p36/emu1/tools), which do not
+run as kept; this pass took its tools from the copies of pass p35-emu6.
+
+Not reached, and owed to the pass on a throwaway wallet (C-106): Receive
+for a recovered account and the notice of an imported account (the real
+wallet has neither); the confirm of a first send from a smart account
+not yet deployed (it needs one that holds coins); the WalletConnect
+section with a saved project id, its clear button and dialog (the real
+wallet has none saved, and none may be saved there); the PIN screens of
+the lock; the connected-app sheet for a smart account, the two repairs
+and slice 36-47.

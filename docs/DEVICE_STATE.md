@@ -51,30 +51,29 @@ the old state moves into the history below.
   WalletConnect connection listed (docs/phases/phase-33.md, p33-25e and
   p33-22d). Expo Go's Home is 136 px short until a reload
   (docs/OPEN_ITEMS.md, C-17).
-- The last recorded processes (2026-12-28, 12:56 UTC): the emulator
+- The last recorded processes (2026-12-29, 01:59 UTC): the emulator
   41599 and its caffeinate 41881, started by pass p33-22b after a
   graceful close; Metro on port 8081 from the scratchpad worktree
-  wt-app50 at d6da7af (one node process, 89595, started at 10:55 UTC
-  with EXPO_NO_METRO_LAZY=1 and --clear, and without an npm process
-  above it; the app served has phase 36 up to the first batch of slice
-  36-4), left by pass p36-emu1. That pass is the last recorded one
-  (docs/phases/phase-36.md, p36-emu1); the CTO found these processes,
-  the forwarding and the keyguard as it reported them. It left Expo Go
-  in front on the real wallet's Home, Account 1, Ethereum Sepolia, light
-  mode, the language "System" (English), Hide amounts off, TalkBack off
-  and every accessibility setting as found, the Google keyboard, only
-  port 8081 forwarded, and no WalletConnect connection. It signed
-  nothing, sent nothing and stored nothing: it compared the screens of
-  the real wallet under the old and the new code, in English and in
-  Spanish, and set the language back. It found a dialog of Android over
-  Expo Go ("System UI isn't responding", after a hang of the emulated
-  graphics at 05:03 UTC with nobody driving) and answered "Wait"
-  (docs/OPEN_ITEMS.md, C-112). Pass p35-emu6 before it approved two
-  connections to the demonstration's agent Scout on the real wallet,
-  signed one purchase approval and made one payment of 0.25 test USDC
-  from Account 1's smart account to the dev EOA
-  (docs/phases/phase-35.md, p35-emu6). The development build was not
-  touched and still holds no wallet; nothing listens on port 8082.
+  wt-app51 at 43e62d4 (one node process, 56073, started at 23:34 UTC on
+  2026-12-28 with EXPO_NO_METRO_LAZY=1 and --clear; the app served has
+  phase 36 up to slice 36-5), left by pass p36-emu2. That pass is the
+  last recorded one (docs/phases/phase-36.md, p36-emu2); the CTO found
+  these processes, the forwarding and the keyguard as it reported them.
+  It left Expo Go in front on the real wallet's Home, Account 1,
+  Ethereum Sepolia, the language "System" (English), Hide amounts off,
+  every accessibility setting as found, the Google keyboard, only port
+  8081 forwarded, and no WalletConnect connection; by its account the
+  lists of Android's secure, system and global settings are as it found
+  them. It signed nothing, sent nothing and stored nothing: it compared
+  the screens of the real wallet under the old and the new code, in
+  English and in Spanish, changed the language and the active account
+  for that and set both back. Pass p36-emu1 before it did the same for
+  the commits before it (docs/phases/phase-36.md, p36-emu1). Pass
+  p35-emu6 before it approved two connections to the demonstration's
+  agent Scout on the real wallet, signed one purchase approval and made
+  one payment of 0.25 test USDC from Account 1's smart account to the
+  dev EOA (docs/phases/phase-35.md, p35-emu6). The development build was
+  not touched and still holds no wallet; nothing listens on port 8082.
 - THE ANDROID SYSTEM OF THE AVD RESTARTED BY ITSELF on 2026-12-27 at
   01:42 UTC, before that pass and while nobody drove the emulator (its
   system process failed; a stable start followed at about 02:30 UTC).
