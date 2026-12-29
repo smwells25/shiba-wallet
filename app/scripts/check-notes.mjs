@@ -36,6 +36,7 @@ import * as notes from '../src/wallet/notes.ts';
 import { directionLabel } from '../src/wallet/history.ts';
 import { check, failed, passed } from './harness.mjs';
 import { appSource } from './source-query.mjs';
+import { wcSheetText } from './wc-sheet-source.mjs';
 import { readScreen } from './screen-parts.mjs';
 import { translateIn } from '../src/i18n/index.ts';
 
@@ -456,7 +457,8 @@ const SWAP = readSrc('src/screens/SwapScreen.tsx');
 // The Swap screen's outcomes are mapped to its state in this hook; the views stay in the screen.
 const SWAP_FLOW = readSrc('src/screens/swap/useSwapFlow.ts');
 const SESSIONS = readSrc('src/screens/SessionsScreen.tsx');
-const WC = readSrc('src/components/WcApprovalSheet.tsx');
+// The approval sheet is read whole: its file and the files of its folder (wc-sheet-source.mjs).
+const WC = wcSheetText();
 /** The import of the field (it may share the line with the field's view helpers). */
 const IMPORT_RE = (from) => new RegExp(`import \\{[^}]*\\bTransactionNoteField\\b[^}]*\\} from '${from.replace(/[./]/g, (c) => `\\${c}`)}';`);
 const importsField = (src, from) => IMPORT_RE(from).test(src);
@@ -531,7 +533,8 @@ function sessionsOk(src) {
 function wcOk(src) {
   const view = between(src, 'export function WcSentView(', '</ScrollView>');
   return (
-    importsField(src, './TransactionNoteField') &&
+    // The sent view is in the sheet's folder (wc-approval-sheet/SentView.tsx), one level below the field's module.
+    importsField(src, '../TransactionNoteField') &&
     /<TransactionNoteField\s+key=\{result\.key\}\s+network=\{result\.network\}\s+txid=\{result\.txid\}\s+userOpHash=\{result\.userOpHash\}\s*\/>/.test(view) &&
     rendersBeforeDone(view, '<TransactionNoteField', '<Button title="Done" onPress={() => dismissKeyboardThenClose(onDone)} />')
   );

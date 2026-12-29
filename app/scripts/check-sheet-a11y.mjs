@@ -55,9 +55,11 @@ import { localize, setActiveLanguage, t } from '../src/i18n/index.ts';
 import { en } from '../src/i18n/en.ts';
 import { check, failed, passed } from './harness.mjs';
 import { appSource, createSourceQuery } from './source-query.mjs';
+import { WC_SHEET_FILES, wcSheetText } from './wc-sheet-source.mjs';
 
 const read = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
-const sheet = read('components/WcApprovalSheet.tsx');
+// The sheet's files (the sheet, its frame, its rows and one file per kind of request), read as one text.
+const sheet = wcSheetText();
 const provider = read('wallet/WalletConnectContext.tsx');
 // The drawing of the provider: the screen behind, the notice, the sent view or the sheet.
 const host = read('components/WcSheetHost.tsx');
@@ -530,7 +532,8 @@ function switchProblems(q) {
   return { problems, count: elements.length, files: new Set(elements.map((el) => el.rel)).size, importers: importers.length, wrappers: wrappers.map((w) => w.key), uses, rowNamed };
 }
 
-const SHEET_REL = 'src/components/WcApprovalSheet.tsx';
+// The sheet's files that can hold JSX elements.
+const SHEET_RELS = WC_SHEET_FILES.filter((rel) => rel.endsWith('.tsx'));
 const CONSENT_REL = 'src/ui/ConsentSwitchRow.tsx';
 const OVERRIDE_REL = 'src/ui/SimulationOverride.tsx';
 const realSwitches = switchProblems(appSource);
@@ -544,10 +547,11 @@ check(`every <Switch> under app/src has a spoken name, a label of its own or, hi
 check('…and each spreads switchColors(theme); no file imports Switch under another name; every file that imports Switch has its switches found',
   realSwitches.importers === realSwitches.files && realSwitches.problems.length === 0, JSON.stringify(realSwitches.problems));
 
-const withSheet = (text) => createSourceQuery({ overlay: { [SHEET_REL]: text }, base: appSource });
+// A mutant of the sheet changes the first of its files (in the list's order) that holds `from`, the
+// place where `mutate` on the sheet's joined text makes the change.
 const sheetMutant = (from, to) => {
-  const m = mutate(sheet, from, to);
-  return m === null ? null : withSheet(m);
+  const rel = SHEET_RELS.find((f) => appSource.text(f).includes(from));
+  return rel === undefined ? null : createSourceQuery({ overlay: { [rel]: mutate(appSource.text(rel), from, to) }, base: appSource });
 };
 /** True when the switch check, run on the mutated tree `q`, reports a problem matching `pattern` (null `q`: the mutation was not made, so not caught). */
 const caughtBySwitchCheck = (q, pattern = /has no accessibilityLabel/) => q !== null && switchProblems(q).problems.some((p) => pattern.test(p));
@@ -619,14 +623,15 @@ function sheetSwitchNames(q) {
   const row = q.jsxElements(CONSENT_REL, 'Switch').map((el) => q.parentElement(el))[0] ?? null;
   const sentenceText = q.jsxElements(CONSENT_REL, 'Text').some((el) => el.childText === '{sentence}');
   const namesItself = consent.includes('const sentence = t(textKey);') && row !== null && row.text('accessibilityLabel') === 'sentence' && sentenceText;
-  return [...q.jsxElements(SHEET_REL, 'ConsentSwitchRow'), ...q.jsxElements(SHEET_REL, 'SimulationOverride')].sort((a, b) => a.line - b.line).map((el) => {
+  return SHEET_RELS.flatMap((rel) => [...q.jsxElements(rel, 'ConsentSwitchRow'), ...q.jsxElements(rel, 'SimulationOverride')].sort((a, b) => a.line - b.line)).map((el) => {
     const shownId = !namesItself ? null : el.tag === 'SimulationOverride' ? overrideKey : (el.attributes.get('textKey')?.text ?? null);
     return { line: el.line, value: el.text('value'), shownId, english: shownId !== null && shownId in en ? en[shownId] : null };
   });
 }
 const nameMatchesText = (q) => {
   const rows = sheetSwitchNames(q);
-  const ok = rows.length === 2 && rows.map((r) => r.value).join() === 'overrideSimulation,acknowledged' &&
+  // Exactly the two switches, one of each (the sheet's files place them in either order).
+  const ok = rows.length === 2 && rows.map((r) => r.value).sort().join() === 'acknowledged,overrideSimulation' &&
     rows.every((r) => r.shownId === SHEET_SENTENCES[r.value] && r.english !== null && ['en', 'es'].every((lang) => {
       setActiveLanguage(lang);
       const said = t(r.shownId);

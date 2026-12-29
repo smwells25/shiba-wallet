@@ -78,6 +78,7 @@ import ts from 'typescript';
 import { appSource } from './source-query.mjs';
 import { callSites, elementsIn, guardsOf, mutantCaught, screenParts } from './screen-parts.mjs';
 import { checkFailuresOnStdout as check, errOf, failed, passed, writeModuleCopies } from './harness.mjs';
+import { wcSheetText } from './wc-sheet-source.mjs';
 import { es } from '../src/i18n/es.ts';
 
 // ---------------------------------------------------------------------------
@@ -1842,7 +1843,8 @@ await runBlock("the block opening with the check: prepareSessionRevoke passes th
     sess.includes("...(order.kind === 'lanes' ? { revocation: { revocation: true, after: order.after } } : {}),") && (sess.match(/revocation: true/g) ?? []).length === 1);
   check('every installation is quoted on lane 0: prepareSessionInstall passes no lane option (so an installation never waits on lanes 1 to 3 today)',
     sess.includes('const quote = await prepareAaCalls(bundle, ownerAddress, install.installCalls, { displayTo: account });'));
-  const wcApproval = src('src/components/WcApprovalSheet.tsx');
+  // The approval sheet is read whole: its file and the files of its folder (wc-sheet-source.mjs).
+  const wcApproval = wcSheetText();
   check('…and the ERC-7715 installation of the WalletConnect sheet goes through prepareSessionInstall', wcApproval.includes('await prepareSessionInstall(loaded.bundle, smart.owner, smart.address, grant)'));
   // Every part of the Send screen, so a split-out part of it is searched too.
   const files = ['src/wallet/passkeys.ts', 'src/wallet/token-gas.ts', 'src/wallet/cold-aa.ts', 'src/screens/SwapScreen.tsx', 'src/screens/swap/swap-flow.ts', 'src/screens/swap/useSwapFlow.ts', ...screenParts(appSource, 'Send'), 'src/wallet/subscriptions.ts', 'src/wallet/recurring.ts', 'src/wallet/dca.ts', 'src/screens/SessionsScreen.tsx'];

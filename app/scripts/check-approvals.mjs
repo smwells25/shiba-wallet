@@ -119,6 +119,7 @@ const CONTRACT_AGE_UNKNOWN_LINE = en['risk.age.uncheckedLine'];
 // key, under the name its module exported it by before.
 const SEARCH_OLDER_ELSEWHERE_TITLE = en['approvals.searchElsewhere'];
 import { appSource } from './source-query.mjs';
+import { WC_SHEET_FILES, wcSheetText } from './wc-sheet-source.mjs';
 import { partsText, screenParts } from './screen-parts.mjs';
 
 async function checkRejects(name, promiseFn, pattern) {
@@ -1931,11 +1932,14 @@ console.log('pinned lending contract on the risk card (phase 26 item 2: Aave v3â
   // The Send screen's row reads every part of the screen (the route file, a views file, a folder of its own), so the
   // risk cards stay checked when the screen is split; its parts are not counted again as files of their own.
   const SEND_PARTS = screenParts(appSource, 'Send').map((rel) => rel.replace(/^src\//, ''));
-  const readSrc = (file) => (file === SEND_CALLER ? partsText(appSource, screenParts(appSource, 'Send')) : readFileSync(join(SRC, file), 'utf8'));
+  // The approval sheet is read whole in the same way (its file and the files of its folder, wc-sheet-source.mjs).
+  const SHEET_CALLER = 'components/WcApprovalSheet.tsx';
+  const SHEET_PARTS = WC_SHEET_FILES.map((rel) => rel.replace(/^src\//, '')).filter((f) => f !== SHEET_CALLER);
+  const readSrc = (file) => (file === SEND_CALLER ? partsText(appSource, screenParts(appSource, 'Send')) : file === SHEET_CALLER ? wcSheetText() : readFileSync(join(SRC, file), 'utf8'));
   const listed = Object.keys(EXPECTED_CALLERS);
   // Folders too: a screen split into parts keeps them in src/screens/<name>/.
   const allFiles = (dir) => readdirSync(join(SRC, dir), { recursive: true }).filter((f) => f.endsWith('.tsx')).sort().map((f) => `${dir}/${f}`);
-  const rendering = [...allFiles('screens'), ...allFiles('components')].filter((f) => f !== 'components/RiskWarnings.tsx' && (f === SEND_CALLER || !SEND_PARTS.includes(f)) && elementsOf(readSrc(f)).length > 0);
+  const rendering = [...allFiles('screens'), ...allFiles('components')].filter((f) => f !== 'components/RiskWarnings.tsx' && (f === SEND_CALLER || !SEND_PARTS.includes(f)) && !SHEET_PARTS.includes(f) && elementsOf(readSrc(f)).length > 0);
   check('every file that renders RiskWarnings is listed, 26 elements in all',
     JSON.stringify([...rendering].sort()) === JSON.stringify([...listed].sort()) && listed.reduce((n, f) => n + elementsOf(readSrc(f)).length, 0) === 26,
     rendering.filter((f) => !listed.includes(f)).join(', '));
@@ -2141,13 +2145,16 @@ console.log('pinned lending contract on the risk card (phase 26 item 2: Aave v3â
 
   // The sources: both sheets spread the one function for the call the card checks.
   const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
-  const sheet = readFileSync(join(SRC, 'components/WcApprovalSheet.tsx'), 'utf8');
+  // The approval sheet is read whole: its file and the files of its folder (wc-sheet-source.mjs).
+  const sheet = wcSheetText();
   const EOA_TARGET = '{...dappCallRiskTarget({ to: txQuote.quote.to, value: txQuote.quote.amount, data: txQuote.quote.data })}';
   const AA_TARGET = '{...dappCallRiskTarget(ready.quote.calls[0]!)}';
   const sheetOk = (s) => {
     const els = [...s.matchAll(/<RiskWarnings\b([\s\S]*?)\/>/g)].map((m) => m[1]);
     return els.length === 2 && els[0].includes(EOA_TARGET) && els[1].includes(AA_TARGET) &&
-      els.every((e) => !/\b(to|data|counterparty)=\{/.test(e)) && /import \{ dappCallRiskTarget \} from '\.\.\/wallet\/risk';/.test(s);
+      els.every((e) => !/\b(to|data|counterparty)=\{/.test(e)) &&
+      // From the sheet's folder the module is one level further up.
+      /import \{ dappCallRiskTarget \} from '\.\.\/(\.\.\/)?wallet\/risk';/.test(s);
   };
   check('WcApprovalSheet: both risk cards spread dappCallRiskTarget (the regular accountâ€™s quote, the smart accountâ€™s first call)', sheetOk(sheet));
   const rw = readFileSync(join(SRC, 'components/RiskWarnings.tsx'), 'utf8');

@@ -77,6 +77,7 @@ import { featureReadiness, isFeatureAllowed, isTestNetwork } from '../src/config
 import { isBuiltInEvmChain, setCustomEvmProfiles } from '../src/config/evm-chain.ts';
 import { KERNEL_ACCOUNT_0, OWNER_0, TEST_MNEMONIC, decodeKernelExecute, fakeBundler, fakeKernelNode } from './fakes-kernel.mjs';
 import { check, failed, passed } from './harness.mjs';
+import { wcSheetText } from './wc-sheet-source.mjs';
 import { appSource } from './source-query.mjs';
 import { partHolding, partsText, screenParts } from './screen-parts.mjs';
 import { runScenario as runStakingScenario, scenarios as stakingScenarios } from './staking-trace.mjs';
@@ -930,7 +931,8 @@ console.log('check-staking: the unaffordable-stake title names the network\'s co
   check('…and with "test ETH" the title reads "Not enough test ETH to cover this amount plus the network fee."',
     describeSendError(new Error('Insufficient funds: sending 1000000000000000000 wei plus a worst-case fee of at least 21000672000 wei exceeds the balance of 2318893341920775 wei.'), 'test ETH').title ===
       'Not enough test ETH to cover this amount plus the network fee.');
-  const sheet = readFileSync(join(APP_ROOT, 'src/components/WcApprovalSheet.tsx'), 'utf8');
+  // The approval sheet is read whole: its file and the files of its folder (wc-sheet-source.mjs).
+  const sheet = wcSheetText();
   const wcContext = readFileSync(join(APP_ROOT, 'src/wallet/WalletConnectContext.tsx'), 'utf8');
   check('the WalletConnect sheet and the smart-account WalletConnect path name the network\'s coin too (same bug)',
     !sheet.includes("describeSendError(e, 'ETH')") && (sheet.match(/describeSendError\(e, evmChain\.displaySymbol, evmChain\.displaySymbol\)/g) ?? []).length === 2 &&

@@ -59,6 +59,7 @@ import {
 import { sendEvm } from '../src/wallet/send.ts';
 import { USDC_MAINNET } from '../src/wallet/erc20.ts';
 import { appSource } from './source-query.mjs';
+import { wcSheetText } from './wc-sheet-source.mjs';
 import { elementsIn, guardsOf, mutantCaught, removed, screenParts } from './screen-parts.mjs';
 import { en as EN_TABLE } from '../src/i18n/en.ts';
 
@@ -377,7 +378,8 @@ console.log('override semantics:');
   check('…an alert that offers "Send anyway" keeps the message as it was (the user may still sign)', soft.message === onlyEth.message && !soft.message.endsWith('Nothing was signed.'));
   {
     const { readFileSync: rf } = await import('node:fs');
-    const viewsSrc = rf(new globalThis.URL('../src/components/SpendingPolicyViews.tsx', import.meta.url), 'utf8');
+    // confirmSpendingCheck lives in wallet/spending-gate.ts (SpendingPolicyViews.tsx re-exports it).
+    const viewsSrc = rf(new globalThis.URL('../src/wallet/spending-gate.ts', import.meta.url), 'utf8');
     const alertPin = (src) => /const alert = spendingBlockAlertText\(check\);\s*\n\s*Alert\.alert\(alert\.title, alert\.message, buttons/.test(src);
     check('…confirmSpendingCheck shows that title and message (source)', alertPin(viewsSrc));
     check('…mutant caught: the alert built from the raw check again', !alertPin(viewsSrc.replace('Alert.alert(alert.title, alert.message, buttons', 'Alert.alert(check.title, check.message, buttons')));
@@ -713,7 +715,8 @@ console.log('the confirm screen warns before Send (finding 12):');
   check('Spending limits screen: the EVM and the Solana card titles and readouts spread maskedSpokenProps (source)', limitsPin(limits));
   check('…mutant caught: the readout without the helper', !limitsPin(limits.replace(LIM_BODY, '')));
   const swap = readFileSync(new globalThis.URL('../src/screens/SwapScreen.tsx', import.meta.url), 'utf8');
-  const wc = readFileSync(new globalThis.URL('../src/components/WcApprovalSheet.tsx', import.meta.url), 'utf8');
+  // The approval sheet is read whole: its file and the files of its folder (wc-sheet-source.mjs).
+  const wc = wcSheetText();
   // Asked of the Send screen's parts as structure (screen-parts.mjs), so it holds when the screen is split up.
   const sendNotices = (q) => elementsIn(q, screenParts(q, 'Send'), 'SpendingPolicyNotice')
     .filter((e) => e.text('owner') === 'quotedFrom' && e.text('quote') === 'quote' && e.text('from') === 'quotedFrom').length;

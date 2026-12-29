@@ -70,6 +70,7 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'nod
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { check, failed, passed } from './harness.mjs';
+import { wcSheetText } from './wc-sheet-source.mjs';
 import { en as EN_TABLE } from '../src/i18n/en.ts';
 
 // The sentences these names held live only in the string table; they are read from it by key, under the names
@@ -835,7 +836,8 @@ const DAPP_DATA_HEX = `0x${Buffer.from(DAPP_TX.data).toString('hex')}`;
   check('a failed re-quote surfaces its error (the old quote is never reused)', isEndpointFailure(error), error);
 }
 {
-  const sheet = readFileSync(new URL('../src/components/WcApprovalSheet.tsx', import.meta.url), 'utf8');
+  // The approval sheet is read whole: its file and the files of its folder (wc-sheet-source.mjs).
+  const sheet = wcSheetText();
   const provider = readFileSync(new URL('../src/wallet/WalletConnectContext.tsx', import.meta.url), 'utf8');
   const approve = sheet.slice(sheet.indexOf('const approveRequest = async'));
   check('sheet: the EOA quote goes through quoteWcTransaction', /quoteWcTransaction\(tx, address, evmChain\.caip2\)/.test(sheet) && !/prepareEvmSend\(/.test(sheet));

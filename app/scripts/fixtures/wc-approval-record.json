@@ -1,0 +1,461 @@
+{
+ "about": "The record of the WalletConnect provider, its host and the approval sheet, taken on the tree before the sheet was split into one file per kind of request (scripts/wc-approval-scenarios.mjs approvalRecord): each scenario with its number of lines and the SHA-256 of its lines, and the same for the whole record. moved: the SHA-256 of the source text of each declaration that moved to a module of the wallet (its own text, no leading comment, a leading \"export \" taken off), as it was in its old file. check-wc-approval.mjs holds the tree to both.",
+ "scenarios": [
+  [
+   "proposal: no smart account offered; approved with the regular account after the device prompt",
+   82,
+   "88c870e08c49e8e7ab9d0e8e2a468ebfe3a36da748c8754abe905d1639d3fa3c"
+  ],
+  [
+   "proposal: still checking for a smart account (Approve held), then the answer arrives",
+   80,
+   "49ab58a5ffec9d999abcd71cd33956b234927f64df7ec3e0ad5cf7b9c7a56472"
+  ],
+  [
+   "proposal: a Kernel smart account offered and chosen, then approved as the smart account",
+   92,
+   "6de60b18dc91bec73b6413de733d9d3fb8a1d026193f4ed07d8a771036f5e6f8"
+  ],
+  [
+   "proposal: a SimpleAccount offered and chosen (its warning), then the regular account chosen again",
+   90,
+   "4502b5ad85855cdbbb2df21dcdf74c43c75f91b719e8e957e75db84dc7165162"
+  ],
+  [
+   "proposal: the smart account could not be read (its error shown); the regular account still offered",
+   78,
+   "2299c1855c63c6e7c1b8574d624c41c531d8df4e918008052c2db9339bb4ae27"
+  ],
+  [
+   "proposal refused by decideProposal (no chain this wallet serves): Decline only",
+   69,
+   "e80776a89d01c8179ddb7844d1941f04a4e2438c17416e1113d7f1cdd6a8a585"
+  ],
+  [
+   "proposal refused: a watch-only account is active (\"Not connected\", before any device prompt)",
+   68,
+   "4b1b26d2bcdd0fb18ff873093219e039f17943d2add15c09114f39cba224ba99"
+  ],
+  [
+   "proposal refused: the device prompt refused (\"Not connected\")",
+   71,
+   "ed41220efb54f24ab0cfcf0f4e648204e3b183adddb26b1016f4a4d95339c847"
+  ],
+  [
+   "proposal refused: no verified smart-account configuration any more when approving as the smart account (\"Connection failed\")",
+   88,
+   "99f69656f2659c5bea11b8035b8fd4bf76e4530c3ec9457dd7b68e2ef21774c2"
+  ],
+  [
+   "proposal refused by approveProposal (\"Connection rejected\")",
+   80,
+   "fa042f39b19563873a0277f81cc0c48eaf51b6f8c5a8fec2aadd83e6b232c5a4"
+  ],
+  [
+   "proposal: the claim refused after the device prompt (nothing approved)",
+   71,
+   "67e4ab46916c9984768a8eb26baca070f8e22a1c86809ff20f5914db74abcd43"
+  ],
+  [
+   "proposal: rejected",
+   74,
+   "cdde7e33fdc8273da35f523918eb7ab2c763cfd658c121d89b97e71718af5b4e"
+  ],
+  [
+   "proposal: busy while the device prompt is open, then approved",
+   86,
+   "16be227b9f559c3dc74ae497c95072cfa1fc4ef66dff828f92bb992075ca50d5"
+  ],
+  [
+   "proposal from a dApp flagged as a scam: held until the identity acknowledgement, then approved",
+   90,
+   "bca74ce95fb22b50403e51288a948e2ad4718e608abb4a6be3b9a832788da280"
+  ],
+  [
+   "proposal from an origin mismatch: the identity acknowledgement, in Spanish",
+   82,
+   "71fab7385d821cb2faf26282166abc5f05f430dedd7297a7b4bf8b7ec873794c"
+  ],
+  [
+   "proposal, unverified origin, in Spanish, with a Kernel smart account offered",
+   81,
+   "0d500f053a895fefc3f84f80528e9a7952a10cc9a8cd5d0370ee93810b206c24"
+  ],
+  [
+   "personal_sign, regular account: held until the whole request was on screen, then signed",
+   93,
+   "90814d03a1ca0d9f7cdf8f0856e36b462ac63eaa97201df1841fff0e36f19afb"
+  ],
+  [
+   "personal_sign, regular account, in Spanish, from the in-app browser",
+   82,
+   "35445c230ddd995a940923e9022805998c233e1593d72ecc7bf4556fe82f81e4"
+  ],
+  [
+   "personal_sign: rejected",
+   74,
+   "f278edfc9f8084c6072d7da0c281e27f35814260bcbf3e0756ae395aa4df39fd"
+  ],
+  [
+   "personal_sign refused: an earlier answer is still running (Approve held, Reject works)",
+   92,
+   "0fa12a782499bc6ed725b033a57a849fafd631aac008a8e2b7b97f63b1685b30"
+  ],
+  [
+   "personal_sign refused: canApprove says no (nothing happens)",
+   70,
+   "fffd6d744904e8f3dd5449db1b2bd000977749892486b65ff743bb17e46ccba8"
+  ],
+  [
+   "personal_sign refused: the device prompt refused (\"Not approved\")",
+   73,
+   "8f0d6f1a95b5afa179ac3a901e959867403b28a4004c0cc14988f5944e33bae7"
+  ],
+  [
+   "personal_sign refused: the claim refused after the device prompt",
+   73,
+   "c36e25819c57884fc5243b49411aa75467ab4e2fe6fc08e2924d1cbc64c84314"
+  ],
+  [
+   "personal_sign refused: the recheck throws (\"Not approved\")",
+   79,
+   "2d6674f884f8b3f3ea69f90dc0bfac9ed293f7503341e84b4a324cdefd2b7ff0"
+  ],
+  [
+   "personal_sign refused: stale after the device prompt (the account changed: \"Request declined\")",
+   81,
+   "cbd29139ad5705ff28bacf54527b7d81a0f74b21e9459c4acc7e6fadafa0231c"
+  ],
+  [
+   "personal_sign refused: the signing key refused (signWith)",
+   80,
+   "bda9676795f515bc4449d6653a50c4823eb26588250803379430be83733a8ccb"
+  ],
+  [
+   "personal_sign from an imported key, with no account label known",
+   82,
+   "c89d0714046760a9c6c4c3af6f9a9d43d8b1c13bdd76e9b00e8bc22fe0c024b8"
+  ],
+  [
+   "sign-in with Ethereum, the domain matching: its card; the clock moves past its expiry",
+   87,
+   "2e964f28ca0234088f8801989574e94c248dc1e8bc4eecd48082bcd7207b6bcc"
+  ],
+  [
+   "sign-in with Ethereum for another domain: the domain gate holds Sign until the acknowledgement",
+   85,
+   "af22b83ce5d87c8164fd8cc3b7533821786e0c23bc04255c6d1859c431718f2e"
+  ],
+  [
+   "a message that only imitates sign-in with Ethereum, in Spanish",
+   74,
+   "db3bf5597c77752675c229bd9f2ac2709e74a27740f9c56e3f0e6c67b2c40d18"
+  ],
+  [
+   "personal_sign, Kernel smart account: signed by the owner as the smart account",
+   90,
+   "4d7188b22275849733390fff0f378b3c13d30fdca444ff318a709fb723abb320"
+  ],
+  [
+   "personal_sign, smart account refused: the settings changed (\"…cannot sign. Reconnect the dApp.\")",
+   89,
+   "c2f3de405bb54d096c0f4cff002700e4bf82d5ed0a3401bb5be5db551dc8030f"
+  ],
+  [
+   "personal_sign, Kernel smart account with a passkey installed: the passkey chosen and signing",
+   99,
+   "f45c31f41aabf70cc936220a2c113f4e64af4f9dfaff071b36c273ba42704c04"
+  ],
+  [
+   "personal_sign, passkey refused: no passkey installed on the connected smart account any more",
+   97,
+   "ad2d12e9f0b6e45a3e81d01837f9531441d76d96880599b5ca8c5a477f1fad84"
+  ],
+  [
+   "personal_sign, passkey refused: the passkey gate closed",
+   98,
+   "29eb8afcc1cfcfb261876b93f1fce0d4d68582323d3520903d6f6597eca4099c"
+  ],
+  [
+   "personal_sign, passkey refused: the passkey module is not available",
+   104,
+   "5e523989434387b829e207bd1df12879e681e167ad8b36eb3de976cbeea8ddda"
+  ],
+  [
+   "typed data, regular account: its summary card, then signed",
+   94,
+   "fc9e26787b5b21a132631d9c7f3a3b1cd131e95bfc800832c0bcd99a33227d50"
+  ],
+  [
+   "typed data, regular account, in Spanish, the sheet drawn again with the same request",
+   102,
+   "f94a19447da620bb4f31197d9efc1e31765fc4b6b401c70b10449281ac4aa5e3"
+  ],
+  [
+   "typed data from a dApp flagged as a scam: held until the identity acknowledgement",
+   95,
+   "c1ce32891444ab085a95f3d611bb93f0a88ddf66c79632ab461fb790c8ee8c74"
+  ],
+  [
+   "typed data, Kernel smart account: signed by the owner as the smart account",
+   100,
+   "b87f7800ba40bcbb5c17ece154037164e07c7efd7e4bf6764a18cea7ea93dabe"
+  ],
+  [
+   "typed data, smart account refused: no configuration when signing (\"…cannot sign. Reconnect the dApp.\")",
+   96,
+   "b47bf36c59debf4c0fb4adb386fde5b6a8c50c2f2b58095d6187298030d7b940"
+  ],
+  [
+   "transaction, regular account: loading, then ready, then approved and sent; the sent view, then Done",
+   100,
+   "b4fb29cfc61be4ea5be47fa2bf5d7b8f609812521bce75a0206c08c43a04d9b5"
+  ],
+  [
+   "transaction, regular account, in Spanish, the sheet drawn again with the same request; the sent view closed with back",
+   99,
+   "b95d8c0f2ec74206b2e45a88b983cc5240b7dd37b263b16987dc8fe5085e8d90"
+  ],
+  [
+   "transaction refused: the quote failed (describeSendError)",
+   71,
+   "51c17496c85748bd3954ce9443d02c3759a7daf8b7080e1fddb4c31354d8917e"
+  ],
+  [
+   "transaction refused: the simulation failed, held until the override switch; the switch turned off again",
+   101,
+   "be7ecb4cf39406fc55d9aee1a6d91d0eb619e00ce13f8fe22fcd4f085fc2ffed"
+  ],
+  [
+   "transaction on an OP-stack network: the layer 1 fee lines between the fee and the total",
+   71,
+   "10cca1f355457f9ee6b1ce2c446478f535fa23005ee52e9d73def3952d05a84d"
+  ],
+  [
+   "transaction: the endpoint moved before the device prompt, re-quoted (its note; the override cleared)",
+   96,
+   "f09f6213fae89c90d1946a41c68fb7c436548d84d390782f9b2f6349660a51dd"
+  ],
+  [
+   "transaction refused: the re-quote failed (wc.requote.failed)",
+   72,
+   "14588a48f02b2765c22bd0ef9f8efef409f5e8cdad29bf79b3f7954f63073789"
+  ],
+  [
+   "transaction: busy while re-quoting (the buttons give way), then approved",
+   94,
+   "cd51f53855d11b0e1f22f460131a4be077b0623d61852e89b148b2a3d9b1a3d8"
+  ],
+  [
+   "transaction refused: the spending limit refused (before the device prompt)",
+   69,
+   "0dbe5a2d382400ded7bb053828febf654a0e10b2b8af910d2cf2330b34e6f45f"
+  ],
+  [
+   "transaction refused: the device prompt refused (\"Not approved\")",
+   72,
+   "d36dc568491cddc96aea369b9c96cf2ccd99d1d90436b0b9a7a6845d65062cad"
+  ],
+  [
+   "transaction refused: the endpoint changed after the device prompt (QUOTE_ENDPOINT_CHANGED_TITLE)",
+   79,
+   "0c929de59bc8d8bb47bcb1c1d4a0f678d18a42ee7648bbe85774c05a8204cc22"
+  ],
+  [
+   "transaction refused: the quote is from another account (released)",
+   77,
+   "1e60d1e86f7ad3947f54b3b8409b18db23fdb5d832919be9d3bc6d330bd40bac"
+  ],
+  [
+   "transaction: the send failed (describeSendError, released)",
+   82,
+   "2c898de597577bd28428251a3f5aab7d2be8c38b33b725b19f8d1073adbf91a2"
+  ],
+  [
+   "transaction: the dApp could not be told; the sent view says so",
+   95,
+   "68c130d3e05d93dcdefd69a496fd4f221c3b19bea1350554f6a377bf10f7021c"
+  ],
+  [
+   "a batch on a regular account refused (\"Batches are only served on smart-account connections.\")",
+   72,
+   "3f45e21e9255be3e527133fe651d86d7d1e199fd7bb459174524633f8d334174"
+  ],
+  [
+   "a permission request on a regular account refused (\"Permission requests are served only on Kernel smart-account connections.\")",
+   70,
+   "30f0b66c81d4aafffbc29e6163bfc3dcdaa95475236a84170f59e21eb97c10d7"
+  ],
+  [
+   "transaction, Kernel smart account: the bundler estimate, then approved; included; the sent view",
+   105,
+   "e4e692101bdcbbdd8cde915fe1f817a6aa873e38ee3e3fb9b0ca90c165a121e5"
+  ],
+  [
+   "transaction, smart account, sponsored, in Spanish",
+   75,
+   "5266ffd8cc8f849594718c663e0498387dbaf7e05764f866eb47d3f0b9516c15"
+  ],
+  [
+   "transaction, smart account: busy under the pre-prompt guard while the fee floor is re-read",
+   100,
+   "9f532f1af4639af1bcc718229597ce660550dd77a16e03e3071798ae2e9ec7be"
+  ],
+  [
+   "transaction, smart account refused: no verified configuration any more",
+   72,
+   "a4389825acce45170e30b5bde918019538cc8e88140bc46e41c7d32eb5da7b88"
+  ],
+  [
+   "transaction, smart account refused: the settings changed since the connection",
+   68,
+   "acfc67f6c50fc15a8710b2965f2b7dfdea90ac4d4e2625a418c708a2bc13e25d"
+  ],
+  [
+   "transaction, smart account refused: the configured smart account is another one (the sender mismatch)",
+   69,
+   "cd97be70a3cb0a20455391439c8a5382fbf4ef678193e3120fc9c80f6a797f29"
+  ],
+  [
+   "transaction, smart account refused: the bundler estimate failed (wc.error.bundlerEstimate)",
+   69,
+   "234e4280c4696a764b3d302ef261bc170f9030a88de5ad3505f3b143b6766153"
+  ],
+  [
+   "transaction, smart account refused: the fee rose before the device prompt, then quoted again and approved",
+   114,
+   "29374ba966da64091e6be65fa0f2d90b060155ec3e97c072f77c23cf6ddb4db4"
+  ],
+  [
+   "transaction, smart account refused: the spending limit refused, then quoted again",
+   112,
+   "9a9bb901a9277a0e39b52c6e620bb85cb74c1c3c2986de304b85d3fe8121a808"
+  ],
+  [
+   "transaction, smart account refused: the device prompt refused (\"Not approved\"), then quoted again",
+   116,
+   "9d4ed5165e6e5a8b065bf10be57199edc8d29f441578bf3e022e85148c258962"
+  ],
+  [
+   "transaction, smart account: not included within the wait (the not-included view)",
+   101,
+   "956b71cd86425d028419ce41e1496120f55e8f9e47e3922430717766d006d2aa"
+  ],
+  [
+   "transaction, smart account: the send refused by the bundler (describeAaError)",
+   100,
+   "5fdd73c06c5bbe2fae58c977398a2121453ef99ed5bce4ca56c5e38e0ea7a51a"
+  ],
+  [
+   "batch, Kernel smart account: approved, the dApp answered with the id, the receipt arrives in the sent view",
+   112,
+   "ddeab1cc5d3def022abf7c0401ddcf1bb4dc3cedf8d7cc711d8089c680029a1d"
+  ],
+  [
+   "batch of one call, in Spanish; the receipt not found in time",
+   107,
+   "dbe707274eb566312b95a1955f0ad0ae1075661642f7fed0ad4df279d18c48be"
+  ],
+  [
+   "batch refused: a batch with this id was already submitted",
+   91,
+   "4051a736a2b85772091a0dfe47d60ac912869d672506728163d144579b6b9ef9"
+  ],
+  [
+   "batch refused: the spending limit refused",
+   89,
+   "97d00880878188a85c6e620c672523afe4ba9e18359052f2ce46261c6f89313e"
+  ],
+  [
+   "permission request: narrowed (a call dropped, a shorter expiry), re-quoted each time, then declined",
+   122,
+   "b8d07a865ec80838700e804a8779b8eb62ada1cc3b3a3c665d35a41d81ccdd68"
+  ],
+  [
+   "permission request: narrowing refused (the last call kept: narrowGrant's error shown)",
+   96,
+   "c0d695e1f9a796fbbc933e7e5c5455a8883b475176f2a8b410b413746d09f88f"
+  ],
+  [
+   "permission request that does not allow changes, in Spanish",
+   77,
+   "d5ffcf5862e9de4597068414b242ddd25258686576bac2174b26f51f6a148073"
+  ],
+  [
+   "permission request refused: the account is not Kernel (settings changed)",
+   76,
+   "337a83184582ed9fb9d9feb37ee96d7c49ca6450d1cb8952c05760b12d55d6f5"
+  ],
+  [
+   "permission request refused: no verified configuration any more",
+   68,
+   "54f532063bb245d54121b4f757d16300ec7231fc4bd7bf779630bdd52ecb559d"
+  ],
+  [
+   "permission request: granted and installed; the dApp answered",
+   93,
+   "9b8a218f37e377037b6f441dc99864e4140e89ef8f7a42aeabace9da1a80189f"
+  ],
+  [
+   "permission request: the install not confirmed (reverted)",
+   92,
+   "e6a9bd2c2aa8801e1d67393f4e49cf5e7563727c032d639bf024b9bb80af9581"
+  ],
+  [
+   "permission request: the install not included within two minutes",
+   92,
+   "2dc83adfefab273fa2e132473e8a2caafeadc7271b7aa51151390a4b60d0c8f6"
+  ],
+  [
+   "permission request: installed, but the dApp could not be told",
+   92,
+   "a65c7e7b9c72831404e8f6c9cb23bdf3523c9a880c214815c7b2a576fd069cc5"
+  ],
+  [
+   "permission request refused: the fee rose before the device prompt",
+   88,
+   "3d4fcc0c3b8fbde6196d28b7eadbed01ab4a16be407240e55be359833b64d899"
+  ],
+  [
+   "permission request on the main network: the audit warning",
+   77,
+   "6a5f10c3012d0329a80f88927c73c854462395e990f292ec90285b9611a76ccb"
+  ],
+  [
+   "two requests in the queue: the first answered, the second shown at its top on a sheet of its own",
+   133,
+   "d36b9f22f3c8d5e732496a7f17c1c61475720e4a9947efefadba32467af0ddd8"
+  ],
+  [
+   "locked: nothing is shown and nothing can be pressed; unlocked: the request is shown",
+   92,
+   "0ee9ec3b895ea2c85950ce4c53862bd9efe9c6edb430f685b8dd7e6b04c5c1f0"
+  ],
+  [
+   "locked while the request is shown: the sheet goes away; unlocked: a new sheet at the top",
+   139,
+   "ea99665a8a4a465080714b56dd000c40cffd289a0f9273260407e788b0d87ade"
+  ],
+  [
+   "no wallet ready: approvals held",
+   30,
+   "646334968685086758158e25ec824ce18031045038660862eae6b15ee1a5b250"
+  ]
+ ],
+ "whole": [
+  7658,
+  "a3dad38443225575fd035c0f85118ed9ba2acaba97c4cc075f53fafde475fd8e"
+ ],
+ "moved": {
+  "spendingGateForQuote": "73685c5bb6f9b2b8459f9cf8f77a8e641ac22b6cab764800afc8f64f1f64016c",
+  "confirmSpendingCheck": "b2b5e031009bd4b0dba566c136958a81edcef35634ec2ecb07b5d5f3e60be620",
+  "TxQuoteState": "31bcced249f4d64700de76df708210f4fc2c5e351335b906a6bf349974c3c1e3",
+  "SmartAccountOption": "66357c2c705d0057969037b2161b6b9a7df96c556e650d660ff200b204a13d9a",
+  "ConnectAs": "340a37e1493e49558e4ad471233b8dc1e51b06d53e39002d5b3d36766ca9cb70",
+  "MessageSigner": "dbd93afb10135bcc12ff0966a40de7f282c4a0cdfa3aaa9693868c26f5a0bb39",
+  "AaBundleLoader": "2754e1543c39e011cd1623f6babb318982afea0509731f48ed1a0293a5d2357e",
+  "txApprovalAllowed": "0b833c87c94fd5529fba65f1684e28228202b2d5adf4e7510ec5c07f9628ddb4",
+  "LockStateContext": "a11694e8eab6fbf914221300c39c50000ff2b912894f111c6f2285d1cc4cfe85",
+  "useAppLock": "9be0be8e5f92a8670cc0bde29707dfd696f801efee2ae1dcb47e4328b08051df"
+ }
+}

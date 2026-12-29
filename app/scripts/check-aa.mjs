@@ -131,6 +131,7 @@ import {
 import { EVM_BASE_SEPOLIA, EVM_SEPOLIA } from '../src/config/evm-chain.ts';
 import { check, failed, passed, valueReexportSpecifiers, writeModuleCopies } from './harness.mjs';
 import { appSource } from './source-query.mjs';
+import { wcSheetText } from './wc-sheet-source.mjs';
 
 // The English of a string-table entry (src/i18n/en.ts read by structure), with its placeholders filled:
 // the sentences of wallet/broadcast-outcome.ts live only in the table.
@@ -2396,7 +2397,8 @@ await (async () => {
     const sendDepositNoteOk = (q) => elementsIn(q, screenParts(q, 'Send'), 'AaDepositNote').length > 0;
     for (const f of ['../src/screens/SendScreen.tsx', '../src/screens/SwapScreen.tsx', '../src/screens/GuardiansScreen.tsx', '../src/screens/OwnerRotationScreen.tsx', '../src/screens/PasskeyScreen.tsx', '../src/screens/SessionsScreen.tsx', '../src/components/WcApprovalSheet.tsx']) {
       check(`${f.split('/').pop()}: the confirm shows the EntryPoint deposit (AaDepositNote)`,
-        f.endsWith('/SendScreen.tsx') ? sendDepositNoteOk(appSource) : /<AaDepositNote\b/.test(read(f)));
+        // The approval sheet is read whole: its file and the files of its folder (wc-sheet-source.mjs).
+        f.endsWith('/SendScreen.tsx') ? sendDepositNoteOk(appSource) : /<AaDepositNote\b/.test(f.endsWith('/WcApprovalSheet.tsx') ? wcSheetText() : read(f)));
     }
     check('…mutant caught: the Send confirm without its deposit note',
       ...mutantCaught(appSource, [{ node: (q) => elementsIn(q, screenParts(q, 'Send'), 'AaDepositNote').map((e) => e.element), to: removed, what: 'the AaDepositNote elements in Send' }],
@@ -2481,7 +2483,7 @@ await (async () => {
         /setPendingTest\(null\);\s*setPhase\('main'\);/.test(pk) && /setPendingRemove\(null\);\s*setPhase\('main'\);/.test(pk));
     check('Guardian submit (Approve a recovery): submission dropped, back to the review',
       /setSubmission\(null\);\s*setPhase\('review'\);/.test(read('../src/screens/ApproveRecoveryScreen.tsx')));
-    const sheet = read('../src/components/WcApprovalSheet.tsx');
+    const sheet = wcSheetText();
     check('WalletConnect sheet: an attempt that leaves the request on the sheet re-quotes a smart-account request',
       /await onApprove\(txQuote, overrideSimulation, undefined, messageSigner, identityAck, prePromptStep\);\s*\/\/[^\n]*\n\s*if \(smartQuote && currentItemKey\.current === key\) setAaQuoteGeneration\(\(g\) => g \+ 1\);/.test(sheet) &&
         sheet.includes('quotedInputs.generation !== aaQuoteGeneration') &&
@@ -3973,9 +3975,11 @@ await (async () => {
       'screens/OwnerRotationScreen.tsx': 'progress.userOpHash', 'screens/MultisigScreen.tsx': 'progress.userOpHash',
       'screens/ApproveRecoveryScreen.tsx': 'submitted.userOpHash', 'components/WcApprovalSheet.tsx': 'result.userOpHash',
     };
+    // The approval sheet is read whole: its file and the files of its folder (wc-sheet-source.mjs).
+    const srcOrSheet = (f) => (f === 'components/WcApprovalSheet.tsx' ? wcSheetText() : src(f));
     const notesOk = (read) => Object.entries(notes).every(([f, expr]) => (read(f).split(`<GasStandInNote userOpHash={${expr}} />`).length - 1) === 1);
     check(`pass p28-emu2: the ${Object.keys(notes).length} smart-account result views each draw the note once, for the hash they show (source; the Bridge screen is left to the agent fixing it)`,
-      notesOk(src), Object.entries(notes).filter(([f, expr]) => !src(f).includes(`<GasStandInNote userOpHash={${expr}} />`)).map(([f]) => f).join(', '));
+      notesOk(srcOrSheet), Object.entries(notes).filter(([f, expr]) => !srcOrSheet(f).includes(`<GasStandInNote userOpHash={${expr}} />`)).map(([f]) => f).join(', '));
     const noteSrc = src('components/PrePromptCheckNote.tsx');
     const gateOk = (s0) => /export function GasStandInNote\(\{ userOpHash \}: \{ userOpHash: string \| null \| undefined \}\) \{\n  const theme = useTheme\(\);\n  useI18n\(\);\n  if \(!aaGasStandInUsed\(userOpHash\)\) return null;\n  return <Text style=\{\[styles\.text, \{ color: theme\.textMuted \}\]\}>\{aaGasStandInSentence\(\)\}<\/Text>;\n\}/.test(s0);
     check('pass p28-emu2: GasStandInNote draws the sentence only when aaGasStandInUsed(userOpHash), nothing otherwise (source)', gateOk(noteSrc));

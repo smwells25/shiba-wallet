@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { usePreventScreenCapture } from 'expo-screen-capture';
 import { Button, useFieldLabels } from '../components';
@@ -24,19 +24,9 @@ import {
 } from '../wallet/lock';
 import { PIN_LENGTH, pinCountdownText, type PinCountdown } from '../wallet/pin';
 import { appLockKind, lockCopy } from '../wallet/duress';
+import { LockStateContext } from '../wallet/app-lock-state';
 
-/**
- * Whether the lock overlay is currently up. Consumers that can surface
- * sensitive, actionable UI on their own — the app-level WalletConnect
- * approval sheet — read this and render nothing while it is true, so no
- * approval can be seen or acted on behind (or, for native windows such as
- * RN Modal, above) the lock screen. Defaults to false outside the gate.
- */
-const LockStateContext = createContext<{ locked: boolean }>({ locked: false });
-
-export function useAppLock(): { locked: boolean } {
-  return useContext(LockStateContext);
-}
+export { useAppLock } from '../wallet/app-lock-state';
 
 /**
  * Auto-lock gate (phase 4, item 5.1): renders its children always — plus a

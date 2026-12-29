@@ -83,6 +83,7 @@ import {
 import { check, failed, passed } from './harness.mjs';
 import { appSource } from './source-query.mjs';
 import { isScreenPart, readScreen } from './screen-parts.mjs';
+import { WC_SHEET_FILES, wcSheetText } from './wc-sheet-source.mjs';
 
 // The sentences these names held live only in the string table; they are read from it by key, under the names
 // their module exported them by before.
@@ -1831,12 +1832,15 @@ console.log('\n# pass p20c: app-wide accessibility and dark-mode patterns');
   // The Settings screen's parts are read as ONE entry under the route file's
   // name, in the order the screen draws them (readScreen), so the per-file
   // scans below (a stylesheet's uppercase styles, the field() callers) see
-  // the screen whole wherever its sections and styles are written.
+  // the screen whole wherever its sections and styles are written. The
+  // connected-app approval sheet is read the same way, as ONE entry under its
+  // file's name: the file and the files of its folder (wc-sheet-source.mjs).
   const files = [
     ...walk(root.replace(/\/$/, ''))
       .map((f) => ({ f: f.slice(root.length), src: stripComments(readFs(f, 'utf8')) }))
-      .filter(({ f }) => !isScreenPart('Settings', `src/${f}`)),
+      .filter(({ f }) => !isScreenPart('Settings', `src/${f}`) && !WC_SHEET_FILES.includes(`src/${f}`)),
     { f: 'screens/SettingsScreen.tsx', src: stripComments(readScreen(appSource, 'Settings', 'ScrollView')) },
+    { f: 'components/WcApprovalSheet.tsx', src: stripComments(wcSheetText()) },
   ];
   // The opening tag of every <Name …> element (brace depth aware).
   const tags = (src, name) => {

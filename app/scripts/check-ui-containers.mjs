@@ -1284,8 +1284,8 @@ function stylesLeft(q) {
  */
 const STYLES_LEFT = [
   'src/components/AccountSwitcher.tsx#styles.list',
-  'src/components/WcApprovalSheet.tsx#styles.card',
-  'src/components/WcApprovalSheet.tsx#styles.content',
+  'src/components/wc-approval-sheet/styles.ts#styles.card',
+  'src/components/wc-approval-sheet/styles.ts#styles.content',
   'src/screens/settings/styles.ts#styles.content',
 ];
 {

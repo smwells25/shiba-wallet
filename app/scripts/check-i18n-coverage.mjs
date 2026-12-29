@@ -46,6 +46,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { scanApp, coverageFiles } from './i18n-coverage-scan.mjs';
 import { checkFailuresOnStdout as check, failed, passed } from './harness.mjs';
+import { WC_SHEET_FILES } from './wc-sheet-source.mjs';
 import * as I from '../src/i18n/index.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -64,12 +65,19 @@ const REASON = /^(prompt title|shared or stored text|brand|symbol|same in Spanis
 const reasonKey = (r) => (r.startsWith('pinned by check-') ? 'pinned by check-…' : r);
 const keyOf = (file, text) => `${file}\u0000${text}`;
 
+/**
+ * The file an allow-list entry names for a finding: its own file, except that the connected-app approval sheet is one
+ * unit, its file and the files of its folder (wc-sheet-source.mjs), named by its file, as before it was split.
+ */
+const SHEET_FILE = WC_SHEET_FILES[0];
+const allowFileOf = (file) => (WC_SHEET_FILES.includes(file) ? SHEET_FILE : file);
+
 /** The scan's findings that the allow-list does not name, and the allow-list entries that name nothing. */
 function problems(findings, entries) {
   const allowed = new Set(entries.map(([file, text]) => keyOf(file, text)));
-  const found = new Set(findings.map((f) => keyOf(f.file, f.text)));
+  const found = new Set(findings.map((f) => keyOf(allowFileOf(f.file), f.text)));
   return {
-    unlisted: findings.filter((f) => !allowed.has(keyOf(f.file, f.text))),
+    unlisted: findings.filter((f) => !allowed.has(keyOf(allowFileOf(f.file), f.text))),
     stale: entries.filter(([file, text]) => !found.has(keyOf(file, text))),
   };
 }

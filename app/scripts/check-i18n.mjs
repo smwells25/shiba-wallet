@@ -152,6 +152,7 @@ import * as P29Q_INS from '../src/wallet/insights.ts';
 import * as P29Q_NFT from '../src/wallet/nfts.ts';
 import { checkFailuresOnStdout as check, failed, memoryStore, passed, valueReexportSpecifiers } from './harness.mjs';
 import { appSource } from './source-query.mjs';
+import { wcSheetText } from './wc-sheet-source.mjs';
 
 // The English of a string-table entry (src/i18n/en.ts read by structure), with its placeholders filled:
 // the sentences of wallet/broadcast-outcome.ts live only in the table.
@@ -1005,7 +1006,8 @@ const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 
   {
     const ids = Object.keys(en).filter(spendingSolNew);
     const ph = (x) => (x.match(/\{[a-z]+\}/gi) ?? []).sort().join(',');
-    const srcs = ['src/wallet/spending-policy.ts', 'src/wallet/spl-tokens.ts', 'src/components/SpendingPolicyViews.tsx', 'src/screens/SpendingLimitsScreen.tsx']
+    // The spending limit's gate moved from SpendingPolicyViews.tsx to wallet/spending-gate.ts; both are read.
+    const srcs = ['src/wallet/spending-policy.ts', 'src/wallet/spl-tokens.ts', 'src/components/SpendingPolicyViews.tsx', 'src/wallet/spending-gate.ts', 'src/screens/SpendingLimitsScreen.tsx']
       .map((f) => readFileSync(join(APP, f), 'utf8')).join('\n');
     const enSrc = readFileSync(join(APP, 'src/i18n/en.ts'), 'utf8');
     const esSrc = readFileSync(join(APP, 'src/i18n/es.ts'), 'utf8');
@@ -1384,7 +1386,7 @@ const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 
   {
     const enSrc = readFileSync(join(APP, 'src/i18n/en.ts'), 'utf8');
     const esSrc = readFileSync(join(APP, 'src/i18n/es.ts'), 'utf8');
-    const sheet = readFileSync(join(APP, 'src/components/WcApprovalSheet.tsx'), 'utf8');
+    const sheet = wcSheetText();
     const block = (src) => {
       const b = src.lastIndexOf('// ---- BEGIN phase 31 step 7, slice p31-7:');
       const e = src.lastIndexOf('// ---- END phase 31 step 7, slice p31-7 ----');
@@ -1424,7 +1426,7 @@ const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 
   {
     const enSrc = readFileSync(join(APP, 'src/i18n/en.ts'), 'utf8');
     const esSrc = readFileSync(join(APP, 'src/i18n/es.ts'), 'utf8');
-    const sheetSrc = readFileSync(join(APP, 'src/components/WcApprovalSheet.tsx'), 'utf8');
+    const sheetSrc = wcSheetText();
     const block = (src) => {
       const b = src.lastIndexOf('// ---- BEGIN phase 32, slice p32-1k:');
       const e = src.lastIndexOf('// ---- END phase 32, slice p32-1k ----');
@@ -1451,7 +1453,7 @@ const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 
   {
     const enSrc = readFileSync(join(APP, 'src/i18n/en.ts'), 'utf8');
     const esSrc = readFileSync(join(APP, 'src/i18n/es.ts'), 'utf8');
-    const sheetSrc = readFileSync(join(APP, 'src/components/WcApprovalSheet.tsx'), 'utf8');
+    const sheetSrc = wcSheetText();
     const block = (src) => {
       const b = src.lastIndexOf('// ---- BEGIN phase 32, slice p32-7e:');
       const e = src.lastIndexOf('// ---- END phase 32, slice p32-7e ----');
@@ -1473,7 +1475,7 @@ const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 
   {
     const enSrc = readFileSync(join(APP, 'src/i18n/en.ts'), 'utf8');
     const esSrc = readFileSync(join(APP, 'src/i18n/es.ts'), 'utf8');
-    const sheetSrc = readFileSync(join(APP, 'src/components/WcApprovalSheet.tsx'), 'utf8');
+    const sheetSrc = wcSheetText();
     const block = (src) => {
       const b = src.lastIndexOf('// ---- BEGIN phase 32, slice p32-7i:');
       const e = src.lastIndexOf('// ---- END phase 32, slice p32-7i ----');
@@ -1559,7 +1561,7 @@ const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 
     const enSrc = readFileSync(join(APP, 'src/i18n/en.ts'), 'utf8');
     const esSrc = readFileSync(join(APP, 'src/i18n/es.ts'), 'utf8');
     const a11ySrc = readFileSync(join(APP, 'src/a11y.ts'), 'utf8');
-    const sheetSrc = readFileSync(join(APP, 'src/components/WcApprovalSheet.tsx'), 'utf8');
+    const sheetSrc = wcSheetText();
     const block = (src) => {
       const b = src.lastIndexOf('// ---- BEGIN phase 33, slice p33-25b:');
       const e = src.lastIndexOf('// ---- END phase 33, slice p33-25b ----');
@@ -3155,7 +3157,8 @@ const SIXTH_MODULES = { 'wallet/spending-policy.ts': SPP, 'wallet/simulation.ts'
   // wallet's period words; the devnet switch's label is the table's; the alert goes through spendingBlockAlertText.
   const spSrc = read('src/wallet/spending-policy.ts');
   const limitsSrc = read('src/screens/SpendingLimitsScreen.tsx');
-  const viewsSrc = read('src/components/SpendingPolicyViews.tsx');
+  // The blocked alert is raised by the gate in wallet/spending-gate.ts (SpendingPolicyViews.tsx re-exports it).
+  const viewsSrc = read('src/wallet/spending-gate.ts');
   const settingsSrc6 = readScreen(appSource, 'Settings', 'ScrollView');
   const windowThroughPeriod = (src) => { const b = fnBodyOf(src, 'windowLabel'); return b.includes('spendingWindowText(') && !/'hour'|'day'|' hours'|' days'/.test(b); };
   check('spending-policy.ts: windowLabel builds its words with period-text.ts (no English left in its body)', windowThroughPeriod(spSrc));

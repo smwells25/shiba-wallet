@@ -67,6 +67,18 @@ export const APP_SCRIPTS = {
   'check-wallet-provider.mjs': { kind: 'offline', summary: 'counts' },
   'wallet-provider-trace.mjs': { kind: 'helper' },
   'wallet-provider-source.mjs': { kind: 'helper' },
+  // The WalletConnect approval path (the provider, its host and the approval
+  // sheet) run under Node with stand-ins: its record in every scenario
+  // against the record taken before the sheet was split into one file per
+  // kind of request (fixtures/wc-approval-record.json, made by
+  // wc-approval-trace.mjs from the scenarios of wc-approval-scenarios.mjs),
+  // the moved declarations word for word, the one provider of the app lock's
+  // state, mutants. wc-sheet-source.mjs gives the sheet's files to the checks
+  // that read its text.
+  'check-wc-approval.mjs': { kind: 'offline', summary: 'counts' },
+  'wc-approval-trace.mjs': { kind: 'helper' },
+  'wc-approval-scenarios.mjs': { kind: 'helper' },
+  'wc-sheet-source.mjs': { kind: 'helper' },
   'check-devmode.mjs': { kind: 'offline', summary: 'counts' },
   'check-failover.mjs': { kind: 'offline', summary: 'counts' },
   // Phase 12 Base Sepolia findings: Home reload after a send, eligibility

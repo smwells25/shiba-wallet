@@ -101,6 +101,9 @@ import {
   smartAccountMethodsFor,
 } from '../../../app/src/wallet/walletconnect.ts';
 import { ERC3009_MOVES_TOKENS_WARNING, summarizeTypedData } from '../../../app/src/wallet/typed-data-summary.ts';
+// The first import of this folder from app/scripts: the approval sheet's source is read whole through the app's list
+// of its files. This direction is the allowed one (the demonstration is removable; the app never imports from demo/).
+import { wcSheetText } from '../../../app/scripts/wc-sheet-source.mjs';
 
 const { check, section, finish } = createCounter('check-agent-regular-account');
 const FOLDER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -304,7 +307,7 @@ try {
     }
     check('proposalFor: the smart payer keeps the four-method proposal, the regular payer gets the one method, anything else is refused', proposalFor() === SESSION_PROPOSAL && proposalFor('smart') === SESSION_PROPOSAL && proposalFor('regular') === REGULAR_SESSION_PROPOSAL && /not "both"/.test(refusedKind?.message ?? ''));
     check('the smart-only methods are exactly the app\'s ERC-5792 methods, which the app offers only on a smart-account connection', same(sorted(SMART_ONLY_METHODS), sorted(WC_5792_METHODS)) && SMART_ONLY_METHODS.every((m) => !WC_SUPPORTED_METHODS.includes(m)) && WC_SUPPORTED_METHODS.includes('eth_signTypedData_v4'));
-    const sheet = fs.readFileSync(path.join(ROOT, 'app', 'src', 'components', 'WcApprovalSheet.tsx'), 'utf8');
+    const sheet = wcSheetText();
     check(
       `the app's sheet calls the regular choice "${REGULAR_ACCOUNT_CHOICE}", and it is the default ("eoa")`,
       sheet.includes(`'✓ ${REGULAR_ACCOUNT_CHOICE}'`) && sheet.includes(`: '${REGULAR_ACCOUNT_CHOICE}'`) && sheet.includes("const [connectAs, setConnectAs] = useState<ConnectAs>('eoa');"),

@@ -961,22 +961,25 @@ treeMutant('the Solana send form\'s TextInputs given the hint style through thei
   (q) => inputProblems(q, LIST, scale), new RegExp(`SolanaTokenSendScreen\\.tsx styles\\.hint is given to <TextInput style>${THROUGH('FIELD_LOOK')} at src/screens/SolanaTokenSendScreen\\.tsx:\\d+ and is drawn at 13 \\(footnote\\), not at the body step`));
 
 // The remaining screens and shared components.
-const WC_SHEET = 'src/components/WcApprovalSheet.tsx';
+// The connected app approval sheet's styles, its signing bodies' rows and its frame (the title).
+const WC_STYLES = 'src/components/wc-approval-sheet/styles.ts';
+const WC_SIGN_IN = 'src/components/wc-approval-sheet/PersonalSignBody.tsx';
+const WC_FRAME = 'src/components/wc-approval-sheet/frame.tsx';
 const LIMITS = 'src/screens/SpendingLimitsScreen.tsx';
 const BROWSER = 'src/screens/BrowserScreen.tsx';
 const IMPORT = 'src/screens/ImportScreen.tsx';
-treeMutant('a number written again in the connected app approval sheet (its hint 13)', WC_SHEET,
-  '  hint: {\n    fontSize: typeScale.footnote.fontSize,', '  hint: {\n    fontSize: 13,', (q) => literalProblems(q, scale), /WcApprovalSheet\.tsx:\d+ \(styles\.hint\): fontSize written as 13$/);
-treeMutant('a number written again in a row\'s inline monospace style of the approval sheet, seen by the shared scan (13)', WC_SHEET,
-  'row.mono ? { fontFamily: mono, fontSize: typeScale.footnote.fontSize } : null', 'row.mono ? { fontFamily: mono, fontSize: 13 } : null', scanProblems, /WcApprovalSheet\.tsx:\d+ .*fontSize 13$/);
-treeMutant('a size added inline on an element (the approval sheet\'s title given fontSize 22)', WC_SHEET,
+treeMutant('a number written again in the connected app approval sheet (its hint 13)', WC_STYLES,
+  '  hint: {\n    fontSize: typeScale.footnote.fontSize,', '  hint: {\n    fontSize: 13,', (q) => literalProblems(q, scale), /wc-approval-sheet\/styles\.ts:\d+ \(styles\.hint\): fontSize written as 13$/);
+treeMutant('a number written again in a row\'s inline monospace style of the approval sheet, seen by the shared scan (13)', WC_SIGN_IN,
+  'row.mono ? { fontFamily: mono, fontSize: typeScale.footnote.fontSize } : null', 'row.mono ? { fontFamily: mono, fontSize: 13 } : null', scanProblems, /wc-approval-sheet\/PersonalSignBody\.tsx:\d+ .*fontSize 13$/);
+treeMutant('a size added inline on an element (the approval sheet\'s title given fontSize 22)', WC_FRAME,
   '<Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>{title}</Text>',
   '<Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text, fontSize: 22 }]}>{title}</Text>',
-  (q) => literalProblems(q, scale), /WcApprovalSheet\.tsx:\d+ \(.*: inline style \d+\): fontSize written as 22\b/);
-treeMutant('…the same, seen by the shared scan', WC_SHEET,
+  (q) => literalProblems(q, scale), /wc-approval-sheet\/frame\.tsx:\d+ \(.*: inline style \d+\): fontSize written as 22\b/);
+treeMutant('…the same, seen by the shared scan', WC_FRAME,
   '<Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text }]}>{title}</Text>',
   '<Text accessibilityRole="header" style={[styles.modalTitle, { color: theme.text, fontSize: 22 }]}>{title}</Text>',
-  scanProblems, /WcApprovalSheet\.tsx:\d+ .*fontSize 22$/);
+  scanProblems, /wc-approval-sheet\/frame\.tsx:\d+ .*fontSize 22$/);
 treeMutant('a moved size written back as its number (Spending limits\' section title 17)', LIMITS,
   '  sectionTitle: {\n    fontSize: typeScale.title3.fontSize,', '  sectionTitle: {\n    fontSize: 17,', (q) => literalProblems(q, scale), /SpendingLimitsScreen\.tsx:\d+ \(styles\.sectionTitle\): fontSize written as 17$/);
 treeMutant('a place at another step (Spending limits\' section title at headline)', LIMITS,
@@ -1154,7 +1157,7 @@ treeMutant('an entry of a stylesheet that is not a named object (Handle\'s card 
   await scaleMutant('the title3 step made smaller (18 to 17), which moves the Sessions title', /SessionsScreen\.tsx styles\.title is drawn at 17 \(typeScale\.title3\); the list says 18/, '  title3: { fontSize: 18, fontWeight: fontWeight.bold },', '  title3: { fontSize: 17, fontWeight: fontWeight.bold },');
   await scaleMutant('the tag step made smaller (11 to 10), which moves Activity\'s status chips', /ActivityScreen\.tsx styles\.chipText is drawn at 10 \(typeScale\.tag\); the list says 11/, '  tag: { fontSize: 11, fontWeight: fontWeight.bold },', '  tag: { fontSize: 10, fontWeight: fontWeight.bold },');
   await scaleMutant('the display step made smaller (32 to 30), which moves Activity\'s unavailable mark', /ActivityScreen\.tsx styles\.unavailableMark is drawn at 30 \(typeScale\.display\); the list says 32/, '  display: { fontSize: 32, fontWeight: fontWeight.bold },', '  display: { fontSize: 30, fontWeight: fontWeight.bold },');
-  await scaleMutant('the title2 step made larger (20 to 22), which moves the connected app approval sheet\'s title', /WcApprovalSheet\.tsx styles\.modalTitle is drawn at 22 \(typeScale\.title2\); the list says 20/, '  title2: { fontSize: 20, fontWeight: fontWeight.bold },', '  title2: { fontSize: 22, fontWeight: fontWeight.bold },');
+  await scaleMutant('the title2 step made larger (20 to 22), which moves the connected app approval sheet\'s title', /wc-approval-sheet\/styles\.ts styles\.modalTitle is drawn at 22 \(typeScale\.title2\); the list says 20/, '  title2: { fontSize: 20, fontWeight: fontWeight.bold },', '  title2: { fontSize: 22, fontWeight: fontWeight.bold },');
   await scaleMutant('the body step made larger (15 to 16), which moves the recovery phrase box', /ImportScreen\.tsx styles\.input is drawn at 16 \(typeScale\.body\); the list says 15/, '  body: { fontSize: 15 },', '  body: { fontSize: 16 },');
   await scaleMutant('the title3 step made smaller (18 to 17), which moves Spending limits\' section titles', /SpendingLimitsScreen\.tsx styles\.sectionTitle is drawn at 17 \(typeScale\.title3\); the list says 18/, '  title3: { fontSize: 18, fontWeight: fontWeight.bold },', '  title3: { fontSize: 17, fontWeight: fontWeight.bold },');
   await scaleMutant('the tag step made smaller (11 to 10), which moves Home\'s token badge', /HomeScreen\.tsx styles\.tokenBadgeText is drawn at 10 \(typeScale\.tag\); the list says 11/, '  tag: { fontSize: 11, fontWeight: fontWeight.bold },', '  tag: { fontSize: 10, fontWeight: fontWeight.bold },');

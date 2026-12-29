@@ -367,30 +367,9 @@
      }
     ],
     "children": "951 chars, sha256 cb5cffa84ea21d4c00fa825d9e3e2269bbb848fa27727633116b8073ac6113a4"
-   },
-   {
-    "kind": "container",
-    "tag": "ScrollView",
-    "within": "ApprovalFrame",
-    "styled": "contentContainerStyle",
-    "attributes": {
-     "key": "{frame.itemKey}",
-     "scrollEventThrottle": "{16}",
-     "onLayout": "{(e) => observe({ kind: 'viewport', height: e.nativeEvent.layout.height })}",
-     "onContentSizeChange": "{(_width, height) => observe({ kind: 'content', height })}",
-     "onScroll": "{(e) => observe({ kind: 'scroll', offset: e.nativeEvent.contentOffset.y })}"
-    },
-    "spreads": [],
-    "style": [
-     {
-      "known": {
-       "gap": 14,
-       "padding": 24
-      }
-     }
-    ],
-    "children": "120 chars, sha256 c662b0f24a292ee9feb2e43a795f0b82d1281b07f20e4a50cff64bc3a5c4ce38"
-   },
+   }
+  ],
+  "src/components/wc-approval-sheet/SentView.tsx": [
    {
     "kind": "card",
     "tag": "View",
@@ -436,6 +415,31 @@
      }
     ],
     "children": "2064 chars, sha256 936bd064a6cb6a2a1c4cdea4cf8ab9c61702720c29980d720360f2aedc60fcc1"
+   }
+  ],
+  "src/components/wc-approval-sheet/frame.tsx": [
+   {
+    "kind": "container",
+    "tag": "ScrollView",
+    "within": "ApprovalFrame",
+    "styled": "contentContainerStyle",
+    "attributes": {
+     "key": "{frame.itemKey}",
+     "scrollEventThrottle": "{16}",
+     "onLayout": "{(e) => observe({ kind: 'viewport', height: e.nativeEvent.layout.height })}",
+     "onContentSizeChange": "{(_width, height) => observe({ kind: 'content', height })}",
+     "onScroll": "{(e) => observe({ kind: 'scroll', offset: e.nativeEvent.contentOffset.y })}"
+    },
+    "spreads": [],
+    "style": [
+     {
+      "known": {
+       "gap": 14,
+       "padding": 24
+      }
+     }
+    ],
+    "children": "120 chars, sha256 c662b0f24a292ee9feb2e43a795f0b82d1281b07f20e4a50cff64bc3a5c4ce38"
    }
   ],
   "src/screens/ActivityScreen.tsx": [

@@ -354,7 +354,6 @@ console.log('check-device-prompts: every place that asks for a prompt entry, as 
 // made here on purpose, with the English of the prompt shown unchanged where it is meant to be.
 /** [file, the text of the call that asks for a prompt.* entry, white space as one space], in file and text order. */
 const PROMPT_USES = [
-  ["src/components/SpendingPolicyViews.tsx", "t('prompt.spending.over')"],
   ["src/screens/ApprovalsScreen.tsx", "t('prompt.approvals.revokeAllowance', { symbol: revoke.item.symbol })"],
   ["src/screens/ApprovalsScreen.tsx", "t('prompt.approvals.revokeOperator', { collection: revoke.item.title })"],
   ["src/screens/ApproveRecoveryScreen.tsx", "t('prompt.recovery.approveAsGuardian')"],
@@ -421,6 +420,7 @@ const PROMPT_USES = [
   ["src/wallet/sessions.ts", "t('prompt.revoke.recurring')"],
   ["src/wallet/sessions.ts", "t('prompt.revoke.dca')"],
   ["src/wallet/sessions.ts", "t('prompt.revoke.session')"],
+  ["src/wallet/spending-gate.ts", "t('prompt.spending.over')"],
   ["src/wallet/spl-tokens.ts", "t('prompt.send.amount', { amount: formatBaseUnits(q.quote.amount, q.quote.decimals), symbol: q.symbol })"],
   ["src/wallet/storage.ts", "t('prompt.vault.protectWrite')"],
   ["src/wallet/storage.ts", "t('prompt.vault.protectCheckNewWallet')"],

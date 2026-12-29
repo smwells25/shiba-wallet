@@ -125,6 +125,7 @@ import {
   memoryStore,
 } from './fakes-kernel.mjs';
 import { check, failed, passed, mutantLoader, writeModuleCopies } from './harness.mjs';
+import { wcSheetText } from './wc-sheet-source.mjs';
 import { en as EN_TABLE } from '../src/i18n/en.ts';
 
 // The sentences these names held live only in the string table; they are read from it by key, under the names
@@ -1291,9 +1292,11 @@ console.log('check-sessions: minimum terms of a dApp grant and its review lines 
   check('narrowGrant refuses a token call with neither rule', ((await caught(() => narrowGrant(unruled, { keep: [true], validUntil: NOW + 600 })))?.message ?? '').includes(ERC7715_TOKEN_CALL_RULE_REFUSAL));
 
   // Where the lines are shown.
-  const sheet = readFileSync(new URL('../src/components/WcApprovalSheet.tsx', import.meta.url), 'utf8');
+  // The approval sheet is read whole: its file and the files of its folder (wc-sheet-source.mjs).
+  const sheet = wcSheetText();
   const body = sheet.slice(sheet.indexOf('function PermissionRequestBody('));
-  const bodyEnd = body.indexOf('\nfunction ', 1);
+  // The body ends where the next function of the sheet begins, exported or not.
+  const bodyEnd = body.search(/\n(export )?function /);
   check('the dApp permission review renders erc7715ReviewWarnings in WarningBoxes',
     (bodyEnd > 0 ? body.slice(0, bodyEnd) : body).includes('erc7715ReviewWarnings(grant,') && /<WarningBox key=\{line\}>\{line\}<\/WarningBox>/.test(body));
   const views = readFileSync(new URL('../src/components/SessionGrantViews.tsx', import.meta.url), 'utf8');

@@ -37,6 +37,7 @@ import {
   summarizeTypedData,
 } from '../src/wallet/typed-data-summary.ts';
 import { check, failed, passed } from './harness.mjs';
+import { wcSheetText } from './wc-sheet-source.mjs';
 
 const SIGNER = '0x9858EfFD232B4033E47d90003D41EC34EcaEda94'; // standard test mnemonic, account 0
 const OTHER = '0x6Fac4D18c912343BF86fa7049364Dd4E424Ab9C0';
@@ -614,7 +615,8 @@ console.log('check-typed-data: spender code-class warnings');
 // ---------------------------------------------------------------------------
 console.log('check-typed-data: wiring (sources)');
 {
-  const sheet = readFileSync(new URL('../src/components/WcApprovalSheet.tsx', import.meta.url), 'utf8');
+  // The approval sheet is read whole: its file and the files of its folder (wc-sheet-source.mjs).
+  const sheet = wcSheetText();
   const wc = readFileSync(new URL('../src/wallet/walletconnect.ts', import.meta.url), 'utf8');
   const summarySrc = readFileSync(new URL('../src/wallet/typed-data-summary.ts', import.meta.url), 'utf8');
   const i = sheet.indexOf('<TypedDataSummaryCard');
@@ -741,11 +743,14 @@ console.log('check-typed-data: the card’s clock (slice p32-1g)');
     `${atStop} ticks before stop, ${real.length} after`);
 }
 {
-  const sheet = readFileSync(new URL('../src/components/WcApprovalSheet.tsx', import.meta.url), 'utf8');
+  // The approval sheet is read whole: its file and the files of its folder (wc-sheet-source.mjs).
+  const sheet = wcSheetText();
+  // A function of the sheet, exported or not, up to the next function or the next file's imports.
   const fnBody = (name) => {
-    const start = sheet.indexOf(`\nfunction ${name}(`);
-    const end = sheet.indexOf('\nfunction ', start + 1);
-    return start < 0 ? '' : sheet.slice(start, end < 0 ? undefined : end);
+    const at = sheet.search(new RegExp(`\\n(export )?function ${name}\\(`));
+    if (at < 0) return '';
+    const next = sheet.slice(at + 1).search(/\n(export )?function |\nimport /);
+    return sheet.slice(at, next < 0 ? undefined : at + 1 + next);
   };
   const card = fnBody('TypedDataSummaryCard');
   check('p32-1g: the typed-data card keeps its time in state with a setter, started from the sheet clock in an effect that returns its stop',

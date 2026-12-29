@@ -12,7 +12,7 @@ import React, {
 import { Alert } from 'react-native';
 import { AsyncStorage } from './store-keys';
 import { toHex } from '@shiba-wallet/chains-evm';
-import { useAppLock } from '../components/LockGate';
+import { useAppLock } from './app-lock-state';
 import { WcSheetHost, type WcSheetHostOverlay } from '../components/WcSheetHost';
 import {
   txApprovalAllowed,
@@ -21,9 +21,9 @@ import {
   type MessageSigner,
   type SmartAccountOption,
   type TxQuoteState,
-} from '../components/WcApprovalSheet';
+} from './wc-approval';
 import { getEndpoint, withEndpoint } from '../config/networks';
-import { spendingGateForQuote } from '../components/SpendingPolicyViews';
+import { spendingGateForQuote } from './spending-gate';
 import { requireLocalAuth } from './biometric';
 import { WATCH_ONLY_WC_REFUSAL, walletConnectAddressFor } from './watch-only';
 import { isMultisigAccountId } from './account-ids';

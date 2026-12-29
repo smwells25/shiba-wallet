@@ -120,6 +120,7 @@ import {
 import { check, failed, passed, valueReexportSpecifiers, writeModuleCopies } from './harness.mjs';
 import ts from 'typescript';
 import { appSource } from './source-query.mjs';
+import { wcSheetText } from './wc-sheet-source.mjs';
 import { callSites, declarationsIn, elementsIn, mutantCaught, mutantTree, partsText, readScreen, removed, screenParts } from './screen-parts.mjs';
 import { en as EN_TABLE } from '../src/i18n/en.ts';
 
@@ -1256,7 +1257,8 @@ console.log('check-token-gas: the ETH path and the follow-ups');
   check('(b) SessionsScreen loads the full list', sessions.includes('loadSubscriptionTokenChoices(evmChain.caip2, symbol)'));
 
   // (c) WcApprovalSheet names its chain.
-  const sheet = readFileSync(new URL('../src/components/WcApprovalSheet.tsx', import.meta.url), 'utf8');
+  // The approval sheet is read whole: its file and the files of its folder (wc-sheet-source.mjs).
+  const sheet = wcSheetText();
   check('(c) WcApprovalSheet passes evmChain.caip2 to listTokens explicitly', sheet.includes('listTokens(evmChain.caip2)') && !sheet.includes('listTokens()'));
 }
 

@@ -45,6 +45,7 @@ import {
 } from '../src/wallet/wc-extensions.ts';
 import { WcController } from '../src/wallet/wc-controller.ts';
 import { check, failed, passed } from './harness.mjs';
+import { wcSheetText } from './wc-sheet-source.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const APP = join(HERE, '..');
@@ -321,7 +322,7 @@ check('nothing registered: no annotator, no line', !hasSendCallsAnnotators() && 
   off2();
 }
 {
-  const sheet = read('src/components/WcApprovalSheet.tsx');
+  const sheet = wcSheetText();
   const body = sheet.slice(sheet.indexOf('function SmartAccountTxBody('), sheet.indexOf('\n}\n', sheet.indexOf('function SmartAccountTxBody(')));
   const at = (s) => body.indexOf(s);
   check('the sheet: the lines sit under the account rows and above the batch hint, the calls, the preview, the risk warnings and the buttons',
@@ -428,7 +429,7 @@ console.log('check-wc-extensions: the message sheets\' signing rows on a smart-a
   const ctx = read('src/wallet/WalletConnectContext.tsx');
   check('the context labels a smart-account request with its owner account',
     ctx.includes('// Smart-account requests are labeled with their OWNER account.') && ctx.includes("head.type === 'request' ? (head.smart ? head.smart.owner : head.address) : ethAddress;"));
-  const sheet = read('src/components/WcApprovalSheet.tsx');
+  const sheet = wcSheetText();
   const fnOf = (name) => sheet.slice(sheet.indexOf(`function ${name}(`), sheet.indexOf('\n}\n', sheet.indexOf(`function ${name}(`)));
   const rows = fnOf('SigningAccountRows');
   const at = (s) => rows.indexOf(s);
@@ -441,7 +442,10 @@ console.log('check-wc-extensions: the message sheets\' signing rows on a smart-a
       rows.includes("accountLabel && messageSigner === 'passkey' ? (") &&
       rows.includes("accountLabel && messageSigner !== 'passkey' ? (") &&
       rows.includes('<Field label="Owner (signs)" value={accountLabel} theme={theme} />'));
-  const typed = sheet.slice(sheet.indexOf("if (parsed.kind === 'typed_data') {"), sheet.indexOf("if (smart || parsed.kind === 'calls') {"));
+  // The typed-data branch of the choice of body, with the body it draws when
+  // that body is a component of its own (TypedDataBody).
+  const typedBranch = sheet.slice(sheet.indexOf("if (parsed.kind === 'typed_data') {"), sheet.indexOf("if (smart || parsed.kind === 'calls') {"));
+  const typed = /<TypedDataBody\b/.test(typedBranch) ? typedBranch + fnOf('TypedDataBody') : typedBranch;
   const personal = fnOf('PersonalSignBody');
   const USE = '<SigningAccountRows smart={smart} accountLabel={accountLabel} messageSigner={messageSigner} theme={theme} />';
   for (const [name, body] of [['the typed-data sheet', typed], ['the personal_sign sheet', personal]]) {

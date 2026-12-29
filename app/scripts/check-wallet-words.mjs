@@ -1769,7 +1769,15 @@ function usesInFunction(declaration, name) {
 }
 
 /**
- * Every place in a .tsx file under src that shows a moved sentence: { rel,
+ * The .ts files under src that show sentences on the screen themselves: the
+ * spending limit's alerts before a signature, which were drawn from a .tsx
+ * file (SpendingPolicyViews.tsx) until they moved to a module of the wallet.
+ */
+const SHOWING_TS_FILES = ['src/wallet/spending-gate.ts'];
+
+/**
+ * Every place in a .tsx file under src, or in a file of SHOWING_TS_FILES,
+ * that shows a moved sentence: { rel,
  * within, key, form, line, node, receiver, name?, params? }. `form` is 't'
  * (t('key'), the form after the move), 'english' (translateIn('en', 'key'),
  * allowed only at ENGLISH_PLACES), 'localized' (localize(NAME) or
@@ -1779,7 +1787,7 @@ function usesInFunction(declaration, name) {
 function displaySites(q) {
   const out = [];
   q.scanTree('src', (rel, sf) => {
-    if (!rel.endsWith('.tsx')) return;
+    if (!rel.endsWith('.tsx') && !SHOWING_TS_FILES.includes(rel)) return;
     const visit = (n) => {
       if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 't' && n.arguments.length > 0 && ts.isStringLiteralLike(n.arguments[0]) && MOVED_KEYS.has(n.arguments[0].text)) {
         out.push({ rel, within: enclosingName(n), key: n.arguments[0].text, form: 't', line: sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1, node: n, receiver: receiverOf(sf, n), params: literalParams(n.arguments[1]) });
@@ -2874,7 +2882,7 @@ try {
   const unsubscribed = [
     ['src/components.tsx', 'ImportedKeyNotice', "export function ImportedKeyNotice({ show = true }: { show?: boolean }) {\n  const { t } = useI18n();\n", "export function ImportedKeyNotice({ show = true }: { show?: boolean }) {\n"],
     ['src/components.tsx', 'WatchOnlyNotice', "export function WatchOnlyNotice({ show = true }: { show?: boolean }) {\n  const { t } = useI18n();\n", "export function WatchOnlyNotice({ show = true }: { show?: boolean }) {\n"],
-    ['src/components/WcApprovalSheet.tsx', 'PermissionRequestBody', "  onReject: () => void;\n}) {\n  useI18n();\n  const requested = parsed.grant;\n", "  onReject: () => void;\n}) {\n  const requested = parsed.grant;\n"],
+    ['src/components/wc-approval-sheet/PermissionRequestBody.tsx', 'PermissionRequestBody', "  onReject: () => void;\n}) {\n  useI18n();\n  const requested = parsed.grant;\n", "  onReject: () => void;\n}) {\n  const requested = parsed.grant;\n"],
     ['src/screens/settings/NftIndexerSection.tsx', 'NftIndexerSection', "  const { t } = useI18n();\n", ''],
   ];
   for (const [rel, within, from, to] of unsubscribed) {
@@ -2946,7 +2954,10 @@ try {
     return createSourceQuery({ overlay: { [rel]: text.replace(from, to) } });
   };
   const WCS = 'src/screens/settings/WalletConnectSection.tsx';
-  const SHEET = 'src/components/WcApprovalSheet.tsx';
+  // The connected-app sheet's files that hold the places below.
+  const SENT_VIEW = 'src/components/wc-approval-sheet/SentView.tsx';
+  const SMART_TX_BODY = 'src/components/wc-approval-sheet/SmartAccountTxBody.tsx';
+  const FRAME = 'src/components/wc-approval-sheet/frame.tsx';
   await mutant("the WalletConnect clear control's label asked in the active language (its dialog's button would turn Spanish)", ['screen'], async () =>
     renderEnv(REAL, overlayOf(WCS, "label: translateIn('en', 'settings.wc.clear.label'),", "label: t('settings.wc.clear.label'),")));
   // (A receiver that localizes what it is handed, the dialog's message or the balance preview's note, shows the same
@@ -2958,14 +2969,14 @@ try {
   await mutant("Send's smart-account confirm handing on the self-paid sentence as the key's English (another form)", ['screen'], async () =>
     renderEnv(REAL, overlayOf('src/screens/SendScreen.tsx', "` ${t('aa.fee.selfPaid')}`", "` ${translateIn('en', 'aa.fee.selfPaid')}`")));
   await mutant("the sent view showing the reverted sentence where no receipt came (another entry)", ['screen'], async () =>
-    renderEnv(REAL, overlayOf(SHEET, "{t('send.aa.noReceipt')}", "{t('send.aa.reverted')}")));
+    renderEnv(REAL, overlayOf(SENT_VIEW, "{t('send.aa.noReceipt')}", "{t('send.aa.reverted')}")));
   await mutant("the connected-app sheet's balance preview giving a batch the note of a single call", ['screen'], async () =>
-    renderEnv(REAL, overlayOf(SHEET, "note={ready.quote.calls.length > 1 ? t('preview.aaBatch.note') : t('preview.aaNote')}", "note={ready.quote.calls.length > 1 ? t('preview.aaNote') : t('preview.aaNote')}")));
+    renderEnv(REAL, overlayOf(SMART_TX_BODY, "note={ready.quote.calls.length > 1 ? t('preview.aaBatch.note') : t('preview.aaNote')}", "note={ready.quote.calls.length > 1 ? t('preview.aaNote') : t('preview.aaNote')}")));
   await mutant('the EntryPoint deposit note asking for the row label instead (another entry)', ['screen'], async () =>
     renderEnv(REAL, overlayOf('src/components/AaDepositNote.tsx', "${t('aa.deposit.note')}", "${t('aa.deposit.row')}")));
   const unsubscribed = [
-    [SHEET, 'SmartAccountTxBody', "  onReject: () => void;\n}) {\n  useI18n();\n  const txs: WcTxParams[] =", "  onReject: () => void;\n}) {\n  const txs: WcTxParams[] ="],
-    [SHEET, 'IdentityBanner', "  theme: Theme;\n}) {\n  useI18n();\n  // The sheet's first line", "  theme: Theme;\n}) {\n  // The sheet's first line"],
+    [SMART_TX_BODY, 'SmartAccountTxBody', "  onReject: () => void;\n}) {\n  useI18n();\n  const txs: WcTxParams[] =", "  onReject: () => void;\n}) {\n  const txs: WcTxParams[] ="],
+    [FRAME, 'IdentityBanner', "  theme: Theme;\n}) {\n  useI18n();\n  // The sheet's first line", "  theme: Theme;\n}) {\n  // The sheet's first line"],
     ['src/components/AaDepositNote.tsx', 'AaDepositNote', "  const { t } = useI18n();\n", ''],
     [WCS, 'WalletConnectSection', "  const { t, tx } = useI18n();\n", ''],
   ];

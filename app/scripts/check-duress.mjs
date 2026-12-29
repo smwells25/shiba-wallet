@@ -1035,10 +1035,11 @@ console.log('check-duress: the active profile is never stored; the PIN never sto
     ![PIN_A, PIN_B, asHex(PIN_A), asHex(PIN_B)].some((p) => everything.includes(p)));
   check('the active profile is not written anywhere (no stored key or value names it)',
     !/"keyPrefix"|"id":"second"|"id":"primary"|activeProfile/.test(everything));
-  const sources = [...['wallet/store-keys.ts', 'wallet/pin.ts', 'wallet/duress.ts', 'components/LockGate.tsx'].map(read), providerText()];
+  // wallet/app-lock-state.ts holds the lock's state that LockGate.tsx provides (it was part of LockGate.tsx).
+  const sources = [...['wallet/store-keys.ts', 'wallet/pin.ts', 'wallet/duress.ts', 'components/LockGate.tsx', 'wallet/app-lock-state.ts'].map(read), providerText()];
   check('source: no store write is ever given the active profile or the session slot',
     sources.every((s) => !/(writeStoreItem|writeSecureItem|setItem|setItemAsync)\([^)]*(activeStoreProfile|activeProfile|pinSessionSlot|sessionSlot)/.test(s)));
-  check('source: pin.ts, duress.ts and LockGate.tsx log nothing', ['wallet/pin.ts', 'wallet/duress.ts', 'components/LockGate.tsx'].every((f) => !/console\.\w+\(/.test(read(f))));
+  check('source: pin.ts, duress.ts, LockGate.tsx and app-lock-state.ts log nothing', ['wallet/pin.ts', 'wallet/duress.ts', 'components/LockGate.tsx', 'wallet/app-lock-state.ts'].every((f) => !/console\.\w+\(/.test(read(f))));
   const pad = read('components/LockGate.tsx');
   check('source: the PinPad clears the typed digits BEFORE the check runs, and blocks screen capture with its own key',
     pad.indexOf("setDigits('');") > 0 && pad.indexOf("setDigits('');") < pad.indexOf('onComplete(next)') && pad.includes("usePreventScreenCapture('pin-pad');"));

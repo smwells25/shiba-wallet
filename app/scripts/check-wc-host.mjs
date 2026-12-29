@@ -167,7 +167,7 @@ const STATES = [
 const RECORDED_MODULES = [
   'src/wallet/store-keys.ts', 'src/config/networks.ts', 'src/wallet/biometric.ts', 'src/wallet/account-ids.ts', 'src/wallet/aa.ts',
   'src/wallet/pre-prompt-guard.ts', 'src/wallet/sessions.ts', 'src/wallet/walletconnect.ts', 'src/wallet/wc-sent.ts',
-  'src/wallet/passkeys.ts', 'src/wallet/passkey-native.ts', 'src/wallet/wc-extensions.ts', 'src/components/SpendingPolicyViews.tsx',
+  'src/wallet/passkeys.ts', 'src/wallet/passkey-native.ts', 'src/wallet/wc-extensions.ts', 'src/wallet/spending-gate.ts',
   'src/wallet/activity-sentences.ts',
 ];
 const shortName = (rel) => rel.split('/').pop().replace(/\.tsx?$/, '');
@@ -194,7 +194,7 @@ function worldOf(m, hooks, cur) {
   const files = Object.fromEntries(RECORDED_MODULES.map((rel) => [rel, recorded(rel)]));
   files['src/wallet/WalletContext.tsx'] = { useWallet: () => cur.wallet };
   files['src/wallet/PrefsContext.tsx'] = { usePrefs: () => ({ evmChain: cur.evmChain }) };
-  files['src/components/LockGate.tsx'] = { useAppLock: () => ({ locked: cur.locked }) };
+  files['src/wallet/app-lock-state.ts'] = { useAppLock: () => ({ locked: cur.locked }) };
   files['src/wallet/watch-only.ts'] = {
     walletConnectAddressFor: rec('src/wallet/watch-only.ts', 'walletConnectAddressFor', (active, address) => (active?.watchOnly ? null : address)),
     WATCH_ONLY_WC_REFUSAL: 'A watch-only account cannot connect.',
@@ -216,8 +216,8 @@ function worldOf(m, hooks, cur) {
   files['src/components/WcApprovalSheet.tsx'] = {
     WcApprovalSheet: m.standIn('WcApprovalSheet'),
     WcSentView: m.standIn('WcSentView'),
-    txApprovalAllowed: rec('src/components/WcApprovalSheet.tsx', 'txApprovalAllowed'),
   };
+  files['src/wallet/wc-approval.ts'] = { txApprovalAllowed: rec('src/wallet/wc-approval.ts', 'txApprovalAllowed') };
   const packages = {
     react: hooks.react,
     'react-native': { ...m.RN, Alert: { alert: hooks.recorder('Alert.alert') } },
@@ -596,11 +596,7 @@ console.log('check-wc-host: what the wallet folder takes from components, screen
 const WALLET_DRAWING_IMPORTS = [
   { file: 'src/wallet/WalletConnectContext.tsx', module: '../components/WcSheetHost', names: ['WcSheetHost', 'type WcSheetHostOverlay'], why: 'the host the provider draws through, and the type of what it hands it' },
   { file: 'src/wallet/WalletConnectContext.tsx', module: 'react-native', names: ['Alert'], why: 'the provider\'s alerts after an answer' },
-  { file: 'src/wallet/WalletConnectContext.tsx', module: '../components/LockGate', names: ['useAppLock'], why: 'whether the app is locked, which holds the approvals' },
-  { file: 'src/wallet/WalletConnectContext.tsx', module: '../components/WcApprovalSheet',
-    names: ['txApprovalAllowed', 'type AaBundleLoader', 'type ConnectAs', 'type MessageSigner', 'type SmartAccountOption', 'type TxQuoteState'],
-    why: 'the rule that holds a send back under a failed simulation, and the types of the quote and of the sheet\'s choices' },
-  { file: 'src/wallet/WalletConnectContext.tsx', module: '../components/SpendingPolicyViews', names: ['spendingGateForQuote'], why: 'the spending limit\'s gate before the device prompt' },
+  { file: 'src/wallet/spending-gate.ts', module: 'react-native', names: ['Alert'], why: 'the spending limit\'s alerts: its refusal, and its question before the device prompt' },
   { file: 'src/wallet/wallet-provider/useWalletListeners.ts', module: 'react-native', names: ['AppState'], why: 'whether the app is in the foreground' },
   { file: 'src/wallet/connectivity.ts', module: 'react-native', names: ['StyleSheet', 'Text', 'View', 'type StyleProp', 'type ViewStyle'], why: 'it draws the offline banner itself' },
   { file: 'src/wallet/connectivity.ts', module: '../theme', names: ['useTheme'], why: 'the offline banner\'s colours' },
@@ -615,7 +611,10 @@ for (const [what, holds, detail] of SQ.importRuleRows(appSource, { label: 'src/w
 // The provider's own mutants of the rule: a component imported to draw with, and a name more from an allowed module.
 for (const [what, from, to] of [
   ['the provider imports a shared piece to draw with', "import { Alert } from 'react-native';\n", "import { Alert } from 'react-native';\nimport { Button } from '../ui/Button';\nvoid Button;\n"],
-  ['the provider imports the approval sheet itself again', "import {\n  txApprovalAllowed,\n", "import {\n  WcApprovalSheet,\n  txApprovalAllowed,\n"],
+  ['the provider imports the approval sheet itself again', "import { Alert } from 'react-native';\n", "import { Alert } from 'react-native';\nimport { WcApprovalSheet } from '../components/WcApprovalSheet';\nvoid WcApprovalSheet;\n"],
+  ['the provider takes the rule of approval from the sheet again', "} from './wc-approval';\n", "} from '../components/WcApprovalSheet';\n"],
+  ['the provider takes the app lock from the lock screen again', "import { useAppLock } from './app-lock-state';\n", "import { useAppLock } from '../components/LockGate';\n"],
+  ['the provider takes the spending gate from the spending-limit views again', "import { spendingGateForQuote } from './spending-gate';\n", "import { spendingGateForQuote } from '../components/SpendingPolicyViews';\n"],
   ['the provider imports a view from React Native again', "import { Alert } from 'react-native';", "import { Alert, View } from 'react-native';"],
   ['the provider re-exports the notice', "export function useWalletConnect()", "export { ConnectedAppsNotice } from '../components/ConnectedAppsNotice';\n\nexport function useWalletConnect()"],
 ]) {

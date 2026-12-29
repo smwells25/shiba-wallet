@@ -117,7 +117,7 @@ const ROW_COPIES = [
   'src/screens/ColdSignScreen.tsx#Row',
   'src/screens/ColdSignViews.tsx#InfoRow',
   'src/components/RecoveryViews.tsx#InfoRow',
-  'src/components/WcApprovalSheet.tsx#Field',
+  'src/components/wc-approval-sheet/parts.tsx#Field',
 ];
 
 /** The network badges a place may use: the local copies, the recovery screens' one and the shared piece. */
@@ -873,9 +873,9 @@ await siteMutant('a row place changed: Send\'s first "To" row no longer monospac
 await siteMutant('a badge place changed: Passkey\'s first badge given the banner look', 'src/screens/PasskeyScreen.tsx', 'look={networkBadgeLooks.compact}', 'look={networkBadgeLooks.banner}');
 await siteMutant('the recovery screens\' badge given the banner look (seen on Guardians)', 'src/components/RecoveryViews.tsx', 'look={networkBadgeLooks.compact}', 'look={networkBadgeLooks.banner}',
   'src/screens/GuardiansScreen.tsx');
-await siteMutant('the approval sheet\'s main-network badge naming the chain instead of "Ethereum"', 'src/components/WcApprovalSheet.tsx',
+await siteMutant('the approval sheet\'s main-network badge naming the chain instead of "Ethereum"', 'src/components/wc-approval-sheet/TransactionBody.tsx',
   "label={evmChain.testnet ? evmChain.label : 'Ethereum'}", 'label={evmChain.label}');
-await siteMutant('the approval sheet\'s Field no longer one stop', 'src/components/WcApprovalSheet.tsx',
+await siteMutant('the approval sheet\'s Field no longer one stop', 'src/components/wc-approval-sheet/parts.tsx',
   'rowSpoken={{ accessible: true, accessibilityLabel: spokenRowLabel(shownLabel, value) }}', '');
 await siteMutant('Sessions\' line under the value no longer selectable', 'src/screens/SessionsScreen.tsx', '      subSelectable\n', '');
 await siteMutant('Upgrade account\'s label no longer translated (seen in Spanish)', 'src/screens/UpgradeAccountScreen.tsx', 'label={localize(label)}', 'label={label}');
@@ -893,7 +893,7 @@ await siteMutant('Swap\'s override switch drawn on while the state is off', 'src
 await siteMutant('Approvals\' consent row given the shared look (10 points apart instead of 8)', 'src/screens/ApprovalsScreen.tsx',
   'const CONSENT_LOOK: ConsentSwitchRowLook = { row: styles.overrideRow, text: styles.overrideLabel };', 'const CONSENT_LOOK: ConsentSwitchRowLook = { row: styles.simulationBlock, text: styles.overrideLabel };');
 await siteMutant('Cold sign\'s consent sentence no longer hidden from screen readers', 'src/screens/ColdSignScreen.tsx', "              textSpoken={{ importantForAccessibility: 'no' }}\n", '');
-await siteMutant('the approval sheet\'s identity-risk row showing the simulation sentence', 'src/components/WcApprovalSheet.tsx', 'textKey="wc.identity.approveAnyway"', 'textKey="send.anyway"');
+await siteMutant('the approval sheet\'s identity-risk row showing the simulation sentence', 'src/components/wc-approval-sheet/frame.tsx', 'textKey="wc.identity.approveAnyway"', 'textKey="send.anyway"');
 
 // The gates the consent rows stand before. The rows only expose the state a
 // screen holds; what the state gates is written in the screens. Each state
@@ -919,13 +919,18 @@ const CONSENT_GATES = [
     ['const [overrideSimulation, setOverrideSimulation] = useState(false);', 1]]],
   ['src/screens/ColdSignScreen.tsx', [
     ['disabled={simulationFailed && !overrideSimulation}', 1]]],
+  // The approval sheet: its states and the identity gate in the sheet, the
+  // regular-account transaction's gate in its body, and the rule that decides
+  // whether a quoted request may be approved in src/wallet/wc-approval.ts.
   ['src/components/WcApprovalSheet.tsx', [
     ['const [overrideSimulation, setOverrideSimulation] = useState(false);', 1],
-    ['const approveBlocked = !quoteReady || (simulationFailed && !overrideSimulation);', 1],
-    ['return txQuote.quote.simulation.ok || overrideSimulation;', 1],
     ['const [identityAck, setIdentityAck] = useState(false);', 1],
     ['const identityLocked = !identityApprovalAllowed(item.identity, identityAck);', 1],
     ['<IdentityBanner identity={item.identity} acknowledged={identityAck} setAcknowledged={setIdentityAck} theme={theme} />', 1]]],
+  ['src/components/wc-approval-sheet/TransactionBody.tsx', [
+    ['const approveBlocked = !quoteReady || (simulationFailed && !overrideSimulation);', 1]]],
+  ['src/wallet/wc-approval.ts', [
+    ['return txQuote.quote.simulation.ok || overrideSimulation;', 1]]],
 ];
 const timesIn = (text, part) => text.split(part).length - 1;
 /** The gates of CONSENT_GATES that a tree (read through `text(rel)`) does not hold as written: [] when all hold. */
@@ -944,7 +949,7 @@ const GATE_MUTANTS = [
   ['Cold sign\'s consent state started on', 'src/screens/coldSign/useColdSignFlow.ts', 'const [overrideSimulation, setOverrideSimulation] = useState(false);', 'const [overrideSimulation, setOverrideSimulation] = useState(true);'],
   ['Cold sign\'s gate inverted', 'src/screens/ColdSignScreen.tsx', 'disabled={simulationFailed && !overrideSimulation}', 'disabled={simulationFailed && overrideSimulation}'],
   ['the approval sheet\'s "Send anyway" state started on', 'src/components/WcApprovalSheet.tsx', 'const [overrideSimulation, setOverrideSimulation] = useState(false);', 'const [overrideSimulation, setOverrideSimulation] = useState(true);'],
-  ['the approval sheet\'s "Send anyway" gate inverted', 'src/components/WcApprovalSheet.tsx', '(simulationFailed && !overrideSimulation)', '(simulationFailed && overrideSimulation)'],
+  ['the approval sheet\'s "Send anyway" gate inverted', 'src/components/wc-approval-sheet/TransactionBody.tsx', '(simulationFailed && !overrideSimulation)', '(simulationFailed && overrideSimulation)'],
   ['the approval sheet\'s identity acknowledgement started on', 'src/components/WcApprovalSheet.tsx', 'const [identityAck, setIdentityAck] = useState(false);', 'const [identityAck, setIdentityAck] = useState(true);'],
   ['the approval sheet\'s identity gate inverted', 'src/components/WcApprovalSheet.tsx', 'const identityLocked = !identityApprovalAllowed(item.identity, identityAck);', 'const identityLocked = identityApprovalAllowed(item.identity, identityAck);'],
 ];

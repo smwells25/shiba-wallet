@@ -2146,7 +2146,7 @@
     }
    ]
   },
-  "src/components/WcApprovalSheet.tsx#Field": {
+  "src/components/wc-approval-sheet/parts.tsx#Field": {
    "props": [
     "label",
     "value",
@@ -2238,379 +2238,9 @@
   }
  },
  "rows": {
-  "src/components/WcApprovalSheet.tsx": [
+  "src/components/wc-approval-sheet/PermissionRequestBody.tsx": [
    {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "ProposalBody",
-    "attributes": {
-     "label": "\"dApp\"",
-     "value": "{summary.name}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "ProposalBody",
-    "attributes": {
-     "label": "\"URL\"",
-     "value": "{summary.url}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "ProposalBody",
-    "attributes": {
-     "label": "\"Description\"",
-     "value": "{summary.description}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "ProposalBody",
-    "attributes": {
-     "label": "\"Requested chains\"",
-     "value": "{[...summary.requiredChains, ...summary.optionalChains].join(', ') || tx('none specified')}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "ProposalBody",
-    "attributes": {
-     "label": "\"Requested methods\"",
-     "value": "{summary.methods.join(', ') || tx('none specified')}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "ProposalBody",
-    "attributes": {
-     "label": "\"Smart account address\"",
-     "value": "{smart.address}",
-     "monoValue": "true",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "ProposalBody",
-    "attributes": {
-     "label": "\"Will connect on\"",
-     "value": "{describeChain(activeChain)}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "ProposalBody",
-    "attributes": {
-     "label": "\"Will connect\"",
-     "value": "{accountLabel ? t('wc.proposal.willConnectSmartOwner', { address: smart.address, owner: accountLabel }) : t('wc.proposal.willConnectSmart', { address: smart.address })}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "ProposalBody",
-    "attributes": {
-     "label": "\"Will connect account\"",
-     "value": "{accountLabel}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "RequestBody",
-    "attributes": {
-     "label": "\"From dApp\"",
-     "value": "{dappName}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "RequestBody",
-    "attributes": {
-     "label": "\"Signing domain\"",
-     "value": "{typedData.domain.name}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "RequestBody",
-    "attributes": {
-     "label": "\"Verifying contract\"",
-     "value": "{typedData.domain.verifyingContract}",
-     "monoValue": "true",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "RequestBody",
-    "attributes": {
-     "label": "\"Type\"",
-     "value": "{typedData.primaryType}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "RequestBody",
-    "attributes": {
-     "label": "\"From dApp\"",
-     "value": "{dappName}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "RequestBody",
-    "attributes": {
-     "label": "\"Sending account\"",
-     "value": "{accountLabel}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "RequestBody",
-    "attributes": {
-     "label": "\"Max network fee\"",
-     "value": "{`${formatUnits(txQuote.quote.fee, 18, 18)} ${evmChain.displaySymbol}`}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "RequestBody",
-    "attributes": {
-     "key": "{row.label}",
-     "label": "{row.label}",
-     "value": "{row.value}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "RequestBody",
-    "attributes": {
-     "label": "\"Total (worst case)\"",
-     "value": "{`${formatUnits(txQuote.quote.total, 18, 18)} ${evmChain.displaySymbol}`}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "TxFields",
-    "attributes": {
-     "label": "{`${prefix}${t('send.row.to')}`}",
-     "value": "{tx.to}",
-     "monoValue": "true",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "TxFields",
-    "attributes": {
-     "label": "{`${prefix}${t('send.row.amount')}`}",
-     "value": "{`${formatUnits(tx.valueWei, 18, 18)} ${evmChain.displaySymbol}`}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "TxFields",
-    "attributes": {
-     "label": "{`${prefix}${t('wc.tx.calldata', { bytes: tx.data.length })}`}",
-     "value": "{truncateHex(tx.data)}",
-     "monoValue": "true",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "PersonalSignBody",
-    "attributes": {
-     "label": "\"From dApp\"",
-     "value": "{dappName}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "SigningAccountRows",
-    "attributes": {
-     "label": "\"Signing account\"",
-     "value": "{accountLabel}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "SigningAccountRows",
-    "attributes": {
-     "label": "\"Signing smart account\"",
-     "value": "{smart.address}",
-     "monoValue": "true",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "SigningAccountRows",
-    "attributes": {
-     "label": "\"Owner key\"",
-     "value": "{accountLabel}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "SigningAccountRows",
-    "attributes": {
-     "label": "\"Owner (signs)\"",
-     "value": "{accountLabel}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "SmartAccountTxBody",
-    "attributes": {
-     "label": "\"From dApp\"",
-     "value": "{dappName}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "SmartAccountTxBody",
-    "attributes": {
-     "label": "\"Sending smart account\"",
-     "value": "{smart.address}",
-     "monoValue": "true",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "SmartAccountTxBody",
-    "attributes": {
-     "label": "\"Owner (signs)\"",
-     "value": "{accountLabel}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "SmartAccountTxBody",
-    "attributes": {
-     "label": "\"Deployment\"",
-     "value": "{ready.quote.deployed ? tx('Already deployed') : tx('Will deploy with this operation')}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "SmartAccountTxBody",
-    "attributes": {
-     "label": "{ready.quote.sponsored ? tx('Network fee') : tx('Max network fee (bundler estimate)')}",
-     "value": "{ready.quote.sponsored ? tx('Sponsored — the smart account pays 0') : `${formatUnits(ready.quote.fee, 18, 18)} ${evmChain.displaySymbol}`}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "SmartAccountTxBody",
-    "attributes": {
-     "label": "\"Total from the smart account (worst case)\"",
-     "value": "{`${formatUnits(ready.quote.total, 18, 18)} ${evmChain.displaySymbol}`}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
-    "within": "SmartAccountTxBody",
-    "attributes": {
-     "label": "\"Smart account balance\"",
-     "value": "{`${formatUnits(ready.quote.senderBalance, 18, 18)} ${evmChain.displaySymbol}`}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
     "within": "PermissionRequestBody",
     "attributes": {
      "label": "\"From dApp\"",
@@ -2621,7 +2251,7 @@
     "children": ""
    },
    {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
     "within": "PermissionRequestBody",
     "attributes": {
      "label": "\"Smart account\"",
@@ -2633,7 +2263,7 @@
     "children": ""
    },
    {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
     "within": "PermissionRequestBody",
     "attributes": {
      "label": "\"Owner (signs the install)\"",
@@ -2644,11 +2274,393 @@
     "children": ""
    },
    {
-    "component": "src/components/WcApprovalSheet.tsx#Field",
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
     "within": "PermissionRequestBody",
     "attributes": {
      "label": "{ready.quote.sponsored ? tx('Network fee') : tx('Max network fee (bundler estimate)')}",
      "value": "{ready.quote.sponsored ? tx('Sponsored — the smart account pays 0') : `${formatUnits(ready.quote.fee, 18, 18)} ${evmChain.displaySymbol}`}",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   }
+  ],
+  "src/components/wc-approval-sheet/PersonalSignBody.tsx": [
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "PersonalSignBody",
+    "attributes": {
+     "label": "\"From dApp\"",
+     "value": "{dappName}",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   }
+  ],
+  "src/components/wc-approval-sheet/ProposalBody.tsx": [
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "ProposalBody",
+    "attributes": {
+     "label": "\"dApp\"",
+     "value": "{summary.name}",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   },
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "ProposalBody",
+    "attributes": {
+     "label": "\"URL\"",
+     "value": "{summary.url}",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   },
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "ProposalBody",
+    "attributes": {
+     "label": "\"Description\"",
+     "value": "{summary.description}",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   },
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "ProposalBody",
+    "attributes": {
+     "label": "\"Requested chains\"",
+     "value": "{[...summary.requiredChains, ...summary.optionalChains].join(', ') || tx('none specified')}",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   },
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "ProposalBody",
+    "attributes": {
+     "label": "\"Requested methods\"",
+     "value": "{summary.methods.join(', ') || tx('none specified')}",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   },
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "ProposalBody",
+    "attributes": {
+     "label": "\"Smart account address\"",
+     "value": "{smart.address}",
+     "monoValue": "true",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   },
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "ProposalBody",
+    "attributes": {
+     "label": "\"Will connect on\"",
+     "value": "{describeChain(activeChain)}",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   },
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "ProposalBody",
+    "attributes": {
+     "label": "\"Will connect\"",
+     "value": "{accountLabel ? t('wc.proposal.willConnectSmartOwner', { address: smart.address, owner: accountLabel }) : t('wc.proposal.willConnectSmart', { address: smart.address })}",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   },
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "ProposalBody",
+    "attributes": {
+     "label": "\"Will connect account\"",
+     "value": "{accountLabel}",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   }
+  ],
+  "src/components/wc-approval-sheet/SmartAccountTxBody.tsx": [
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "SmartAccountTxBody",
+    "attributes": {
+     "label": "\"From dApp\"",
+     "value": "{dappName}",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   },
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "SmartAccountTxBody",
+    "attributes": {
+     "label": "\"Sending smart account\"",
+     "value": "{smart.address}",
+     "monoValue": "true",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   },
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "SmartAccountTxBody",
+    "attributes": {
+     "label": "\"Owner (signs)\"",
+     "value": "{accountLabel}",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   },
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "SmartAccountTxBody",
+    "attributes": {
+     "label": "\"Deployment\"",
+     "value": "{ready.quote.deployed ? tx('Already deployed') : tx('Will deploy with this operation')}",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   },
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "SmartAccountTxBody",
+    "attributes": {
+     "label": "{ready.quote.sponsored ? tx('Network fee') : tx('Max network fee (bundler estimate)')}",
+     "value": "{ready.quote.sponsored ? tx('Sponsored — the smart account pays 0') : `${formatUnits(ready.quote.fee, 18, 18)} ${evmChain.displaySymbol}`}",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   },
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "SmartAccountTxBody",
+    "attributes": {
+     "label": "\"Total from the smart account (worst case)\"",
+     "value": "{`${formatUnits(ready.quote.total, 18, 18)} ${evmChain.displaySymbol}`}",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   },
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "SmartAccountTxBody",
+    "attributes": {
+     "label": "\"Smart account balance\"",
+     "value": "{`${formatUnits(ready.quote.senderBalance, 18, 18)} ${evmChain.displaySymbol}`}",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   }
+  ],
+  "src/components/wc-approval-sheet/TransactionBody.tsx": [
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "TransactionBody",
+    "attributes": {
+     "label": "\"From dApp\"",
+     "value": "{dappName}",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   },
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "TransactionBody",
+    "attributes": {
+     "label": "\"Sending account\"",
+     "value": "{accountLabel}",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   },
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "TransactionBody",
+    "attributes": {
+     "label": "\"Max network fee\"",
+     "value": "{`${formatUnits(txQuote.quote.fee, 18, 18)} ${evmChain.displaySymbol}`}",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   },
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "TransactionBody",
+    "attributes": {
+     "key": "{row.label}",
+     "label": "{row.label}",
+     "value": "{row.value}",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   },
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "TransactionBody",
+    "attributes": {
+     "label": "\"Total (worst case)\"",
+     "value": "{`${formatUnits(txQuote.quote.total, 18, 18)} ${evmChain.displaySymbol}`}",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   }
+  ],
+  "src/components/wc-approval-sheet/TypedDataBody.tsx": [
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "TypedDataBody",
+    "attributes": {
+     "label": "\"From dApp\"",
+     "value": "{dappName}",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   },
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "TypedDataBody",
+    "attributes": {
+     "label": "\"Signing domain\"",
+     "value": "{typedData.domain.name}",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   },
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "TypedDataBody",
+    "attributes": {
+     "label": "\"Verifying contract\"",
+     "value": "{typedData.domain.verifyingContract}",
+     "monoValue": "true",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   },
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "TypedDataBody",
+    "attributes": {
+     "label": "\"Type\"",
+     "value": "{typedData.primaryType}",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   }
+  ],
+  "src/components/wc-approval-sheet/parts.tsx": [
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "TxFields",
+    "attributes": {
+     "label": "{`${prefix}${t('send.row.to')}`}",
+     "value": "{tx.to}",
+     "monoValue": "true",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   },
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "TxFields",
+    "attributes": {
+     "label": "{`${prefix}${t('send.row.amount')}`}",
+     "value": "{`${formatUnits(tx.valueWei, 18, 18)} ${evmChain.displaySymbol}`}",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   },
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "TxFields",
+    "attributes": {
+     "label": "{`${prefix}${t('wc.tx.calldata', { bytes: tx.data.length })}`}",
+     "value": "{truncateHex(tx.data)}",
+     "monoValue": "true",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   },
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "SigningAccountRows",
+    "attributes": {
+     "label": "\"Signing account\"",
+     "value": "{accountLabel}",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   },
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "SigningAccountRows",
+    "attributes": {
+     "label": "\"Signing smart account\"",
+     "value": "{smart.address}",
+     "monoValue": "true",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   },
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "SigningAccountRows",
+    "attributes": {
+     "label": "\"Owner key\"",
+     "value": "{accountLabel}",
+     "theme": "{theme}"
+    },
+    "spreads": [],
+    "children": ""
+   },
+   {
+    "component": "src/components/wc-approval-sheet/parts.tsx#Field",
+    "within": "SigningAccountRows",
+    "attributes": {
+     "label": "\"Owner (signs)\"",
+     "value": "{accountLabel}",
      "theme": "{theme}"
     },
     "spreads": [],
@@ -6357,9 +6369,9 @@
   ]
  },
  "badges": {
-  "src/components/WcApprovalSheet.tsx": [
+  "src/components/wc-approval-sheet/PermissionRequestBody.tsx": [
    {
-    "within": "RequestBody",
+    "within": "PermissionRequestBody",
     "uses": "(inline)",
     "free": [
      "evmChain",
@@ -6401,7 +6413,9 @@
       ]
      }
     ]
-   },
+   }
+  ],
+  "src/components/wc-approval-sheet/SmartAccountTxBody.tsx": [
    {
     "within": "SmartAccountTxBody",
     "uses": "(inline)",
@@ -6445,9 +6459,11 @@
       ]
      }
     ]
-   },
+   }
+  ],
+  "src/components/wc-approval-sheet/TransactionBody.tsx": [
    {
-    "within": "PermissionRequestBody",
+    "within": "TransactionBody",
     "uses": "(inline)",
     "free": [
      "evmChain",
@@ -8431,9 +8447,9 @@
   ]
  },
  "consents": {
-  "src/components/WcApprovalSheet.tsx": [
+  "src/components/wc-approval-sheet/TransactionBody.tsx": [
    {
-    "within": "RequestBody",
+    "within": "TransactionBody",
     "uses": "(inline)",
     "free": [
      "overrideSimulation",
@@ -8501,7 +8517,9 @@
       ]
      }
     ]
-   },
+   }
+  ],
+  "src/components/wc-approval-sheet/frame.tsx": [
    {
     "within": "IdentityBanner",
     "uses": "(inline)",

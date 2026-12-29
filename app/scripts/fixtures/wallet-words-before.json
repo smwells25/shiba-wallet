@@ -6040,7 +6040,7 @@
   },
   {
    "section": "screen",
-   "id": "src/components/SpendingPolicyViews.tsx › spendingGateForQuote › Alert.alert title › limits.unreadable.title #1",
+   "id": "src/wallet/spending-gate.ts › spendingGateForQuote › Alert.alert title › limits.unreadable.title #1",
    "en": "Spending limits could not be checked",
    "es": "No se pudieron comprobar los límites de gasto"
   },
@@ -6106,67 +6106,67 @@
   },
   {
    "section": "screen",
-   "id": "src/components/WcApprovalSheet.tsx › WcSentView › when result.dappName === WC_UNKNOWN_DAPP_NAME › wc.sent.forUnknown #1",
+   "id": "src/components/wc-approval-sheet/SentView.tsx › WcSentView › when result.dappName === WC_UNKNOWN_DAPP_NAME › wc.sent.forUnknown #1",
    "en": "Sent for a dApp whose name is not known.",
    "es": "Enviado a petición de una dApp cuyo nombre no se conoce."
   },
   {
    "section": "screen",
-   "id": "src/components/WcApprovalSheet.tsx › WcSentView › when result.receiptState === 'pending' › wc.sent.waitingReceipt #1",
+   "id": "src/components/wc-approval-sheet/SentView.tsx › WcSentView › when result.receiptState === 'pending' › wc.sent.waitingReceipt #1",
    "en": "Waiting for the UserOperation receipt. The bundle transaction appears here once the operation is included.",
    "es": "Esperando el recibo de la UserOperation. La transacción del lote aparece aquí cuando la operación se incluye."
   },
   {
    "section": "screen",
-   "id": "src/components/WcApprovalSheet.tsx › WcSentView › when result.receiptState === 'timeout' › send.aa.noReceipt #1",
+   "id": "src/components/wc-approval-sheet/SentView.tsx › WcSentView › when result.receiptState === 'timeout' › send.aa.noReceipt #1",
    "en": "No receipt yet. The operation may still be included — keep the UserOperation hash above to look it up later.",
    "es": "Todavía no hay recibo. La operación aún puede incluirse: guarda el hash de la UserOperation de arriba para buscarla más tarde."
   },
   {
    "section": "screen",
-   "id": "src/components/WcApprovalSheet.tsx › WcSentView › when result.receiptState === 'found' and result.success === false › <WarningBox> › send.aa.reverted #1",
+   "id": "src/components/wc-approval-sheet/SentView.tsx › WcSentView › when result.receiptState === 'found' and result.success === false › <WarningBox> › send.aa.reverted #1",
    "en": "The bundler reports the operation was included but reverted on-chain. The gas was still charged to the smart account.",
    "es": "El bundler informa de que la operación se incluyó pero se revirtió en la cadena. El gas se cobró igualmente a la cuenta inteligente."
   },
   {
    "section": "screen",
-   "id": "src/components/WcApprovalSheet.tsx › SmartAccountTxBody › when ready and !ready.quote.deployed && ready.quote.accountType === 'kernel-v3.3' › aa.kernelNote.alchemy #1",
+   "id": "src/components/wc-approval-sheet/SmartAccountTxBody.tsx › SmartAccountTxBody › when ready and !ready.quote.deployed && ready.quote.accountType === 'kernel-v3.3' › aa.kernelNote.alchemy #1",
    "en": "Alchemy's bundler currently rejects Kernel DEPLOYMENT operations (ERC-7562 rules on CREATE2 use and unstaked factories) while accepting operations from Kernel accounts that are already deployed. With that bundler, the first operation of a new Kernel account (the one that deploys it) may fail until a bundler that accepts Kernel deployments is configured. The bundler’s error is shown exactly as it was returned.",
    "es": "El bundler de Alchemy rechaza por ahora las operaciones de DESPLIEGUE de Kernel (reglas de ERC-7562 sobre el uso de CREATE2 y las fábricas sin stake) mientras acepta operaciones de cuentas Kernel ya desplegadas. Con ese bundler, la primera operación de una cuenta Kernel nueva (la que la despliega) puede fallar hasta que se configure un bundler que acepte despliegues de Kernel. El error del bundler se muestra tal como se devolvió."
   },
   {
    "section": "screen",
-   "id": "src/components/WcApprovalSheet.tsx › SmartAccountTxBody › when ready and ready.quote.calls.length > 1 › <BalanceChangePreview note> › preview.aaBatch.note #1",
+   "id": "src/components/wc-approval-sheet/SmartAccountTxBody.tsx › SmartAccountTxBody › when ready and ready.quote.calls.length > 1 › <BalanceChangePreview note> › preview.aaBatch.note #1",
    "en": "Simulated as direct calls from your smart account, one after another in a single simulated block (eth_simulateV1). The smart account executes them as one atomic operation: if any call fails, none of them take effect. The gas the smart account pays through the EntryPoint is shown separately above and is not part of this list.",
    "es": "Simulado como llamadas directas desde tu cuenta inteligente, una tras otra en un único bloque simulado (eth_simulateV1). La cuenta inteligente las ejecuta como una sola operación atómica: si alguna llamada falla, ninguna surte efecto. El gas que la cuenta inteligente paga a través del EntryPoint se muestra aparte, arriba, y no forma parte de esta lista."
   },
   {
    "section": "screen",
-   "id": "src/components/WcApprovalSheet.tsx › SmartAccountTxBody › when ready and not ready.quote.calls.length > 1 › <BalanceChangePreview note> › preview.aaNote #1",
+   "id": "src/components/wc-approval-sheet/SmartAccountTxBody.tsx › SmartAccountTxBody › when ready and not ready.quote.calls.length > 1 › <BalanceChangePreview note> › preview.aaNote #1",
    "en": "Simulated as a direct call from your smart account. The gas the smart account pays through the EntryPoint is shown separately above and is not part of this list.",
    "es": "Simulado como una llamada directa desde tu cuenta inteligente. El gas que la cuenta inteligente paga a través del EntryPoint se muestra aparte más arriba y no forma parte de esta lista."
   },
   {
    "section": "screen",
-   "id": "src/components/WcApprovalSheet.tsx › PermissionRequestBody › <WarningBox> › wc.perm.erc7715Note #1",
+   "id": "src/components/wc-approval-sheet/PermissionRequestBody.tsx › PermissionRequestBody › <WarningBox> › wc.perm.erc7715Note #1",
    "en": "Only dApps that understand Kernel session keys can use this. ERC-7715 expects an ERC-7710 \"delegation manager\" in the answer; this wallet’s sessions are Kernel permissions instead (the dApp’s key signs operations for your account), so that field is left out and the dApp receives the Kernel permission details instead.",
    "es": "Solo las dApps que entienden las claves de sesión de Kernel pueden usar esto. ERC-7715 espera un «delegation manager» de ERC-7710 en la respuesta; las sesiones de esta billetera son en cambio permisos de Kernel (la clave de la dApp firma operaciones para tu cuenta), así que ese campo se omite y la dApp recibe en su lugar los detalles del permiso de Kernel."
   },
   {
    "section": "screen",
-   "id": "src/components/WcApprovalSheet.tsx › PermissionRequestBody › sessions.installMode #1",
+   "id": "src/components/wc-approval-sheet/PermissionRequestBody.tsx › PermissionRequestBody › sessions.installMode #1",
    "en": "Installed with an ordinary operation signed by your account key, so the permission is live on-chain before the session key signs anything. (The alternative \"enable mode\" signature is not used: an unused enable signature cannot be cancelled before it expires.)",
    "es": "Se instala con una operación normal firmada por la clave de tu cuenta, así que el permiso está activo en la cadena antes de que la clave de sesión firme nada. (No se usa la firma alternativa del \"modo de habilitación\": una firma de habilitación sin usar no se puede cancelar antes de que caduque.)"
   },
   {
    "section": "screen",
-   "id": "src/components/WcApprovalSheet.tsx › PermissionRequestBody › when !evmChain.testnet › <WarningBox> › sessions.audit #1",
+   "id": "src/components/wc-approval-sheet/PermissionRequestBody.tsx › PermissionRequestBody › when !evmChain.testnet › <WarningBox> › sessions.audit #1",
    "en": "The session permission modules (ZeroDev ECDSASigner, CallPolicy v0.0.4, TimestampPolicy, GasPolicy) have no published security audit that names them. Treat sessions as experimental with real funds.",
    "es": "Los módulos de permisos de sesión (ECDSASigner, CallPolicy v0.0.4, TimestampPolicy y GasPolicy de ZeroDev) no tienen ninguna auditoría de seguridad publicada que los nombre. Trata las sesiones como experimentales con fondos reales."
   },
   {
    "section": "screen",
-   "id": "src/components/WcApprovalSheet.tsx › IdentityBanner › when identity.requiresAcknowledgement › <ConsentSwitchRow accessibilityLabel> › wc.identity.approveAnyway #1",
+   "id": "src/components/wc-approval-sheet/frame.tsx › IdentityBanner › when identity.requiresAcknowledgement › <ConsentSwitchRow accessibilityLabel> › wc.identity.approveAnyway #1",
    "en": "I understand the risk — let me approve anyway",
    "es": "Entiendo el riesgo: permitirme aprobar de todos modos"
   },

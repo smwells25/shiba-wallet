@@ -125,6 +125,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { check, failed, mutantLoader, passed } from './harness.mjs';
+import { wcSheetText } from './wc-sheet-source.mjs';
 import { appSource, createSourceQuery, packageLoadRows } from './source-query.mjs';
 import { walletProviderText } from './wallet-provider-source.mjs';
 
@@ -2779,7 +2780,7 @@ console.log('check-wc: WalletConnect Verify (verifyContext, threat-model N-06)')
   check('identity never auto-declines anything (the user decides)', kit.calls.respond.length === 0 && kit.calls.reject.length === 0 && q.length === 4);
 
   // UI wiring (source checks; the sheet is React Native and cannot run here).
-  const sheet = readFileSync(new URL('../src/components/WcApprovalSheet.tsx', import.meta.url), 'utf8');
+  const sheet = wcSheetText();
   const glue = readFileSync(new URL('../src/wallet/walletconnect.ts', import.meta.url), 'utf8');
   check('the SDK core is created with telemetryEnabled: false (no init event to pulse.walletconnect.org) and the wallet\'s own storage prefix',
     /new Core\(\{\s*projectId,\s*telemetryEnabled:\s*false,\s*customStoragePrefix:\s*storagePrefix\s*\}\)/.test(glue));
@@ -2946,13 +2947,13 @@ console.log('check-wc: Sign-In with Ethereum on the approval sheet (EIP-4361, ph
   check('provider: the identity re-check (which now carries the SIWE gate) runs before auth and before signing', iGate > 0 && iAuth > iGate && iSignDigest > iGate);
   const ctlSrc = readFileSync(new URL('../src/wallet/wc-controller.ts', import.meta.url), 'utf8');
   check('controller: queued request identity = applySiweGate(identity, siweSheetState(...))', /identity: applySiweGate\(identity, siwe\)/.test(ctlSrc));
-  const sheetSrc = readFileSync(new URL('../src/components/WcApprovalSheet.tsx', import.meta.url), 'utf8');
+  const sheetSrc = wcSheetText();
   check('sheet: the gate reason is shown with the risk switch', /\{identity\.siweGate \? <WarningBox>\{identity\.siweGate\}<\/WarningBox> : null\}/.test(sheetSrc));
   check('smart-account session → the ERC-1271 / ERC-6492 note on the card', smartState.kind === 'siwe' && smartState.summary.notes.some((n) => /ERC-1271 smart-account signature \(ERC-6492-wrapped/.test(n)));
   check('non-personal_sign items → no card', siweSheetState({ parsed: { kind: 'typed_data' }, address: ADDRESS, chain: M, smart: null }, now).kind === 'none');
   check('siweOriginFor: verified → verify source; scam / unverified → metadata', siweOriginFor({ status: 'verified', origin: 'https://a.example', claimedUrl: 'https://b.example' })?.source === 'verify' && siweOriginFor({ status: 'scam', origin: 'https://a.example', claimedUrl: 'https://b.example' })?.url === 'https://b.example' && siweOriginFor(undefined) === null);
 
-  const sheet = readFileSync(new URL('../src/components/WcApprovalSheet.tsx', import.meta.url), 'utf8');
+  const sheet = wcSheetText();
   check('sheet: personal_sign renders PersonalSignBody, which computes siweSheetState and the card', /<PersonalSignBody\b/.test(sheet) && /siweSheetState\(\{ parsed, identity: item\.identity/.test(sheet) && /<SiweSummaryCard state=\{siwe\}/.test(sheet));
   check('sheet: the exact message stays visible below the card', /Message \(exactly what is signed\)/.test(sheet));
   check('sheet: the Sign button depends only on the risk switch (which carries the SIWE gate), never on the card itself', !/disabled=\{[^}]*siwe/.test(sheet));
@@ -2973,7 +2974,7 @@ console.log('check-wc: layer 1 data fee line on the transaction sheet (OP-stack,
     lines.note === "This is a layer-2 network: every transaction also pays for publishing its data on Ethereum. The network's fee oracle estimates 6 wei for this transaction; 50% more is reserved because this fee follows Ethereum's fees and cannot be capped. It is included in the max network fee and the total.");
   const withOp = wcOpStackFeeLines({ l1DataFeeEstimate: 6n, l1DataFee: 9n, operatorFee: 4n, unsignedTxBytes: 100 }, fmt);
   check('a non-zero operator fee gets its own row', withOp.rows.length === 2 && withOp.rows[1].label === 'Operator fee (worst case)' && withOp.rows[1].value === '4 wei');
-  const sheetSrc = readFileSync(new URL('../src/components/WcApprovalSheet.tsx', import.meta.url), 'utf8');
+  const sheetSrc = wcSheetText();
   check('the sheet renders the lines from the EOA quote between the max fee and the total',
     /wcOpStackFeeLines\(txQuote\.quote\.opStack,/.test(sheetSrc) &&
       sheetSrc.indexOf('{opStackLines ? (') > sheetSrc.indexOf('label="Max network fee"') &&
@@ -3174,7 +3175,7 @@ console.log('check-wc: the sent view after a dApp transaction, batch or browser 
 
   // Wiring in the provider (React Native; source checks).
   const provider = readFileSync(new URL('../src/wallet/WalletConnectContext.tsx', import.meta.url), 'utf8');
-  const sheetSrc = readFileSync(new URL('../src/components/WcApprovalSheet.tsx', import.meta.url), 'utf8');
+  const sheetSrc = wcSheetText();
   const wcHostSrc = readFileSync(new URL('../src/components/WcSheetHost.tsx', import.meta.url), 'utf8');
   /** Every completion path: the dApp answer comes first and the view is shown from the helper's show step (or, for the not-included path, after the rejection was sent and the item completed). */
   const wiringOk = (src) => {
@@ -3233,7 +3234,9 @@ console.log('check-wc: the sent view after a dApp transaction, batch or browser 
   check(
     'the sent view says "a dApp whose name is not known" for the app\'s fallback name, and keeps any other name as the dApp gives it (the inbox line: check-inbox.mjs)',
     sheetSrc.includes("{result.dappName === WC_UNKNOWN_DAPP_NAME ? t('wc.sent.forUnknown') : t('wc.sent.for', { name: result.dappName })}") &&
-      sheetSrc.includes('  WC_UNKNOWN_DAPP_NAME,\n') &&
+      // The sent view imports the fallback name from the module of the sent view's result (one level deeper since
+      // the sent view has a file of its own).
+      /import \{[^}]*\bWC_UNKNOWN_DAPP_NAME\b[^}]*\} from '(?:\.\.\/){1,2}wallet\/wc-sent';/.test(sheetSrc) &&
       realControllerFallback(),
   );
   // Source mutants of the provider.
@@ -3266,13 +3269,13 @@ console.log('check-wc: the sent view after a dApp transaction, batch or browser 
 // pinned in check-typed-data).
 {
   const a11y = await import('../src/a11y.ts');
-  const sheet = readFileSync(new URL('../src/components/WcApprovalSheet.tsx', import.meta.url), 'utf8');
+  const sheet = wcSheetText();
   const start = sheet.indexOf('function TypedDataSummaryCard(');
   const card = start >= 0 ? sheet.slice(start, sheet.indexOf('\nfunction ', start + 10)) : '';
   const pin = (src, c) =>
     // Slice p33-25b: the row is one stop whose label (spokenRowLabel) speaks the mask in words; the value Text, hidden
     // from screen readers so that it is not a second stop, keeps the helper.
-    /import \{[^}]*\bmaskedSpokenProps\b[^}]*\} from '\.\.\/a11y';/.test(src) && c.includes('accessibilityLabel={spokenRowLabel(row.label, row.value)}') &&
+    /import \{[^}]*\bmaskedSpokenProps\b[^}]*\} from '(?:\.\.\/){1,2}a11y';/.test(src) && c.includes('accessibilityLabel={spokenRowLabel(row.label, row.value)}') &&
     /<Text\s+selectable\s+importantForAccessibility="no"\s+accessibilityElementsHidden\s+\/\/[^\n]*\n\s+\{\.\.\.maskedSpokenProps\(row\.value\)\}[\s\S]{0,260}\{row\.value\}/.test(c);
   check('the typed-data card speaks a masked row value through maskedSpokenProps(row.value) (source)', pin(sheet, card));
   check('mutant caught: the row value without the helper', !pin(sheet, card.replace('{...maskedSpokenProps(row.value)}', '')));
@@ -3290,7 +3293,7 @@ console.log('check-wc: the sent view after a dApp transaction, batch or browser 
 // ---------------------------------------------------------------------------
 {
   const { readFileSync: readGuardSrc } = await import('node:fs');
-  const guardSheet = readGuardSrc(new URL('../src/components/WcApprovalSheet.tsx', import.meta.url), 'utf8');
+  const guardSheet = wcSheetText();
   const guardProvider = readGuardSrc(new URL('../src/wallet/WalletConnectContext.tsx', import.meta.url), 'utf8');
   check('phase 27 item 2: the sheet holds the guard, runs only smart-account requests under it, and passes its step to the provider',
     ["  const prePrompt = usePrePromptGuard();\n", "    if (item.type !== 'proposal' && item.smart && (txQuote?.status === 'ready-aa' || txQuote?.status === 'ready-permission')) {\n      void prePrompt.guard.run((step) => approveRequest(step));\n    } else {\n      void approveRequest();\n    }", "    await onApprove(txQuote, overrideSimulation, undefined, messageSigner, identityAck, prePromptStep);\n"].every((s) => guardSheet.includes(s)));
@@ -3325,7 +3328,7 @@ console.log('check-wc: the sent view after a dApp transaction, batch or browser 
     startReach,
   } = await import('../src/wallet/approval-reach.ts');
   const { readFileSync: readReachSrc } = await import('node:fs');
-  const sheet = readReachSrc(new URL('../src/components/WcApprovalSheet.tsx', import.meta.url), 'utf8');
+  const sheet = wcSheetText();
   const reachSrc = readReachSrc(new URL('../src/wallet/approval-reach.ts', import.meta.url), 'utf8');
 
   // Runs measurements on a fresh record of request "r1" and returns the last status (and the record).
@@ -3418,10 +3421,14 @@ console.log('check-wc: the sent view after a dApp transaction, batch or browser 
   check('p32-1k: the rule is plain TypeScript with no import (no React, no React Native)', !/^import\b/m.test(reachSrc) && !/react/i.test(reachSrc.replace(/React Native|React or React Native/g, '')));
 
   // ---- The sheet's source.
+  // A function of the sheet's files, exported or not, up to the next one.
   const fnSrc = (name) => {
-    const start = sheet.indexOf(`\nfunction ${name}(`);
-    const end = sheet.indexOf('\nfunction ', start + 1);
-    return start < 0 ? '' : sheet.slice(start, end < 0 ? undefined : end);
+    const m = new RegExp(`\\n(?:export )?function ${name}\\(`).exec(sheet);
+    if (!m) return '';
+    const next = /\n(?:export )?function /g;
+    next.lastIndex = m.index + 1;
+    const end = next.exec(sheet);
+    return sheet.slice(m.index, end ? end.index : undefined);
   };
   const footerBlocks = [...sheet.matchAll(/<ApprovalFooter>([\s\S]*?)<\/ApprovalFooter>/g)].map((m) => m[1]);
   const outsideFooters = sheet.replace(/<ApprovalFooter>[\s\S]*?<\/ApprovalFooter>/g, '');
@@ -3430,11 +3437,20 @@ console.log('check-wc: the sent view after a dApp transaction, batch or browser 
     const rest = src.replace(/<ApprovalFooter>[\s\S]*?<\/ApprovalFooter>/g, '');
     const inFooter = (s) => blocks.some((b) => b.includes(s));
     const bodies = ['ProposalBody', 'PersonalSignBody', 'SmartAccountTxBody', 'PermissionRequestBody'];
+    // A body's function, exported or not, up to the next function.
+    const bodyOf = (b) => {
+      const m = new RegExp(`\\n(?:export )?function ${b}\\(`).exec(src);
+      if (!m) return '';
+      const next = /\n(?:export )?function /g;
+      next.lastIndex = m.index + 1;
+      const end = next.exec(src);
+      return src.slice(m.index, end ? end.index : undefined);
+    };
     return blocks.length === 6 &&
       // Slice p33-25b: each frame also takes the request's title, which the frame draws.
       (src.match(/<ApprovalFrame frame=\{frame\} title=\{[^\n]*\}>/g) ?? []).length === 6 &&
       (src.match(/<\/ApprovalFooter>\n\s*<\/ApprovalFrame>/g) ?? []).length === 6 &&
-      bodies.every((b) => { const f = src.slice(src.indexOf(`\nfunction ${b}(`), src.indexOf('\nfunction ', src.indexOf(`\nfunction ${b}(`) + 1)); return f.includes('<ApprovalFrame frame={frame} title={') && f.includes('<ApprovalFooter>'); }) &&
+      bodies.every((b) => { const f = bodyOf(b); return f.includes('<ApprovalFrame frame={frame} title={') && f.includes('<ApprovalFooter>'); }) &&
       ['title="Approve connection"', '<ApproveButton frame={frame} title="Sign" onPress={onApprove} disabled={approveLocked} />',
         '<ApproveButton frame={frame} title="Approve & send" onPress={onApprove} disabled={approveBlocked || approveLocked} />',
         "<ApproveButton frame={frame} title={batch ? 'Approve & send batch' : 'Approve & send'} onPress={onApprove} disabled={!ready || approveLocked} />",
@@ -3448,8 +3464,13 @@ console.log('check-wc: the sent view after a dApp transaction, batch or browser 
     footerBlocks.length === 6 && !/onPress=\{onApprove\}|onPress=\{onReject\}/.test(outsideFooters));
   check('p32-1k: in each footer the busy indicator replaces the buttons exactly as before (busy first)',
     footerBlocks.every((b) => /^\s*\{busy \? \(\s*<ActivityIndicator color=\{theme\.accent\} \/>\s*\) : /.test(b)));
+  // The Reject is left in the typed-data body's frame (the footer this mutant changed when that body's code sat in
+  // RequestBody, two spaces deeper).
+  const typedAt = sheet.search(/\n(?:export )?function TypedDataBody\(/);
+  const rejectLeft = typedAt < 0 ? sheet : sheet.slice(0, typedAt) + sheet.slice(typedAt).replace(/( *)<\/ApprovalFooter>\n( *)<\/ApprovalFrame>/,
+    (_m, inner, outer) => `${inner}</ApprovalFooter>\n${inner}<Button title="Reject" variant="secondary" onPress={onReject} />\n${outer}</ApprovalFrame>`);
   check('p32-1k (mutant): a Reject left in the scrolling content is caught',
-    !sheetFooterOk(sheet.replace("        </ApprovalFooter>\n      </ApprovalFrame>", "        </ApprovalFooter>\n        <Button title=\"Reject\" variant=\"secondary\" onPress={onReject} />\n      </ApprovalFrame>")));
+    rejectLeft !== sheet && !sheetFooterOk(rejectLeft));
   check('p32-1k (mutant): a footer wrapped in a fragment (so not a direct child of the frame) is caught',
     !sheetFooterOk(sheet.replace('      </ApprovalFooter>\n    </ApprovalFrame>', '      </ApprovalFooter>\n      </>\n    </ApprovalFrame>')));
   const frameFn = fnSrc('ApprovalFrame');
@@ -3491,7 +3512,11 @@ console.log('check-wc: the sent view after a dApp transaction, batch or browser 
       src.includes('setReach((shown) => (sameReachStatus(shown, status) ? shown : status));') &&
       src.includes('const endReachedNow = () => reachStatus(reachRecord.current, item.key).allowed;');
   check('p32-1k: every approving button is tied to the rule through approveLocked, which now also holds until the whole request has been on screen',
-    ruleOk(sheet) && (sheet.match(/approveLocked=\{approveLocked\}/g) ?? []).length === 5);
+    // Five places as before (the sheet to the connection and request bodies, the request body to the message, smart-account
+    // and permission bodies), and the request body to the typed-data and regular-account transaction bodies, whose code it
+    // held before they were components of their own.
+    ruleOk(sheet) && (sheet.match(/approveLocked=\{approveLocked\}/g) ?? []).length === 7 &&
+      ['<TypedDataBody', '<TransactionBody'].every((tag) => { const at = sheet.indexOf(tag); return at > 0 && /^[^>]*approveLocked=\{approveLocked\}/.test(sheet.slice(at)); }));
   check('p32-1k: no Reject or Decline button is disabled by anything (as before: they are only replaced by the busy indicator)',
     (sheet.match(/<Button title="(?:Reject|Decline)" variant="secondary" onPress=\{onReject\} \/>/g) ?? []).length === 7 &&
       !/<Button title="(?:Reject|Decline)"[^>]*disabled/.test(sheet));

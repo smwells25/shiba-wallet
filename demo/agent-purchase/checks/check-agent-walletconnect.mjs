@@ -98,6 +98,9 @@ import {
 } from '../../../app/src/wallet/walletconnect.ts';
 import { APPROVAL_CARD_DOES_NOT_PAY, APPROVAL_CARD_TITLE } from '../../../app/src/demo/agent-purchase/approval-card.ts';
 import { paymentLineMatches } from '../../../app/src/demo/agent-purchase/payment-line.ts';
+// The first import of this folder from app/scripts: the approval sheet's source is read whole through the app's list
+// of its files. This direction is the allowed one (the demonstration is removable; the app never imports from demo/).
+import { wcSheetText } from '../../../app/scripts/wc-sheet-source.mjs';
 
 const { check, section, finish } = createCounter('check-agent-walletconnect');
 const FOLDER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -402,7 +405,7 @@ try {
       `${approval} / ${payment}`,
     );
     // Where the line is drawn: SendCallsAnnotations right after the account rows of the batch sheet.
-    const sheet = fs.readFileSync(path.join(ROOT, 'app/src/components/WcApprovalSheet.tsx'), 'utf8');
+    const sheet = wcSheetText();
     const body = sheet.slice(sheet.indexOf('function SmartAccountTxBody('));
     check(
       '  "directly under the account rows": in the batch sheet the annotations follow the "Sending smart account" and "Owner (signs)" rows, before the batch text',

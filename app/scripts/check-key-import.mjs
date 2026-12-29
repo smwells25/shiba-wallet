@@ -130,6 +130,7 @@ import { sendEvm } from '../src/wallet/send.ts';
 import { featureReadiness } from '../src/config/readiness.ts';
 import { USEROP_HASH, decodeKernelExecute, fakeBundler, fakeKernelNode, fromRpcOp, memoryStore } from './fakes-kernel.mjs';
 import { check, failed, passed } from './harness.mjs';
+import { wcSheetText } from './wc-sheet-source.mjs';
 import { appSource, blindSpotList, boundaryRow, packageLoadRows, reachCheckRows } from './source-query.mjs';
 import { WALLET_PROVIDER_FILES, walletProviderText } from './wallet-provider-source.mjs';
 import ts from 'typescript';
@@ -1293,7 +1294,8 @@ console.log('check-key-import: honesty and input hygiene in the screens (source 
   check('notice on the swap confirms (3)', notice('screens/SwapScreen.tsx', 3));
   check('notice on the approvals revoke confirm', notice('screens/ApprovalsScreen.tsx'));
   check('notice on the sessions, passkey and upgrade owner rows', notice('screens/SessionsScreen.tsx') && notice('screens/PasskeyScreen.tsx') && notice('screens/UpgradeAccountScreen.tsx'));
-  check('notice on the WalletConnect sheet, fed by the active account', notice('components/WcApprovalSheet.tsx') && /importedKey: activeAccount\?\.imported === true,/.test(src('wallet/WalletConnectContext.tsx')));
+  // The approval sheet is read whole: its file and the files of its folder (wc-sheet-source.mjs).
+  check('notice on the WalletConnect sheet, fed by the active account', (wcSheetText().match(/<ImportedKeyNotice\b/g) ?? []).length >= 1 && /importedKey: activeAccount\?\.imported === true,/.test(src('wallet/WalletConnectContext.tsx')));
   check('notice on the import screen and the private-key reveal', notice('screens/ImportKeyScreen.tsx') && notice('components/ImportedKeyReveal.tsx'));
   const acc = src('components/AccountsSection.tsx');
   // Finding 2 of the 2026-10-04 private-key run: Settings → Accounts opened
