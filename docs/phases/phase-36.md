@@ -6545,3 +6545,732 @@ runner's Android export bundles the file and does not run it); that four
 stores hold nothing per user-added network is from reading. Owed to an
 emulator pass (C-106): a user-added network removed while it is the
 active choice, with its confirmation and its summary.
+
+### The twelfth push of phase 36 (2026-12-29)
+
+Under the same answer (H-05), the CTO pushed `c1596fa..150b541` at 08:38
+UTC on 2026-12-29: five commits, 0c686a2 (slice 36-11), fd002b3 and
+6f5896d (the two patches of slice 36-23), 65a6813 (slice 36-17) and
+150b541 (the records of the eleventh push and of the three slices). The
+checks before the push, all on 150b541: the whole offline runner in the
+main checkout, read before the push, ALL GREEN in one run (engine 1,833;
+app 20,098 across 107 suites, 2 live-only skipped; repository suites
+3,693 across 21; engine types 0 errors across 5 packages; 142 steps
+passed, 2 skipped; 573.4 s); the secret scan of each of the five trees,
+clean (919 files in the first, 920 in the two next, 924 in the two last,
+7 binary files skipped); the CTO's own search of the 12,077 added lines
+and the 229 message lines, with nothing found but lines looked at one by
+one: values of 64 hexadecimal digits that are one byte repeated (the
+stand-in hashes of the Bridge record), two SHA-256 values of a record's
+children and one of a fixture, and addresses under example domains and
+public block explorers; the search for the private matter of H-04,
+nothing; no commit from before the history of 2026-12-26 was rebuilt
+reachable from main. CI on 150b541: "completed, success", read at 08:54
+UTC through .local/helpers/ci-check.sh.
+
+The run waited for its turn behind a builder's two whole runs, which ran
+one step at a time (from 07:41 to 08:27 UTC together) and one straight
+after the other. The builders are now told to run a whole run with four
+jobs and never two in a row.
+
+### p36-s22 (2026-12-29): access for a screen reader and a keyboard (stage 3, slice 36-22; commit e4dda91)
+
+Built by the builder of slice 36-23. Its patch (patch id
+065d92670c988f12a81f29aec91910cb264c3cf2; 20 files, 801 lines added and
+276 removed), made against the tree of slice 36-17, applies unchanged on
+the records commit 150b541. It is committed with ONE CORRECTION OF THE
+CTO'S in app/scripts/check-ui-pieces.mjs (below), as patch id
+ad0f22a2531aee19f3dd6a07c538e35461e93b31 (20 files, 807 lines added and
+276 removed). Six findings of the access review; ACC-2 and ACC-3 were
+left out of the slice beforehand, both being on the screens that show
+the recovery phrase, which phase 38 rebuilds.
+
+WHAT CHANGES. No sentence and no colour changes.
+
+- ACC-1, THE CONSENT ROWS (app/src/ui/ConsentSwitchRow.tsx; the rows
+  such as "Send anyway (I understand it will probably fail)" in Send,
+  Swap, Approvals, Cold sign and the approval sheet of a connected app).
+  The row is now one element for a screen reader: the role switch, its
+  state, the visible sentence as its name and the activate action, whose
+  handler calls the row's handler with the opposite of the state. The
+  switch inside is hidden from a screen reader and answers a touch as
+  before. No consent state and no gate behind a row changes:
+  check-ui-pieces holds every one of them by its text (the states that
+  start off, the conditions that keep a button disabled). The
+  accessibilityLabel prop stays in the component's type and is no longer
+  spoken; the screens still pass it.
+- ACC-7: the PIN pad's progress line (app/src/components/LockGate.tsx)
+  is a polite live region.
+- ACC-10: the gear in app/App.tsx has a touch target of at least 48 by
+  48 dp, its glyph centred, its hitSlop kept. The gear's box grows.
+- ACC-13: a new token of the palette, onDangerSurface, for text on the
+  danger surface, with the value of danger in both palettes (light
+  #c62828, dark #ef5350), used by the main-network badge
+  (app/src/ui/NetworkBadge.tsx). No colour changes by it.
+- ACC-15: the warning row of the balance preview
+  (app/src/components/BalanceChangePreview.tsx) is spoken as "Warning:"
+  and its line, through the function RiskWarnings already uses, so the
+  mask of Hide amounts still applies; the glyph is shown and not spoken.
+- ACC-18: the keyboard's return key moves to the next field in Send
+  (recipient to amount; a single NFT, which has no amount, keeps
+  "done"), in Contacts and in the two forms of Sessions (a subscription,
+  a grant). app/src/ui/TextField.tsx passes a ref on to its input.
+
+Checks: check-ui-pieces 112 checks become 140, check-sheet-a11y 103
+become 105, check-devmode 488 become 494, check-duress 231 become 234,
+check-simulation 106 become 107. Three records are rewritten
+(ui-pieces-before.json, ui-fields-before.json,
+ui-containers-before.json) and one line of fixtures/blind-spots.json
+follows the handler's new place.
+
+THE CTO'S CORRECTION. As handed back, the line of check-ui-pieces that
+holds what a screen reader's activation does sent another action
+('longpress') and then 'activate' to the row and looked only at the
+calls of both together. A ROW THAT ANSWERED THE OTHER ACTION AND NOT
+ACTIVATE SHOWED THE SAME ONE CALL WITH THE RIGHT VALUE AND PASSED; the
+CTO's mutant of exactly that survived (the suite failed only by lines
+saying that its own mutants could not be built, which do not count).
+That row is the case in which a screen-reader user cannot turn a consent
+switch on. The check now counts the calls after the other action by
+itself and holds that row as a mutant of its own (139 checks become
+140). The correction is kept as the script fix-s22-activate.mjs beside
+the patch.
+
+What the CTO verified:
+
+- The diff of the app's code and of check-sheet-a11y read whole. The
+  rule of check-sheet-a11y that every switch has a spoken name was
+  adapted to a switch hidden in a row that carries the name, the role
+  and the state, with mutants; read and found sound.
+- EVERY CHANGED LEAF OF THE THREE RECORDS classified by a script of the
+  CTO's and explained by an item: 209 in ui-pieces (92 of the
+  main-network badge, 117 of the consent rows), 194 in ui-fields (return
+  keys, refs and their handlers in fourteen places of three screens, and
+  the hashes that follow), 5 in ui-containers (children's hashes).
+  Nothing outside the items.
+- THAT ACTIVATE IS WHAT A SCREEN READER'S DOUBLE TAP SENDS, read in the
+  installed React Native: on Android the action named "activate" is the
+  accessibility click (ReactAccessibilityDelegate.kt), on iOS
+  accessibilityActivate performs it (RCTView.m). Read, not heard: see
+  below.
+- The contrast of the badge's text computed by the CTO: 4.92 to 1 in the
+  light palette, 4.32 to 1 in the dark one, which is below 4.5 to 1 as
+  it was before the slice.
+- THE CTO'S OWN 20 MUTANTS in the app's code: 19 failed a named line as
+  handed back (the row's state spoken as its opposite, activation
+  keeping the state, no action offered, a fixed English name, the switch
+  no longer answering a touch, drawn in the opposite state, hidden on
+  one platform only, the consent of Send starting on, the progress line
+  assertive, the gear 44 high or its glyph not centred, the badge back
+  on the danger colour, another light value, the warning spoken without
+  its word, the return keys of Send exchanged, the amount's ref dropped,
+  two wrong next fields in Sessions, a next that focuses nothing in
+  Contacts); the twentieth, the row answering another action, fails four
+  named lines since the correction.
+- The builder's own 32 mutants are all recorded as caught. Its whole run
+  after the change had one failure (check-key-import, by the handler's
+  new place), repaired by the blind-spot line and shown by that suite
+  alone; its whole run before lost four steps to time limits under load.
+- The staged secret scan clean; the search for the private matter of
+  H-04 nothing; the whole offline runner, alone, on the tree committed:
+  ALL GREEN (engine 1,833; app 20,138 across 107 suites; repo 3,693
+  across 21; 142 steps passed, 2 skipped; 621.4 s). The tree on main
+  equals the one the runner ran on.
+
+NOT ESTABLISHED: NOTHING WAS HEARD ON A DEVICE. What TalkBack and
+VoiceOver say and do on a consent row is known only from React Native's
+source. If a screen reader's activation did not reach the row on a
+device, its user could not turn a consent switch on, so the action
+behind it would stay refused (not allowed by mistake). A look with
+TalkBack on the emulator is owed before the phase closes (C-106).
+
+LEFT OPEN (C-127):
+
+1. ACC-17, the label of the hide-amounts control, needs a visible change
+   on Home and goes to phase 38 with Home (H-27).
+2. The dark value of the badge's text (4.32 to 1) and a word rule for a
+   screen's name written without quotation marks, which finds two
+   Spanish sentences today: follow-up slice 36-22b, asked of the
+   builder.
+3. ACC-18 is not made on Settings' form for a user-added network (it
+   needs an allowance in check-settings-split).
+4. The row-wide press of ACC-1 (a touch anywhere on the row) is not
+   made; a touch still has to land on the switch.
+5. Screens still pass an accessibilityLabel to the consent rows that is
+   no longer spoken; two records hold "uses" counts that are stale.
+6. The pins of check-ui-pieces name ColdSignScreen.tsx by text and must
+   follow the gate when slice 36-12 moves it (written into that slice's
+   brief).
+
+### p36-s11b (2026-12-29): Bridge's checks reach what they missed (stage 3, slice 36-11b; commit 58bcf5b)
+
+Built by the builder of slice 36-11, at the CTO's request after that
+slice's review (C-124). CHECKS ONLY: nothing under app/src or packages
+changes. The patch (patch id 95b1e5ba17c4562525b36746e98c2f734e92a268; 4
+files, 664 lines added and 16 removed), made against the commit of slice
+36-11, applies unchanged on the commit of slice 36-22.
+
+WHY. Slice 36-11 was committed with three of the CTO's 46 mutants
+surviving, because no scenario of the record reached them: a receipt
+applied to whatever result is shown, the branch of the error's wording
+that knows the readiness gate's refusal by name, and the session's
+endpoint handed by the screen. Two further mutants ended check-bridge
+with an uncaught error and no closing line.
+
+WHAT IS ADDED.
+
+- THE TRACER (app/scripts/bridge-trace.mjs): a world can throw the
+  readiness gate's refusal (an Error named FeatureNotAllowedError, as
+  config/readiness.ts names it) and can hold a smart account's receipts
+  back until a step releases them; a receipt still held when its run
+  ends is never answered.
+- EIGHT SCENARIOS: two operations from the smart account, the first
+  one's receipt arriving while the second one's result is shown; the
+  refusal on Get quotes (regular account, smart account), at the review
+  (both) and at the mint's preparation; the endpoint moving after the
+  smart account's session was made, with the smart account paying and
+  with it receiving USDC.
+- THE RECORD (app/scripts/fixtures/bridge-trace-before.json) grows from
+  134 to 142 scenarios, the eight taken on the tree before the flow was
+  separated (9f4dc40). The 134 earlier ones are unchanged, scenario by
+  scenario and in order: 544 lines added, none removed.
+- check-bridge-flow (409 checks become 427) plants the receipt mutant,
+  the refusal mutant once for each of its five scenarios, and three more
+  of its own: the session not made again when the endpoint moves (smart
+  account paying; smart account receiving) and the session handed
+  without its endpoint.
+- check-bridge (474 checks, as before) no longer ends early: a scenario
+  that stops before its end on the tree as it is becomes a named failing
+  line, and the helpers that read a run are guarded, so the suite ends
+  with its count under every mutant.
+
+THE THIRD SURVIVOR IS AN EQUIVALENT MUTANT. `bundleUrl: aa.url` replaced
+by `bundleUrl: url` cannot be told apart by any scenario: the screen's
+hook builds the session from the screen's endpoint in the same render,
+lists that endpoint among its memo's inputs and hands back the same
+value with the session, or null with no session; the flow reads the
+session's endpoint only after it has refused a missing session. Read by
+the CTO in BridgeScreen.tsx (useBridgeAaBundle) and bridge-flow.ts, and
+agreed. The suite states it by a line that passes while five scenarios
+show no difference under that mutant, so that the line turns red the day
+one can.
+
+What the CTO verified:
+
+- THE RECORD IS THE ONE FROM BEFORE: taken by the CTO on a fresh tree at
+  9f4dc40 with only the patch's tracer and suite added, 142 scenarios,
+  byte-identical to the fixture.
+- The diff of the three scripts read whole.
+- THE CTO'S OWN EIGHT MUTANTS in the app's code, under the corrected
+  rule (a failing line begins with FAIL and is not about a mutant of the
+  suite that could not be built): seven fail a line of the record (the
+  two that ended check-bridge early, the receipt applied to whatever is
+  shown or only to another operation's result, the refusal's name
+  dropped or changed, the session not made again when the endpoint
+  moves); the eighth is the equivalent one, under which only the suite's
+  line about its own mutant fails.
+- The builder's whole runs, before and after, one step at a time, both
+  all green (app 20,041 and 20,059 across 105 suites on its base).
+- The staged secret scan clean; the search for the private matter of
+  H-04 nothing; the whole offline runner on the tree committed, started
+  while no other whole run was going: ALL GREEN (engine 1,833; app
+  20,156 across 107 suites; repo 3,693 across 21; 142 steps passed, 2
+  skipped; 525.5 s). The tree on main equals the one the runner ran on.
+
+NOT ESTABLISHED: the CTO's 46 mutants of slice 36-11 and the builder's
+70 were not run again on this tree. That none is caught less than before
+is reasoned (lines were only added; no assertion was removed or
+loosened), not measured.
+
+C-124's three survivors are closed by this: two are caught, one is
+equivalent.
+
+### p36-s22b (2026-12-29): the dark badge text and names without quotation marks (stage 3, the follow-up of slice 36-22; commit 5469ae8)
+
+Built by the builder of slice 36-22, at the CTO's request after that
+slice's review. The patch (patch id
+ad38f29d1deb05839d726b2def7aa149d4cdad48; 5 files, 101 lines added and
+21 removed), made against the tree of slice 36-22, applies unchanged on
+the commit of slice 36-11b.
+
+PART 1, ACC-13: ONE COLOUR CHANGES. The text of the main-network badge
+in the dark palette (the token onDangerSurface of
+app/src/theme-palette.ts) becomes #f26d6a where it was #ef5350, the
+value of danger: 5.14 to 1 on the dark danger surface #3a1f1f where it
+was 4.32 to 1, below the 4.5 to 1 that small text needs. The light value
+stays the value of danger (#c62828; 4.92 to 1). The token is used by
+app/src/ui/NetworkBadge.tsx only. check-devmode (494 checks become 499)
+holds the light value equal to danger and the dark pair by its contrast,
+asks the same rules of altered copies of the palettes, and lists the
+dark pair beside the light one in its contrast table. No record holds a
+colour's value, so none changes for this part.
+
+PART 2: THE MULTISIG SCREEN'S NAME IN SPANISH. Two sentences
+(settings.multisig.listHint, accounts.multisig.listHint) said "la
+pantalla Multisig". The screen's Spanish title is "Cuentas de firma
+múltiple": App.tsx gives the screen the title of the entry
+readiness.multisig.title. Both sentences now quote it in «», as rule 1
+of check-word-rules asks of the other sentences that name a screen, and
+that rule lists them (15 Spanish entries). The record
+app/scripts/fixtures/wallet-words-before.json follows in five fields.
+THE RECORD WAS EDITED BY A SCRIPT THAT REPLACES THE NAMED WORDS, not by
+the suite's own recording, which refuses to change a row it holds; the
+same was done and accepted for the Spanish rewording of slice 36-23. The
+CTO's script shows that each of the five changed lines equals the old
+line once the new words are put back.
+
+PART 3: A RULE FOR A NAME WRITTEN WITHOUT QUOTATION MARKS.
+check-word-rules (29 checks become 37) gains rule 5: after one of
+thirteen Spanish nouns for a control or a screen (botón, pestaña,
+pantalla and ten more), a capitalised phrase may not be, or begin with,
+the English text of an entry that Spanish translates differently. It
+needs no list of names and no list of exceptions; it reads 46 such
+places today and refuses none, and it requires more than 20 places read,
+so that an expression matching nothing fails. Two controls (a name
+Spanish keeps in English; a word that is no entry) and five mutants in
+copies of the tables. IT HOLDS THE ONE MUTANT OF THE CTO'S THAT SURVIVED
+SLICE 36-23 (C-125): the browser bar's button named "Connection" in a
+Spanish sentence, in both entries that name it.
+
+WHAT A USER SEES: in the dark theme the main-network badge's text is a
+lighter red; in Spanish two sentences name the Multisig screen by its
+title.
+
+What the CTO verified:
+
+- The diff read whole.
+- The contrast figures: computed by the CTO before the slice was asked
+  (4.32, 5.14 and 4.92 to 1), and the same in the builder's two
+  computations (its own formula; the app's contrastRatio).
+- THE CTO'S OWN EIGHT MUTANTS in the palette and the Spanish table:
+  seven fail a named line (the dark value darker than danger; the light
+  value one step off danger; a screen named in English after "pantalla"
+  for Portfolio, Activity and Send; the Multisig screen in straight
+  quotation marks; the Multisig screen by its English title without
+  quotation marks). ONE SURVIVES: "la pantalla Home" is not refused,
+  because no entry of the table is the word "Home". It is a limit the
+  builder named.
+- The builder's whole run after, on exactly the tree of its patch on
+  slice 36-22, all green (app 20,151 across 107 suites).
+- The staged secret scan clean; the search for the private matter of
+  H-04 nothing; the whole offline runner on the tree committed, started
+  while no other whole run was going: ALL GREEN (engine 1,833; app
+  20,169 across 107 suites; repo 3,693 across 21; 142 steps passed, 2
+  skipped; 631.8 s). The tree on main equals the one the runner ran on.
+
+THE LIMITS OF RULE 5, none closed: it knows only the English of table
+entries of at most 40 characters without a placeholder; it does not see
+a name after a noun outside its list, a name in lower case, or a name
+that does not begin the phrase after the noun.
+
+LEFT (C-127): accounts.multisig.listHint now says the screen's name
+twice, once quoted and once in the path in brackets; the two English
+sentences still say "the Multisig screen" of a screen titled
+"Multi-signature accounts". Both are for the words slice after 36-14.
+NOT ESTABLISHED: nothing was looked at on a device; the colour is judged
+by its computed contrast, not by eye.
+
+### p36-emu3 (2026-12-29): the emulator pass on a throwaway wallet (03:32 to 08:36 UTC)
+
+One agent drove the emulator; the CTO funded the wallet and checked the
+device and the coins afterwards. The pass used a NEW THROWAWAY WALLET IN
+THE DEVELOPMENT BUILD, served by a second Metro on port 8082 from a
+worktree at b9814fc. The real wallet in Expo Go was not used: it was
+found locked and left locked, and its Metro on port 8081 was not
+touched. The pass looked at what may not be done on the real wallet, or
+cannot be seen there: the first run and the backup, the app lock with a
+PIN and with a passphrase, the duress PIN, the wipe, and the words of
+Settings and of the device prompts in both languages. Evidence:
+.local/p36/emu3 (mode 0700; 301 masked text dumps, 180 masked
+screenshots, the step log with the focused package before every press).
+No code or document was changed by the agent, no suite was run, nothing
+was built or installed.
+
+THE RECOVERY PHRASE. The agent reports that no word of the throwaway
+wallet's phrase reached its output, its log or a kept file. The phrase
+was held in a mode-0700 folder of the session's scratchpad twice: for
+the backup quiz (deleted at 03:39:13 UTC) and, after one reveal the CTO
+allowed, for the backup checks of the PIN and the passphrase (deleted at
+07:58:41 UTC). The words were typed only through the ADBKeyboard input
+method, as the rules ask. The CTO's own search of the kept text files
+finds no run of 32 or more hexadecimal digits but five public addresses.
+The wallet was wiped at 08:26:31 UTC.
+
+THE COINS (docs/DEVICE_STATE.md is brought up to date). The throwaway
+account 0xBc79b8a898a066354768a3c0E41b04b76a6719eC received 0.004 test
+ETH from the dev EOA in block 12434156 and sent 0.003999964555654 test
+ETH back with Max (one transaction, its nonce 0). Read by the CTO on two
+public nodes at block 12435549: the dev EOA holds 31106331270150305 wei,
+which is its balance before plus exactly the amount sent back, and its
+nonce is 69; the throwaway account holds 16093749000 wei, dust below one
+transfer's fee, not recovered, and its nonce is 1. No other transaction
+was sent; every other prompt was cancelled. It had no smart account (no
+bundler address was given to it).
+
+THE DEVICE AFTERWARDS, checked by the CTO: the emulator and its Metro on
+8081 as before; nothing on 8082 and no second reverse; the keyguard not
+showing; Expo Go in front; the default input method LatinIME again;
+accessibility off; the marker of a busy emulator gone; the agent's three
+lists of Android settings at the start and at the end identical. The
+development build holds no wallet and shows its first-run screen; its
+settings that a wipe keeps are as they were (language System, Ethereum
+Sepolia, the built-in WalletConnect project id, screen protection off).
+The worktree of the second Metro is removed.
+
+WHAT WAS SEEN, in English and in Spanish unless said:
+
+- THE APP PIN (slice 36-5): turning it on asks for the device prompt,
+  two words of the recovery phrase from the written backup, a 6-digit
+  PIN and its repeat; a trivial PIN and two different PINs are refused
+  with their sentences; the window is protected from screenshots while a
+  PIN is on. After a restart the lock screen, a wrong PIN's sentence,
+  the count of digits spoken, and the right PIN opening Home.
+- THE DURESS PIN: set up after the same backup check and the current
+  PIN; the app PIN and a trivial PIN refused as a duress PIN. A restart
+  and the duress PIN opened the second wallet (another address, 0 test
+  ETH) after 20 to 35 seconds; a restart and the real PIN brought the
+  real one back with its 0.004 test ETH.
+- THE PASSPHRASE in place of the PIN, with a duress passphrase: a short
+  one, two different ones and a near copy of the app's refused; the lock
+  screen with it; a wrong one refused, the right one opening Home.
+- THE LOCK REMOVED (in Spanish): the confirmation says that the duress
+  PIN and the second wallet go with it; a wrong current PIN refused.
+- Settings swept in English (199 sentences exactly as the table has
+  them, 49 by a template) and the lock's sections in Spanish, every
+  sentence as the Spanish table has it; no English sentence among the
+  Spanish ones in the lock's flows.
+- The device prompts' titles in both languages for a send, a reveal of
+  the phrase, a records backup, staking and the wipe; a cancelled
+  prompt's alert in both.
+- THE WIPE: two confirmations, the device prompt, then the first-run
+  screen at once.
+- Handle's refusal without USDC in both languages; Lend's forms on
+  Arbitrum Sepolia; the Solana send form.
+
+FOUND, NOTHING REPAIRED (C-128):
+
+1. In the Spanish app the confirm button of WalletConnect's "use the
+   built-in project id" dialog is English ("USE THE BUILT-IN ID"); the
+   screen asks for the English text by name.
+2. A records backup with no records answers in English in the Spanish
+   app ("There are no records on this phone to back up yet, so no file
+   was made."): the sentence has no entry in the table.
+3. Lend's refusals are English in the Spanish app (an amount above the
+   balance; nothing to withdraw).
+4. A send's refusal for too little balance is English in the Spanish
+   app, for SOL and for ETH, with a detail in lamports or wei as the
+   engine words it ("1 lamports").
+5. WHEN THE KIND OF LOCK IS SWITCHED, A WRONG CURRENT PASSPHRASE IS
+   ACCEPTED AT ITS STEP and refused only after the new PIN, its repeat
+   and the duress PIN have been typed; nothing is changed by the refused
+   attempt. Confirmed by the CTO in
+   app/src/screens/settings/AppPinSection.tsx: where a new secret
+   follows, the current one is held and checked only when the flow
+   finishes. The change of the PIN and the adding or changing of a
+   duress PIN are written the same way (read, not seen); the removal of
+   the lock checks at once. An annoyance, not a way past the lock;
+   whether the check may move to its own step is put to the Chairperson
+   as Q-66, the lock being what guards the keys.
+6. The duress PIN's unlock took 20 to 35 seconds on the emulator before
+   the second wallet's Home showed; why was not looked into.
+7. Known before: staking's review lines in English in the Spanish app
+   (C-112); the system's own words of a device prompt follow the
+   device's language; an alert without buttons shows React Native's
+   "OK".
+
+NOT REACHED: the smart-account steps and a connected app (no bundler
+address on the throwaway wallet; C-106 keeps them owed); the prompts of
+turning the phrase's protection off (Settings has no such switch);
+Handle's quote, review and prompt (no test USDC on the account); the
+notice of an imported account (no key may be typed); a duress
+passphrase's unlock; Activity showing the send (it lists none without an
+indexer on that wallet).
+
+The agent's own mistakes, none with an effect on the real wallet: a
+system Back on the development build's Home once brought Expo Go to the
+front (it was not touched); a chained command once went on to 18 taps on
+the PIN pad after its first step had stopped, and they landed on text
+with no effect; the fake WalletConnect id was first saved with the wrong
+length; the session's id was once written into two of its tools as a
+mask string and was replaced.
+
+### p36-s15 (2026-12-29): the wallet provider split into hooks (stage 3, slice 36-15; commit 12c1797)
+
+Built by the builder of slices 36-16 to 36-19. MEANT TO LEAVE BEHAVIOUR
+AS IT IS. The builder's patch (patch id
+98cca90b5db4e0db825a97d22aeba17e30d8a33d; 33 files, 3,603 lines added
+and 1,557 removed), made against the commit of slice 36-17, applies
+unchanged on the commit of slice 36-22b. The commit holds it with three
+additions of the CTO, named below.
+
+WHAT MOVED. app/src/wallet/WalletContext.tsx (1,986 lines) keeps the
+context, its state and the value it gives (661 lines). What it did is
+now in app/src/wallet/wallet-provider/, in the same order and called in
+the same place: rows.ts (the rows of an account, the public cache, the
+lists read at launch), signing.ts (the commit of the account list, the
+reveal of an imported key, signWith), useWalletListeners.ts,
+useLaunchLoader.ts, useLockActions.ts (the app PIN and the duress PIN),
+useWalletCreation.ts, useAccountActions.ts and useWipe.ts. No call into
+the key vault changes: the same functions, the same prompts, the same
+order; app/src/wallet/storage.ts is not touched (H-24). The dependency
+arrays grow by the state setters and refs a hook now receives as
+parameters (the builder lists 21 arrays that gained names and none that
+lost one); each keeps one identity for the provider's life.
+
+HOW SAMENESS IS SHOWN.
+
+- A RECORD OF THE PROVIDER. app/scripts/wallet-provider-trace.mjs runs
+  the provider under Node with a stand-in React (hooks by call position,
+  a set during a render, batched renders, layout and passive effects
+  with their cleanups) and stand-ins that record every call: 61
+  scenarios (cold starts in each state of storage, the account actions,
+  imported keys and watch-only accounts, a multisig and its refresh,
+  creating and importing, an import over an interrupted wipe, the app
+  PIN and the duress PIN with the lock's actions, a PIN record that
+  cannot be read, both wipes and each of their failures), 5,654 lines.
+  The account store is the real module on a store in memory; the key
+  vault, the PIN record and the wipe's resets are stand-ins. The record
+  of the tree before the split is kept as digests in
+  app/scripts/fixtures/wallet-provider-record.json, and the new suite
+  check-wallet-provider (72 checks) holds the split provider to it,
+  scenario by scenario, with six mutants and a control.
+- THE PINS OF 16 SUITES AND ONE HELPER that read WalletContext.tsx as
+  text now read all of the provider's files (wallet-provider-source.mjs
+  lists them and refuses a file under the folder that is not listed) or
+  name the hook file a statement moved to. check-wipe-check (61 checks
+  become 63) also holds that only the provider calls the wipe's hook,
+  once; check-storage (302 become 304) that no hook file binds the
+  secure store a second time and that the status is set only at launch,
+  on activation and by the wipe, file by file.
+- THE REACH HELPER (app/scripts/source-query.mjs) now sees through a
+  hook called with arguments that makes the object it returns, and
+  through a destructured first parameter of a function that is only ever
+  called directly with an object literal, so that the checks that follow
+  calls go from the provider into a hook and back out to what the
+  provider handed it. It gives up, as before, where it cannot see every
+  call (the hook handed on as a value, its file imported as a namespace,
+  a call that passes something unseen). check-source-query grows from
+  369 to 385 checks, with eight mutants of the new rules. No list of
+  blind spots changed.
+
+THE CTO'S THREE ADDITIONS, in the commit:
+
+1. The builder's two lines for the Bridge suites, which it could not
+   edit while slice 36-11b was changing them: check-bridge reads the
+   provider's files, and check-bridge-flow's list of the files the flow
+   may not reach names them all. Without the first, check-bridge fails
+   one line (the builder's whole run after shows exactly that failure
+   and no other).
+2. THE SAME LIST ELSEWHERE, WHICH THE SPLIT HAD NARROWED.
+   check-handle-flow, check-lend-flow, check-staking-flow and
+   check-swap-flow forbid a flow to reach any function of a list of
+   files, and check-recurring holds a list of key files; each named
+   WalletContext.tsx alone, which after the split is one of the
+   provider's nine files. Each now takes the provider's files. Shown
+   apart by the CTO: a call from handle-flow.ts into a function of
+   rows.ts is caught with the new list and was not with the old (all
+   four forms of the suite's moved-call mutant). No count changes.
+3. A NAME. The lock's hook was handed back as useAppLock in
+   useAppLock.ts. The app already has a hook of that name
+   (app/src/components/LockGate.tsx: whether the app is locked), used by
+   the in-app browser and the WalletConnect provider, which slice 36-14
+   is to move. The new one is renamed useLockActions (file, export, the
+   provider's call, the files' list, check-wipe-check's constant). The
+   record is unchanged by the rename.
+
+What the CTO verified:
+
+- THE RECORD IS THE ONE FROM BEFORE: taken by the CTO on a fresh tree at
+  the commit of slice 36-22, with only the tracer and the files' list
+  added, it is byte-identical to the builder's record of its base (5,654
+  lines, 61 scenarios, none failing to run) and equals the fixture's
+  digest in every scenario and as a whole.
+- THE CODE MOVED: a comparison of the old file's non-blank lines with
+  the new files' finds every old line again but 106, all of them import
+  lines distributed over the new files, declarations that gained
+  "export" and dependency arrays that gained names; in order, every new
+  line of useWipe.ts is a header, an import, the hook's wrapper, a
+  dependency array or the return. The hook files and the provider's new
+  lines were read.
+- The converted pins read one by one.
+- THE REACH HELPER CHANGES NOTHING ON THE OLD TREE: the 13 suites that
+  follow calls give the same output, byte for byte, on the tree before
+  the split with the old helper and with the new one.
+- THE CTO'S OWN 27 MUTANTS, run against every scenario of the record on
+  the tree committed: 26 change the record of a named scenario by what
+  the provider does (five of the wipe, among them the imported keys no
+  longer removed first, the opened phrase kept, the list reset before
+  the phrase is deleted; four of signing, among them signWith no longer
+  refusing an account that cannot sign and the imported signer not held
+  to the prepared address; five of the lock, among them the opened
+  phrase kept when a PIN opens the other wallet and the PIN turned off
+  under the duress PIN; three of launch, among them a wallet read
+  although a PIN is set and an unreadable PIN record taken for none;
+  three of creation; three of the account actions; three of what the
+  provider hands its hooks). Counted apart from the text of an effect,
+  which the record also holds, so that a mutant inside the launch effect
+  counts only by what happens. A comment added changes nothing.
+- check-wallet-provider run by the CTO on the tree committed: 72 passed,
+  none failed, with its closing line. (The builder's kept output of that
+  suite is from an earlier state of its work and shows a mutant without
+  its anchor; the patch does not have that.)
+- The staged secret scan clean; the search for the private matter of
+  H-04 nothing; the whole offline runner on the tree committed, started
+  while no other whole run was going: ALL GREEN (engine 1,833; app
+  20,261 across 108 suites; repo 3,693 across 21; 143 steps passed, 2
+  skipped; 614.9 s). The tree on main equals the one the runner ran on.
+
+ONE MUTANT SURVIVES, a gap of the record and not of the split: with the
+public account cache's write allowed to throw (rows.ts, cachePublic), no
+scenario changes, because none makes that write fail. The line moved
+unchanged.
+
+WHAT THE BUILDER FOUND AND DID NOT CHANGE (C-129): two calls in
+unlockWithPin are started without a catch, so a failure of either is an
+unhandled rejection; forgetInsightSnapshots is called without a catch in
+the wipe; the wipe's own failures throw to its caller, by design; a
+small fault in network-removal-trace.mjs.
+
+NOT ESTABLISHED: React's own scheduling is the stand-in's; nothing was
+seen on a device (a cold start and an account switch on the real wallet
+are owed, C-106); the hook files import two types from
+WalletContext.tsx, which imports the hooks, a cycle of type imports
+only, which the app's type check and its bundle accept.
+
+### p36-uxd-R (2026-12-29): the reviewers' answers for Settings and for the one confirm layout
+
+Two reviewers of the user experience, hired by the CTO under H-32 for
+the questions the amended plan marks "R" (the brief:
+.local/p36/BRIEF-uxd-R.md). Both read the code at the commit of slice
+36-22 and changed nothing; neither ran a test, a build or the emulator.
+Their reports are kept outside the repository:
+.local/p36/uxd/R-settings.md (882 lines) and .local/p36/uxd/R-confirm.md
+(1,041 lines, with three scripts that read files and compute its
+tables). Each marks apart what it read in the code and what it judges.
+
+REVIEW S (slices 36-27 to 36-29), adopted by the CTO as written:
+
+- SETTINGS OPENS ON ELEVEN ROWS, each opening a screen of its own that
+  draws today's sections unchanged and in today's order within it:
+  Accounts and backup; Privacy & security; Networks; Smart account;
+  Connections; Tokens and contacts; Prices and swaps; Language; Mainnet
+  readiness; Developer; Danger zone. All 29 sections land on exactly
+  one. Only the Developer section is split: its network controls head
+  Networks, the rest is the Developer screen. The mandate's place is
+  kept in Smart account, below Sessions; nothing is drawn.
+- ONE NAME FOR SESSIONS: "Sessions". "Session key" stays where the key
+  itself is meant.
+- ONE RULE FOR A PATH ("Settings → row → heading"), applied to the 65
+  entries of the table that hold one, and the eight links into Settings
+  open the screen they need.
+- THE WIPE AND THE REVEAL OF THE PHRASE KEEP EVERY STEP: each dialog,
+  each device check and the block on screen capture are listed in the
+  report to hold the move against. No rename beyond the two the approved
+  decision names.
+- THE SIDE MARGIN: 16 on the sides of every screen; the top and bottom
+  of the forms and of Settings stay 24.
+- TEST MODE'S WORDS in both languages, with the entries they replace.
+
+The CTO's decisions on Review S: (1) the English sentences outside the
+tables that hold a path are not part of 36-27, because other slices are
+working on their files; they become 36-27b (C-130). (2) Before the
+reveal and the wipe are moved, the builder establishes from the
+navigator's source whether a screen showing the phrase can stay mounted
+through or after a wipe, and stops if it can; today one screen holds
+both and the wipe hides the phrase first. (3) Both lists of the routes a
+watch-only and a multi-signature account may open take every new route,
+held by a check. (4) THE FIRST-LAUNCH QUESTION OF TEST MODE IS PUT ONLY
+TO A WALLET WHOSE STORED CHOICES ARE MIXED; a wallet with every chain on
+a main network starts with test mode off and one with every chain on a
+test network with it on, and no chain moves. That is the reviewer's
+reading and the CTO's: the question the Chairperson answered (Q-49,
+point 1) was about the mixed wallet, and the answer's reason is that no
+update moves a wallet to another network by itself.
+
+REVIEW C (slices 36-31 to 36-35 and 36-42):
+
+- TONES. Of 255 warning boxes in 56 files, 40 become danger by four
+  written rules (the action failed after the last press; a key or
+  control leaves the person; a main network not cleared for real funds;
+  a deception found), 204 stay warnings, and 11 are proposed for the
+  plain tone. Nothing that names a risk to funds, keys or privacy leaves
+  the warning tone.
+- THE ORDER of a confirm: the network badge, one summary sentence, the
+  rows a person checks, the fee and total, every warning and answer, a
+  closed "Details", the buttons. Every line of every confirm has a
+  place, with file and line. The Bridge's trust card stays above the
+  fold, its "Who controls" line naming a risk to funds (H-28).
+- THE RESULT: one piece with five states in today's words; a failure
+  stays in place and begins "Not sent."; an outcome that is not known
+  never says so.
+- THE AMOUNT RULE: the amount that leaves is never shortened; a fee or
+  total of more than six significant digits is rounded up at the sixth
+  and written with "≤", the exact figure one tap away on the same row;
+  28 worked examples.
+
+The CTO's decisions on Review C: (1) of the eleven boxes proposed for
+the plain tone, nine move; the two that say payments and swaps are sent
+only while the wallet is open (dca.whileOpen,
+sessions.recurring.whileOpen) stay warnings, being a limit a person has
+to plan around. (2) The Multisig line whose fold the reviewer asks about
+is put to the Chairperson (Q-68) and stays above the fold until
+answered. (3) THE REVIEWER FOUND A DEFECT, which the CTO read in the
+code and has not reproduced by a run: a swap from the regular account
+can be sent a second time after an outcome that is not known, once its
+quote is older than 60 seconds. It is put to the Chairperson as a repair
+(Q-67), to be made before the layout reaches Swap.
+
+What the reviews leave is C-130.
+
+### p36-s27A (2026-12-29): the revealed phrase and the wipe, settled before slice 36-27 is built
+
+The brief of slice 36-27 (Settings as an index of sub-screens) asked its
+builder to establish two things before building, and to stop if the
+first could happen.
+
+A. CAN A SCREEN THAT SHOWS THE REVEALED PHRASE STAY MOUNTED THROUGH A
+WIPE? Yes, by one rare chain, and it can today. The builder read the
+installed library (@react-navigation/routers 7.6.4, core 7.22.1,
+native-stack 7.19.2) and the CTO read the same lines of
+src/StackRouter.tsx: `navigate` without `pop` goes back to an existing
+screen only when it is the current one or a `getId` matches, and
+otherwise pushes a new one above everything already open; when the list
+of screens changes, every screen no longer registered is removed.
+App.tsx registers the wallet's screens only while a wallet exists, so a
+completed wipe unmounts all of them, and a phrase held in a screen's
+state goes with it. In the ordinary path the phrase is gone earlier: the
+Danger zone is opened from the index, and going back to the index
+unmounts the sub-screen that showed the phrase. The chain that keeps it,
+as the builder read it in the app's code (the CTO read its last step
+only), is a link to the Inbox opened above the phrase, a takeover entry,
+a completed on-chain recovery and "Done", which pushes a second Home
+(C-131); a wipe begun from there runs with the phrase held in memory
+under it, covered, and a wipe that fails leaves it held. Today the same
+chain leaves the first Settings screen with its phrase under the second,
+whose own wipe step hides only its own.
+
+THE CTO'S DECISION: the slice is built as the review has it, which
+leaves this as it is today, and holds by checks what can be held: only
+the index's code opens the Danger zone's route; nothing in "Accounts and
+backup" opens it; the phrase's state is declared once, in "Accounts and
+backup", with the effect that blocks screen capture; every Settings
+route is registered in the wallet's branch of the navigator; none has a
+`getId`. Hiding the phrase whenever its screen loses focus would close
+the chain by construction, and is the builder's recommendation and the
+CTO's; it changes what a person sees in a flow that shows a key, so it
+is put to the Chairperson first (Q-69) and is not built.
+
+B. THE WIPE CHECK (check-wipe-check.mjs). Its rule that the wipe is
+taken once follows the move, and is tightened: the one taker is the
+Danger zone sub-screen's own function, with a mutant in which the index
+takes it. Its rule on the wipe step cannot stay as it is: today the step
+is "hide the revealed phrase, then wipe", both in one screen; after the
+move the phrase's state is in another sub-screen that cannot be open
+above or beside the Danger zone except by the chain of A. The step
+becomes the wipe alone, and the two mutants that dropped or moved the
+hiding line are replaced by two on what now keeps the phrase away from
+the wipe (the phrase's state declared in the Danger zone as well;
+"Accounts and backup" opening the Danger zone); the two on a step that
+does something else and on a wipe not awaited are kept.
+
+What is left: Q-69 and C-131.

@@ -273,7 +273,7 @@ sources, are in docs/OPEN_ITEMS.md, part 3. These must not be missed:
 - PUSHING: the verified commits of phases 32 to 36 may be pushed after
   the pre-push checks recorded with every push (phase 36: "approved for
   phase 36 assuming all pre-push checks are complete", 2026-12-28;
-  pushed up to c1596fa). No answer names a later phase: a later
+  pushed up to 150b541). No answer names a later phase: a later
   phase's commits stay local until the Chairperson says they may be
   pushed.
 - The mandate feature is APPROVED FOR ETHEREUM SEPOLIA, a test
@@ -322,10 +322,11 @@ sources, are in docs/OPEN_ITEMS.md, part 3. These must not be missed:
   must not be cleared: nothing that removes Expo Go's stored data or
   the wallet. Guardians are not set up on it; setting them up is not
   approved.
-- The development build holds NO wallet since 2026-12-27 (wiped in
-  pass p35-emu2). Its former throwaway wallet
-  (0x6a4A70e6E77F203a1A144169642D400B126D1F3b) is EXPOSED, its phrase
-  having appeared in an agent's tool output: never fund it again.
+- The development build holds NO wallet (the last throwaway wallet
+  in it was wiped by pass p36-emu3 on 2026-12-29). An earlier
+  throwaway wallet of it (0x6a4A70e6E77F203a1A144169642D400B126D1F3b)
+  is EXPOSED, its phrase having appeared in an agent's tool output:
+  never fund it again.
 - A reboot clears the session scratchpad and Metro's worktrees; keep
   what must survive under .local/. The rest about devices and coins:
   docs/DEVICE_STATE.md.
@@ -340,15 +341,15 @@ by the runner before and after and by mutations; the key vault is not
 restructured (H-24); no dependency upgrade; nothing cited as evidence is
 removed. THE CUT IS C (H-27): Home, "Pay from" and the first run and
 backup go to a phase 38 after the mandate; the rest of the amended plan
-is the phase. DONE (commits: phase-36.md): 36-1 to 36-11, 36-16 to
-36-21, 36-23, 36-26, 36-45, the repairs 36-43, 36-44, 36-46 and 36-47,
-the passes p36-emu1 and p36-emu2. IN WORK: 36-11b (checks for Bridge),
-36-15 (the wallet provider), 36-22 (access), the pass p36-emu3 on a
-throwaway wallet. NEXT, never two on one file: 36-12 (Cold sign) on
-(C-105). OWED: a third emulator pass, for a smart account and a
-connected app (C-106). WAITING FOR THE CHAIRPERSON, none blocking: Q-02
-(status words), Q-61 (a SOL send under Pending), Q-62 (Handle and Bridge
-refusing a changed account), Q-63 (a copied key), Q-64 (failed reads),
-Q-65 (renamings). No agent uses `git stash`. For new code:
-docs/CONTRIBUTING.md. Counts: engine 1,833; app 20,098 across 107
+is the phase. DONE (commits: phase-36.md): 36-1 to 36-11b, 36-15 to
+36-23, 36-26, 36-45, the repairs 36-43, 36-44, 36-46 and 36-47, the
+passes p36-emu1 to p36-emu3, the reviewers' answers for Settings and the
+confirm layout (C-130). IN WORK: 36-12 (Cold sign), 36-27 (Settings as
+an index), 36-14 (the connected-app sheet). NEXT, never two on one file:
+36-13 (Multisig) on (C-105). OWED: a third emulator pass, for a smart
+account, a connected app and TalkBack (C-106). WAITING FOR THE
+CHAIRPERSON, none blocking: Q-02 (status words) and Q-61 to Q-69, the
+newest Q-67 (a swap's second send), Q-68 (one folded line) and Q-69 (the
+phrase hiding itself). No agent uses `git stash`. For new code:
+docs/CONTRIBUTING.md. Counts: engine 1,833; app 20,261 across 108
 suites; repo suites 3,693 across 21. What is open: docs/OPEN_ITEMS.md.
