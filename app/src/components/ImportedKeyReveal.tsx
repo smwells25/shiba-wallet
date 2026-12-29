@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Modal, StyleSheet, Text, View } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
+import * as Clipboard from '../wallet/clipboard';
 import { allowScreenCaptureAsync, preventScreenCaptureAsync } from 'expo-screen-capture';
 import { Button, ImportedKeyNotice, WarningBox } from '../components';
 import { useTheme } from '../theme';

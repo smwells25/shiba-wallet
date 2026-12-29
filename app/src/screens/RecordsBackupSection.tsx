@@ -5,7 +5,7 @@ import { Alert, Platform, StyleSheet, Text, View } from 'react-native';
 // `type` accepts MIME types and wildcards; '*/*' allows any document).
 import * as DocumentPicker from 'expo-document-picker';
 // expo-file-system 57.0.7 object API: new File(uri).text() / delete().
-import { File } from 'expo-file-system';
+import { File } from '../wallet/file-system';
 import { Button, WarningBox } from '../components';
 import { RecordFileReadError, shareTextFile } from '../components/RecordFileActions';
 import { useTheme } from '../theme';

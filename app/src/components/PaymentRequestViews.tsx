@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Platform, Share, StyleSheet, Text, View } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
+import * as Clipboard from '../wallet/clipboard';
 import QRCode from 'react-native-qrcode-svg';
 import { formatAssetId } from '@shiba-wallet/core';
 import type { FungibleAsset } from '@shiba-wallet/core';

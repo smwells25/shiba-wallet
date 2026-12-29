@@ -177,6 +177,17 @@ export const APP_SCRIPTS = {
   // the format against Node's crypto, every kind through its own store, the
   // merge rule, the key behind the approval gate, profile isolation; fakes only).
   'check-records-backup.mjs': { kind: 'offline', summary: 'counts' },
+  // The clipboard and the file system behind one wrapper each
+  // (src/wallet/clipboard.ts, src/wallet/file-system.ts): every call the
+  // app's files make to the two packages, in every world and with each call
+  // failing in turn, equal to the record taken before the wrappers; the
+  // copied key's clearing as behaviour; mutants in the wrappers and the call
+  // sites (recording stand-ins of the packages; no device, no network).
+  'check-device-wrappers.mjs': { kind: 'offline', summary: 'counts' },
+  // The tracer check-device-wrappers.mjs uses: the units of the files that
+  // use the clipboard or the file system, run with recording stand-ins of
+  // the two packages, and the copied key's sessions.
+  'device-call-trace.mjs': { kind: 'helper' },
   // Phase 12 item 2: subscription grants on Kernel session keys (fakes only).
   'check-subscriptions.mjs': { kind: 'offline', summary: 'counts' },
   // Phase 18 item 2: staking on test networks (Lido, Rocket Pool; fakes only).

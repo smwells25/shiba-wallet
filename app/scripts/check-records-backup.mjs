@@ -875,13 +875,23 @@ const importMutant = (relPath, from, to) => mutants.mutate(relPath, [[from, to]]
   check('mutant (a tripped alert restored as armed) is caught', (await loadPriceAlerts(C9)).alerts.find((a) => a.direction === 'below')?.state !== 'tripped');
 }
 
-// The files of the app that load expo-file-system (it reads and writes files on the device: the records backup, the
-// recovery and multi-signature record files, the subscription key handed to another device). There is no single
-// wrapper: three files load it, and the set is pinned as it is, so a fourth is noticed. A scan of every source file,
-// which also sees re-exports, `import =`, import() and require(), with the mutants it must catch.
-console.log('check-records-backup: which files load expo-file-system');
-for (const [name, ok, detail] of packageLoadRows(appSource, { label: 'expo-file-system', pkg: 'expo-file-system',
-  expected: ['src/components/RecordFileActions.tsx', 'src/components/SubscriptionKeyHandover.tsx', 'src/screens/RecordsBackupSection.tsx'] })) check(name, ok, detail);
+// expo-file-system reads and writes files on the device: the records backup, the recovery and multi-signature record
+// files, the subscription key handed to another device. The rule: only its wrapper, src/wallet/file-system.ts, loads
+// it; every other file goes through the wrapper (check-device-wrappers.mjs traces every call they make). A scan of
+// every source file, which also sees re-exports, `import =`, import() and require(), with the mutants it must catch: a
+// new file that loads the package, and one of today's callers loading it itself again.
+console.log('check-records-backup: only the wrapper loads expo-file-system');
+{
+  const rule = { label: 'expo-file-system', pkg: 'expo-file-system', expected: ['src/wallet/file-system.ts'] };
+  const rows = packageLoadRows(appSource, rule);
+  for (const [name, ok, detail] of rows) check(name, ok, detail);
+  const caller = 'src/screens/RecordsBackupSection.tsx';
+  const text = readFileSync(join(APP, caller), 'utf8');
+  const wrapperImport = "import { File } from '../wallet/file-system';";
+  const [planted] = packageLoadRows(appSource.withOverlay({ [caller]: text.replace(wrapperImport, "import { File } from 'expo-file-system';") }), rule);
+  check(`mutant caught: ${caller} loading expo-file-system itself again fails the line "${rows[0][0]}"`,
+    text.includes(wrapperImport) && planted[0] === rows[0][0] && planted[1] === false, JSON.stringify(planted));
+}
 
 console.log(`\n${passed} passed, ${failed} failed (${mutants.count} mutants)`);
 process.exit(failed === 0 ? 0 : 1);

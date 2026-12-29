@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
+import * as Clipboard from '../wallet/clipboard';
 // react-native-qrcode-svg 6.3.26: pure JS (encoder = the `qrcode` npm
 // package 1.5.4), rendered through react-native-svg. react-native-svg is
 // pinned at 15.15.4 — the exact version bundled in the Expo Go SDK 57

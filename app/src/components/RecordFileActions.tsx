@@ -8,7 +8,7 @@ import { Alert, Platform, Text } from 'react-native';
 // `text()`, `delete()`, `exists`; `new Directory(...)`, `create({
 // intermediates, idempotent })`, `list()`. The legacy function API
 // (expo-file-system/legacy) is not used.
-import { Directory, File, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from '../wallet/file-system';
 // expo-sharing 57.0.22: isAvailableAsync() and shareAsync(fileUrl, { mimeType,
 // UTI, dialogTitle }) per https://docs.expo.dev/versions/v57.0.0/sdk/sharing/
 // and build/Sharing.d.ts / Sharing.types.d.ts. The promise resolves when the

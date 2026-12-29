@@ -10,7 +10,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
+import * as Clipboard from '../wallet/clipboard';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { formatAssetId, nonFungibleTokenId, parseAssetId } from '@shiba-wallet/core';
 import type { FungibleAsset } from '@shiba-wallet/core';

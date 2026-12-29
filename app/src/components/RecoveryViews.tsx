@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Platform, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
+import * as Clipboard from '../wallet/clipboard';
 // react-native-qrcode-svg 6.3.26 (see ReceiveScreen for the Expo Go
 // verification). Recovery payloads are long, so they are rendered at
 // error-correction level L ("ecl" prop, typed in the package's index.d.ts)

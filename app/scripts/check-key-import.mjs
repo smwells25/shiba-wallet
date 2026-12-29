@@ -1645,15 +1645,23 @@ console.log('check-key-import: mutation checks (broken copies of storage.ts must
   }
 }
 
-// The files of the app that load expo-clipboard, which carries a key when one is copied (the imported-key reveal) and is
-// cleared after a key is pasted (the Import key screen). There is no single wrapper: nine files load it, and the set
-// is pinned as it is, so a tenth is noticed. A scan of every source file, which also sees re-exports, `import =`,
-// import() and require(), with the mutants it must catch.
-console.log('check-key-import: which files load expo-clipboard');
-for (const [name, ok, detail] of packageLoadRows(appSource, { label: 'expo-clipboard', pkg: 'expo-clipboard',
-  expected: ['src/components/AccountsSection.tsx', 'src/components/ImportedKeyReveal.tsx', 'src/components/PaymentRequestViews.tsx',
-    'src/components/RecoveryViews.tsx', 'src/components/SubscriptionKeyHandover.tsx', 'src/screens/ImportKeyScreen.tsx',
-    'src/screens/ProveOwnershipScreen.tsx', 'src/screens/ReceiveScreen.tsx', 'src/screens/SendScreen.tsx'] })) check(name, ok, detail);
+// expo-clipboard carries a key when one is copied (the imported-key reveal, the subscription key) and is emptied after
+// a key is pasted (the Import key screen). The rule: only its wrapper, src/wallet/clipboard.ts, loads it; every other
+// file goes through the wrapper (check-device-wrappers.mjs traces every call they make). A scan of every source file,
+// which also sees re-exports, `import =`, import() and require(), with the mutants it must catch: a new file that loads
+// the package, and one of today's callers loading it itself again.
+console.log('check-key-import: only the wrapper loads expo-clipboard');
+{
+  const rule = { label: 'expo-clipboard', pkg: 'expo-clipboard', expected: ['src/wallet/clipboard.ts'] };
+  const rows = packageLoadRows(appSource, rule);
+  for (const [name, ok, detail] of rows) check(name, ok, detail);
+  const caller = 'src/screens/ReceiveScreen.tsx';
+  const text = readFileSync(join(HERE, '..', caller), 'utf8');
+  const wrapperImport = "import * as Clipboard from '../wallet/clipboard';";
+  const [planted] = packageLoadRows(appSource.withOverlay({ [caller]: text.replace(wrapperImport, "import * as Clipboard from 'expo-clipboard';") }), rule);
+  check(`mutant caught: ${caller} loading expo-clipboard itself again fails the line "${rows[0][0]}"`,
+    text.includes(wrapperImport) && planted[0] === rows[0][0] && planted[1] === false, JSON.stringify(planted));
+}
 
 console.log(`\ncheck-key-import: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

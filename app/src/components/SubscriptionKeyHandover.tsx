@@ -1,12 +1,12 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
+import * as Clipboard from '../wallet/clipboard';
 // The same file-sharing mechanism as components/RecordFileActions.tsx:
 // expo-file-system 57.0.7 (File, Directory, Paths) and expo-sharing 57.0.22
 // (isAvailableAsync, shareAsync with mimeType / UTI / dialogTitle; the
 // promise resolves when the share sheet closes). See that file's header for
 // the API sources.
-import { Directory, File, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from '../wallet/file-system';
 import * as Sharing from 'expo-sharing';
 import { Button } from '../components';
 import { T } from '../i18n/T';
