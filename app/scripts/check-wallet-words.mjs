@@ -50,9 +50,10 @@
 //      lost; a place hands on English (translateIn('en', key)) only where
 //      ENGLISH_PLACES lists it, with the reason. A place whose code moved
 //      out of the screen's .tsx file into a flow hook (src/screens/bridge/
-//      useBridgeFlow.ts, slice 36-11) keeps its row and its listed place
-//      under the old names, held by behaviour instead (MOVED_PLACES: the
-//      screen run under Node by bridge-trace.mjs);
+//      useBridgeFlow.ts, slice 36-11; src/screens/multisig/
+//      useMultisigFlow.ts) keeps its row and its listed place under the old
+//      names, held by behaviour instead (MOVED_PLACES: the screen run under
+//      Node by bridge-trace.mjs or multisig-trace.mjs);
 //   4. the language can change while the app runs: the component that shows
 //      a moved sentence through t() (the nearest function whose name starts
 //      with a capital letter; a render helper inside it runs in its render)
@@ -84,6 +85,7 @@ import { BROADCAST_TIMEOUT_MS, BroadcastTimeoutError, BroadcastUnansweredError, 
 import { check, failed, memoryStore, passed, writeModuleCopies } from './harness.mjs';
 import { appSource, createSourceQuery } from './source-query.mjs';
 import { runScenario as runBridgeScenario, scenarios as bridgeScenarios } from './bridge-trace.mjs';
+import { runScenario as runMultisigScenario, scenarios as multisigScenarios } from './multisig-trace.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const APP = join(HERE, '..');
@@ -691,32 +693,63 @@ const ENGLISH_PLACES = new Map([
 // The places whose code left the screen's .tsx file for a flow hook (a .ts
 // file the scan does not read, and where the sentence is handed on through a
 // function the receiver rules do not know), each held by behaviour under the
-// name it had: "file › component › key" → { row, scenario, read }. The screen
-// is run under Node (its table on flow-trace.mjs) with the app's language
-// changed to the one asked for right before the handler makes the sentence;
-// `read` takes, from the run's trace, the text the place hands on. The row
-// renders that text through the receiver the place had, so it stays the row
-// the record holds; the listed place holds only when that text is the
-// English entry in either language.
+// name it had: "file › component › key" → { row, tracer, scenario, read }.
+// The screen is run under Node (its table on flow-trace.mjs) with the app's
+// language changed to the one asked for before the handler makes the sentence
+// (`language` gives the world's key for it); `read` takes, from the run's
+// trace, the text the place hands on. The row renders that text through the
+// receiver the place had, so it stays the row the record holds; the listed
+// place holds only when that text is the English entry in either language.
+// `enable`, when given, is a change to one of the screen's files that the run
+// is made with, to reach a place the screen never offers (it names the file
+// and the text replaced, which must be there once).
 const BRIDGE_REVERTED_PLACE = 'src/screens/BridgeScreen.tsx › onAaSend › bridge.userop.reverted';
+const MULTISIG_SIGNER_PLACE = 'src/screens/MultisigScreen.tsx › onReviewCreate › multisig.phraseSignerOnly';
+const BRIDGE_TRACER = { name: 'bridge-trace', run: runBridgeScenario, scenarios: bridgeScenarios };
+const MULTISIG_TRACER = { name: 'multisig-trace', run: runMultisigScenario, scenarios: multisigScenarios };
 const MOVED_PLACES = new Map([
   [BRIDGE_REVERTED_PLACE, {
     // The smart account's operation reverted: the hook (useBridgeFlow.ts followReceipt) stores the record's
     // status detail, which bridgeStatusSentence shows later through localize.
     row: "src/screens/BridgeScreen.tsx › onAaSend › when summary.success === false › a stored bridge record's status detail (bridgeStatusSentence shows it through localize) › bridge.userop.reverted #1",
     key: 'bridge.userop.reverted',
+    tracer: BRIDGE_TRACER,
     scenario: 'smart: the operation reverted on-chain',
+    language: (lang) => ({ languageAtReceipt: lang }),
     read: (trace) => trace.filter((e) => e[0] === 'call' && e[1] === 'updateBridgeTransfer' && e[2][1]?.status?.state === 'failed').map((e) => e[2][1].status.detail),
+    show: (lang, text) => I.localizeIn(lang, text),
+  }],
+  [MULTISIG_SIGNER_PLACE, {
+    // Review pressed on the create form without a recovery-phrase account active: the hook (useMultisigFlow.ts
+    // onReviewCreate) keeps the refusal in the error state, which the screen shows only as
+    // <WarningBox>{error}</WarningBox>, translating the English entry when it renders. The screen disables
+    // Review without such an account, so the run is made with that condition taken out of the button.
+    row: 'src/screens/MultisigScreen.tsx › onReviewCreate › when !phraseSigner › setError (the state shown only as <WarningBox>{error}</WarningBox>) › multisig.phraseSignerOnly #1',
+    key: 'multisig.phraseSignerOnly',
+    tracer: MULTISIG_TRACER,
+    scenario: 'create: an imported account cannot create',
+    steps: (steps) => [...steps, { press: 'Review' }],
+    enable: ['src/screens/MultisigScreen.tsx', 'disabled={readiness !== null || !phraseSigner}', 'disabled={readiness !== null}'],
+    language: (lang) => ({ language: lang }),
+    read: (trace) => trace.filter((e) => e[0] === 'set' && e[1] === 'error' && typeof e[2] === 'string').map((e) => e[2]),
     show: (lang, text) => I.localizeIn(lang, text),
   }],
 ]);
 
-/** What a moved place hands on, run with the app's language set to `lang` right before it makes the sentence; `overlay` replaces texts of the screen's files. */
+/** What a moved place hands on, run with the app's language set to `lang` before it makes the sentence; `overlay` replaces texts of the screen's files. */
 async function movedPlaceText(place, lang, overlay = null) {
   const m = MOVED_PLACES.get(place);
-  const base = bridgeScenarios()[m.scenario];
-  if (!base) throw new Error(`no bridge-trace scenario "${m.scenario}"`);
-  const trace = await runBridgeScenario({ ...base, world: { ...base.world, languageAtReceipt: lang } }, { overlay });
+  const base = m.tracer.scenarios()[m.scenario];
+  if (!base) throw new Error(`no ${m.tracer.name} scenario "${m.scenario}"`);
+  let files = overlay;
+  if (m.enable) {
+    const [rel, from, to] = m.enable;
+    const text = overlay?.[rel] ?? appSource.text(rel);
+    if (text.split(from).length - 1 !== 1) throw new Error(`the change that reaches the place is not there once in ${rel}: ${from}`);
+    files = { ...(overlay ?? {}), [rel]: text.replace(from, to) };
+  }
+  const scenario = { ...base, world: { ...base.world, ...m.language(lang) }, steps: m.steps ? m.steps(base.steps) : base.steps };
+  const trace = await m.tracer.run(scenario, { overlay: files });
   const bad = trace.find((e) => e[0] === 'error');
   if (bad) throw new Error(`the scenario "${m.scenario}" did not run: ${JSON.stringify(bad).slice(0, 200)}`);
   const texts = m.read(trace);
@@ -739,8 +772,9 @@ const movedRowCache = new Map();
 /** The screen rows of the moved places, rendered by behaviour (the tree's own files), as screenRows gives the others. */
 function movedPlaceRows() {
   return [...MOVED_PLACES].map(([place, m]) => ['screen', m.row, async (lang) => {
-    if (!movedRowCache.has(lang)) movedRowCache.set(lang, await movedPlaceText(place, lang).catch((e) => `(${e.message})`));
-    const text = movedRowCache.get(lang);
+    const cacheKey = `${place}\u0000${lang}`;
+    if (!movedRowCache.has(cacheKey)) movedRowCache.set(cacheKey, await movedPlaceText(place, lang).catch((e) => `(${e.message})`));
+    const text = movedRowCache.get(cacheKey);
     return text.startsWith('(') ? text : m.show(lang, text);
   }]);
 }
@@ -2544,7 +2578,6 @@ try {
     ...[
       [ASW, 'add', 'accounts.watchedWas', "Alert.alert(translateIn('en', 'accounts.watchedWas'), watched)", "Alert.alert(t('accounts.watchedWas'), watched)"],
       [ASW, 'AccountSwitcher', 'switcher.scroll.moreBelow', "message: translateIn('en', 'switcher.scroll.moreBelow'),", "message: t('switcher.scroll.moreBelow'),"],
-      ['src/screens/MultisigScreen.tsx', 'onReviewCreate', 'multisig.phraseSignerOnly', "setError(translateIn('en', 'multisig.phraseSignerOnly'))", "setError(t('multisig.phraseSignerOnly'))"],
     ].map(([rel, within, key, from, to]) => [`a listed English place gone (${rel} › ${within} hands on ${key} through t())`, () => {
       const q = overlaid(rel, from, to);
       return displaySites(q).filter((s) => s.form === 'english' && englishPlace(s) === `${rel} › ${within} › ${key}`).length !== 1;
@@ -2567,16 +2600,18 @@ try {
       check(`mutant could be built: ${label}`, false, e instanceof Error ? e.message : String(e));
     }
   }
-  // The listed place whose code moved to the Bridge screen's flow hook, by behaviour: the hook hands on the
-  // sentence through t() instead, and the listed place no longer holds.
-  {
-    const label = 'a listed English place gone (src/screens/BridgeScreen.tsx › onAaSend hands on bridge.userop.reverted through t())';
-    const HOOK = 'src/screens/bridge/useBridgeFlow.ts';
-    const from = "translateIn('en', 'bridge.userop.reverted')";
+  // The listed places whose code moved to a screen's flow hook, by behaviour: the hook hands on the sentence
+  // through t() instead, and the listed place no longer holds.
+  for (const [place, label, HOOK, from, to] of [
+    [BRIDGE_REVERTED_PLACE, 'a listed English place gone (src/screens/BridgeScreen.tsx › onAaSend hands on bridge.userop.reverted through t())',
+      'src/screens/bridge/useBridgeFlow.ts', "translateIn('en', 'bridge.userop.reverted')", "t('bridge.userop.reverted')"],
+    [MULTISIG_SIGNER_PLACE, 'a listed English place gone (src/screens/MultisigScreen.tsx › onReviewCreate hands on multisig.phraseSignerOnly through t())',
+      'src/screens/multisig/useMultisigFlow.ts', "setError(translateIn('en', 'multisig.phraseSignerOnly'))", "setError(t('multisig.phraseSignerOnly'))"],
+  ]) {
     const text = appSource.text(HOOK);
     if (text.split(from).length - 1 !== 1) check(`mutant could be built: ${label}`, false, `mutation anchor not found once in ${HOOK}: ${from}`);
     else {
-      const problem = await movedPlaceProblem(BRIDGE_REVERTED_PLACE, { [HOOK]: text.replace(from, "t('bridge.userop.reverted')") });
+      const problem = await movedPlaceProblem(place, { [HOOK]: text.replace(from, to) });
       check(`mutant caught: ${label}`, problem !== '' && !problem.includes('did not run'), problem);
     }
   }

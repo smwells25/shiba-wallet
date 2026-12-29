@@ -421,6 +421,11 @@
    "src/screens/bridge/useBridgeFlow.ts",
    "Approval confirmed. The burn was quoted after the approval; these are its final numbers.",
    "localized where shown"
+  ],
+  [
+   "src/screens/multisig/useMultisigFlow.ts",
+   "No RPC endpoint is configured for this network.",
+   "localized where shown"
   ]
  ]
 }

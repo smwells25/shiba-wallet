@@ -44,7 +44,7 @@ import { walletProviderText } from './wallet-provider-source.mjs';
 // The English of a string-table entry (src/i18n/en.ts read by structure), with its placeholders filled:
 // the sentences of wallet/broadcast-outcome.ts live only in the table.
 const catalogEnglish = (key, params) => appSource.catalogText(key, 'en', params);
-import { readScreen } from './screen-parts.mjs';
+import { partsText, readScreen, screenParts } from './screen-parts.mjs';
 
 const {
   MAX_PENDING_RECORDS,
@@ -2754,14 +2754,17 @@ console.log('check-pending: phase 26 item 4 — a removed account\'s records are
   check('multisig.ts: removeMultisigRecord forgets the record\'s entries except on networks where another record has the same address',
     /return forgetPendingRecordsOfSender\(pendingStore, removed\.address, \{ exceptChains: sameAddressChains \}\);/.test(ms));
   const accountsSrc = readFileSync(join(HERE_R, '../src/components/AccountsSection.tsx'), 'utf8');
-  const msScreen = readFileSync(join(HERE_R, '../src/screens/MultisigScreen.tsx'), 'utf8');
+  // The Multisig screen's code is its route file and its parts (screen-parts.mjs): the removal's step and the alert
+  // it opens are in its flow and hook under src/screens/multisig/.
+  const msScreen = partsText(appSource, screenParts(appSource, 'Multisig'));
   check('the three removal dialogs end with the sentence, and each removal names a step that did not complete',
     accountsSrc.includes("`${removeWatchOnlyMessage(account.name, account.evmAddress ?? tx('unknown address'))} ${removalPendingSentence()}`") &&
       accountsSrc.includes("`${removeImportedMessage(account.name, account.evmAddress ?? tx('unknown address'), stranded)} ${removalPendingSentence()}`") &&
       msScreen.includes('`${removeMultisigMessage(selected)} ${removalPendingSentence()}`') &&
       accountsSrc.includes('notePendingOutcome(await removeWatchOnly(account.index))') &&
       accountsSrc.includes('notePendingOutcome(await removeImportedAccount(account.index))') &&
-      msScreen.includes('const failure = removalPendingFailure(pending);') && msScreen.includes('if (failure) Alert.alert(failure.title, failure.body);'));
+      msScreen.includes("return { kind: 'removed', failure: effects.removalPendingFailure(pending) };") && msScreen.includes('if (outcome.failure) present(outcome.failure.title, outcome.failure.body);') &&
+      msScreen.includes('present: (title, detail) => Alert.alert(title, detail)'));
 
   // Mutants of pending-transactions.ts.
   const pendingSrc = readFileSync(join(HERE_R, '../src/wallet/pending-transactions.ts'), 'utf8');

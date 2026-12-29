@@ -1,7 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { ActivityIndicator, Alert, Text, View } from 'react-native';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { httpTransport, type JsonRpcTransport } from '@shiba-wallet/chains-evm';
+import { useNavigation } from '@react-navigation/native';
 import { spokenShortAddress } from '../a11y';
 import { Button, TestNetworksOnlyCard, WarningBox, screenStyle, useFieldLabels } from '../components';
 import {
@@ -16,51 +15,28 @@ import {
   recoveryCardFieldLook,
   recoveryFieldLook,
 } from '../components/RecoveryViews';
-import { pickRecordFile } from '../components/RecordFileActions';
 import { useTheme } from '../theme';
 import { T } from '../i18n/T';
-import { t, translateIn, tx } from '../i18n/index';
+import { t, tx } from '../i18n/index';
 import { useI18n } from '../i18n/useI18n';
 import { readinessGate } from '../config/readiness';
-import { multisigNetworkVerified, recordMultisigNetworkCheck } from '../config/evm-chain';
-import { getEndpoint } from '../config/networks';
+import { multisigNetworkVerified } from '../config/evm-chain';
 import { useWallet } from '../wallet/WalletContext';
 import { usePrefs } from '../wallet/PrefsContext';
-import { requireLocalAuth } from '../wallet/biometric';
-import { formatBalanceDisplay, formatUnits, parseUnits } from '../wallet/balances';
-import { EVM_CHAIN_ID, validateRecipient } from '../wallet/send';
-import { removalPendingFailure, removalPendingSentence } from '../wallet/pending-transactions';
-import { listTokens } from '../wallet/tokens';
-import {
-  aaErc20TransferCalls,
-  getAaConfig,
-  waitForAaReceipt,
-  type AaClientBundle,
-  type AaSendQuote,
-} from '../wallet/aa';
+import { formatBalanceDisplay, formatUnits } from '../wallet/balances';
+import { EVM_CHAIN_ID } from '../wallet/send';
+import { removalPendingSentence } from '../wallet/pending-transactions';
 import {
   MAX_MULTISIG_COSIGNERS,
-  MultisigAuthCancelledError,
-  addMultisigApproval,
-  asSentence,
-  buildMultisigConfig,
-  checkMultisigNetwork,
   chooseMultisigIndex,
-  cosignWithGate,
-  createMultisigRecord,
   describeMultisigCall,
   encodeMultisigRequestPayload,
   exportMultisigAccount,
-  importMultisigRecord,
-  listMultisigCosignerApprovals,
-  listMultisigRecords,
   multisigAddressFor,
   multisigDisplayName,
   multisigConfigOf,
   multisigExportFileName,
   multisigExposureLine,
-  multisigFileRefusal,
-  multisigFileText,
   multisigFundsLine,
   multisigNotReadyHint,
   multisigOperationCalls,
@@ -69,34 +45,12 @@ import {
   multisigRiskTarget,
   multisigShapeLabel,
   multisigSubmitApprovalsLine,
-  multisigSubmitErrorText,
   multisigWeightProgress,
-  parseMultisigAccountImport,
-  prepareMultisigRequest,
-  prepareMultisigSubmission,
-  readMultisigFunds,
-  recordMultisigOutcome,
-  refreshMultisigDeployment,
-  refreshMultisigListDeployments,
   removeMultisigMessage,
-  removeMultisigRecord,
-  reviewMultisigRequestAsCosigner,
-  saveMultisigOperation,
-  submitMultisigWithGate,
-  type KnownToken,
-  type MultisigConfigCheck,
-  type MultisigCosignedEntry,
-  type MultisigCosignReview,
-  type MultisigCosignerDraft,
-  type MultisigFunds,
-  type MultisigLastQuote,
-  type MultisigOperationRecord,
-  type MultisigRecord,
   type OwnAccount,
 } from '../wallet/multisig';
 import { BalanceChangePreview } from '../components/BalanceChangePreview';
-import { GasStandInNote, PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
-import { afterDeviceApproval, type PrePromptStep } from '../wallet/pre-prompt-guard';
+import { GasStandInNote, PrePromptCheckNote } from '../components/PrePromptCheckNote';
 import { RiskWarnings } from '../components/RiskWarnings';
 import {
   MultisigCallsView,
@@ -108,35 +62,12 @@ import {
   MultisigScanButton,
   MultisigWeightBar,
 } from './MultisigViews';
+import { MULTISIG_NATIVE as NATIVE, MULTISIG_PHASE_AFTER as AFTER, startDiscardsAnOperation, type MultisigPhase } from './multisig/multisig-flow';
+import { bindMultisigActions, useMultisigFlow } from './multisig/useMultisigFlow';
 import { Screen } from '../ui/Screen';
 import { Card } from '../ui/Card';
 import { cardStyle } from '../ui/card-style';
 import { TextField } from '../ui/TextField';
-
-type Phase =
-  | 'list'
-  | 'create'
-  | 'create-review'
-  | 'detail'
-  | 'send-form'
-  | 'collect'
-  | 'confirm'
-  | 'sending'
-  | 'progress'
-  | 'import'
-  | 'import-review'
-  | 'cosign-input'
-  | 'cosign-review'
-  | 'cosign-done';
-
-interface Progress {
-  userOpHash: string;
-  state: 'pending' | 'done' | 'timeout';
-  success: boolean | null;
-  txHash: string | null;
-}
-
-const NATIVE = 'native';
 
 /**
  * Multi-signature accounts (feature 24, phase 17 item 1; docs/MULTISIG.md
@@ -149,6 +80,11 @@ const NATIVE = 'native';
  * wallet's account as the submitter, and the mirror: approve someone else's
  * request as a co-signer. The honesty lines (../wallet/multisig.ts) are on
  * every phase. Test networks only (readiness row 'multisig').
+ *
+ * The flow (the phases, the transitions and each step that has an effect)
+ * lives in ./multisig/multisig-flow.ts; ./multisig/useMultisigFlow.ts binds
+ * it to React state and supplies the real effects; this file lays the views
+ * out.
  *
  * Keys: none is read until the final step of a submit or a co-signer
  * approval, and then only inside signWith, after the device check
@@ -165,9 +101,8 @@ export function MultisigScreen() {
   const chain = evmChain.caip2;
   // Create is offered only where the Kernel v3.3 contracts and the weighted
   // signer module are known to exist: a built-in network (kernelV33Verified)
-  // or one where checkMultisigNetwork passed this session (recorded below).
-  // (The counter only re-renders the screen after a check is recorded.)
-  const [, setNetworkCheckNonce] = useState(0);
+  // or one where checkMultisigNetwork passed this session (recorded by the
+  // flow, whose counter re-renders the screen after a check is recorded).
   const networkVerified = multisigNetworkVerified(evmChain);
   const nativeSymbol = evmChain.displaySymbol;
   const evm = accounts.find((a) => a.chainId === EVM_CHAIN_ID) ?? null;
@@ -186,110 +121,80 @@ export function MultisigScreen() {
     [accountList],
   );
 
-  const [phase, setPhase] = useState<Phase>('list');
-  // Phase 27 item 2: the submit confirm's busy state while the checks before the device prompt run.
-  const prePrompt = usePrePromptGuard();
-  const [records, setRecords] = useState<MultisigRecord[]>([]);
-  // Requests this phone approved as a co-signer on this network (History).
-  const [cosigned, setCosigned] = useState<MultisigCosignedEntry[]>([]);
-  // Balance and EntryPoint deposit per multisig address (each null when unreadable).
-  const [funds, setFunds] = useState<Record<string, MultisigFunds>>({});
-  const [nodeUrl, setNodeUrl] = useState<string | null>(null);
-  const [setupError, setSetupError] = useState<string | null>(null);
-  const [tokens, setTokens] = useState<(KnownToken & { assetId: string })[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  // Create form.
-  const [localWeight, setLocalWeight] = useState('1');
-  const [cosigners, setCosigners] = useState<MultisigCosignerDraft[]>([{ address: '', weight: '1' }]);
-  const [threshold, setThreshold] = useState('2');
-  const [nameInput, setNameInput] = useState('');
-  const [reviewed, setReviewed] = useState<(MultisigConfigCheck & { ok: true }) | null>(null);
-
-  // Detail / operations.
-  const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [chainNote, setChainNote] = useState<string | null>(null);
-  const [recipient, setRecipient] = useState('');
-  const [amount, setAmount] = useState('');
-  const [asset, setAsset] = useState<string>(NATIVE);
-  const [op, setOp] = useState<MultisigOperationRecord | null>(null);
-  const [approvalInput, setApprovalInput] = useState('');
-  const [submission, setSubmission] = useState<{ bundle: AaClientBundle; quote: AaSendQuote } | null>(null);
-  const [progress, setProgress] = useState<Progress | null>(null);
-  // The last accepted quote per operation, for the funding figure when a
-  // later estimate is refused with AA21 (multisigFundingFigure).
-  const [lastQuote, setLastQuote] = useState<(MultisigLastQuote & { recordId: number }) | null>(null);
-
-  // Import and co-sign.
-  const [importInput, setImportInput] = useState('');
-  const [importParsed, setImportParsed] = useState<ReturnType<typeof parseMultisigAccountImport> | null>(null);
-  const [cosignInput, setCosignInput] = useState('');
-  const [cosignReview, setCosignReview] = useState<MultisigCosignReview | null>(null);
-  const [cosignPayload, setCosignPayload] = useState<string | null>(null);
-
-  const selected = records.find((r) => r.id === selectedId) ?? null;
-  const node = useMemo<JsonRpcTransport | null>(() => (nodeUrl ? httpTransport(nodeUrl) : null), [nodeUrl]);
-
+  // The title is set before the flow's effects run (it is the first effect of the screen).
   useEffect(() => {
     navigation.setOptions({ title: t('readiness.multisig.title') });
   }, [navigation]);
 
-  useEffect(() => {
-    getEndpoint(EVM_CHAIN_ID).then(
-      (endpoint) => {
-        if (!endpoint?.url) setSetupError('No RPC endpoint is configured for this network.');
-        else {
-          setSetupError(null);
-          setNodeUrl(endpoint.url);
-        }
-      },
-      (e: unknown) => setSetupError(e instanceof Error ? e.message : String(e)),
-    );
-    listTokens(chain).then(
-      (list) =>
-        setTokens(
-          list.flatMap((t) =>
-            t.assetId.namespace === 'erc20'
-              ? [{ assetId: `erc20:${t.assetId.reference}`, contract: t.assetId.reference, symbol: t.symbol, decimals: t.decimals }]
-              : [],
-          ),
-        ),
-      () => setTokens([]),
-    );
-  }, [chain]);
-
-  const reload = useCallback(async () => {
-    const list = await listMultisigRecords(chain);
-    setRecords(list);
-    setCosigned(await listMultisigCosignerApprovals({ chain }));
-    if (node) {
-      const entries = await Promise.all(list.map(async (r) => [r.address, await readMultisigFunds(node, r.address)] as const));
-      setFunds(Object.fromEntries(entries));
-    }
-    return list;
-  }, [chain, node]);
-
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      reload()
-        .then(async (list) => {
-          // The list's "deployed / not deployed yet" follows the chain, not
-          // only the record (finding 3 of the item 3 emulator pass): one
-          // eth_getCode read per record still stored as not deployed; a
-          // deployment found is stored and the list re-read. A failed read
-          // keeps the stored facts and never blocks the list.
-          if (!node || !active) return;
-          const changed = await refreshMultisigListDeployments(node, list);
-          if (changed.length > 0 && active) await reload();
-        })
-        .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
-      return () => {
-        active = false;
-      };
-    }, [reload, setError, node]),
-  );
+  const flow = useMultisigFlow({ chain, nativeSymbol, phraseSigner, ownAccounts, signWith });
+  const {
+    phase,
+    prePrompt,
+    records,
+    cosigned,
+    funds,
+    nodeUrl,
+    setupError,
+    tokens,
+    error,
+    busy,
+    localWeight,
+    setLocalWeight,
+    cosigners,
+    setCosigners,
+    threshold,
+    setThreshold,
+    nameInput,
+    setNameInput,
+    reviewed,
+    chainNote,
+    recipient,
+    setRecipient,
+    amount,
+    setAmount,
+    asset,
+    setAsset,
+    op,
+    approvalInput,
+    setApprovalInput,
+    submission,
+    progress,
+    importInput,
+    setImportInput,
+    importParsed,
+    cosignInput,
+    setCosignInput,
+    cosignReview,
+    cosignPayload,
+    selected,
+    node,
+  } = flow;
+  const {
+    openDetail,
+    onReviewCreate,
+    onCheckNetwork,
+    onCreate,
+    startOperation,
+    continueOperation,
+    onBuildRequest,
+    onAddApproval,
+    onPickApprovalFile,
+    onQuote,
+    onSubmitTap,
+    confirmBack,
+    backToMultisig,
+    onReviewImport,
+    reviewImport,
+    onImport,
+    onReviewCosign,
+    reviewCosign,
+    onCosign,
+    cosignDone,
+    pickInto,
+    scanError,
+    removeSelected,
+    goTo,
+  } = bindMultisigActions(flow, { present: (title, detail) => Alert.alert(title, detail) });
 
   const symbolFor = (assetKey: string) => (assetKey === NATIVE ? nativeSymbol : tokens.find((t) => t.assetId === assetKey)?.symbol ?? '');
   const readinessCard = readiness ? (
@@ -301,363 +206,7 @@ export function MultisigScreen() {
   const errorBox = error ? <WarningBox>{error}</WarningBox> : null;
   const formatNative = (wei: bigint) => `${formatBalanceDisplay(wei, 18)} ${nativeSymbol}`;
 
-  const fail = (e: unknown) => setError(e instanceof Error ? e.message : String(e));
-
-  /**
-   * Re-reads the account on-chain (refreshMultisigDeployment: a deployment
-   * the record did not know yet is stored) and shows the result, so the
-   * detail view never keeps a stale "Not deployed yet".
-   */
-  const refreshChainNote = (record: MultisigRecord) => {
-    if (!node) return;
-    refreshMultisigDeployment(node, record).then(
-      ({ note }) => {
-        setChainNote(note);
-        void reload().catch(() => undefined);
-      },
-      (e: unknown) => setChainNote(t('multisig.detail.chainReadFailed', { error: e instanceof Error ? e.message : String(e) })),
-    );
-  };
-
-  const openDetail = (record: MultisigRecord) => {
-    setSelectedId(record.id);
-    setError(null);
-    setChainNote(null);
-    setOp(record.operations.find((o) => o.status === 'collecting') ?? null);
-    setPhase('detail');
-    refreshChainNote(record);
-  };
-
-  // ---------------------------------------------------------------------
-  // Create
-  // ---------------------------------------------------------------------
-  const onReviewCreate = () => {
-    setError(null);
-    if (!phraseSigner) {
-      setError(translateIn('en', 'multisig.phraseSignerOnly'));
-      return;
-    }
-    const check = buildMultisigConfig({ localSigner: phraseSigner, localWeight, cosigners, threshold }, ownAccounts);
-    if (!check.ok) {
-      setError(check.error);
-      return;
-    }
-    setReviewed(check);
-    setPhase('create-review');
-  };
-
-  /** Runs the multisig network check on the active endpoint and remembers a pass for this session. */
-  const onCheckNetwork = async () => {
-    if (!node) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const problems = await checkMultisigNetwork(node, chain);
-      recordMultisigNetworkCheck(chain, problems);
-      setNetworkCheckNonce((n) => n + 1);
-      if (problems.length > 0) throw new Error(problems.join(' '));
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const onCreate = async () => {
-    if (!reviewed || !phraseSigner || !node) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const problems = await checkMultisigNetwork(node, chain);
-      recordMultisigNetworkCheck(chain, problems);
-      setNetworkCheckNonce((n) => n + 1);
-      if (problems.length > 0) throw new Error(problems.join(' '));
-      const record = await createMultisigRecord({ chain, config: reviewed.config, localSigner: phraseSigner, name: nameInput });
-      await reload();
-      setReviewed(null);
-      setCosigners([{ address: '', weight: '1' }]);
-      setNameInput('');
-      openDetail(record);
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  // ---------------------------------------------------------------------
-  // Operations (submitting side)
-  // ---------------------------------------------------------------------
-  const onBuildRequest = async () => {
-    if (!selected || !node) return;
-    setError(null);
-    const to = validateRecipient(EVM_CHAIN_ID, recipient);
-    if (!to.ok) {
-      setError(to.error);
-      return;
-    }
-    let calls;
-    try {
-      if (asset === NATIVE) {
-        calls = [{ to: to.normalized, value: parseUnits(amount, 18), data: new Uint8Array(0) }];
-      } else {
-        const token = tokens.find((t) => t.assetId === asset);
-        if (!token) throw new Error('Choose a token tracked on this network.');
-        calls = aaErc20TransferCalls(token.contract, to.normalized, parseUnits(amount, token.decimals));
-      }
-    } catch (e) {
-      fail(e);
-      return;
-    }
-    setBusy(true);
-    try {
-      const built = await prepareMultisigRequest({ record: selected, calls, node, nativeSymbol, tokens });
-      await reload();
-      setOp(built);
-      setApprovalInput('');
-      setPhase('collect');
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  /**
-   * Adds one approval from pasted, scanned or file text: the same
-   * addMultisigApproval (signature recovered and checked against the signer
-   * set for this exact request) whatever the text came from. Throws.
-   */
-  const addApproval = async (text: string) => {
-    if (!selected || !op) return;
-    setError(null);
-    const { op: next } = addMultisigApproval(selected, op, text);
-    await saveMultisigOperation(selected.id, next);
-    setOp(next);
-    setApprovalInput('');
-    await reload();
-  };
-
-  const onAddApproval = async (text: string) => {
-    try {
-      await addApproval(text);
-    } catch (e) {
-      fail(e);
-    }
-  };
-
-  const onPickApprovalFile = () => pickInto(addApproval);
-
-  const onQuote = async () => {
-    if (!selected || !op || !nodeUrl) return;
-    setError(null);
-    setBusy(true);
-    try {
-      const config = await getAaConfig(chain);
-      if (!config.bundlerUrl) throw new Error('No bundler is configured for this network (Settings → Account Abstraction).');
-      const prepared = await prepareMultisigSubmission({ record: selected, op, nodeUrl, bundlerUrl: config.bundlerUrl });
-      setLastQuote({ recordId: selected.id, requestId: op.requestId, fee: prepared.quote.fee, amount: prepared.quote.amount });
-      setSubmission(prepared);
-      setPhase('confirm');
-    } catch (e) {
-      setError(await submitErrorText(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  /**
-   * The quote / submit error for the selected operation
-   * (multisigSubmitErrorText): the funding advice only for funding refusals,
-   * and on an AA21 the figure from the last accepted quote of this operation
-   * (or the recorded figures) with the balance and deposit read just now.
-   */
-  const submitErrorText = async (e: unknown): Promise<string> => {
-    if (!selected || !op) return e instanceof Error ? e.message : String(e);
-    const last = lastQuote && lastQuote.recordId === selected.id && lastQuote.requestId === op.requestId ? lastQuote : null;
-    const current = node ? await readMultisigFunds(node, selected.address) : null;
-    return multisigSubmitErrorText(e, { record: selected, deploys: op.deploys, symbol: nativeSymbol, lastQuote: last, funds: current });
-  };
-
-  /**
-   * "Approve and submit", under the pre-prompt guard (phase 27 item 2, as
-   * on the Lend screen). submitMultisigWithGate runs the bundler check
-   * (checkAaQuoteBeforeApproval) and then asks requireAuth; the confirm
-   * stays on screen meanwhile, with its buttons disabled and the busy line
-   * ('bundler', then 'final' just before the prompt), and a second tap
-   * starts nothing. The spinner ('sending') replaces it once the device
-   * prompt is approved (before this item it replaced it at the tap, with no
-   * line, and two taps in one frame could both start).
-   */
-  const onSubmitTap = () => void prePrompt.guard.run((step) => onSubmit(step));
-  const onSubmit = async (step: PrePromptStep) => {
-    if (!selected || !op || !submission) return;
-    setError(null);
-    const requireLocalAuthAfterChecks = async (title: string) => {
-      step('final');
-      const auth = await requireLocalAuth(title);
-      if (auth.ok) {
-        // Pass p28-emu5 finding 2: the 'approved' line is drawn before the
-        // signing key is prepared (pre-prompt-guard.ts afterDeviceApproval).
-        await afterDeviceApproval(step);
-        setPhase('sending');
-      }
-      return auth;
-    };
-    try {
-      const { userOpHash } = await submitMultisigWithGate({
-        record: selected,
-        op,
-        bundle: submission.bundle,
-        quote: submission.quote,
-        requireAuth: requireLocalAuthAfterChecks,
-        signWith,
-      });
-      setProgress({ userOpHash, state: 'pending', success: null, txHash: null });
-      setPhase('progress');
-      await reload();
-      const submitted = selected;
-      const requestId = op.requestId;
-      waitForAaReceipt(submission.bundle, userOpHash, { timeoutMs: 120_000, pollMs: 3_000 }).then(
-        async ({ summary }) => {
-          await recordMultisigOutcome(submitted.id, requestId, summary).catch(() => undefined);
-          // A deploying operation's receipt: read the account again now, so
-          // the detail view says "Deployed" when the user goes back.
-          const list = await reload().catch(() => null);
-          refreshChainNote(list?.find((r) => r.id === submitted.id) ?? submitted);
-          setProgress((p) => (p && p.userOpHash === userOpHash ? { ...p, state: 'done', success: summary.success, txHash: summary.txHash } : p));
-        },
-        () => setProgress((p) => (p && p.userOpHash === userOpHash ? { ...p, state: 'timeout' } : p)),
-      );
-    } catch (e) {
-      setSubmission(null);
-      if (e instanceof MultisigAuthCancelledError) {
-        Alert.alert(tx('Not sent'), e.message);
-        setPhase('collect');
-        return;
-      }
-      setError(await submitErrorText(e));
-      setPhase('collect');
-    }
-  };
-
-  // ---------------------------------------------------------------------
-  // Import and co-sign
-  // ---------------------------------------------------------------------
-  /** Reads an account record from pasted, scanned or file text (the same parser for all three). Throws. */
-  const reviewImport = (text: string) => {
-    setError(null);
-    setImportParsed(parseMultisigAccountImport(text));
-    setPhase('import-review');
-  };
-
-  const onReviewImport = (text: string) => {
-    try {
-      reviewImport(text);
-    } catch (e) {
-      setError(asSentence(e instanceof Error ? e.message : String(e)));
-    }
-  };
-
-  const onImport = async () => {
-    if (!importParsed || !node) return;
-    setBusy(true);
-    setError(null);
-    try {
-      if (importParsed.chain !== chain) {
-        throw new Error(t('multisig.import.otherChain', { chainId: importParsed.facts.chainId }));
-      }
-      const problems = await checkMultisigNetwork(node, chain);
-      recordMultisigNetworkCheck(chain, problems);
-      setNetworkCheckNonce((n) => n + 1);
-      if (problems.length > 0) throw new Error(problems.join(' '));
-      const record = await importMultisigRecord(importParsed, ownAccounts);
-      await reload();
-      setImportInput('');
-      setImportParsed(null);
-      openDetail(record);
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  /**
-   * Reads a signing request from pasted, scanned or file text with the same
-   * checks for all three (reviewMultisigRequestAsCosigner: the engine
-   * re-derives the hashes, the account address and the call data). Throws.
-   */
-  const reviewCosign = (text: string) => {
-    setError(null);
-    setCosignReview(
-      reviewMultisigRequestAsCosigner(text, { activeChain: chain, activeAddress: phraseSigner, ownAccounts, records, nativeSymbol, tokens }),
-    );
-    setPhase('cosign-review');
-  };
-
-  const onReviewCosign = (text: string) => {
-    try {
-      reviewCosign(text);
-    } catch (e) {
-      setError(asSentence(e instanceof Error ? e.message : String(e)));
-    }
-  };
-
-  const onCosign = async () => {
-    if (!cosignReview) return;
-    setError(null);
-    setBusy(true);
-    try {
-      const { payload } = await cosignWithGate({ review: cosignReview, requireAuth: requireLocalAuth, signWith });
-      setCosignPayload(payload);
-      setPhase('cosign-done');
-      // History now lists it ("Approved as co-signer: …").
-      void reload().catch(() => undefined);
-    } catch (e) {
-      if (e instanceof MultisigAuthCancelledError) Alert.alert(tx('Not approved'), e.message);
-      else fail(e);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  /**
-   * Opens one .json file and hands its text to `accept` (the same reader as
-   * pasted text). A file the checks refuse is reported as "This file was not
-   * accepted. <reason>." (multisigFileRefusal).
-   */
-  const pickInto = async (accept: (text: string) => void | Promise<void>) => {
-    setError(null);
-    let picked: Awaited<ReturnType<typeof pickRecordFile>>;
-    try {
-      picked = await pickRecordFile();
-    } catch (e) {
-      // A read failure (e.g. Expo Go denying a cache copy) must show the plain
-      // refusal sentence, never the raw native rejection (finding 1).
-      setError(multisigFileRefusal(e));
-      return;
-    }
-    if (!picked) return;
-    try {
-      await accept(multisigFileText(picked.text, picked));
-    } catch (e) {
-      setError(multisigFileRefusal(e));
-    }
-  };
-
-  const scanError = (message: string) => setError(asSentence(message));
-
-  const back = (to: Phase) => (
-    <Button
-      title="Back"
-      variant="secondary"
-      onPress={() => {
-        setError(null);
-        setPhase(to);
-      }}
-    />
-  );
+  const back = (to: MultisigPhase) => <Button title="Back" variant="secondary" onPress={() => goTo(to)} />;
 
   // Each phase places {errorBox} itself, directly above its actions.
   const shell = (
@@ -762,7 +311,7 @@ export function MultisigScreen() {
         </TextField>
         {errorBox}
         <Button title="Review" onPress={onReviewCreate} disabled={readiness !== null || !phraseSigner} />
-        {back('list')}
+        {back(AFTER.back.create)}
       </>,
     );
   }
@@ -806,7 +355,7 @@ export function MultisigScreen() {
         <Text style={[styles.hint, { color: theme.textMuted }]}>{t('multisig.deployNote')}</Text>
         {errorBox}
         {busy ? <ActivityIndicator color={theme.accent} /> : <Button title="Create this multisig" onPress={() => void onCreate()} disabled={readiness !== null || !preview || !node} />}
-        {back('create')}
+        {back(AFTER.back['create-review'])}
       </>,
       reviewed.config,
       phraseSigner,
@@ -852,7 +401,7 @@ export function MultisigScreen() {
         ) : null}
         {errorBox}
         {op ? (
-          <Button title="Continue the operation being approved" onPress={() => setPhase('collect')} />
+          <Button title="Continue the operation being approved" onPress={continueOperation} />
         ) : null}
         {/* Only this wallet's signer builds operations: while another
             account (the multisig itself included) is active the button is
@@ -862,27 +411,20 @@ export function MultisigScreen() {
           <Button
             title="New operation (send)"
             onPress={() => {
-              const start = () => {
-                setRecipient('');
-                setAmount('');
-                setAsset(NATIVE);
-                setError(null);
-                setPhase('send-form');
-              };
               // Building a new request abandons any operation still collecting
               // approvals (and its approvals). Confirm first so it is never
               // discarded silently (finding 3).
-              if (selected.operations.some((o) => o.status === 'collecting')) {
+              if (startDiscardsAnOperation(selected)) {
                 Alert.alert(
                   tx('Start a new operation?'),
                   tx('The one you are collecting approvals for will be discarded.'),
                   [
                     { text: tx('Cancel'), style: 'cancel' },
-                    { text: tx('Discard and start'), style: 'destructive', onPress: start },
+                    { text: tx('Discard and start'), style: 'destructive', onPress: startOperation },
                   ],
                 );
               } else {
-                start();
+                startOperation();
               }
             }}
             disabled={readiness !== null}
@@ -925,25 +467,14 @@ export function MultisigScreen() {
               {
                 text: tx('Remove'),
                 style: 'destructive',
-                onPress: () => {
-                  removeMultisigRecord(selected.id).then(
-                    (pending) => {
-                      // Phase 26 item 4: its pending-list entries went with it; a
-                      // step that did not complete is named (the removal stands).
-                      const failure = removalPendingFailure(pending);
-                      if (failure) Alert.alert(failure.title, failure.body);
-                      setSelectedId(null);
-                      setPhase('list');
-                      void reload();
-                    },
-                    fail,
-                  );
-                },
+                // Its pending-list entries go with it; a step that did not
+                // complete is named (the removal stands).
+                onPress: removeSelected,
               },
             ])
           }
         />
-        {back('list')}
+        {back(AFTER.back.detail)}
       </>,
       config,
       selected.localSigner,
@@ -990,7 +521,7 @@ export function MultisigScreen() {
         </TextField>
         {errorBox}
         {busy ? <ActivityIndicator color={theme.accent} /> : <Button title="Build the signing request" onPress={() => void onBuildRequest()} disabled={readiness !== null || !node} />}
-        {back('detail')}
+        {back(AFTER.back['send-form'])}
       </>,
       multisigConfigOf(selected),
       selected.localSigner,
@@ -1057,7 +588,7 @@ export function MultisigScreen() {
           <Button title="Review and submit" onPress={() => void onQuote()} disabled={!p.ready || readiness !== null || !nodeUrl} />
         )}
         {!p.ready ? <Text style={[styles.hint, { color: theme.textMuted }]}>{multisigNotReadyHint(p)}</Text> : null}
-        {back('detail')}
+        {back(AFTER.back.collect)}
       </>,
       multisigConfigOf(selected),
       selected.localSigner,
@@ -1107,10 +638,7 @@ export function MultisigScreen() {
               title="Back"
               variant="secondary"
               disabled={prePrompt.stage !== 'idle'}
-              onPress={() => {
-                setSubmission(null);
-                setPhase('collect');
-              }}
+              onPress={confirmBack}
             />
           </>
         )}
@@ -1148,18 +676,9 @@ export function MultisigScreen() {
         {errorBox}
         <Button
           title="Back to the multisig"
-          onPress={() => {
-            setSubmission(null);
-            setProgress(null);
-            // Re-open from the stored record and read the account on-chain
-            // again (finding 5: a stale "Not deployed yet" after a deploying
-            // operation).
-            const id = selected.id;
-            reload().then(
-              (list) => openDetail(list.find((r) => r.id === id) ?? selected),
-              () => openDetail(selected),
-            );
-          }}
+          // Re-opened from the stored record, its account read on-chain again
+          // (finding 5: a stale "Not deployed yet" after a deploying operation).
+          onPress={backToMultisig}
         />
       </>,
       multisigConfigOf(selected),
@@ -1203,7 +722,7 @@ export function MultisigScreen() {
         {errorBox}
         <Button title="Check the record" disabled={!importInput.trim()} onPress={() => onReviewImport(importInput)} />
         <Button title="Open a record file" variant="secondary" onPress={() => void pickInto(reviewImport)} />
-        {back('list')}
+        {back(AFTER.back.import)}
       </>,
     );
   }
@@ -1229,7 +748,7 @@ export function MultisigScreen() {
         <InfoRow label={tx('Threshold')} value={String(importParsed.config.threshold)} />
         {errorBox}
         {busy ? <ActivityIndicator color={theme.accent} /> : <Button title="Add to this wallet" onPress={() => void onImport()} disabled={readiness !== null || !node} />}
-        {back('import')}
+        {back(AFTER.back['import-review'])}
       </>,
       importParsed.config,
       ownAccounts.find((a) => a.kind === 'phrase' && importParsed.config.signers.some((s) => s.address.toLowerCase() === a.address.toLowerCase()))?.address ?? null,
@@ -1273,7 +792,7 @@ export function MultisigScreen() {
         {errorBox}
         <Button title="Review the request" disabled={!cosignInput.trim()} onPress={() => onReviewCosign(cosignInput)} />
         <Button title="Open a request file" variant="secondary" onPress={() => void pickInto(reviewCosign)} />
-        {back('list')}
+        {back(AFTER.back['cosign-input'])}
       </>,
     );
   }
@@ -1303,7 +822,7 @@ export function MultisigScreen() {
         ) : (
           <Button title="Approve as co-signer" onPress={() => void onCosign()} disabled={readiness !== null} />
         )}
-        {back('cosign-input')}
+        {back(AFTER.back['cosign-review'])}
       </>,
       r.config,
       r.signer.address,
@@ -1325,12 +844,7 @@ export function MultisigScreen() {
         {errorBox}
         <Button
           title="Done"
-          onPress={() => {
-            setCosignInput('');
-            setCosignReview(null);
-            setCosignPayload(null);
-            setPhase('list');
-          }}
+          onPress={cosignDone}
         />
       </>,
       cosignReview.config,
@@ -1395,28 +909,19 @@ export function MultisigScreen() {
       ) : null}
       <Button
         title="Create a multisig"
-        onPress={() => {
-          setError(null);
-          setPhase('create');
-        }}
+        onPress={() => goTo(AFTER.menu.create)}
         disabled={readiness !== null || !networkVerified}
       />
       <Button
         title="Add a multisig from a record"
         variant="secondary"
-        onPress={() => {
-          setError(null);
-          setPhase('import');
-        }}
+        onPress={() => goTo(AFTER.menu.import)}
         disabled={readiness !== null}
       />
       <Button
         title="Approve a request (as a co-signer)"
         variant="secondary"
-        onPress={() => {
-          setError(null);
-          setPhase('cosign-input');
-        }}
+        onPress={() => goTo(AFTER.menu.cosign)}
         disabled={readiness !== null}
       />
       <MultisigRefusedFeatures />

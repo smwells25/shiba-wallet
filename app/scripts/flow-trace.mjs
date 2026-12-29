@@ -46,6 +46,14 @@
 // the step took. A render that throws, on mount or on a later task, ends the
 // scenario with ['error', 'render: <message>'].
 //
+// A screen that takes no props reaches its navigation through React
+// Navigation's hooks instead: navigationHooks below is the stand-in of
+// useNavigation and useFocusEffect, which a table gives as the module
+// '@react-navigation/native'. The screen is focused when it mounts; a step
+// { focus: false } leaves it for another screen and { focus: true } comes
+// back to it (['focus', false|true] in the trace), as React Navigation's
+// blur and focus events do.
+//
 // Two more pieces serve the checks of a flow's steps and worlds:
 //
 //   - recordArguments(): fakes of effects that record every argument a step
@@ -455,12 +463,24 @@ async function runScenarioOf(table, scenario, { overlay = null, onView = null } 
     const { Screen, env } = loaded;
     const root = { hooks: [], cursor: 0, pendingEffects: [] };
     const children = new Map();
+    // Whether the screen is the focused one, and who listens for its focus
+    // and blur events (navigationHooks' useFocusEffect does).
+    let focused = true;
+    const listeners = { focus: new Set(), blur: new Set() };
     const navigation = {
       setOptions: (o) => world.trace.push(['call', 'navigation.setOptions', [shown(o)]]),
       navigate: (r) => world.trace.push(['call', 'navigation.navigate', [r]]),
       popToTop: () => world.trace.push(['call', 'navigation.popToTop', []]),
       goBack: () => world.trace.push(['call', 'navigation.goBack', []]),
+      isFocused: () => focused,
+      addListener: (event, fn) => {
+        if (!listeners[event]) throw new Error(`the navigation stand-in has no ${event} event`);
+        listeners[event].add(fn);
+        return () => listeners[event].delete(fn);
+      },
     };
+    // The navigation a screen's hooks give (navigationHooks): the same object as the navigation prop.
+    env.navigation = navigation;
     // The route's parameters, when the scenario gives a route (a screen opened with parameters).
     const props = scenario.route === undefined ? { navigation } : { navigation, route: scenario.route };
     let tree = null;
@@ -566,6 +586,11 @@ async function runScenarioOf(table, scenario, { overlay = null, onView = null } 
         } else if (step.unmount === true) {
           world.trace.push(['unmount']);
           env.unmount();
+        } else if (step.focus === true || step.focus === false) {
+          world.trace.push(['focus', step.focus]);
+          if (focused === step.focus) throw new Error(`the screen is already ${focused ? 'focused' : 'left'}`);
+          focused = step.focus;
+          for (const fn of [...listeners[step.focus ? 'focus' : 'blur']]) fn();
         } else if (!step.world) throw new Error(`a step of no known kind: ${JSON.stringify(step)}`);
       } catch (e) {
         world.trace.push(['error', e.message]);
@@ -615,6 +640,67 @@ export function flowTrace(table) {
     /** The files a run loads from the tree (the screen's own files), for the checks. */
     screenFilesLoaded: (overlay = null) => loadScreen(t, createWorld(t.defaults, {}), overlay).files,
     isScreenFile: (rel) => isScreenFileOf(t, rel),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// React Navigation's screen hooks
+// ---------------------------------------------------------------------------
+
+/**
+ * The stand-in of '@react-navigation/native' for a screen that reaches its
+ * navigation through hooks, for one run (`env` is the run's, as a table's
+ * makeStandIns receives it):
+ *
+ *   useNavigation()          the run's navigation object, the same one a
+ *                            screen with props gets as its navigation prop
+ *   useFocusEffect(effect)   React Navigation's own rule, as in
+ *                            @react-navigation/core 7.22.1
+ *                            src/useFocusEffect.tsx: an effect of the
+ *                            screen's (so it runs after the render, in the
+ *                            order of the screen's hooks) that depends on
+ *                            `effect` and the navigation; it calls `effect`
+ *                            when the screen is focused, again on a focus
+ *                            event after a blur, runs the cleanup `effect`
+ *                            returned on a blur, and on its own cleanup (a
+ *                            new `effect`, or the screen closed)
+ *
+ * The focus and blur events are a scenario's focus steps (see the header).
+ */
+export function navigationHooks(env) {
+  return {
+    useNavigation: () => env.navigation,
+    useFocusEffect(effect) {
+      const navigation = env.navigation;
+      env.React.react.useEffect(() => {
+        let isFocused = false;
+        let cleanup;
+        const callback = () => {
+          const destroy = effect();
+          return destroy === undefined || typeof destroy === 'function' ? destroy : undefined;
+        };
+        if (navigation.isFocused()) {
+          cleanup = callback();
+          isFocused = true;
+        }
+        const unsubscribeFocus = navigation.addListener('focus', () => {
+          if (isFocused) return;
+          if (cleanup !== undefined) cleanup();
+          cleanup = callback();
+          isFocused = true;
+        });
+        const unsubscribeBlur = navigation.addListener('blur', () => {
+          if (cleanup !== undefined) cleanup();
+          cleanup = undefined;
+          isFocused = false;
+        });
+        return () => {
+          if (cleanup !== undefined) cleanup();
+          unsubscribeFocus();
+          unsubscribeBlur();
+        };
+      }, [effect, navigation]);
+    },
   };
 }
 

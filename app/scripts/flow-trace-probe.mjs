@@ -16,7 +16,8 @@
 // scenario's route handed to the screen; navigation.goBack recorded; a
 // screen closed (every cleanup run, nothing rendered after, a later set still
 // recorded); a render that throws on a later task ending the scenario with an
-// error event.
+// error event; and, on a second made-up screen that takes no props, React
+// Navigation's hooks (useNavigation, useFocusEffect) and the focus step.
 //
 // check-flow-trace.mjs runs these rows with its own and plants broken copies
 // of the helper; check-swap-flow.mjs runs them before it holds the Swap
@@ -125,6 +126,33 @@ export function Counter({ label }) {
   );
 }
 `;
+/** A second made-up screen that takes no props and reaches its navigation through React Navigation's hooks. */
+const HOOKED = 'src/screens/HookedProbeScreen.tsx';
+const HOOKED_TEXT = `import { useCallback, useState } from 'react';
+import { Text, View } from 'react-native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { Button } from '../components';
+import { seen } from '../probe-effects';
+
+export function HookedProbeScreen(props) {
+  const navigation = useNavigation();
+  const [dep, setDep] = useState(1);
+  useFocusEffect(
+    useCallback(() => {
+      seen('focus effect', dep);
+      return () => seen('focus cleanup', dep);
+    }, [dep]),
+  );
+  return (
+    <View>
+      <Text accessibilityRole="header">{\`dep \${dep}\`}</Text>
+      <Button title="Dep" onPress={() => setDep((d) => d + 1)} />
+      <Button title="Same navigation" onPress={() => seen('same navigation', navigation === props.navigation)} />
+      <Button title="Back" onPress={() => navigation.goBack()} />
+    </View>
+  );
+}
+`;
 /** A module of the app that the probe has no stand-in for (it resolves, so the refusal is about the stand-in). */
 const VAULT = 'src/wallet/storage.ts';
 
@@ -148,12 +176,15 @@ function probeTable(ft, extra = {}) {
         'react/jsx-runtime': env.React.jsxRuntime,
         'react-native': { Switch: 'Switch', Text: 'Text', View: 'View' },
         'src/components.ts': { Button: 'Button', TextField: 'TextField' },
-        'src/probe-effects.ts': { log: sync('log'), note: sync('note'), ask: async_('ask', () => (world.mood === 'calm' ? 7 : -7)) },
+        'src/probe-effects.ts': { log: sync('log'), note: sync('note'), seen: sync('seen'), ask: async_('ask', () => (world.mood === 'calm' ? 7 : -7)) },
+        '@react-navigation/native': ft.navigationHooks(env),
       };
     },
     ...extra,
   };
 }
+/** The table of the made-up screen that uses React Navigation's hooks. */
+const hookedTable = (ft) => ({ ...probeTable(ft), screenFile: HOOKED, screenFolder: null, component: 'HookedProbeScreen', files: { [HOOKED]: HOOKED_TEXT } });
 // The probe's stand-ins are keyed by the paths its relative imports resolve to; those files exist only as texts.
 const PROBE_MODULE_TEXTS = { 'src/components.ts': 'export {};\n', 'src/probe-effects.ts': 'export {};\n' };
 const withModules = (table) => ({ ...table, files: { ...table.files, ...PROBE_MODULE_TEXTS } });
@@ -334,6 +365,45 @@ export async function probeRows(ft) {
     await run([], undefined, null, (els) => { last = els; });
     row('onView is given every element of the rendered tree, the made-up child expanded into its Text',
       last.some((e) => e.type === 'Text' && ft.textOf(e) === 'child 1') && last.some((e) => e.type === 'Button' && e.props.title === 'Count'), String(last.length));
+  });
+  await attempt("React Navigation's hooks", async () => {
+    const hooked = ft.flowTrace(withModules(hookedTable(ft)));
+    const runHooked = (steps) => hooked.runScenario({ steps });
+    const seenOf = (trace) => trace.filter((e) => e[0] === 'call' && e[1] === 'seen').map((e) => e[2]);
+    const after = (trace, event) => {
+      const at = trace.findIndex((e) => json(e) === json(event));
+      return at < 0 ? null : trace.slice(at);
+    };
+    let t = await runHooked([]);
+    row('a screen without props mounts focused: its focus effect runs once, after the render',
+      json(seenOf(t)) === json([['focus effect', 1]]) && views(t)[0]?.headers[0] === 'dep 1' && views(t)[0]?.renders === 1, json(t));
+    t = await runHooked([{ press: 'Same navigation' }, { press: 'Back' }]);
+    row("useNavigation gives the same navigation object a screen with props gets as its navigation prop, and its goBack is recorded",
+      json(seenOf(t).slice(1)) === json([['same navigation', true]]) && t.some((e) => json(e) === json(['call', 'navigation.goBack', []])), json(t));
+    t = await runHooked([{ focus: false }]);
+    let step = after(t, ['focus', false]);
+    row("a focus step that leaves the screen is recorded and runs the focus effect's cleanup, with no render",
+      step !== null && json(seenOf(step)) === json([['focus cleanup', 1]]) && views(step)[0]?.renders === 0, json(step));
+    t = await runHooked([{ focus: false }, { focus: true }]);
+    step = after(t, ['focus', true]);
+    row('a focus step that comes back runs the focus effect again', step !== null && json(seenOf(step)) === json([['focus effect', 1]]), json(step));
+    t = await runHooked([{ press: 'Dep' }]);
+    row("a new focus effect while focused: the old cleanup, then the new effect, after the render",
+      json(seenOf(t).slice(1)) === json([['focus cleanup', 1], ['focus effect', 2]]), json(t));
+    t = await runHooked([{ focus: false }, { press: 'Dep' }, { focus: true }]);
+    row('a new focus effect while the screen is left does not run until the screen is focused again, and then only the new one',
+      json(seenOf(t).slice(1)) === json([['focus cleanup', 1], ['focus effect', 2]]) && json(seenOf(after(t, ['focus', true]) ?? [])) === json([['focus effect', 2]]), json(t));
+    t = await runHooked([{ press: 'Dep' }, { focus: false }]);
+    row("after a new focus effect a blur runs only the new effect's cleanup (the old listeners are gone)",
+      json(seenOf(after(t, ['focus', false]) ?? [])) === json([['focus cleanup', 2]]), json(t));
+    t = await runHooked([{ unmount: true }]);
+    row("closing a focused screen runs its focus effect's cleanup", json(seenOf(after(t, ['unmount']) ?? [])) === json([['focus cleanup', 1]]), json(t));
+    t = await runHooked([{ focus: false }, { unmount: true }]);
+    row('closing a screen that was left runs no cleanup again', json(seenOf(after(t, ['unmount']) ?? [])) === json([]), json(t));
+    t = await runHooked([{ focus: true }]);
+    const t2 = await runHooked([{ focus: false }, { focus: false }]);
+    row('a focus step that changes nothing (focused twice, or left twice) ends the scenario with an error event',
+      json(t.at(-1)) === json(['error', 'the screen is already focused']) && json(t2.at(-1)) === json(['error', 'the screen is already left']), json([t.at(-1), t2.at(-1)]));
   });
   await attempt('the loader', async () => {
     const firstEvent = async (line) => (await run([], undefined, { [SCREEN]: `${line}\n${SCREEN_TEXT}` }))[0];

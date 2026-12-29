@@ -2736,7 +2736,7 @@ function caught3(name, wasCaught) {
   const receipt3 = "{aaResult.success === true ? tx('Included on-chain — succeeded.') : tx('Included on-chain.')}";
   check('the Bridge screen\'s smart-account receipt line is the shared one through the table (as in Send, Staking and Swap)', bridgeSrc.includes(receipt3));
   check('…the Bridge prompt titles stay English (a biometric prompt is the system\'s, read by the device)',
-    !/requireLocalAuth\((?:t|tx|localize)\(/.test(bridgeSrc) && !/requireLocalAuth\((?:t|tx|localize)\(/.test(read('src/screens/MultisigScreen.tsx')));
+    !/requireLocalAuth\((?:t|tx|localize)\(/.test(bridgeSrc) && !/requireLocalAuth\((?:t|tx|localize)\(/.test(partsText(appSource, screenParts(appSource, 'Multisig'))));
   // Mutants (each must be caught by the checks above).
   const esMissing3 = { ...es };
   delete esMissing3['bridge.mint.button'];

@@ -209,7 +209,13 @@ import { en as EN_TABLE } from '../src/i18n/en.ts';
 import { check, failed, passed, writeModuleCopies } from './harness.mjs';
 import { appSource } from './source-query.mjs';
 import { walletProviderText } from './wallet-provider-source.mjs';
-import { readScreen } from './screen-parts.mjs';
+import { partsText, readScreen, screenParts } from './screen-parts.mjs';
+
+// The Multisig screen's code is the route file and its parts (its views and the
+// flow and its hook under src/screens/multisig/, screen-parts.mjs): a pin on
+// what the screen does reads all of them, so it follows the code wherever the
+// screen keeps it.
+const multisigScreenText = () => partsText(appSource, screenParts(appSource, 'Multisig'));
 
 // The fixed sentences of the multi-signature accounts live only in the string
 // table (src/i18n/en.ts); the value checks below read each from it by key,
@@ -519,7 +525,7 @@ console.log('check-multisig: honesty lines (exact text)');
       multisigFeatureRefusal('walletconnect').endsWith(MULTISIG_ERC1271_REFUSAL) && multisigFeatureRefusal('browser').endsWith(MULTISIG_ERC1271_REFUSAL) &&
       multisigFeatureRefusal('message-signing') === MULTISIG_ERC1271_REFUSAL);
   // Every phase of the screen renders the honesty block (source pin).
-  const screen = readFileSync(join(HERE, '..', 'src', 'screens', 'MultisigScreen.tsx'), 'utf8');
+  const screen = multisigScreenText();
   const views = readFileSync(join(HERE, '..', 'src', 'screens', 'MultisigViews.tsx'), 'utf8');
   check('screen: every phase goes through shell(), which renders <MultisigHonesty> with this phone’s signer (source pin)', (screen.match(/return shell\(/g) ?? []).length >= 13 && /<MultisigHonesty config=\{config\} localSigner=\{localSigner\} \/>/.test(screen) && !/return \(\s*<ScrollView/.test(screen));
   check('screen: the readiness card is in the shell and every starting button is disabled when gated', /readinessCard/.test(screen) && (screen.match(/disabled=\{readiness !== null/g) ?? []).length >= 8);
@@ -585,7 +591,7 @@ console.log('check-multisig: honesty lines (exact text)');
   }
   check('History: the detail renders this account’s co-signer approvals, the list the others (source)',
     screen.includes('<MultisigCosignedHistory entries={cosignedHere} />') && screen.includes('<MultisigCosignedHistory entries={cosignedElsewhere} />') &&
-      /setCosigned\(await listMultisigCosignerApprovals\(\{ chain \}\)\)/.test(screen) && /multisigCosignedHistoryLine\(e\)/.test(views));
+      /show\.cosigned\(await effects\.listMultisigCosignerApprovals\(\{ chain \}\)\)/.test(screen) && screen.includes('cosigned: setCosigned') && /multisigCosignedHistoryLine\(e\)/.test(views));
   // Phase 20 item 3: a multisig submit goes to the pending registry as 'multisig'.
   const msSrc = readFileSync(join(HERE, '..', 'src', 'wallet', 'multisig.ts'), 'utf8');
   check("submitMultisigWithGate passes kind 'multisig' to sendAa (pending registry)", msSrc.includes("(signer) => sendAa(bundle, signer, quote, { kind: 'multisig' }));"));
@@ -1049,9 +1055,11 @@ console.log('check-multisig: funding refusals (findings 3 and 4 of the 2026-10-1
     rawAa21.startsWith(`This multisig account needs funds first.\n\nThe multisig ${r0.address} cannot pay for this operation's network fee: the multisig pays its own network fee from its balance and EntryPoint deposit, and they are too small. Fund the multisig address ${r0.address}, then try again.`) &&
       rawAa21.includes(MULTISIG_RECORDED_LATER_COST_NOTE) && rawAa21.endsWith(MULTISIG_FUND_AND_RETRY) && !/smart account|owner address/.test(rawAa21), rawAa21);
   check('fund-and-retry note, exact', MULTISIG_FUND_AND_RETRY === 'The co-signer approvals stay valid while you fund the multisig, as long as no other operation uses this nonce: fund it, then review and submit again without collecting them again.');
-  const screenSrc = readFileSync(join(HERE, '..', 'src', 'screens', 'MultisigScreen.tsx'), 'utf8');
+  const screenSrc = multisigScreenText();
   check('screen: both the quote and the submit failure go through multisigSubmitErrorText (no unconditional fund-and-retry)',
-    (screenSrc.match(/setError\(await submitErrorText\(e\)\)/g) ?? []).length === 2 && /multisigSubmitErrorText\(e, \{/.test(screenSrc) && !/multisig\.fundAndRetry/.test(screenSrc) && /setLastQuote\(\{ recordId: selected\.id, requestId: op\.requestId, fee: prepared\.quote\.fee, amount: prepared\.quote\.amount \}\)/.test(screenSrc));
+    (screenSrc.match(/setError\(await errorText\(outcome\.error\)\)/g) ?? []).length === 2 && /submitErrorText\(e, \{ record: selected, op, lastQuote, node, nativeSymbol \}/.test(screenSrc) &&
+      /effects\.multisigSubmitErrorText\(e, \{/.test(screenSrc) && !/multisig\.fundAndRetry/.test(screenSrc) &&
+      /seen: \{ recordId: record\.id, requestId: op\.requestId, fee: prepared\.quote\.fee, amount: prepared\.quote\.amount \}/.test(screenSrc) && screenSrc.includes('setLastQuote(outcome.seen);'));
 }
 
 // ===========================================================================
@@ -1070,11 +1078,13 @@ console.log('check-multisig: deployment refresh, deposit, own addresses (finding
   check('the receipt said deployed but the endpoint shows no code yet: never "Not deployed yet"', lagging.note === MULTISIG_DEPLOYED_NOT_VISIBLE_NOTE && !lagging.note.startsWith('Not deployed yet'));
   const problems = await refreshMultisigDeployment(multisigNode({ deployed: new Set([r0.address]), onChainSet: { ...CONFIG_2_OF_3, threshold: 3 } }), stored, fresh);
   check('a mismatch on-chain is still reported', problems.note.startsWith('On-chain check: ') && problems.note.includes('threshold on-chain is 3'));
-  const screenSrc = readFileSync(join(HERE, '..', 'src', 'screens', 'MultisigScreen.tsx'), 'utf8');
-  const backHandler = screenSrc.slice(screenSrc.indexOf('title="Back to the multisig"'), screenSrc.indexOf('title="Back to the multisig"') + 700);
+  const screenSrc = multisigScreenText();
+  const backHandler = screenSrc.slice(screenSrc.indexOf('const backToMultisig = () => {'), screenSrc.indexOf('const backToMultisig = () => {') + 400);
   check('screen: "Back to the multisig" re-reads the records and re-opens the detail (a fresh on-chain read), and the receipt refreshes the note',
-    /reload\(\)\.then\(/.test(backHandler) && /openDetail\(list\.find\(\(r\) => r\.id === id\) \?\? selected\)/.test(backHandler) &&
-      /refreshChainNote\(list\?\.find\(\(r\) => r\.id === submitted\.id\) \?\? submitted\)/.test(screenSrc) && /refreshMultisigDeployment\(node, record\)/.test(screenSrc) && !/readMultisigOnChain/.test(screenSrc));
+    screenSrc.includes('onPress={backToMultisig}') && /reload\(\)\.then\(/.test(backHandler) && /openDetail\(recordAgain\(list, held\.id, held\)\)/.test(backHandler) &&
+      screenSrc.includes('return list.find((r) => r.id === id) ?? held;') &&
+      /show\.chainNote\(list\?\.find\(\(r\) => r\.id === record\.id\) \?\? record\)/.test(screenSrc) && screenSrc.includes('chainNote: refreshChainNote') &&
+      /refreshMultisigDeployment\(node, record\)/.test(screenSrc) && !/readMultisigOnChain/.test(screenSrc));
 
   // Item 3 emulator finding 3: the LIST said "not deployed yet" for a
   // deployed multisig until its detail was opened.
@@ -1101,11 +1111,13 @@ console.log('check-multisig: deployment refresh, deposit, own addresses (finding
       none.length === 0 && JSON.stringify(await listMultisigRecords(SEPOLIA, fs)) === before && (await listMultisigRecords(SEPOLIA, fs))[0].id === c.id);
     const emptyCode = async (method) => (method === 'eth_getCode' ? '0x' : null);
     check('…an address without code stays "not deployed yet"', (await refreshMultisigListDeployments(emptyCode, await listMultisigRecords(SEPOLIA, fs), fs)).length === 0);
-    const screen = readFileSync(join(HERE, '..', 'src', 'screens', 'MultisigScreen.tsx'), 'utf8');
+    const screen = multisigScreenText();
     const focus = screen.slice(screen.indexOf('useFocusEffect('), screen.indexOf('useFocusEffect(') + 1100);
+    const follow = screen.slice(screen.indexOf('export async function followListDeployments('), screen.indexOf('export async function followListDeployments(') + 700);
     check('screen: on focus the list is read, every undeployed record on the active network is refreshed, and the list re-read when one changed',
-      /reload\(\)\s*\.then\(async \(list\) => \{/.test(focus) && focus.includes('const changed = await refreshMultisigListDeployments(node, list);') &&
-        focus.includes('if (changed.length > 0 && active) await reload();') && focus.includes('[reload, setError, node]'));
+      /reload\(\)\s*(\/\/[^\n]*\n\s*)*\.then\(\(list\) => followListDeployments\(list, node, \(\) => active, \{ refreshMultisigListDeployments \}, reload\)\)/.test(focus) &&
+        follow.includes('const changed = await effects.refreshMultisigListDeployments(node, list);') &&
+        follow.includes('if (changed.length > 0 && isActive()) await reload();') && focus.includes('[reload, setError, node]'));
     const mList = await importMutant('src/wallet/multisig.ts', '      await markMultisigDeployed(record.id, {}, store);\n      changed.push(record.id);\n', '');
     const ms = memoryStore();
     const m0 = await mList.createMultisigRecord({ chain: SEPOLIA, config: CONFIG_2_OF_3, localSigner: S0.address }, ms);
@@ -1128,7 +1140,8 @@ console.log('check-multisig: deployment refresh, deposit, own addresses (finding
   check('screen: the shell scroll view keeps keyboardShouldPersistTaps="handled" (one tap on the approval buttons with the keyboard open, as the note views do — finding 6)',
     /<Screen style=\{screenStyle\(theme\)\}[^>]*keyboardShouldPersistTaps="handled"/.test(screenSrc));
   check('screen: the file-pick catch routes through multisigFileRefusal, never raw fail(e) (finding 1)',
-    /picked = await pickRecordFile\(\);\s*\}\s*catch \(e\) \{[\s\S]*?setError\(multisigFileRefusal\(e\)\);/.test(screenSrc));
+    /picked = await effects\.pickRecordFile\(\);\s*\}\s*catch \(e\) \{\s*return \{ kind: 'refused', message: effects\.multisigFileRefusal\(e\) \};/.test(screenSrc) &&
+      screenSrc.includes("if (outcome.kind === 'refused') setError(outcome.message);"));
   check('screen: the collect phase uses the co-signer bar (no "✓ This wallet’s signer … signs last" line)',
     /<MultisigWeightBar progress=\{p\} \/>/.test(collect) && !/signs last when you submit/.test(screenSrc) && /multisigNotReadyHint\(p\)/.test(collect) && /multisigSubmitApprovalsLine\(/.test(screenSrc));
   const viewsSrc = readFileSync(join(HERE, '..', 'src', 'screens', 'MultisigViews.tsx'), 'utf8');
@@ -1533,7 +1546,7 @@ console.log('check-multisig: the multisig as an account in the switcher (phase 1
   check('…the hint no longer tells the user to switch and THEN open the screen the button beside it opens (finding 7d)',
     !/then open the Multisig screen/.test(wo.multisigSignerHint('M', null, S0.address)));
   {
-    const screen = read('src/screens/MultisigScreen.tsx');
+    const screen = multisigScreenText();
     const detail = screen.slice(screen.indexOf("if (phase === 'detail' && selected) {"), screen.indexOf('title="Remove from this wallet"'));
     const newOpOk = (src) =>
       /\{selected\.localSigner\.toLowerCase\(\) === \(phraseSigner \?\? ''\)\.toLowerCase\(\) \? \(\s*<Button\s*title="New operation \(send\)"/.test(src) &&
@@ -1545,11 +1558,12 @@ console.log('check-multisig: the multisig as an account in the switcher (phase 1
     // collecting confirms before discarding it (it is abandoned when the new
     // request is built), with the exact wording.
     check('detail: "New operation (send)" confirms before discarding a collecting operation (finding 3)',
-      /if \(selected\.operations\.some\(\(o\) => o\.status === 'collecting'\)\) \{\s*Alert\.alert\(\s*tx\('Start a new operation\?'\),\s*tx\('The one you are collecting approvals for will be discarded\.'\),/.test(detail) &&
+      /if \(startDiscardsAnOperation\(selected\)\) \{\s*Alert\.alert\(\s*tx\('Start a new operation\?'\),\s*tx\('The one you are collecting approvals for will be discarded\.'\),/.test(detail) &&
+        screen.includes("return record.operations.some((o) => o.status === 'collecting');") &&
         /\{ text: tx\('Cancel'\), style: 'cancel' \}/.test(detail) &&
-        /\{ text: tx\('Discard and start'\), style: 'destructive', onPress: start \}/.test(detail) &&
+        /\{ text: tx\('Discard and start'\), style: 'destructive', onPress: startOperation \}/.test(detail) &&
         EN_TABLE['multisig.detail.newOperation.title'] === 'Start a new operation?' && EN_TABLE['multisig.detail.newOperation.discard'] === 'Discard and start' &&
-        /\} else \{\s*start\(\);\s*\}/.test(detail));
+        /\} else \{\s*startOperation\(\);\s*\}/.test(detail));
     // Finding 2: the History list key is not the request id alone (a legacy
     // store, or an in-place status change, could otherwise collide).
     check('detail: the History list is keyed by index + request id + status, never the request id alone (finding 2)',
@@ -1831,7 +1845,7 @@ console.log('check-multisig: phase 19 item 1 — QR codes in parts, scanning, fi
   const QRVersion = require('qrcode/lib/core/version.js');
   const QRECL = require('qrcode/lib/core/error-correction-level.js');
   const QRMode = require('qrcode/lib/core/mode.js');
-  const screen = readFileSync(join(HERE, '..', 'src', 'screens', 'MultisigScreen.tsx'), 'utf8');
+  const screen = multisigScreenText();
   const views = readFileSync(join(HERE, '..', 'src', 'screens', 'MultisigViews.tsx'), 'utf8');
   const recoveryViews = readFileSync(join(HERE, '..', 'src', 'components', 'RecoveryViews.tsx'), 'utf8');
   /** Renders a QR text exactly as PayloadQr does (react-native-qrcode-svg → qrcode.create, ecl "L") and decodes it with jsqr. */
@@ -1967,7 +1981,8 @@ console.log('check-multisig: phase 19 item 1 — QR codes in parts, scanning, fi
       /const reviewCosign = \(text: string\) => \{\s*setError\(null\);\s*setCosignReview\(\s*reviewMultisigRequestAsCosigner\(text,/.test(screen));
   check('submitting side: "Scan an approval" hands the scanned text to onAddApproval — the paste button\'s reader — and the file button to addApproval',
     scanWired(collect, "t\\('multisig\\.scan\\.approval'\\)", '(text) => void onAddApproval(text)') && collect.includes('onPress={() => void onAddApproval(approvalInput)}') &&
-      /const onPickApprovalFile = \(\) => pickInto\(addApproval\);/.test(screen) && /const \{ op: next \} = addMultisigApproval\(selected, op, text\);/.test(screen));
+      /const onPickApprovalFile = \(\) => pickInto\(addApproval\);/.test(screen) && /const next = await addApprovalStep\(selected, op, text, \{ addMultisigApproval, saveMultisigOperation \}\);/.test(screen) &&
+      /const \{ op: next \} = effects\.addMultisigApproval\(record, op, text\);/.test(screen));
   check('adding a multisig: "Scan a record" hands the text to onReviewImport, the paste reader; the file button to reviewImport',
     scanWired(importPhase, "t\\('multisig\\.scan\\.record'\\)", 'onReviewImport') && importPhase.includes('onPress={() => onReviewImport(importInput)}') && importPhase.includes('onPress={() => void pickInto(reviewImport)}'));
   check('the request, approval and record QR codes are shown through MultisigPayloadQr (parts when needed); no single oversized code is left',
@@ -2033,7 +2048,8 @@ console.log('check-multisig: phase 19 item 1 — QR codes in parts, scanning, fi
     wrongNameRefusal);
   check('screen + views: the save button writes through the shared shareTextFile with multisigFileContents; opening refuses through multisigFileRefusal',
     /shareTextFile\(\{\s*directory: MULTISIG_EXPORT_DIRECTORY,\s*fileName: \(\) => fileName,\s*contents: \(\) => multisigFileContents\(text\),/.test(views) && !/shareJsonFile|new File\(/.test(views) &&
-      /await accept\(multisigFileText\(picked\.text, picked\)\);\s*\} catch \(e\) \{\s*setError\(multisigFileRefusal\(e\)\);/.test(screen));
+      /await accept\(effects\.multisigFileText\(picked\.text, picked\)\);\s*return \{ kind: 'accepted' \};\s*\} catch \(e\) \{\s*return \{ kind: 'refused', message: effects\.multisigFileRefusal\(e\) \};/.test(screen) &&
+      screen.includes("if (outcome.kind === 'refused') setError(outcome.message);"));
   // Finding 1: a FILE-READ failure (not a wrong-contents one) is wrapped in a
   // plain sentence and routed through the refusal path, never shown raw.
   const readRefusal = multisigFileRefusal(new Error('It could not be read on this device. Some file pickers do not give the app permission to read the chosen file; use Share, Copy or the QR scan instead.'));
@@ -2426,7 +2442,7 @@ const read2 = (rel) => readFileSync(join(HERE, '..', rel), 'utf8');
 /** Phase 26 item 4: the removal dialog's body, then the pending-list sentence; a failed pending-list step is named. */
 const MS_PENDING_SENTENCE_OK = (screen) =>
   screen.includes("Alert.alert(t('multisig.remove.title'), `${removeMultisigMessage(selected)} ${removalPendingSentence()}`, [") &&
-  screen.includes('const failure = removalPendingFailure(pending);') && screen.includes('if (failure) Alert.alert(failure.title, failure.body);');
+  screen.includes("return { kind: 'removed', failure: effects.removalPendingFailure(pending) };") && screen.includes('if (outcome.failure) present(outcome.failure.title, outcome.failure.body);');
 // ===========================================================================
 console.log('check-multisig: removing a record forgets its pending-list entries (phase 26 item 4)');
 // ===========================================================================
@@ -2456,10 +2472,10 @@ console.log('check-multisig: removing a record forgets its pending-list entries 
   check('a damaged pending list never blocks the removal: the record is gone, "read-only" returned, the list byte for byte',
     ro.state === 'read-only' && (await listMultisigRecords(undefined, st)).length === 0 && st._map.get(PT.PENDING_TX_KEY) === '{"version":1,"records":[{"kind":"tx"}]}');
   check('the removal dialog keeps its body and ends with the pending-list sentence',
-    MS_PENDING_SENTENCE_OK(read2('src/screens/MultisigScreen.tsx')));
-  check('…mutant caught: the dialog without the sentence', !MS_PENDING_SENTENCE_OK(read2('src/screens/MultisigScreen.tsx').replace(' ${removalPendingSentence()}`', '`')));
+    MS_PENDING_SENTENCE_OK(multisigScreenText()));
+  check('…mutant caught: the dialog without the sentence', !MS_PENDING_SENTENCE_OK(multisigScreenText().replace(' ${removalPendingSentence()}`', '`')));
   check('…mutant caught: the screen ignoring a step that did not complete',
-    !MS_PENDING_SENTENCE_OK(read2('src/screens/MultisigScreen.tsx').replace('if (failure) Alert.alert(failure.title, failure.body);', '')));
+    !MS_PENDING_SENTENCE_OK(multisigScreenText().replace('if (outcome.failure) present(outcome.failure.title, outcome.failure.body);', '')));
   const m = await importMutant('src/wallet/multisig.ts',
     'return forgetPendingRecordsOfSender(pendingStore, removed.address, { exceptChains: sameAddressChains });',
     'return forgetPendingRecordsOfSender(pendingStore, removed.address);');
@@ -2488,20 +2504,19 @@ console.log('check-multisig: wipe');
 // replaces the confirm only once the prompt is approved (source pins).
 // ---------------------------------------------------------------------------
 {
-  const { readFileSync: readGuardSrc } = await import('node:fs');
-  const guardScreen = readGuardSrc(new URL('../src/screens/MultisigScreen.tsx', import.meta.url), 'utf8');
+  const guardScreen = multisigScreenText();
   const msGuardOk = (src) => {
-    const sub = src.slice(src.indexOf('const onSubmit = async (step: PrePromptStep) => {'), src.indexOf('submitMultisigWithGate({', src.indexOf('const onSubmit = async (step')));
-    return ["  const prePrompt = usePrePromptGuard();\n", "  const onSubmitTap = () => void prePrompt.guard.run((step) => onSubmit(step));\n  const onSubmit = async (step: PrePromptStep) => {\n", "    const requireLocalAuthAfterChecks = async (title: string) => {\n      step('final');\n      const auth = await requireLocalAuth(title);\n      if (auth.ok) {\n        // Pass p28-emu5 finding 2: the 'approved' line is drawn before the\n        // signing key is prepared (pre-prompt-guard.ts afterDeviceApproval).\n        await afterDeviceApproval(step);\n        setPhase('sending');\n      }\n      return auth;\n    };\n", "        requireAuth: requireLocalAuthAfterChecks,\n"].every((x) => src.includes(x)) && sub.length > 0 && sub.split("setPhase('sending')").length === 2;
+    const sub = src.slice(src.indexOf('const onSubmit = async (step: PrePromptStep) => {'), src.indexOf('const outcome = await submit(', src.indexOf('const onSubmit = async (step')));
+    return ["  const prePrompt = usePrePromptGuard();\n", "  const onSubmitTap = () => void prePrompt.guard.run((step) => onSubmit(step));\n  const onSubmit = async (step: PrePromptStep) => {\n", "    const requireLocalAuthAfterChecks = async (title: string) => {\n      step('final');\n      const auth = await requireLocalAuth(title);\n      if (auth.ok) {\n        await afterDeviceApproval(step);\n        setPhase(AFTER.submit.approved);\n      }\n      return auth;\n    };\n", "      { record: selected, op, submission, requireAuth: requireLocalAuthAfterChecks, signWith },\n", "  submit: { approved: 'sending',"].every((x) => src.includes(x)) && sub.length > 0 && sub.split('setPhase(AFTER.submit.approved)').length === 2;
   };
   check('phase 27 item 2 / phase 29 item 1 (b): onSubmit runs under the guard, "final" just before the device prompt, the "approved" line once it is approved, then the spinner',
     msGuardOk(guardScreen));
   // Phase 29 item 1 (b) (pass p28-emu5 finding 2): once the device prompt has approved, the 'approved' line is drawn
   // (afterDeviceApproval) before the spinner replaces the confirm and the signing key is prepared.
   check('phase 29 item 1 (b) (mutant): the "approved" stage removed after the device prompt is caught',
-    !msGuardOk(guardScreen.replace("        await afterDeviceApproval(step);\n        setPhase('sending');", "        setPhase('sending');")));
+    !msGuardOk(guardScreen.replace('        await afterDeviceApproval(step);\n        setPhase(AFTER.submit.approved);', '        setPhase(AFTER.submit.approved);')));
   check('phase 29 item 1 (b) (mutant): the spinner set before the "approved" stage is drawn is caught',
-    !msGuardOk(guardScreen.replace("        await afterDeviceApproval(step);\n        setPhase('sending');", "        setPhase('sending');\n        await afterDeviceApproval(step);")));
+    !msGuardOk(guardScreen.replace('        await afterDeviceApproval(step);\n        setPhase(AFTER.submit.approved);', '        setPhase(AFTER.submit.approved);\n        await afterDeviceApproval(step);')));
   check('phase 27 item 2: Approve and submit and Back disabled while the guard runs, the busy line under it; no button calls onSubmit outside the guard',
     guardScreen.includes("<Button title=\"Approve and submit\" onPress={onSubmitTap} disabled={readiness !== null || prePrompt.stage !== 'idle'} />\n            <PrePromptCheckNote stage={prePrompt.stage} />\n            <Button\n              title=\"Back\"\n              variant=\"secondary\"\n              disabled={prePrompt.stage !== 'idle'}\n") && !guardScreen.includes('onPress={() => void onSubmit()}'));
 }

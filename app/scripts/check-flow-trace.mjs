@@ -10,7 +10,9 @@
 //      parent's; a render on a macrotask, after every settled promise; an
 //      import without a stand-in refused (and the other refusals of the
 //      loader); the naming of state variables; the steps of a scenario and
-//      the view recorded after each.
+//      the view recorded after each; React Navigation's hooks (useNavigation
+//      and useFocusEffect) and the focus step, on a second made-up screen
+//      that takes no props.
 //   2. The recorder of the arguments a step passes to its effects.
 //   3. The rule that a world keeps confusable values apart, and the worlds of
 //      the tables built on the helper (the Swap screen's today).
@@ -216,6 +218,17 @@ const MUTANTS = [
   ["the scenario's world laid under the table's defaults", '    ...structuredClone(defaults ?? {}),\n    ...structuredClone(scenarioWorld ?? {}),\n', '    ...structuredClone(scenarioWorld ?? {}),\n    ...structuredClone(defaults ?? {}),\n'],
   ["the world's defaults left out", '    ...structuredClone(defaults ?? {}),\n', ''],
   ['a failure set by the world ignored', '      if (f) return new Error(', '      if (false) return new Error('],
+  // React Navigation's hooks and the focus step.
+  ['useFocusEffect: the effect not run when the screen mounts focused', '        if (navigation.isFocused()) {\n          cleanup = callback();\n          isFocused = true;\n        }\n', ''],
+  ['useFocusEffect: a blur does not run the cleanup', '          if (cleanup !== undefined) cleanup();\n          cleanup = undefined;\n', '          cleanup = undefined;\n'],
+  ['useFocusEffect: a focus after a blur does not run the effect again', '          cleanup = callback();\n          isFocused = true;\n        });', '          isFocused = true;\n        });'],
+  ["useFocusEffect: the effect's identity ignored (an effect of the navigation only)", '      }, [effect, navigation]);', '      }, [navigation]);'],
+  ["useFocusEffect: its own cleanup does not run the effect's cleanup", '        return () => {\n          if (cleanup !== undefined) cleanup();\n          unsubscribeFocus();', '        return () => {\n          unsubscribeFocus();'],
+  ['useNavigation gives another object than the navigation prop', 'useNavigation: () => env.navigation,', 'useNavigation: () => ({ ...env.navigation }),'],
+  ['a focus step that does not change the focus', '          focused = step.focus;\n', ''],
+  ['a focus step that calls no listener', "          for (const fn of [...listeners[step.focus ? 'focus' : 'blur']]) fn();\n", ''],
+  ['a focus step that changes nothing accepted', "          if (focused === step.focus) throw new Error(`the screen is already ${focused ? 'focused' : 'left'}`);\n", ''],
+  ['a focus or blur listener never removed', 'return () => listeners[event].delete(fn);', 'return () => {};'],
   // The recorder of arguments.
   ['recorder: arguments named from the second position', 'const i = (namesOf.get(effect) ?? []).indexOf(head);', 'const i = (namesOf.get(effect) ?? []).indexOf(head) + 1;'],
   ['recorder: calls counted across effects', 'const call = counts.get(name) ?? 0;', 'const call = log.length;'],

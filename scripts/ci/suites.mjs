@@ -297,6 +297,25 @@ export const APP_SCRIPTS = {
   // The Cold sign screen's table on flow-trace.mjs: its stand-ins, its world
   // and its scenarios (used by check-cold-sign-flow.mjs).
   'cold-sign-trace.mjs': { kind: 'helper' },
+  // The Multisig screen's flow separated from its layout
+  // (src/screens/multisig/), held as the Cold sign screen's is: every
+  // scenario against fixtures/multisig-trace-before.json (the screen left or
+  // closed while a call is held among them), the line that no device prompt
+  // comes before the final press, no signWith before its device prompt and
+  // no key is opened outside it, with mutants that move or drop the prompt or
+  // call signWith at a review; the honesty lines on every phase; today's
+  // behaviour where the account or the network changes before the final
+  // press; mutants of the screen's files (the late-answer guards, the error
+  // wording, every value the screen hands to the hook and the steps, the two
+  // paths, the threshold, and the account and network of a review handed in
+  // place of those of the moment); each step of multisig-flow.ts with
+  // recording fakes and planted mutants; the gates' order in
+  // wallet/multisig.ts and in the stand-ins that take its place; and what
+  // multisig-flow.ts loads and reaches.
+  'check-multisig-flow.mjs': { kind: 'offline', summary: 'counts' },
+  // The Multisig screen's table on flow-trace.mjs: its stand-ins, its world
+  // and its scenarios (used by check-multisig-flow.mjs).
+  'multisig-trace.mjs': { kind: 'helper' },
   // The stand-ins the Staking and Lend tables share (the views' pieces, the
   // pre-prompt guard, the wallet's and the preferences' contexts and the
   // signature, the digest of what a view draws).
