@@ -1,0 +1,5481 @@
+{
+ "source": {
+  "file": "src/ui/WarningBox.tsx",
+  "commit": "b67b240",
+  "sha256": "f51386d8b7f2660c6659a99a5c8a0850aeac363f6f1bb5dc0f2e5809b7a6493c"
+ },
+ "cases": {
+  "child=entry announce=false speech=false lang=en theme=symbolic": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "No answer from the network in time."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "No usable answer from the network."
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=entry announce=false speech=false lang=en theme=light": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "No answer from the network in time."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "No usable answer from the network."
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=entry announce=false speech=false lang=en theme=dark": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "No answer from the network in time."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "No usable answer from the network."
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=entry announce=false speech=false lang=es theme=symbolic": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "La red no respondió a tiempo."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "La red no dio una respuesta utilizable."
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=entry announce=false speech=false lang=es theme=light": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "La red no respondió a tiempo."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "La red no dio una respuesta utilizable."
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=entry announce=false speech=false lang=es theme=dark": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "La red no respondió a tiempo."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "La red no dio una respuesta utilizable."
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=entry announce=false speech=true lang=en theme=symbolic": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Warning: No answer from the network in time.",
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "No answer from the network in time."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Warning: No usable answer from the network.",
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "No usable answer from the network."
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=entry announce=false speech=true lang=en theme=light": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Warning: No answer from the network in time.",
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "No answer from the network in time."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Warning: No usable answer from the network.",
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "No usable answer from the network."
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=entry announce=false speech=true lang=en theme=dark": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Warning: No answer from the network in time.",
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "No answer from the network in time."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Warning: No usable answer from the network.",
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "No usable answer from the network."
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=entry announce=false speech=true lang=es theme=symbolic": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Advertencia: La red no respondió a tiempo.",
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "La red no respondió a tiempo."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Advertencia: La red no dio una respuesta utilizable.",
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "La red no dio una respuesta utilizable."
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=entry announce=false speech=true lang=es theme=light": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Advertencia: La red no respondió a tiempo.",
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "La red no respondió a tiempo."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Advertencia: La red no dio una respuesta utilizable.",
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "La red no dio una respuesta utilizable."
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=entry announce=false speech=true lang=es theme=dark": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Advertencia: La red no respondió a tiempo.",
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "La red no respondió a tiempo."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Advertencia: La red no dio una respuesta utilizable.",
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "La red no dio una respuesta utilizable."
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=entry announce=true speech=false lang=en theme=symbolic": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "No answer from the network in time."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "No usable answer from the network."
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t2",
+     250
+    ],
+    [
+     "timer runs",
+     "t2"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t3",
+     250
+    ],
+    [
+     "timer cleared",
+     "t3"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=entry announce=true speech=false lang=en theme=light": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "No answer from the network in time."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "No usable answer from the network."
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t2",
+     250
+    ],
+    [
+     "timer runs",
+     "t2"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t3",
+     250
+    ],
+    [
+     "timer cleared",
+     "t3"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=entry announce=true speech=false lang=en theme=dark": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "No answer from the network in time."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "No usable answer from the network."
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t2",
+     250
+    ],
+    [
+     "timer runs",
+     "t2"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t3",
+     250
+    ],
+    [
+     "timer cleared",
+     "t3"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=entry announce=true speech=false lang=es theme=symbolic": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "La red no respondió a tiempo."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "La red no dio una respuesta utilizable."
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t2",
+     250
+    ],
+    [
+     "timer runs",
+     "t2"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t3",
+     250
+    ],
+    [
+     "timer cleared",
+     "t3"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=entry announce=true speech=false lang=es theme=light": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "La red no respondió a tiempo."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "La red no dio una respuesta utilizable."
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t2",
+     250
+    ],
+    [
+     "timer runs",
+     "t2"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t3",
+     250
+    ],
+    [
+     "timer cleared",
+     "t3"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=entry announce=true speech=false lang=es theme=dark": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "La red no respondió a tiempo."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "La red no dio una respuesta utilizable."
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t2",
+     250
+    ],
+    [
+     "timer runs",
+     "t2"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t3",
+     250
+    ],
+    [
+     "timer cleared",
+     "t3"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=entry announce=true speech=true lang=en theme=symbolic": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Warning: No answer from the network in time.",
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "No answer from the network in time."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Warning: No usable answer from the network.",
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "No usable answer from the network."
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t2",
+     250
+    ],
+    [
+     "timer runs",
+     "t2"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t3",
+     250
+    ],
+    [
+     "timer cleared",
+     "t3"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=entry announce=true speech=true lang=en theme=light": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Warning: No answer from the network in time.",
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "No answer from the network in time."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Warning: No usable answer from the network.",
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "No usable answer from the network."
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t2",
+     250
+    ],
+    [
+     "timer runs",
+     "t2"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t3",
+     250
+    ],
+    [
+     "timer cleared",
+     "t3"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=entry announce=true speech=true lang=en theme=dark": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Warning: No answer from the network in time.",
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "No answer from the network in time."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Warning: No usable answer from the network.",
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "No usable answer from the network."
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t2",
+     250
+    ],
+    [
+     "timer runs",
+     "t2"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t3",
+     250
+    ],
+    [
+     "timer cleared",
+     "t3"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=entry announce=true speech=true lang=es theme=symbolic": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Advertencia: La red no respondió a tiempo.",
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "La red no respondió a tiempo."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Advertencia: La red no dio una respuesta utilizable.",
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "La red no dio una respuesta utilizable."
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t2",
+     250
+    ],
+    [
+     "timer runs",
+     "t2"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t3",
+     250
+    ],
+    [
+     "timer cleared",
+     "t3"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=entry announce=true speech=true lang=es theme=light": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Advertencia: La red no respondió a tiempo.",
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "La red no respondió a tiempo."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Advertencia: La red no dio una respuesta utilizable.",
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "La red no dio una respuesta utilizable."
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t2",
+     250
+    ],
+    [
+     "timer runs",
+     "t2"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t3",
+     250
+    ],
+    [
+     "timer cleared",
+     "t3"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=entry announce=true speech=true lang=es theme=dark": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Advertencia: La red no respondió a tiempo.",
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "La red no respondió a tiempo."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Advertencia: La red no dio una respuesta utilizable.",
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "La red no dio una respuesta utilizable."
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t2",
+     250
+    ],
+    [
+     "timer runs",
+     "t2"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t3",
+     250
+    ],
+    [
+     "timer cleared",
+     "t3"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=plain announce=false speech=false lang=en theme=symbolic": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "This sentence is not an entry of the string table."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "Nor is this second sentence."
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=plain announce=false speech=false lang=en theme=light": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "This sentence is not an entry of the string table."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "Nor is this second sentence."
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=plain announce=false speech=false lang=en theme=dark": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "This sentence is not an entry of the string table."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "Nor is this second sentence."
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=plain announce=false speech=false lang=es theme=symbolic": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "This sentence is not an entry of the string table."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "Nor is this second sentence."
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=plain announce=false speech=false lang=es theme=light": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "This sentence is not an entry of the string table."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "Nor is this second sentence."
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=plain announce=false speech=false lang=es theme=dark": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "This sentence is not an entry of the string table."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "Nor is this second sentence."
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=plain announce=false speech=true lang=en theme=symbolic": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Warning: This sentence is not an entry of the string table.",
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "This sentence is not an entry of the string table."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Warning: Nor is this second sentence.",
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "Nor is this second sentence."
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=plain announce=false speech=true lang=en theme=light": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Warning: This sentence is not an entry of the string table.",
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "This sentence is not an entry of the string table."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Warning: Nor is this second sentence.",
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "Nor is this second sentence."
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=plain announce=false speech=true lang=en theme=dark": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Warning: This sentence is not an entry of the string table.",
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "This sentence is not an entry of the string table."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Warning: Nor is this second sentence.",
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "Nor is this second sentence."
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=plain announce=false speech=true lang=es theme=symbolic": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Advertencia: This sentence is not an entry of the string table.",
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "This sentence is not an entry of the string table."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Advertencia: Nor is this second sentence.",
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "Nor is this second sentence."
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=plain announce=false speech=true lang=es theme=light": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Advertencia: This sentence is not an entry of the string table.",
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "This sentence is not an entry of the string table."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Advertencia: Nor is this second sentence.",
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "Nor is this second sentence."
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=plain announce=false speech=true lang=es theme=dark": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Advertencia: This sentence is not an entry of the string table.",
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "This sentence is not an entry of the string table."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Advertencia: Nor is this second sentence.",
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "Nor is this second sentence."
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=plain announce=true speech=false lang=en theme=symbolic": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "This sentence is not an entry of the string table."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "Nor is this second sentence."
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t2",
+     250
+    ],
+    [
+     "timer runs",
+     "t2"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t3",
+     250
+    ],
+    [
+     "timer cleared",
+     "t3"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=plain announce=true speech=false lang=en theme=light": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "This sentence is not an entry of the string table."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "Nor is this second sentence."
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t2",
+     250
+    ],
+    [
+     "timer runs",
+     "t2"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t3",
+     250
+    ],
+    [
+     "timer cleared",
+     "t3"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=plain announce=true speech=false lang=en theme=dark": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "This sentence is not an entry of the string table."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "Nor is this second sentence."
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t2",
+     250
+    ],
+    [
+     "timer runs",
+     "t2"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t3",
+     250
+    ],
+    [
+     "timer cleared",
+     "t3"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=plain announce=true speech=false lang=es theme=symbolic": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "This sentence is not an entry of the string table."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "Nor is this second sentence."
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t2",
+     250
+    ],
+    [
+     "timer runs",
+     "t2"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t3",
+     250
+    ],
+    [
+     "timer cleared",
+     "t3"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=plain announce=true speech=false lang=es theme=light": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "This sentence is not an entry of the string table."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "Nor is this second sentence."
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t2",
+     250
+    ],
+    [
+     "timer runs",
+     "t2"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t3",
+     250
+    ],
+    [
+     "timer cleared",
+     "t3"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=plain announce=true speech=false lang=es theme=dark": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "This sentence is not an entry of the string table."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "Nor is this second sentence."
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t2",
+     250
+    ],
+    [
+     "timer runs",
+     "t2"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t3",
+     250
+    ],
+    [
+     "timer cleared",
+     "t3"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=plain announce=true speech=true lang=en theme=symbolic": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Warning: This sentence is not an entry of the string table.",
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "This sentence is not an entry of the string table."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Warning: Nor is this second sentence.",
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "Nor is this second sentence."
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t2",
+     250
+    ],
+    [
+     "timer runs",
+     "t2"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t3",
+     250
+    ],
+    [
+     "timer cleared",
+     "t3"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=plain announce=true speech=true lang=en theme=light": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Warning: This sentence is not an entry of the string table.",
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "This sentence is not an entry of the string table."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Warning: Nor is this second sentence.",
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "Nor is this second sentence."
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t2",
+     250
+    ],
+    [
+     "timer runs",
+     "t2"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t3",
+     250
+    ],
+    [
+     "timer cleared",
+     "t3"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=plain announce=true speech=true lang=en theme=dark": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Warning: This sentence is not an entry of the string table.",
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "This sentence is not an entry of the string table."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Warning: Nor is this second sentence.",
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "Nor is this second sentence."
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t2",
+     250
+    ],
+    [
+     "timer runs",
+     "t2"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t3",
+     250
+    ],
+    [
+     "timer cleared",
+     "t3"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=plain announce=true speech=true lang=es theme=symbolic": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Advertencia: This sentence is not an entry of the string table.",
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "This sentence is not an entry of the string table."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Advertencia: Nor is this second sentence.",
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "Nor is this second sentence."
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t2",
+     250
+    ],
+    [
+     "timer runs",
+     "t2"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t3",
+     250
+    ],
+    [
+     "timer cleared",
+     "t3"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=plain announce=true speech=true lang=es theme=light": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Advertencia: This sentence is not an entry of the string table.",
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "This sentence is not an entry of the string table."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Advertencia: Nor is this second sentence.",
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "Nor is this second sentence."
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t2",
+     250
+    ],
+    [
+     "timer runs",
+     "t2"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t3",
+     250
+    ],
+    [
+     "timer cleared",
+     "t3"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=plain announce=true speech=true lang=es theme=dark": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Advertencia: This sentence is not an entry of the string table.",
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "This sentence is not an entry of the string table."
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "accessibilityLabel": "Advertencia: Nor is this second sentence.",
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": "Nor is this second sentence."
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t2",
+     250
+    ],
+    [
+     "timer runs",
+     "t2"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "timer set",
+     "t3",
+     250
+    ],
+    [
+     "timer cleared",
+     "t3"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=element announce=false speech=false lang=en theme=symbolic": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "An element child"
+     }
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "Another element child"
+     }
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=element announce=false speech=false lang=en theme=light": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "An element child"
+     }
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "Another element child"
+     }
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=element announce=false speech=false lang=en theme=dark": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "An element child"
+     }
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "Another element child"
+     }
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=element announce=false speech=false lang=es theme=symbolic": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "An element child"
+     }
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "Another element child"
+     }
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=element announce=false speech=false lang=es theme=light": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "An element child"
+     }
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "Another element child"
+     }
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=element announce=false speech=false lang=es theme=dark": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "An element child"
+     }
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "Another element child"
+     }
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=element announce=false speech=true lang=en theme=symbolic": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "An element child"
+     }
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "Another element child"
+     }
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=element announce=false speech=true lang=en theme=light": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "An element child"
+     }
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "Another element child"
+     }
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=element announce=false speech=true lang=en theme=dark": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "An element child"
+     }
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "Another element child"
+     }
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=element announce=false speech=true lang=es theme=symbolic": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "An element child"
+     }
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "Another element child"
+     }
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=element announce=false speech=true lang=es theme=light": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "An element child"
+     }
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "Another element child"
+     }
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=element announce=false speech=true lang=es theme=dark": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "An element child"
+     }
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "Another element child"
+     }
+    }
+   },
+   "log": [
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=element announce=true speech=false lang=en theme=symbolic": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "An element child"
+     }
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "Another element child"
+     }
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=element announce=true speech=false lang=en theme=light": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "An element child"
+     }
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "Another element child"
+     }
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=element announce=true speech=false lang=en theme=dark": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "An element child"
+     }
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "Another element child"
+     }
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=element announce=true speech=false lang=es theme=symbolic": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "An element child"
+     }
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "Another element child"
+     }
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=element announce=true speech=false lang=es theme=light": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "An element child"
+     }
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "Another element child"
+     }
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=element announce=true speech=false lang=es theme=dark": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "An element child"
+     }
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "Another element child"
+     }
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=element announce=true speech=true lang=en theme=symbolic": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "An element child"
+     }
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "Another element child"
+     }
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=element announce=true speech=true lang=en theme=light": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "An element child"
+     }
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "Another element child"
+     }
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=element announce=true speech=true lang=en theme=dark": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "An element child"
+     }
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "Another element child"
+     }
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=element announce=true speech=true lang=es theme=symbolic": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "An element child"
+     }
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "theme.warningSurface",
+      "borderColor": "theme.warningBorder",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "theme.warningText",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "Another element child"
+     }
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=element announce=true speech=true lang=es theme=light": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "An element child"
+     }
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#fff6e5",
+      "borderColor": "#e6b35a",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#7a4a00",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "Another element child"
+     }
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  },
+  "child=element announce=true speech=true lang=es theme=dark": {
+   "drawn": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "An element child"
+     }
+    }
+   },
+   "changed": {
+    "el": "View",
+    "props": {
+     "accessibilityLiveRegion": "polite",
+     "accessible": true,
+     "onLayout": "ƒ",
+     "ref": "‹ref›",
+     "style": {
+      "backgroundColor": "#332916",
+      "borderColor": "#8a6a2f",
+      "borderRadius": 12,
+      "borderWidth": 1,
+      "padding": 14
+     }
+    },
+    "children": {
+     "el": "Text",
+     "props": {
+      "style": {
+       "color": "#f0c987",
+       "fontSize": 14,
+       "lineHeight": 20
+      }
+     },
+     "children": {
+      "el": "Text",
+      "props": {},
+      "children": "Another element child"
+     }
+    }
+   },
+   "log": [
+    [
+     "timer set",
+     "t1",
+     250
+    ],
+    [
+     "timer runs",
+     "t1"
+    ],
+    [
+     "accessibility event",
+     "View at r",
+     "focus"
+    ],
+    [
+     "unmounted"
+    ]
+   ]
+  }
+ }
+}

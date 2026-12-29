@@ -4243,4 +4243,10 @@ export const en = {
   'prompt.recordsBackup.export': 'Approve making an encrypted backup of your records',
   'prompt.recordsBackup.import': 'Approve opening an encrypted backup of your records',
   // ---- END the titles of the key vault's own device prompts ----
+  // ---- BEGIN the pieces of the one confirm layout (src/ui/ConfirmDetails.tsx, src/ui/FeeTotalRow.tsx)
+  'confirm.details': 'Details',
+  'confirm.exact': 'Exact: {amount}',
+  'confirm.exact.hint': 'Shows the exact figure',
+  'confirm.spoken.atMost': 'at most {amount}',
+  // ---- END the pieces of the one confirm layout ----
 } as const;

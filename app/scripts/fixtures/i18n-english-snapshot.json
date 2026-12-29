@@ -2700,6 +2700,22 @@
     "en": "Status"
   },
   {
+    "id": "confirm.details",
+    "en": "Details"
+  },
+  {
+    "id": "confirm.exact",
+    "en": "Exact: {amount}"
+  },
+  {
+    "id": "confirm.exact.hint",
+    "en": "Shows the exact figure"
+  },
+  {
+    "id": "confirm.spoken.atMost",
+    "en": "at most {amount}"
+  },
+  {
     "id": "connections.browser.intro",
     "en": "Sites opened from Apps (test networks only). Each is connected for one account on one network; disconnecting stops it from seeing your address until you connect again. A site that is open in Apps can also be disconnected from the Connection button on its browser bar."
   },

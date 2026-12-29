@@ -931,6 +931,10 @@ const VAULT_PROMPTS_NEW = [
   'prompt.vault.checkExisting', 'prompt.vault.importedKeyWrite', 'prompt.vault.importedKeyCheck', 'prompt.vault.importedKeySign', 'prompt.vault.importedKeyReveal',
   'prompt.vault.importedKeyRemove', 'prompt.recordsBackup.export', 'prompt.recordsBackup.import',
 ];
+// The pieces of the one confirm layout (src/ui/ConfirmDetails.tsx and src/ui/FeeTotalRow.tsx): the disclosure's label,
+// the exact figure under a shortened fee or total, its hint and its spoken form; one delimited block at the end of
+// en.ts / es.ts. Their texts are checked by scripts/check-confirm-pieces.mjs.
+const CONFIRM_PIECES_NEW = ['confirm.details', 'confirm.exact', 'confirm.exact.hint', 'confirm.spoken.atMost'];
 const NETWORK_SCOPE_NEW = ['banner.scope.evm', 'banner.scope.othersMain', 'banner.scope.bitcoinTest', 'banner.scope.solanaTest',
   'banner.scope.bitcoinSolanaTest', 'banner.scope.othersMixed', 'network.mark.main', 'network.mark.main.spoken'];
 // Phase 29 item 5, slice p29-K (the Spanish sweep): the <T>{…}</T> expressions the slice added. Each is an exported
@@ -984,7 +988,7 @@ const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 
     PENDING_FORGET_NEW, DOGE_ENDPOINT_NEW, EMU1_FIX_NEW, EMU2_FIX_NEW, P27_SCREENS_NEW, P27_ACTIVITY_NEW, P28_PROMPT_NEW, BTC_SIGNET_NEW, P28_FIX_NEW,
     P28_EMU3_NEW, P28_EMU2_NEW, P29_APPROVED_NEW, P29_LANES_NEW, P29H_NEW, P29J_NEW, P31_2_NEW, P31_2B_NEW, P31_3_NEW, P31_3B_NEW, P31_7_NEW, P31_10_NEW,
     P32_1I_NEW, P32_1K_NEW, P32_7E_NEW, P32_7I_NEW, P33_13_NEW, P33_21A_NEW, P33_25B_NEW, ACCOUNTS_UNREADABLE_NEW, ACCOUNTS_RESET_NEW, WIPE_CHECK_NEW, NETWORK_SCOPE_NEW, REMOVABLE_MODULE_NEW, P36_44_NEW, DEVICE_PROMPTS_NEW,
-    VAULT_PROMPTS_NEW];
+    VAULT_PROMPTS_NEW, CONFIRM_PIECES_NEW];
   const isLater = (id) => id.startsWith('settings.language.') || handleNew(id) || insightsNew(id) || spendingSolNew(id) || lendNew(id) || LATER_LISTS.some((l) => l.includes(id));
   // Every entry is accounted for: migrated (by id; its English is not compared), or in one of the named groups whose own
   // checks below look after it. A new entry is added to a group here; nothing is added to the fixture any more.

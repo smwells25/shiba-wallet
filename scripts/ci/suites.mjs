@@ -447,6 +447,15 @@ export const APP_SCRIPTS = {
   // the screens, the helper's additions and the update of the record
   // (no network).
   'check-ui-fields.mjs': { kind: 'offline', summary: 'counts' },
+  // The pieces of the one confirm layout (src/ui: Notice, ConfirmSummary,
+  // ConfirmDetails, FeeTotalRow and its amount rule, ResultView), drawn
+  // under a stand-in React that runs their effects and timers; Notice's
+  // warning tone and WarningBox held to the record of WarningBox taken before
+  // Notice existed (scripts/fixtures/warning-box-before.json), the pieces to
+  // their own record, the amount rule to a table and a seeded property check,
+  // and the Details fold to taking data only; with mutants of every rule
+  // (no network).
+  'check-confirm-pieces.mjs': { kind: 'offline', summary: 'counts' },
   // The drawing of the WalletConnect provider (src/components/WcSheetHost.tsx
   // and src/components/ConnectedAppsNotice.tsx): the provider drawn in each
   // of its states, with its hooks and modules replaced by stand-ins, held to

@@ -4236,4 +4236,10 @@ export const es: Readonly<Partial<Record<StringId, string>>> = {
   'prompt.recordsBackup.export': 'Aprobar la creación de una copia de seguridad cifrada de tus registros',
   'prompt.recordsBackup.import': 'Aprobar la apertura de una copia de seguridad cifrada de tus registros',
   // ---- END the titles of the key vault's own device prompts ----
+  // ---- BEGIN the pieces of the one confirm layout (src/ui/ConfirmDetails.tsx, src/ui/FeeTotalRow.tsx)
+  'confirm.details': 'Detalles',
+  'confirm.exact': 'Exacto: {amount}',
+  'confirm.exact.hint': 'Muestra la cifra exacta',
+  'confirm.spoken.atMost': 'como máximo {amount}',
+  // ---- END the pieces of the one confirm layout ----
 };

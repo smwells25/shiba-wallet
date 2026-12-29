@@ -1387,6 +1387,39 @@ console.log('theme contrast (the main-network badge text token):');
     contrastRatio('#ef5350', darkTheme.dangerSurface) < 4.5);
 }
 
+// The colours of the notice tones that are new (src/ui/Notice.tsx; the
+// warning tone is WarningBox's and is held above): a danger notice's body is
+// the text colour on the danger surface and its glyph the danger colour on
+// that surface; an info notice's body is the text colour on a card. Body
+// text is held to 4.5:1 (WCAG 2.2 SC 1.4.3); the glyph, a graphic that is
+// hidden from a screen reader, to 3:1 (SC 1.4.11). The rules are asked of
+// both palettes and of altered copies of them.
+console.log('theme contrast (the danger and info notice tones):');
+{
+  /** The rules for one palette: [what, holds, detail]. */
+  const noticeToneRules = (name, t) => {
+    const body = contrastRatio(t.text, t.dangerSurface);
+    const glyph = contrastRatio(t.danger, t.dangerSurface);
+    const info = contrastRatio(t.text, t.card);
+    return [
+      [`${name} danger notice body (text on dangerSurface) >= 4.5:1`, body >= 4.5, `${t.text} on ${t.dangerSurface}: ${body.toFixed(2)}:1`],
+      [`${name} danger notice glyph (danger on dangerSurface) >= 3:1`, glyph >= 3, `${t.danger} on ${t.dangerSurface}: ${glyph.toFixed(2)}:1`],
+      [`${name} info notice body (text on card) >= 4.5:1`, info >= 4.5, `${t.text} on ${t.card}: ${info.toFixed(2)}:1`],
+    ];
+  };
+  for (const [name, t] of [['light', lightTheme], ['dark', darkTheme]]) {
+    for (const [what, holds, detail] of noticeToneRules(name, t)) check(what, holds, detail);
+  }
+  // A mutant is caught only when the rule it names (by the start of its words) fails.
+  const caught = (t, rule) => noticeToneRules('altered', t).some(([what, holds]) => what.startsWith(`altered ${rule}`) && !holds);
+  check('…mutant caught: a dark danger surface light enough to bring the danger notice body below 4.5:1 (#c06868, about 3.33:1)',
+    caught({ ...darkTheme, dangerSurface: '#c06868' }, 'danger notice body'));
+  check('…mutant caught: a light danger colour too pale for the glyph on the danger surface (#f4a0a0, about 1.77:1)',
+    caught({ ...lightTheme, danger: '#f4a0a0' }, 'danger notice glyph'));
+  check('…mutant caught: the light text colour as pale as the dark palette\'s muted text, on a white card (#9aa3b0, about 2.55:1)',
+    caught({ ...lightTheme, text: '#9aa3b0' }, 'info notice body'));
+}
+
 // The TESTNET badges and network lines take their colours from the theme
 // (no hard-coded orange or white) in the screens this check owns. Swap,
 // Sessions and the WalletConnect sheet are tracked separately.
