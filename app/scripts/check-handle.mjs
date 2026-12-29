@@ -50,7 +50,9 @@ import { simulationTransport, describeAssetChanges, ENS_NAME_TOKEN_PHRASE } from
 import { recordKindOfKey } from '../src/wallet/records-backup.ts';
 import { check, failed, memoryStore, passed } from './harness.mjs';
 import { inclusionMutants } from './inclusion-mutant.mjs';
-import { appSource, createSourceQuery } from './source-query.mjs';
+import { appSource } from './source-query.mjs';
+import { partsText, screenParts } from './screen-parts.mjs';
+import { WORLD_CONSTANTS as HANDLE_WORLD, runScenario as runHandleScenario, scenarios as handleScenarios } from './handle-trace.mjs';
 
 async function rejection(fn) {
   try {
@@ -87,6 +89,69 @@ let mutantsCaught = 0;
 function caught(name, wasCaught) {
   if (wasCaught) mutantsCaught += 1;
   check(`mutant caught: ${name}`, wasCaught);
+}
+
+// What the Wallet handle screen does is read from runs of the screen under Node (handle-trace.mjs, the table that
+// check-handle-flow.mjs holds to its record), wherever its steps are written: the route file, its views or the files
+// under src/screens/handle/ (the screen's parts). A check that asks only whether something is written somewhere in
+// the screen reads the parts as one text.
+const HANDLE_PARTS = screenParts(appSource, 'Handle');
+const handleText = partsText(appSource, HANDLE_PARTS);
+const HW = HANDLE_WORLD;
+/** The transaction id of the n-th send of a run (handle-trace.mjs numbers them in order). */
+const txOf = (n) => `0x${n.toString(16).padStart(2, '0').repeat(32)}`;
+/** One scenario of handle-trace.mjs run, without its drawn views; `overlay` replaces the text of a part (a mutant). */
+async function handleRun(name, overlay = null) {
+  const scenario = handleScenarios()[name];
+  if (!scenario) throw new Error(`no handle-trace scenario "${name}"`);
+  const trace = (await runHandleScenario(scenario, { overlay })).filter((e) => e[0] !== 'drawn');
+  const bad = trace.find((e) => e[0] === 'error');
+  if (bad) throw new Error(`the scenario "${name}" did not run: ${JSON.stringify(bad)}`);
+  return trace;
+}
+/** The calls of a trace named in `names`, each as [name, ...arguments]. */
+const callsNamed = (trace, names) => trace.filter((e) => e[0] === 'call' && names.includes(e[1])).map((e) => [e[1], ...e[2]]);
+/** The values a trace sets the state `name` to, in order. */
+const setsOf = (trace, name) => trace.filter((e) => e[0] === 'set' && e[1] === name).map((e) => e[2]);
+/** The trace after the n-th press of the button titled `title` (n from 1). */
+const afterPress = (trace, title, n = 1) => {
+  let seen = 0;
+  const at = trace.findIndex((e) => e[0] === 'press' && e[1] === title && ++seen === n);
+  return at < 0 ? [] : trace.slice(at + 1);
+};
+/** The anchors the main view scrolled to in a run (each onLayout names its anchor; handle-trace.mjs lays them out 100 apart). */
+async function handleScrolls(name, overlay = null) {
+  const layouts = [];
+  const trace = await runHandleScenario(handleScenarios()[name], {
+    overlay,
+    onView: (els) => layouts.push(els.filter((e) => typeof e.props?.onLayout === 'function').map((e) => /onAnchorLayout\(\s*['"]([a-z]+)['"]/.exec(String(e.props.onLayout))?.[1] ?? '?')),
+  });
+  const out = [];
+  let k = -1;
+  for (const e of trace) {
+    if (e[0] === 'view') k += 1;
+    if (e[0] === 'call' && e[1] === 'scrollTo') out.push(layouts[k]?.[(e[2][0].y + 8) / 100 - 1] ?? `y=${e[2][0].y}`);
+  }
+  return out;
+}
+/**
+ * A mutant of the screen's code: each way names the code as one way of writing the screen has it ([anchor, the text
+ * in its place]); the first way found exactly once in exactly one part is used. Null when none is (not built).
+ */
+const handleScreenMutant = (...ways) => {
+  for (const [anchor, to] of ways) {
+    const holding = HANDLE_PARTS.filter((f) => source(f).includes(anchor));
+    if (holding.length !== 1) continue;
+    const text = source(holding[0]);
+    if (text.split(anchor).length === 2) return { [holding[0]]: text.replace(anchor, () => to) };
+  }
+  return null;
+};
+/** Runs a behaviour check (`problem`, '' when it holds) against a mutant; caught when it then names a problem. */
+async function caughtByBehaviour(label, problem, ...ways) {
+  const overlay = handleScreenMutant(...ways);
+  const found = overlay === null ? 'mutant not built' : await problem(overlay).catch((e) => `threw: ${e.message}`);
+  caught(`${label} (behaviour): ${found.slice(0, 160)}`, overlay !== null && found !== '' && !found.startsWith('threw'));
 }
 
 // ---------------------------------------------------------------------------
@@ -537,10 +602,9 @@ console.log('check-handle: the secret never in a sentence, a source file or a lo
   check('the call lines name every pinned contract in full (factory, USDC, registrar, reverse registrar)',
     H.handleCallLines(RECORD, 'prepare').join(' ').includes(ENS_V2_SEPOLIA.verifiableFactory) && H.handleCallLines(RECORD, 'prepare').join(' ').includes(ENS_V2_SEPOLIA.ethRegistrar) &&
       H.handleCallLines(RECORD, 'register').join(' ').includes(ENS_V2_SEPOLIA.v1ReverseRegistrar) && H.handleCallLines(RECORD, 'prepare')[1].includes('0.613701 USDC (613701 base units)'));
-  const screen = source('src/screens/HandleScreen.tsx');
-  const views = source('src/screens/HandleViews.tsx');
-  check('the screen and its views never read `.secret` (nothing renders or passes it on)', !/\.secret\b/.test(screen) && !/\.secret\b/.test(views));
-  check('no console call in handle.ts, the screen or its views', ![HANDLE_SOURCE, screen, views].some((s) => /\bconsole\./.test(s)));
+  // Every part of the screen (the route file, its views and the files under src/screens/handle/).
+  check(`the screen and its views never read \`.secret\` (nothing renders or passes it on; ${HANDLE_PARTS.length} parts)`, HANDLE_PARTS.length >= 2 && !/\.secret\b/.test(handleText));
+  check('no console call in handle.ts, the screen or its views', ![HANDLE_SOURCE, handleText].some((s) => /\bconsole\./.test(s)));
   check('no string table entry has a {secret} placeholder', ![...Object.values(en), ...Object.values(es)].some((v) => /\{secret\}/.test(v)));
   const secretLines = HANDLE_SOURCE.split('\n').filter((l) => /\.secret\b/.test(l)).map((l) => l.trim());
   const allowedSecretLines = [
@@ -692,37 +756,42 @@ console.log('check-handle: waiting for a transaction');
     caught(`waitForTx with ${label}, by "${name}"`, !(await rule(await handleMutant(from, to))));
   }
 
-  // The Handle screen's answer to the wait, run from the screen's own source (Node cannot render the screen): the
-  // statement that follows waitForTx in onEoaApprove, with stand-ins for what it calls.
-  const SCREEN = 'src/screens/HandleScreen.tsx';
-  const outcomeAfter = async (q, status) => {
-    const call = q.calls(q.findFunction(SCREEN, 'onEoaApprove')).find((c) => c.name === 'waitForTx');
-    let statement = call.node;
-    while (statement && !(statement.parent && Array.isArray(statement.parent.statements))) statement = statement.parent;
-    const list = statement.parent.statements;
-    const next = list[list.indexOf(statement) + 1].getText();
-    const seen = [];
-    // eslint-disable-next-line no-new-func
-    const run = new Function('status', 'afterStep', 'backToMain', 't', 'sent', 'doneJob', `return (async () => { ${next} })();`);
-    await run(status, async () => { seen.push('afterStep'); }, (text) => { seen.push(text); }, (key) => key, { txid: '0xabc' }, {});
-    return seen.join();
+  // The Handle screen's answer to the wait, by behaviour: the screen run under Node through a step whose
+  // transaction is included (the next step is quoted), reverted, not included in time, or listed in a block with no
+  // receipt; what follows the wait is the next step's quote or the sentence the main view shows.
+  const afterWait = async (name, overlay = null) => {
+    const trace = await handleRun(name, overlay);
+    const waited = trace.findIndex((e) => e[0] === 'call' && e[1] === 'waitForTx');
+    const next = trace.slice(waited + 1).find((e) => (e[0] === 'set' && e[1] === 'notice' && e[2] !== null) || (e[0] === 'call' && e[1] === 'prepareEvmSend'));
+    if (waited < 0 || !next) return `nothing after the wait in "${name}"`;
+    return next[0] === 'call' ? `quoted ${next[2][2]}` : next[2];
   };
-  const screenOk = async (q) =>
-    (await outcomeAfter(q, 'success')) === 'afterStep' && (await outcomeAfter(q, 'reverted')) === 'handle.tx.reverted' &&
-    (await outcomeAfter(q, 'timeout')) === 'handle.tx.timeout' && (await outcomeAfter(q, 'included')) === 'handle.tx.notSeen';
-  check('the Handle screen after waitForTx: success → the next step; reverted → "included but failed"; timeout → "not included yet"; included with its outcome unknown → "was included … Tap Check now"',
-    await screenOk(appSource));
-  const screenText = source(SCREEN);
-  const BRANCH = "      else if (status === 'included') backToMain(t('handle.tx.notSeen', { hash: sent.txid }));\n";
-  caught('the Handle screen without its "included" branch (an inclusion without a receipt told as "not included yet")',
-    screenText.includes(BRANCH) && !(await screenOk(createSourceQuery({ overlay: { [SCREEN]: screenText.replace(BRANCH, '') } }))));
+  const TX1 = txOf(1);
+  const WAIT_OUTCOMES = [
+    ['prepare (regular): the record stored first, then transactions 1, 2 and 3 of 3, then the wait', `quoted ${HW.USDC}`],
+    ['prepare (regular): reverted', en['handle.tx.reverted'].replace('{hash}', TX1)],
+    ['prepare (regular): not included in time', en['handle.tx.timeout'].replace('{hash}', TX1)],
+    ['prepare (regular): listed in a block with no receipt', en['handle.tx.notSeen'].replace('{hash}', TX1)],
+  ];
+  const waitProblem = async (overlay = null) => {
+    for (const [name, want] of WAIT_OUTCOMES) {
+      const got = await afterWait(name, overlay);
+      if (got !== want) return `${name}: ${got}`;
+    }
+    return '';
+  };
+  const waitFound = await waitProblem();
+  check('the Handle screen after waitForTx: success → the next step; reverted → "included but failed"; timeout → "not included yet"; included with its outcome unknown → "was included … Tap Check now" (behaviour)',
+    waitFound === '', waitFound);
+  await caughtByBehaviour('the Handle screen without its "included" branch (an inclusion without a receipt told as "not included yet")', waitProblem,
+    ["else if (status === 'included') backToMain(t('handle.tx.notSeen', { hash: sent.txid }));", "else if (status === 'included' && false) backToMain(t('handle.tx.notSeen', { hash: sent.txid }));"]);
 }
 
 // ---------------------------------------------------------------------------
 console.log('check-handle: strings (English in en.ts, a Spanish line for each)');
 // ---------------------------------------------------------------------------
 {
-  const ids = [...new Set([...HANDLE_SOURCE.matchAll(/\bt\('([a-zA-Z0-9.-]+)'/g), ...source('src/screens/HandleScreen.tsx').matchAll(/\bt\('([a-zA-Z0-9.-]+)'/g)].map((m) => m[1]))];
+  const ids = [...new Set([...HANDLE_SOURCE.matchAll(/\bt\('([a-zA-Z0-9.-]+)'/g), ...handleText.matchAll(/\bt\('([a-zA-Z0-9.-]+)'/g)].map((m) => m[1]))];
   const missing = ids.filter((id) => !(id in en) || !(id in es));
   check(`every t('…') id in handle.ts and the screen is in en.ts and es.ts (${ids.length} ids)`, ids.length >= 80 && missing.length === 0, missing.join(', '));
   check('the intro’s redeploy sentence (exact, from WALLET_HANDLES.md section 1)',
@@ -740,20 +809,94 @@ console.log('check-handle: source pins (screen, Home, Receive, route)');
 // ---------------------------------------------------------------------------
 {
   const screen = source('src/screens/HandleScreen.tsx');
-  const authorize = screen.slice(screen.indexOf('const authorizeJob = async'), screen.indexOf('const onEoaApprove = async'));
-  check('the register path goes through gateRegister (progress → pre-flight → spending limits and the prompt)',
-    /gateRegister\(\{[\s\S]*progress: \(\) => readHandleProgress\(node, rec\)[\s\S]*preflight: \(\) => preflightRegister\(node, rec\)[\s\S]*authorize: spendingAndPrompt/.test(authorize) &&
-      (screen.match(/requireLocalAuth\(/g) ?? []).length === 1 && authorize.includes('requireLocalAuth(j.title)'));
-  const prepare = screen.slice(screen.indexOf('const onPrepare = async'), screen.indexOf('const onRegisterOrContinue = async'));
-  check('Prepare stores the record (with the secret) BEFORE anything is quoted or sent',
-    prepare.indexOf('savePendingHandle(AsyncStorage, rec)') > 0 && prepare.indexOf('savePendingHandle(AsyncStorage, rec)') < prepare.indexOf('openJob('));
+  // The register path, by behaviour: after "Approve and send" on Register, the register gate reads the progress and
+  // the register pre-flight, then the spending limits (the fee counted) and the device prompt titled for the job; a
+  // gate that stops it, or reads the wait again, leaves no prompt and nothing signed.
+  const REGISTER_RUN = 'register (regular): register, then the reverse record, then Done';
+  const registerProblem = async (overlay = null) => {
+    const after = afterPress(await handleRun(REGISTER_RUN, overlay), 'Approve and send');
+    const steps = callsNamed(after, ['gateRegister', 'readHandleProgress', 'preflightRegister', 'spendingGateForQuote', 'requireLocalAuth', 'signWith']).slice(0, 6).map((c) => c[0]);
+    if (steps.join() !== 'gateRegister,readHandleProgress,preflightRegister,spendingGateForQuote,requireLocalAuth,signWith') return `the order: ${steps.join()}`;
+    const prompt = callsNamed(after, ['requireLocalAuth'])[0];
+    if (prompt[1] !== 'Approve registering shibatrace.eth') return `the prompt: ${prompt[1]}`;
+    for (const name of ["register (regular): the gate's pre-flight fails, no prompt", 'register (regular): the gate reads the wait again, no prompt']) {
+      const stopped = afterPress(await handleRun(name, overlay), 'Approve and send');
+      const late = callsNamed(stopped, ['spendingGateForQuote', 'requireLocalAuth', 'signWith', 'sendEvm']);
+      if (!callsNamed(stopped, ['gateRegister']).length || late.length) return `${name}: ${JSON.stringify(late).slice(0, 200)}`;
+    }
+    return '';
+  };
+  const registerFound = await registerProblem();
+  check('the register path goes through gateRegister (progress → pre-flight → spending limits and the prompt; a stop or a wait leaves no prompt) (behaviour)',
+    registerFound === '' && (handleText.match(/requireLocalAuth\(/g) ?? []).length === 1 && handleText.includes('requireLocalAuth(j.title)'), registerFound);
+  await caughtByBehaviour('the register gate\'s pre-flight not asked before the prompt', registerProblem,
+    ['preflight: () => preflightRegister(node, rec),', "preflight: async () => ({ kind: 'ok' }),"]);
+  // Prepare, by behaviour: the record (with the secret) is stored before anything is quoted or sent, and a record
+  // that cannot be stored leaves nothing quoted or sent.
+  const prepareProblem = async (overlay = null) => {
+    const trace = await handleRun('prepare (regular): the record stored first, then transactions 1, 2 and 3 of 3, then the wait', overlay);
+    const saved = trace.findIndex((e) => e[0] === 'call' && e[1] === 'savePendingHandle');
+    const quoted = trace.findIndex((e) => e[0] === 'call' && ['prepareEvmSend', 'prepareAaCalls', 'signWith'].includes(e[1]));
+    if (!(saved > 0 && quoted > saved)) return `stored at ${saved}, first quote at ${quoted}`;
+    const record = trace[saved][2][1];
+    if (trace[saved][2][0] !== '#AsyncStorage' || record?.label !== HW.LABEL || record?.recordTx !== null) return `stored: ${JSON.stringify(trace[saved][2]).slice(0, 200)}`;
+    const failing = await handleRun('review: the record cannot be stored, nothing is sent', overlay);
+    const sent = callsNamed(failing, ['prepareEvmSend', 'prepareAaCalls', 'signWith']);
+    return sent.length === 0 ? '' : `a record not stored, yet: ${JSON.stringify(sent).slice(0, 200)}`;
+  };
+  const prepareFound = await prepareProblem();
+  check('Prepare stores the record (with the secret) BEFORE anything is quoted or sent (behaviour)', prepareFound === '', prepareFound);
+  await caughtByBehaviour('Prepare quoting the first step without storing the record', prepareProblem,
+    ['await savePendingHandle(AsyncStorage, rec);', 'void rec;'],
+    ['{ newHandlePlan, saveRecord: (r) => savePendingHandle(AsyncStorage, r) }', '{ newHandlePlan, saveRecord: async (r) => void r }']);
   check('the wait polls the latest block every half slot while the card shows it', screen.includes("current?.value?.kind !== 'wait'") && screen.includes('setTimeout(() => setPollTick((n) => n + 1), HANDLE_WAIT_POLL_MS)'));
-  check('a regular account sends one call per transaction through prepareEvmSend / sendEvm; a smart account one operation through prepareAaCalls / sendAa',
-    screen.includes('prepareEvmSend(start.url, address, call.to, call.value, call.data, caip2)') && screen.includes('sendEvm(sendUrl, signer, eoaQuote') &&
-      screen.includes('prepareAaCalls(bundle, address, next.calls') && screen.includes("sendAa(bundle, signer, aaQuote, { kind: 'handle' })"));
-  check('a setAddress hash is stored with the record at once (the resume path)', screen.includes('{ ...job.record, recordTx: sent.txid }'));
-  check('reads keep revert data (simulationTransport), never the bare httpTransport', screen.includes('simulationTransport(url)') && !/httpTransport/.test(screen));
-  check('the screen stores through the seam’s AsyncStorage re-export only (no direct storage import)', !/@react-native-async-storage|expo-secure-store/.test(screen + source('src/wallet/handle.ts')));
+  // The calls themselves, by behaviour: a regular account sends one call per transaction (prepareEvmSend through the
+  // endpoint of the moment, for the account, on the screen's network; sendEvm through the endpoint of the quote); a
+  // smart account one operation of all three calls (prepareAaCalls, then sendAa of that session as kind "handle").
+  const callsProblem = async (overlay = null) => {
+    const regular = await handleRun('prepare (regular): the record stored first, then transactions 1, 2 and 3 of 3, then the wait', overlay);
+    const prepared = callsNamed(regular, ['prepareEvmSend']);
+    const sent = callsNamed(regular, ['sendEvm']);
+    const targets = [[HW.RESOLVER, HW.DATA.setAddress], [HW.USDC, HW.DATA.approve], [HW.REGISTRAR, HW.DATA.commit]];
+    const regularOk = prepared.length === 3 && sent.length === 3 &&
+      prepared.every((c, i) => c[1] === HW.NODE_URL && c[2] === HW.OWNER && c[3] === targets[i][0] && c[4] === '0n' && c[5] === targets[i][1] && c[6] === HW.SEPOLIA) &&
+      sent.every((c, i) => c[1] === HW.NODE_URL && c[2] === '#signer' && c[3] === `#eoaQuote${i + 1}` && c[4] === 'https://sepolia.etherscan.io/tx/');
+    if (!regularOk) return `regular: ${JSON.stringify([prepared, sent]).slice(0, 300)}`;
+    const smart = await handleRun('prepare (smart): one operation, then the wait', overlay);
+    const ops = callsNamed(smart, ['prepareAaCalls', 'sendAa']);
+    const quote = setsOf(smart, 'aaQuote').filter((q) => q !== null).at(-1);
+    const smartOk = ops.length === 2 && ops[0][0] === 'prepareAaCalls' && ops[0][1] === '#bundle1' && ops[0][2] === HW.OWNER && ops[0][3].length === 3 &&
+      ops[1][0] === 'sendAa' && ops[1][1] === '#bundle1' && ops[1][2] === '#signer' && ops[1][3] === quote && JSON.stringify(ops[1][4]) === JSON.stringify({ kind: 'handle' });
+    return smartOk ? '' : `smart: ${JSON.stringify(ops).slice(0, 300)}`;
+  };
+  const callsFound = await callsProblem();
+  check('a regular account sends one call per transaction through prepareEvmSend / sendEvm; a smart account one operation through prepareAaCalls / sendAa (behaviour)', callsFound === '', callsFound);
+  await caughtByBehaviour('the smart account\'s operation sent without the kind "handle"', callsProblem,
+    ["sendAa(bundle, signer, aaQuote, { kind: 'handle' })", "sendAa(bundle, signer, aaQuote, { kind: 'other' } as never)"]);
+  // The resume path, by behaviour: the setAddress transaction's hash is stored with the record before the wait.
+  const resumeProblem = async (overlay = null) => {
+    const trace = await handleRun('prepare (regular): the record stored first, then transactions 1, 2 and 3 of 3, then the wait', overlay);
+    const saves = callsNamed(trace, ['savePendingHandle']);
+    const second = trace.findIndex((e, i) => e[0] === 'call' && e[1] === 'savePendingHandle' && trace.slice(0, i).some((x) => x[0] === 'call' && x[1] === 'sendEvm'));
+    const waited = trace.findIndex((e) => e[0] === 'call' && e[1] === 'waitForTx');
+    return saves.length === 2 && saves[1][2]?.recordTx === txOf(1) && second > 0 && second < waited ? '' : `stored: ${JSON.stringify(saves.map((c) => c[2]?.recordTx))}, at ${second}, the wait at ${waited}`;
+  };
+  const resumeFound = await resumeProblem();
+  check('a setAddress hash is stored with the record at once (the resume path) (behaviour)', resumeFound === '', resumeFound);
+  await caughtByBehaviour('the setAddress hash not kept with the record', resumeProblem, ['{ ...job.record, recordTx: sent.txid }', '{ ...job.record, recordTx: null }']);
+  // Reads keep revert data: every node a read or pre-flight is given in the runs is simulationTransport's.
+  {
+    const reads = ['readHandleProgress', 'preflightRegister', 'quoteHandle', 'readOwnedHandle', 'waitForTx', 'quoteHandleRenewal', 'preflightRenewal', 'readHandleRenewalResult', 'readRegistrarAllowance'];
+    const seen = [];
+    for (const name of ['prepare (regular): the record stored first, then transactions 1, 2 and 3 of 3, then the wait', 'register (regular): register, then the reverse record, then Done',
+      'renew (regular): the review, the approval, the renewal, then Done', 'check: a taken name this wallet holds joins "Your names"']) {
+      seen.push(...callsNamed(await handleRun(name), reads));
+    }
+    const bare = seen.filter((c) => !/^#sim\(/.test(c[1]));
+    check(`reads keep revert data (simulationTransport), never the bare httpTransport (${seen.length} reads in 4 runs, behaviour)`,
+      seen.length > 20 && new Set(seen.map((c) => c[0])).size === reads.length && bare.length === 0 && !/httpTransport/.test(handleText), JSON.stringify(bare).slice(0, 200));
+  }
+  check('the screen stores through the seam’s AsyncStorage re-export only (no direct storage import)', !/@react-native-async-storage|expo-secure-store/.test(handleText + source('src/wallet/handle.ts')));
   const home = source('src/screens/HomeScreen.tsx');
   // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('wiring: Home: the link "Wallet handle (ENS)" behind handleLinkShown, and the name line under the EVM address',
@@ -791,7 +934,6 @@ console.log('check-handle: the fourteen findings of emulator pass p23-handle');
 {
   const screen = source('src/screens/HandleScreen.tsx');
   const views = source('src/screens/HandleViews.tsx');
-  const afterStep = screen.slice(screen.indexOf('const afterStep = async'), screen.indexOf('const authorizeJob = async'));
 
   // (1) The primary name is read again right after a registration.
   {
@@ -808,9 +950,24 @@ console.log('check-handle: the fourteen findings of emulator pass p23-handle');
     const never = H.createPrimaryNameCache(async () => (r2++, { status: 'none' }));
     const last = await H.refreshPrimaryNameUntil(never, 'eip155:11155111', DEV, 'x.eth', { sleep: async () => undefined });
     check('(1) …bounded: at most 4 reads when the name never shows, the last answer returned', r2 === 4 && last?.status === 'none');
-    check('(1) the screen re-reads the owner’s name after a registration (and after the card’s Done and the smart account’s own name), never only clearing the cache',
-      afterStep.includes('void refreshPrimaryNameUntil(primaryNames, caip2, rec.owner, rec.name);') && afterStep.includes('void refreshPrimaryNameUntil(primaryNames, caip2, shownSmartAddress, done.name);') &&
-        screen.includes('void refreshPrimaryNameUntil(primaryNames, caip2, record.owner, record.name);') && !screen.includes('primaryNames.forget('));
+    // By behaviour: the runs of a registration (regular and smart), of the card's Done and of the smart account's
+    // own name each re-read that name for its owner.
+    const refreshProblem = async (overlay = null) => {
+      for (const [name, owner, handle] of [
+        ['register (regular): register, then the reverse record, then Done', HW.OWNER, `${HW.LABEL}.eth`],
+        ['register (smart): one operation with the reverse record, then Done', HW.SMART, `${HW.LABEL}.eth`],
+        ['card: registered and shown, then Done', HW.OWNER, `${HW.LABEL}.eth`],
+        ['sub-name: shown for the smart account (its own reverse record)', HW.SMART, `smart.${HW.OWNED_LABEL}.eth`],
+      ]) {
+        const got = callsNamed(await handleRun(name, overlay), ['refreshPrimaryNameUntil']);
+        if (JSON.stringify(got) !== JSON.stringify([['refreshPrimaryNameUntil', '#primaryNames', HW.SEPOLIA, owner, handle]])) return `${name}: ${JSON.stringify(got)}`;
+      }
+      return '';
+    };
+    const refreshFound = await refreshProblem();
+    check('(1) the screen re-reads the owner’s name after a registration (and after the card’s Done and the smart account’s own name), never only clearing the cache (behaviour)',
+      refreshFound === '' && !handleText.includes('primaryNames.forget('), refreshFound);
+    await caughtByBehaviour('(1) no re-read of the name after a registration', refreshProblem, ['void refreshPrimaryNameUntil(primaryNames, caip2, rec.owner, rec.name);', 'void rec;']);
     const m = await handleMutant("    if (answer?.status === 'ok' && answer.name === name) return answer;", '    return answer;');
     let r3 = 0;
     const lag = H.createPrimaryNameCache(async () => (r3++ === 0 ? { status: 'none' } : { status: 'ok', name: 'a.eth', resolver: DEV }));
@@ -822,17 +979,36 @@ console.log('check-handle: the fourteen findings of emulator pass p23-handle');
   {
     check('(2) every phase has its own ScrollView key, so a confirm or the review opens at its top',
       ['handle-success', 'handle-tx-confirm', 'handle-aa-confirm', 'handle-review', 'handle-main'].every((k) => screen.includes(`key="${k}"`)));
-    check('(2) a refused Check brings the main view back scrolled to the answer (the refusal is wrapped in its anchor)',
-      screen.includes("      pendingAnchor.current = { anchor: 'answer', until: null };\n      setFormError(describeHandleError(e, check.name));") &&
+    const answerScrolls = await handleScrolls('check: the name is taken');
+    check('(2) a refused Check brings the main view back scrolled to the answer (the refusal is wrapped in its anchor; the scroll by behaviour)',
+      answerScrolls.join() === 'answer' &&
         /<View onLayout=\{\(e\) => onAnchorLayout\('answer', e\.nativeEvent\.layout\.y\)\}>\s*<WarningBox announce>\{formError\}<\/WarningBox>/.test(screen));
     check('(2) the main ScrollView scrolls to its pending anchor on layout (notice, card, answer, sub-name card) and a drag ends it',
       screen.includes('ref={mainScroll}') && /onScrollBeginDrag=\{\(\) => \{\s*pendingAnchor\.current = null;/.test(screen) &&
         ['notice', 'card', 'answer', 'sub'].every((a) => screen.includes(`onLayout={(e) => onAnchorLayout('${a}', e.nativeEvent.layout.y)}`)) &&
         screen.includes('    if (!pending || pending.anchor !== anchor) return;') && screen.includes('    mainScroll.current?.scrollTo({ y: Math.max(0, y - 8), animated: true });') &&
         screen.includes('const ANCHOR_SETTLE_MS = 3_000;') && screen.includes('    else if (now > pending.until) {'));
-    check('(2) returning to the main view sets its anchor (the notice when there is one, else the card); a failed Check anchors the answer; Done after a registration the sub-name card',
-      screen.includes("const backToMain = (message: string | null, anchor: ScrollAnchor = message ? 'notice' : 'card') => {\n    pendingAnchor.current = { anchor, until: null };") &&
-        screen.includes("anchor: 'sub' });"));
+    // By behaviour: where the main view scrolls when the screen returns to it, and the anchor a registration's
+    // success view keeps for its Done.
+    const anchorsProblem = async (overlay = null) => {
+      for (const [name, want] of [
+        ['prepare (regular): reverted', 'notice'],
+        ['prepare (regular): Back from transaction 1', 'card'],
+        ['check: the name is taken', 'answer'],
+        ['card: registered and shown, then Done', 'sub'],
+        ['renew (regular): the review, the approval, the renewal, then Done', 'names'],
+      ]) {
+        const got = (await handleScrolls(name, overlay)).join();
+        if (got !== want) return `${name}: ${got}`;
+      }
+      const registered = setsOf(await handleRun('register (regular): register, then the reverse record, then Done', overlay), 'result').find((r) => r !== null);
+      return registered?.anchor === 'sub' ? '' : `the registration's result: ${JSON.stringify(registered)}`;
+    };
+    const anchorsFound = await anchorsProblem();
+    check('(2) returning to the main view sets its anchor (the notice when there is one, else the card); a failed Check anchors the answer; Done after a registration the sub-name card (behaviour)',
+      anchorsFound === '', anchorsFound);
+    await caughtByBehaviour('(2) every return to the main view anchored on the card', anchorsProblem,
+      ["anchor: ScrollAnchor = message ? 'notice' : 'card'", "anchor: ScrollAnchor = message ? 'card' : 'card'"]);
   }
 
   // (3) After a step, the progress is read until it shows the step (bounded).
@@ -855,8 +1031,17 @@ console.log('check-handle: the fourteen findings of emulator pass p23-handle');
     check('(3) a failed read counts as not yet (a load-balanced endpoint can fail one read)', out.stale === false && out.reads === 3);
     const allFail = await rejection(() => H.readProgressUntil(seq([new Error('endpoint down')]), stale, { sleep: async () => undefined, maxMs: 8_000 }));
     check('(3) …and if no read ever succeeds, the last error is thrown (shown as a sentence)', allFail?.message === 'endpoint down');
-    check('(3) the screen polls with readProgressUntil and says when the endpoint still lags after 2 minutes',
-      afterStep.includes('await readProgressUntil(() => readHandleProgress(node, rec), stale)') && afterStep.includes("backToMain(t('handle.tx.notSeen', { hash: sent.txid }))") && !/attempt < 4/.test(afterStep));
+    // By behaviour: after an included step the progress is read through readProgressUntil, and an endpoint that still
+    // lags at its end is said so (the sentence names the transaction).
+    {
+      const trace = await handleRun('prepare (regular): included, but the endpoint has not caught up');
+      const waited = trace.findIndex((e) => e[0] === 'call' && e[1] === 'waitForTx');
+      const after = trace.slice(waited + 1);
+      const polled = after.findIndex((e) => e[0] === 'call' && e[1] === 'readProgressUntil');
+      const said = after.findIndex((e) => e[0] === 'set' && e[1] === 'notice' && e[2] === en['handle.tx.notSeen'].replace('{hash}', txOf(1)));
+      check('(3) the screen polls with readProgressUntil and says when the endpoint still lags after 2 minutes (behaviour)',
+        waited > 0 && polled >= 0 && said > polled && !/attempt < 4/.test(handleText), `${polled} ${said}`);
+    }
     const m = await handleMutant('    if (waited + intervalMs > maxMs) break;', '    if (waited + intervalMs > 16_000) break;');
     const mo = await m.readProgressUntil(seq([behind]), stale, { sleep: async () => undefined });
     caught('(3) the old 4-read limit (giving up after 16 s)', mo.reads !== 31);
@@ -899,9 +1084,15 @@ console.log('check-handle: the fourteen findings of emulator pass p23-handle');
     const seen = [];
     await H.preflightRegister(async (method, params) => { seen.push({ method, from: params[0]?.from }); return word(1n); }, smart);
     check('(7) for a smart owner the register pre-flight is an eth_call FROM the smart account’s address', seen.length === 1 && seen[0].method === 'eth_call' && same(seen[0].from, DEV_KERNEL));
-    check('(7) a register job opened after a passing pre-flight is marked, and the smart-account review shows "Pre-flight passed…" (the regular one already did)',
-      screen.includes("if (next) await openJob(next.kind === 'register' ? { ...next, preflightOk: true } : next);") &&
-        /\{job\.kind === 'register' && job\.preflightOk \? \(\s*<Text style=\{\[styles\.simulationOk, \{ color: theme\.success \}\]\}>\{t\('handle\.preflight\.ok'\)\}<\/Text>/.test(screen));
+    const markedProblem = async (overlay = null) => {
+      const jobs = setsOf(await handleRun('register (smart): one operation with the reverse record, then Done', overlay), 'job').filter((j) => j !== null);
+      return jobs[0]?.kind === 'register' && jobs[0].preflightOk === true ? '' : JSON.stringify(jobs[0] ?? null).slice(0, 200);
+    };
+    const markedFound = await markedProblem();
+    check('(7) a register job opened after a passing pre-flight is marked (behaviour), and the smart-account review shows "Pre-flight passed…" (the regular one already did)',
+      markedFound === '' &&
+        /\{job\.kind === 'register' && job\.preflightOk \? \(\s*<Text style=\{\[styles\.simulationOk, \{ color: theme\.success \}\]\}>\{t\('handle\.preflight\.ok'\)\}<\/Text>/.test(screen), markedFound);
+    await caughtByBehaviour('(7) a register job not marked after its pre-flight passed', markedProblem, ['{ ...next, preflightOk: true }', '{ ...next }']);
   }
 
   // (8) The Forget dialog: remove the approval afterwards.
@@ -910,9 +1101,18 @@ console.log('check-handle: the fourteen findings of emulator pass p23-handle');
       en['handle.forget.body'].includes(`"${en['handle.button.revoke']}"`) && es['handle.forget.body'].includes(`«${es['handle.button.revoke']}»`) && !/antes con/.test(es['handle.forget.body']));
 
   // (9) The zero-approval Sent view states the result.
-  check('(9) the Sent view after "Remove the USDC approval" states what was done, for the account whose approval it was',
-    en['handle.revoke.done'] === 'The USDC approval for the ENS registrar was set to 0: the registrar may no longer take USDC from {who}.' &&
-      afterStep.includes("t('handle.revoke.done', { who: done.revokeOwner ?? address })") && screen.includes('revokeOwner: owner,'));
+  // By behaviour: the regular account's revoke and the smart account's each name the account whose approval it was.
+  const revokeProblem = async (overlay = null) => {
+    for (const [name, who] of [['revoke (regular): the open approval set to 0, then Done', HW.OWNER], ["revoke (smart): the smart account's open approval set to 0", HW.SMART]]) {
+      const shown = setsOf(await handleRun(name, overlay), 'result').find((r) => r !== null);
+      if (shown?.body !== en['handle.revoke.done'].replace('{who}', who)) return `${name}: ${shown?.body}`;
+    }
+    return '';
+  };
+  const revokeFound = await revokeProblem();
+  check('(9) the Sent view after "Remove the USDC approval" states what was done, for the account whose approval it was (behaviour)',
+    en['handle.revoke.done'] === 'The USDC approval for the ENS registrar was set to 0: the registrar may no longer take USDC from {who}.' && revokeFound === '', revokeFound);
+  await caughtByBehaviour('(9) the smart account\'s revoke named as the regular account\'s', revokeProblem, ['revokeOwner: owner,', 'revokeOwner: undefined,']);
 
   // (10) A sub-name that already points to the smart account.
   {
@@ -986,7 +1186,15 @@ console.log('check-handle: the fourteen findings of emulator pass p23-handle');
   // (14) No change: Android's Alert title (see the report).
 
   // Follow-ups: the operation kind, the backup exclusion, the wipe.
-  check('follow-up: a smart owner’s steps are sent as operation kind "handle" (the pending card: "from Wallet handle (ENS)")', screen.includes("sendAa(bundle, signer, aaQuote, { kind: 'handle' })") && !screen.includes("{ kind: 'other' }"));
+  {
+    // By behaviour: every operation the smart-account runs submit (a registration's steps, the sub-name, the renewal).
+    const kinds = [];
+    for (const name of ['prepare (smart): one operation, then the wait', 'register (smart): one operation with the reverse record, then Done', 'sub-name: shown for the smart account (its own reverse record)', 'renew (smart): the review, one batch, then Done']) {
+      kinds.push(...callsNamed(await handleRun(name), ['sendAa']).map((c) => JSON.stringify(c[4])));
+    }
+    check('follow-up: a smart owner’s steps are sent as operation kind "handle" (the pending card: "from Wallet handle (ENS)") (behaviour)',
+      kinds.length >= 4 && kinds.every((k) => k === '{"kind":"handle"}') && !handleText.includes("{ kind: 'other' }"), kinds.join());
+  }
   check('follow-up: the prepared registration (with its secret) is never in a records backup', recordKindOfKey(H.HANDLE_PENDING_KEY) === null && !source('src/wallet/records-backup.ts').includes('handlePending'));
   const wallet = source('src/wallet/WalletContext.tsx');
   check('follow-up: both wipe paths delete the prepared registrations',
@@ -1179,34 +1387,102 @@ console.log('check-handle: renewing a name (phase 26 item 1, the app half)');
   const stale = await H.readHandleRenewalResult(renewNode({ receipts: { [TX]: { status: '0x1', logs: [] } }, stateAfter: { status: 2, expiry: 1_795_492_140n, owner: ACCOUNT_1 } }), regular.plan, TX);
   check('…a registry that does not show the new expiry yet is "not extended" (the screen reads again, then says so)', !stale.result.extended && stale.logged === null);
 
-  // Source pins: the screen.
+  // The screen's renewal, by behaviour (the screen run under Node, handle-trace.mjs), and its views by their text.
   const screen = source('src/screens/HandleScreen.tsx');
-  const fn = (name) => {
-    const i = screen.indexOf(`const ${name} = async`);
-    const j = screen.indexOf('\n  };\n', i);
-    return i < 0 || j < 0 ? '' : screen.slice(i, j);
+  const RENEW_REGULAR = 'renew (regular): the review, the approval, the renewal, then Done';
+  const RENEW_SMART = 'renew (smart): the review, one batch, then Done';
+  // A renew job: the renewal gate (its pre-flight against the latest block) before the spending check and the
+  // prompt, on both paths; a gate that stops it leaves no prompt and nothing signed.
+  const renewGateProblem = async (overlay = null) => {
+    const order = (trace) => callsNamed(trace, ['gateRenewal', 'preflightRenewal', 'spendingGateForQuote', 'requireLocalAuth', 'signWith']).map((c) => c[0]).join();
+    const regular = afterPress(await handleRun(RENEW_REGULAR, overlay), 'Approve and send', 2);
+    if (!order(regular).startsWith('gateRenewal,preflightRenewal,spendingGateForQuote,requireLocalAuth,signWith')) return `regular, step 2: ${order(regular)}`;
+    const smart = afterPress(await handleRun(RENEW_SMART, overlay), 'Approve and send');
+    if (!order(smart).startsWith('gateRenewal,preflightRenewal,spendingGateForQuote,requireLocalAuth,signWith')) return `smart: ${order(smart)}`;
+    for (const name of ["renew (regular): the renewal's gate stops it, no prompt", 'renew (smart): the gate stops it, no prompt']) {
+      const trace = await handleRun(name, overlay);
+      const last = afterPress(trace, 'Approve and send', name.includes('(regular)') ? 2 : 1);
+      if (!callsNamed(last, ['gateRenewal']).length || callsNamed(last, ['spendingGateForQuote', 'requireLocalAuth', 'signWith']).length) return `${name}: ${order(last)}`;
+    }
+    return '';
   };
-  const authorize = fn('authorizeJob');
-  check('screen: a renew job runs the renewal gate (pre-flight, then the spending check and prompt) before anything else',
-    /if \(j\.kind === 'renew' && j\.renewal\) \{[\s\S]*?gateRenewal\(\{ name: j\.name, preflight: \(\) => preflightRenewal\(node, payer, j\.calls\), authorize: spendingAndPrompt \}\)/.test(authorize) &&
-      authorize.indexOf("j.kind === 'renew'") < authorize.indexOf("if (j.kind !== 'register' || !j.record) return spendingAndPrompt();"));
-  check('screen: the smart account renews in ONE batch, the regular account approves first (transaction 1 of 2)',
-    /kind: 'renew', path: 'aa', calls: plan\.sends\[0\]!, lines: plan\.lines/.test(fn('onRenewContinue')) &&
-      /kind: 'renewApprove', path: 'eoa', calls: plan\.sends\[0\]!, lines: \[plan\.lines\[0\]!\], position: \{ index: 1, count: 2 \}/.test(fn('onRenewContinue')) &&
-      /kind: 'renew', path: 'eoa', calls: renewCalls, lines: \[plan\.lines\[1\]!\], position: \{ index: 2, count: 2 \}/.test(fn('afterRenewalStep')));
-  check('screen: the renewal stores nothing (no pending record, no secure store, no vault) and reads no key outside the prompt',
-    !/savePendingHandle|forgetPendingHandle|writeStoreItem|readSecureItem|createKeyVault|signWith/.test(fn('onRenewReview') + fn('onRenewContinue') + fn('afterRenewalStep')) &&
-      !/readSecureItem|createKeyVault|SecureStore/.test(screen));
+  const renewGateFound = await renewGateProblem();
+  check('screen: a renew job runs the renewal gate (pre-flight, then the spending check and prompt) before anything else (behaviour)', renewGateFound === '', renewGateFound);
+  await caughtByBehaviour('screen: the renewal\'s pre-flight not asked before the prompt', renewGateProblem,
+    ['preflight: () => preflightRenewal(node, payer, j.calls)', "preflight: async () => ({ kind: 'ok', via: 'eth_call' })"]);
+  // The smart account renews in ONE operation of both calls; the regular account approves first (transaction 1 of 2),
+  // then renews (2 of 2), each its own transaction.
+  const batchProblem = async (overlay = null) => {
+    const smart = await handleRun(RENEW_SMART, overlay);
+    const ops = callsNamed(smart, ['prepareAaCalls', 'sendAa']);
+    const datas = (calls) => calls.map((c) => c.data).join();
+    if (ops.length !== 2 || datas(ops[0][3]) !== `${HW.DATA.renewApprove},${HW.DATA.renew}` || ops[0][2] !== HW.OWNER) return `smart: ${JSON.stringify(ops).slice(0, 300)}`;
+    const regular = await handleRun(RENEW_REGULAR, overlay);
+    const sends = callsNamed(regular, ['prepareEvmSend']).map((c) => [c[3], c[5]].join());
+    const jobs = setsOf(regular, 'job').filter((j) => j !== null).map((j) => `${j.kind}:${j.path}:${j.position?.index}/${j.position?.count}:${j.calls.length}`);
+    return sends.join(';') === `${HW.USDC},${HW.DATA.renewApprove};${HW.REGISTRAR},${HW.DATA.renew}` && jobs.join() === 'renewApprove:eoa:1/2:1,renew:eoa:2/2:1'
+      ? '' : `regular: ${sends.join(';')} ${jobs.join()}`;
+  };
+  const batchFound = await batchProblem();
+  check('screen: the smart account renews in ONE batch, the regular account approves first (transaction 1 of 2) (behaviour)', batchFound === '', batchFound);
+  await caughtByBehaviour('screen: the smart account\'s renewal opened as the regular account\'s two transactions', batchProblem,
+    ["kind: 'renew', path: 'aa'", "kind: 'renew', path: 'eoa'"]);
+  {
+    // Nothing stored by a renewal, and no key read but inside the device prompt's approval: in both renewal runs, no
+    // stored registration is written or removed from the press of "Renew", and every signature follows a prompt
+    // approved since the last press.
+    const problems = [];
+    for (const name of [RENEW_REGULAR, RENEW_SMART]) {
+      const trace = await handleRun(name);
+      const from = afterPress(trace, 'Renew for 28 days');
+      const stored = callsNamed(from, ['savePendingHandle', 'forgetPendingHandle', 'resetPendingHandles']);
+      if (stored.length) problems.push(`${name}: ${JSON.stringify(stored).slice(0, 120)}`);
+      let prompted = false;
+      for (const e of from) {
+        if (e[0] === 'press') prompted = false;
+        if (e[0] === 'call' && e[1] === 'requireLocalAuth') prompted = true;
+        if (e[0] === 'call' && e[1] === 'signWith' && !prompted) problems.push(`${name}: a signature with no prompt`);
+      }
+    }
+    check('screen: the renewal stores nothing (no pending record, no secure store, no vault) and reads no key outside the prompt (behaviour)',
+      problems.length === 0 && !/readSecureItem|createKeyVault|SecureStore/.test(handleText), problems.join('; '));
+  }
   check('screen: the renewal review shows the price, both expiries, the payer, the calls, the pre-flight, the preview and the risk card, and Continue only after the pre-flight passed',
     /phase === 'renew-review' && renewal/.test(screen) && screen.includes("t('handle.renew.price'") && screen.includes("t('handle.renew.row.new')") &&
       screen.includes("t('handle.renew.row.payer')") && screen.includes('<CallLines lines={rp.lines}') && screen.includes('renewPreflightSentence(preflight, q.name)') &&
       /<RiskWarnings url=\{renewal\.url\} wallet=\{rp\.plan\.payer\} to=\{rp\.plan\.renew\.calls\[1\]!\.to\}/.test(screen) && screen.includes('batch={rp.plan.renew.calls.map(') &&
       screen.includes("disabled={preflight.kind !== 'ok'}"));
-  check('screen: "Your names" shows the expiry line and "Renew for 28 days"; the review is quoted from the engine and pre-flighted before it opens',
-    screen.includes('{handleExpiryLine(row.value)}') && screen.includes("t('handle.renew.button', { days: HANDLE_DURATION_DAYS })") &&
-      /quoteHandleRenewal\([\s\S]*?planHandleRenewal\([\s\S]*?preflightRenewal\(node, o\.owner, remaining\)/.test(fn('onRenewReview')));
-  check('screen: the renewal counts its USDC against the spending check (register and renew) and its smart batch is checked against the payer',
-    screen.includes("if (j.kind === 'renew' && j.renewal) return j.renewal.plan.total;") && screen.includes('next.renewal && q.sender.toLowerCase() !== next.renewal.plan.payer.toLowerCase()'));
+  {
+    // The review, by behaviour: quoted from the engine for the account that holds the name, planned, and
+    // pre-flighted from that account, before the review opens.
+    const trace = await handleRun(RENEW_REGULAR);
+    const steps = callsNamed(afterPress(trace, 'Renew for 28 days'), ['quoteHandleRenewal', 'planHandleRenewal', 'preflightRenewal']).slice(0, 3);
+    const opened = trace.findIndex((e) => e[0] === 'set' && e[1] === 'phase' && e[2] === 'renew-review');
+    const preflighted = trace.findIndex((e) => e[0] === 'call' && e[1] === 'preflightRenewal');
+    check('screen: "Your names" shows the expiry line and "Renew for 28 days"; the review is quoted from the engine and pre-flighted before it opens (the order by behaviour)',
+      screen.includes('{handleExpiryLine(row.value)}') && screen.includes("t('handle.renew.button', { days: HANDLE_DURATION_DAYS })") &&
+        steps.map((c) => c[0]).join() === 'quoteHandleRenewal,planHandleRenewal,preflightRenewal' && steps[0][2]?.payer === HW.OWNER && steps[2][2] === HW.OWNER &&
+        preflighted > 0 && opened > preflighted, JSON.stringify(steps).slice(0, 300));
+  }
+  // The USDC a register or a renew takes is counted by the spending check; a smart batch prepared from another
+  // account than the payer is refused before any prompt.
+  const outflowProblem = async (overlay = null) => {
+    const counted = async (name, n) => callsNamed(afterPress(await handleRun(name, overlay), 'Approve and send', n), ['spendingGateForQuote'])[0]?.[1]?.quoteOutflows;
+    const want = (amount) => JSON.stringify([{ amount: `${amount}n`, token: HW.USDC }]);
+    const register = JSON.stringify(await counted('register (regular): register, then the reverse record, then Done', 1));
+    const renew = JSON.stringify(await counted(RENEW_REGULAR, 2));
+    const approve = await counted(RENEW_REGULAR, 1);
+    if (register !== want(HW.FEE) || renew !== want(HW.RENEW_FEE) || approve !== undefined) return `register ${register}, renew ${renew}, its approval ${JSON.stringify(approve)}`;
+    const other = await handleRun('renew (smart): the batch prepared from another sender is refused', overlay);
+    const notices = setsOf(other, 'notice').filter((n) => n !== null);
+    return callsNamed(other, ['requireLocalAuth', 'signWith']).length === 0 && typeof notices.at(-1) === 'string' && notices.at(-1).endsWith(`\n${en['handle.renew.smartUnavailable'].replace('{name}', `${HW.SMART_OWNED_LABEL}.eth`)}`)
+      ? '' : `another sender: ${JSON.stringify(notices)}`;
+  };
+  const outflowFound = await outflowProblem();
+  check('screen: the renewal counts its USDC against the spending check (register and renew) and its smart batch is checked against the payer (behaviour)', outflowFound === '', outflowFound);
+  await caughtByBehaviour('screen: the renewal\'s USDC not counted by the spending check', outflowProblem,
+    ["if (j.kind === 'renew' && j.renewal) return j.renewal.plan.total;", "if (j.kind === 'renew' && j.renewal) return null;"]);
+  await caughtByBehaviour('screen: a smart batch from another sender than the payer accepted', outflowProblem, ['q.sender.toLowerCase() !== ', 'false && q.sender.toLowerCase() !== ']);
   const handleSrc = source('src/wallet/handle.ts');
   const renewalSrc = handleSrc.slice(handleSrc.indexOf('// Renewal (phase 26 item 1, the app half)'));
   check('handle.ts: the renewal section calls the engine (quoteEnsRenewal, planEnsRenewal, readEnsRenewalResult, decodeEnsNameRenewedLogs) and writes nothing to storage',
@@ -1260,11 +1536,19 @@ console.log('check-handle: renewing a name (phase 26 item 1, the app half)');
   const HASH = '0x' + 'ab'.repeat(32);
   // Finding 2: the Kernel renewal's success view shows the UserOperation hash beside the bundle transaction.
   check('finding 2: the operation hash spoken short, "UserOperation hash 0xabab…abab"', H.spokenUserOpHash(HASH) === 'UserOperation hash 0xabab…abab', H.spokenUserOpHash(HASH));
-  check('finding 2 (screen): onAaApprove hands the userOpHash to afterStep, the result keeps it, and the success view shows it (label, value, one short spoken stop) and gives it to the note field',
-    /await afterStep\(job, \{ txid: summary\.txHash, explorerUrl: [^\n]*, userOpHash \}\);/.test(screen) &&
-      screen.includes('useState<{ txid: string; explorerUrl: string | null; userOpHash?: string; title: string; body: string; anchor?: ScrollAnchor } | null>(null)') &&
+  // By behaviour: the smart account's renewal shows the bundle's transaction and the operation's hash.
+  const userOpProblem = async (overlay = null) => {
+    const shown = setsOf(await handleRun(RENEW_SMART, overlay), 'result').find((r) => r !== null);
+    return shown?.txid === HW.BUNDLE_TX_HASH && shown?.userOpHash === HW.USER_OP_HASH && shown?.explorerUrl === `https://sepolia.etherscan.io/tx/${HW.BUNDLE_TX_HASH}`
+      ? '' : JSON.stringify(shown).slice(0, 300);
+  };
+  const userOpFound = await userOpProblem();
+  check('finding 2 (screen): onAaApprove hands the userOpHash to afterStep, the result keeps it (behaviour), and the success view shows it (label, value, one short spoken stop) and gives it to the note field',
+    userOpFound === '' &&
+      handleText.includes('useState<{ txid: string; explorerUrl: string | null; userOpHash?: string; title: string; body: string; anchor?: ScrollAnchor } | null>(null)') &&
       /\{result\.userOpHash \? \(\s*<View accessible accessibilityLabel=\{spokenUserOpHash\(result\.userOpHash\)\}>[\s\S]{0,300}\{t\('send\.aa\.userOpHash'\)\}[\s\S]{0,400}\{result\.userOpHash\}/.test(screen) &&
-      screen.includes('<TransactionNoteField network={caip2} txid={result.txid} userOpHash={result.userOpHash ?? null} />'));
+      screen.includes('<TransactionNoteField network={caip2} txid={result.txid} userOpHash={result.userOpHash ?? null} />'), userOpFound);
+  await caughtByBehaviour('finding 2: the operation hash not kept with the result', userOpProblem, [': null, userOpHash });', ': null });']);
   // Finding 3: the smart-account renewal confirm's one-operation heading and the risk card on the renew call.
   check('finding 3: the batch heading, exact ("One operation, all-or-nothing: (1) approve exactly 0.613701 USDC for ENS’s registrar, (2) the renewal of xk9fdq4rvz.eth for 28 days. …")',
     H.renewalBatchHeading(smart.plan) === 'One operation, all-or-nothing: (1) approve exactly 0.613701 USDC for ENS’s registrar, (2) the renewal of xk9fdq4rvz.eth for 28 days. If the renewal would fail, the approval is undone with it.',
@@ -1296,12 +1580,22 @@ console.log('check-handle: renewing a name (phase 26 item 1, the app half)');
       !screen.includes('value={row.value.owner}'));
   // Finding 8: the renewal's approval transaction on step 2 and on the success view.
   check('finding 8: the approval hash spoken short, "Approval transaction: 0xabab…abab"', H.spokenApprovalTx(HASH) === 'Approval transaction: 0xabab…abab');
-  const afterRenewal = fn('afterRenewalStep');
-  check('finding 8 (screen): the approval is remembered when it is included (before the renew step opens), shown on the renew step and on the success view, and forgotten on the way back',
-    /if \(done\.kind === 'renewApprove'\) \{[\s\S]*?setRenewApproveTxid\(sent\.txid\);\s*await openJob\(\{\s*kind: 'renew'/.test(afterRenewal) &&
+  // By behaviour: the approval's hash is set once it is included, before the renew step is quoted, and set back to
+  // null on the way back to the main view.
+  const approvalProblem = async (overlay = null) => {
+    const trace = await handleRun(RENEW_REGULAR, overlay);
+    const set = trace.findIndex((e) => e[0] === 'set' && e[1] === 'renewApproveTxid' && e[2] === txOf(1));
+    const renewQuoted = trace.findIndex((e) => e[0] === 'call' && e[1] === 'prepareEvmSend' && e[2][2] === HW.REGISTRAR);
+    const forgotten = afterPress(trace, 'Done').some((e) => e[0] === 'set' && e[1] === 'renewApproveTxid' && e[2] === null);
+    return set > 0 && renewQuoted > set && forgotten ? '' : `set at ${set}, the renew step quoted at ${renewQuoted}, forgotten ${forgotten}`;
+  };
+  const approvalFound = await approvalProblem();
+  check('finding 8 (screen): the approval is remembered when it is included (before the renew step opens), shown on the renew step and on the success view, and forgotten on the way back (the state by behaviour)',
+    approvalFound === '' &&
       /\{job\.kind === 'renew' && renewApproveTxid \? \(\s*<Text accessibilityLabel=\{spokenApprovalTx\(renewApproveTxid\)\}[^>]*>\{t\('staking\.success\.approvalTx', \{ hash: renewApproveTxid \}\)\}<\/Text>/.test(screen) &&
-      /\{renewApproveTxid \? \(\s*<Text accessibilityLabel=\{spokenApprovalTx\(renewApproveTxid\)\}[^>]*>\{t\('staking\.success\.approvalTx', \{ hash: renewApproveTxid \}\)\}<\/Text>/.test(screen.slice(screen.indexOf("phase === 'success' && result"))) &&
-      /const backToMain = [^\n]*\n[\s\S]{0,200}setRenewApproveTxid\(null\);/.test(screen));
+      /\{renewApproveTxid \? \(\s*<Text accessibilityLabel=\{spokenApprovalTx\(renewApproveTxid\)\}[^>]*>\{t\('staking\.success\.approvalTx', \{ hash: renewApproveTxid \}\)\}<\/Text>/.test(screen.slice(screen.indexOf("phase === 'success' && result"))), approvalFound);
+  await caughtByBehaviour('finding 8: the approval\'s hash not remembered', approvalProblem, ['setRenewApproveTxid(sent.txid);', 'void sent;']);
+  await caughtByBehaviour('finding 8: the approval\'s hash kept on the way back', approvalProblem, ['setRenewApproveTxid(null);', 'void 0;']);
   // Finding 10: each renewal review row is one spoken stop.
   check('finding 10: a review row spoken as one stop, "label: value"', H.reviewRowSpoken('New expiry', '2026-12-22 03:49:00 UTC') === 'New expiry: 2026-12-22 03:49:00 UTC');
   {
@@ -1344,15 +1638,38 @@ console.log('check-handle: renewing a name (phase 26 item 1, the app half)');
   const ACCOUNT_1 = '0x772eAA1d3BEf14C0BD5cee980b90dB3FC680F44F';
   const KERNEL = '0xD31c2C54F21684eE2026a6C41e391130BdEeD8FA';
   const screen = source('src/screens/HandleScreen.tsx');
-  // Finding 3: the smart-account confirm's Approve under the pre-prompt guard.
-  const aaStart = screen.indexOf('const aaApproveGuarded = async');
-  const checkAt = screen.indexOf('await checkAaQuoteBeforeApproval(bundle.bundler, aaQuote);', aaStart);
-  const finalAt = screen.indexOf("step('final');", aaStart);
-  const authAt = screen.indexOf('if (!(await authorizeJob(job, aaQuote, url))) return;', aaStart);
-  check('finding 3: the smart-account step runs under the guard — the bundler check, then "final", then the pre-flight, spending check and prompt (authorizeJob)',
+  // Finding 3: the smart-account confirm's Approve under the pre-prompt guard. The order by behaviour (the screen run
+  // under Node, handle-trace.mjs): after the press, the guard runs the handler, the bundler's check (with the session's
+  // bundler and the quote of the confirm), the guard's "final" stage, then the gates of the job (a registration's
+  // register gate, a renewal's renewal gate), the spending check and the device prompt.
+  const guardOrder = async (overlay = null) => {
+    const problems = [];
+    for (const [name, gate] of [['prepare (smart): one operation, then the wait', null], ['register (smart): one operation with the reverse record, then Done', 'gateRegister'],
+      ['renew (smart): the review, one batch, then Done', 'gateRenewal']]) {
+      const trace = await handleRun(name, overlay);
+      const quote = setsOf(trace, 'aaQuote').filter((q) => q !== null).at(-1);
+      const after = afterPress(trace, 'Approve and send');
+      const events = after.filter((e) => e[0] === 'call').map((e) => (e[1] === 'step' ? `step:${e[2][0]}` : e[1]));
+      const want = ['guard.run', 'checkAaQuoteBeforeApproval', 'step:final', ...(gate ? [gate] : []), 'spendingGateForQuote', 'requireLocalAuth'];
+      const at = want.map((n) => events.indexOf(n));
+      const asked = callsNamed(after, ['checkAaQuoteBeforeApproval']);
+      if (!at.every((x, i) => x >= 0 && (i === 0 || x > at[i - 1])) || JSON.stringify(asked) !== JSON.stringify([['checkAaQuoteBeforeApproval', '#bundler', quote]])) {
+        problems.push(`${name}: ${events.slice(0, 10).join()}`);
+      }
+    }
+    return problems.join('; ');
+  };
+  const guardFound = await guardOrder();
+  check('finding 3: the smart-account step runs under the guard — the bundler check, then "final", then the pre-flight, spending check and prompt (the order by behaviour)',
     screen.includes('const prePrompt = usePrePromptGuard();') &&
-      screen.includes('const onAaApprove = () => void prePrompt.guard.run((step) => aaApproveGuarded(step));') &&
-      aaStart > 0 && checkAt > aaStart && finalAt > checkAt && authAt > finalAt);
+      screen.includes('const onAaApprove = () => void prePrompt.guard.run((step) => aaApproveGuarded(step));') && guardFound === '', guardFound);
+  for (const [what, ...ways] of [
+    ['the confirm calling the handler outside the guard', ['const onAaApprove = () => void prePrompt.guard.run((step) => aaApproveGuarded(step));', 'const onAaApprove = () => void aaApproveGuarded(() => {});']],
+    ['"final" never set', ["step('final');", 'void step;']],
+    ['the bundler check dropped', ['await checkAaQuoteBeforeApproval(bundle.bundler, aaQuote);', 'await Promise.resolve();']],
+  ]) {
+    await caughtByBehaviour(`finding 3: ${what}`, guardOrder, ...ways);
+  }
   check('finding 3: the smart-account confirm disables Approve and Back while the guard runs and shows the busy line under Approve',
     screen.includes("<Button title={t('handle.tx.send')} onPress={onAaApprove} disabled={prePrompt.stage !== 'idle'} />\n            <PrePromptCheckNote stage={prePrompt.stage} />") &&
       screen.includes("onPress={() => backToMain(null)} disabled={prePrompt.stage !== 'idle'} />") && !screen.includes('onPress={() => void onAaApprove()}'));
@@ -1398,20 +1715,29 @@ console.log('check-handle: renewing a name (phase 26 item 1, the app half)');
 // uses the same title through the existing table entry sessions.notSent
 // (tx('Not sent')), and no alert on the screen is titled "Back" any more.
 {
-  const screen = source('src/screens/HandleScreen.tsx');
-  const cancelTitled = (src) =>
-    src.includes("const auth = await requireLocalAuth(j.title);") &&
-    /const auth = await requireLocalAuth\(j\.title\);\s*(?:\/\/[^\n]*\n\s*)?if \(!auth\.ok\) Alert\.alert\(tx\('Not sent'\), auth\.message\);/.test(src) &&
-    !src.includes("Alert.alert(t('send.back')") &&
-    src.includes('const { t, tx } = useI18n();');
-  check('finding 5 (pass p27-emu2): a cancelled device prompt is titled "Not sent" like Send, Staking, Swap, Bridge and Lend, and no alert on the screen is titled "Back"',
-    cancelTitled(screen));
+  // By behaviour (the screen run under Node, handle-trace.mjs): a cancelled device prompt on the regular account's
+  // and on the smart account's confirm, for a registration step and for a renewal, shows the one alert titled "Not
+  // sent" with the prompt's message, and no run of the screen shows an alert titled "Back".
+  const cancelProblem = async (overlay = null) => {
+    for (const name of ['prepare (regular): the prompt cancelled', 'prepare (smart): the prompt cancelled', 'register (regular): the prompt cancelled', 'renew (smart): the prompt cancelled']) {
+      const alerts = callsNamed(await handleRun(name, overlay), ['Alert.alert']).map((c) => [c[1], c[2]]);
+      if (JSON.stringify(alerts) !== JSON.stringify([[en['sessions.notSent'], 'Authentication cancelled.']])) return `${name}: ${JSON.stringify(alerts)}`;
+    }
+    const titledBack = [];
+    for (const [name, scenario] of Object.entries(handleScenarios())) {
+      const trace = (await runHandleScenario(scenario, { overlay })).filter((e) => e[0] === 'call' && e[1] === 'Alert.alert' && e[2][0] === en['send.back']);
+      if (trace.length) titledBack.push(name);
+    }
+    return titledBack.length ? `titled "Back": ${titledBack.join(', ')}` : '';
+  };
+  const cancelFound = await cancelProblem();
+  check('finding 5 (pass p27-emu2): a cancelled device prompt is titled "Not sent" like Send, Staking, Swap, Bridge and Lend, and no alert on the screen is titled "Back" (behaviour)',
+    cancelFound === '' && !handleText.includes("t('send.back'), auth.message"), cancelFound);
   check('finding 5 (pass p27-emu2): the title is the existing table entry ("Not sent" / Spanish "No se envió"), no new string id',
     en['sessions.notSent'] === 'Not sent' && es['sessions.notSent'] === 'No se envió');
-  const backAgain = screen.replace("if (!auth.ok) Alert.alert(tx('Not sent'), auth.message);", "if (!auth.ok) Alert.alert(t('send.back'), auth.message);");
-  const wasCaught = backAgain !== screen && !cancelTitled(backAgain);
-  if (wasCaught) mutantsCaught += 1;
-  check('mutant caught: finding 5 — the cancel alert titled "Back" again (source pin)', wasCaught);
+  await caughtByBehaviour('finding 5 — the cancel alert titled "Back" again', cancelProblem,
+    ["if (!auth.ok) Alert.alert(tx('Not sent'), auth.message);", "if (!auth.ok) Alert.alert(t('send.back'), auth.message);"],
+    ["present(tx('Not sent'), outcome.message);", "present(t('send.back'), outcome.message);"]);
 }
 
 console.log(`\ncheck-handle: ${passed} passed, ${failed} failed (${mutantsCaught} mutants)`);

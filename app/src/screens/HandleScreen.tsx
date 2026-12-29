@@ -3,10 +3,10 @@ import { ActivityIndicator, Alert, Linking, Text, View } from 'react-native';
 import { ScrollView } from '../components/ScrollView';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { ENS_V2_SEPOLIA, type Call, type EnsSubnamePlan } from '@shiba-wallet/chains-evm';
+import { ENS_V2_SEPOLIA, type Call } from '@shiba-wallet/chains-evm';
 import type { RootStackParamList } from '../navigation';
 import { Button, ImportedKeyNotice, TestNetworksOnlyCard, WarningBox, screenStyle, useFieldLabels } from '../components';
-import { getEndpoint, type NetworkEndpoint, type UsableEndpoint } from '../config/networks';
+import { getEndpoint, type NetworkEndpoint } from '../config/networks';
 import { readinessGate } from '../config/readiness';
 import { sanitizeEndpointMessage } from '../config/endpoint-probe';
 import { useTheme } from '../theme';
@@ -14,39 +14,25 @@ import { useI18n } from '../i18n/useI18n';
 import { spokenShortAddress } from '../a11y';
 import { BalanceChangePreview } from '../components/BalanceChangePreview';
 import { RiskWarnings } from '../components/RiskWarnings';
-import { SpendingPolicyNotice, spendingGateForQuote } from '../components/SpendingPolicyViews';
+import { SpendingPolicyNotice } from '../components/SpendingPolicyViews';
 import { AaDepositNote } from '../components/AaDepositNote';
 import { NOTE_VIEW_SCROLL_PROPS, TransactionNoteField, dismissKeyboardThenClose } from '../components/TransactionNoteField';
 import { GasStandInNote, PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
-import { afterDeviceApproval, type PrePromptStep } from '../wallet/pre-prompt-guard';
 import { useWallet } from '../wallet/WalletContext';
 import { usePrefs } from '../wallet/PrefsContext';
-import { requireLocalAuth } from '../wallet/biometric';
 import { AsyncStorage } from '../wallet/store-keys';
 import { simulationTransport } from '../wallet/simulation';
 import {
   EVM_CHAIN_ID,
-  QUOTE_ENDPOINT_CHANGED_TITLE,
-  describeSendError,
-  prepareEvmSend,
-  quoteEndpointChange,
-  sendEvm,
-  type EvmSendQuote,
 } from '../wallet/send';
 import {
-  checkAaQuoteBeforeApproval,
   createAaClientFromConfig,
-  describeAaError,
   effectiveAaAccountType,
   getAaConfig,
   isAaConfigured,
-  prepareAaCalls,
   resolveAaSender,
-  sendAa,
-  waitForAaReceipt,
   type AaChainConfig,
   type AaClientBundle,
-  type AaSendQuote,
 } from '../wallet/aa';
 import {
   HANDLE_DURATION_DAYS,
@@ -55,17 +41,11 @@ import {
   HANDLE_SUB_LABEL_DEFAULT,
   HANDLE_USDC,
   HANDLE_WAIT_POLL_MS,
-  checkHandleLabel,
   checkHandleSubLabel,
-  describeHandleError,
-  describeRenewalError,
   forgetPendingHandle,
   formatBlockTime,
   formatUsdc,
-  gateRegister,
-  gateRenewal,
   handleAccountRefusal,
-  handleCallLines,
   handleCardLiveText,
   handleExpiryLine,
   handleOfferFor,
@@ -74,48 +54,27 @@ import {
   handleOwnerAccountLabel,
   handleRenewButtonLabel,
   handleOwnerRowSpoken,
-  handlePromptTitle,
   loadPendingHandles,
-  newHandlePlan,
   ownedLabelOfName,
   pendingFor,
-  planFromPending,
-  planHandleRenewal,
-  planHandleSubname,
-  preflightRegister,
-  preflightRenewal,
-  quoteHandle,
-  quoteHandleRenewal,
   readHandleProgress,
-  readHandleRenewalResult,
   readOwnedHandle,
-  readProgressUntil,
   readRegistrarAllowance,
   readSubnameState,
   refreshPrimaryNameUntil,
   renewPreflightSentence,
   renewalBatchHeading,
-  renewalDoneSentence,
   renewalRiskCall,
   reviewRowSpoken,
-  resetPendingHandles,
-  revokeRegistrarApprovalCall,
-  savePendingHandle,
   smartOwnerRefusal,
   spokenApprovalTx,
   spokenTxId,
   spokenUserOpHash,
   spokenWithShortAddresses,
-  waitForTx,
   waitingSentence,
   type HandleOwnerKind,
   type HandleProgress,
-  type HandleQuote,
-  type HandleRenewalPlan,
-  type HandleRenewalQuote,
   type OwnedHandle,
-  type RenewPreflight,
-  type PendingHandle,
   type PendingHandles,
   type SubnameState,
 } from '../wallet/handle';
@@ -126,58 +85,13 @@ import { Screen } from '../ui/Screen';
 import { Card } from '../ui/Card';
 import { TextField } from '../ui/TextField';
 import { confirmFieldLook } from '../ui/text-field-looks';
+import { jobUsdcOutflow, type Job, type ScrollAnchor } from './handle/handle-flow';
+import { bindHandleActions, useHandleFlow } from './handle/useHandleFlow';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Handle'>;
 
-type Phase = 'main' | 'checking' | 'review' | 'renew-review' | 'quoting' | 'tx-confirm' | 'tx-sending' | 'aa-confirm' | 'aa-sending' | 'success';
-
-/** One thing to send: a single transaction (regular account) or one operation (smart account). */
-interface Job {
-  kind: 'prepare' | 'register' | 'reverse' | 'subname' | 'targetReverse' | 'revoke' | 'renewApprove' | 'renew';
-  path: 'eoa' | 'aa';
-  calls: Call[];
-  /** The confirm screen's lines for these calls. */
-  lines: string[];
-  /** "Transaction i of n" for a regular account's step (null for a single operation). */
-  position: { index: number; count: number } | null;
-  /** The prompt title. */
-  title: string;
-  /** For prepare / register / reverse: the record the calls were built from. */
-  record: PendingHandle | null;
-  /** For a prepare call sent from a regular account: which call (0 record, 1 approval, 2 commit). */
-  prepareIndex: number | null;
-  /** The name the success view names (the handle, or the sub-name). */
-  name: string;
-  /** For 'revoke': whose approval is set to 0 (the regular or the smart account). */
-  revokeOwner?: string;
-  /**
-   * For 'register': true when the register pre-flight (an eth_call of
-   * register() from the owner — the smart account's own address for a
-   * smart owner) passed just before this job was opened (pass p23-handle
-   * finding 7: the smart-account review now says so too).
-   */
-  preflightOk?: boolean;
-  /**
-   * For 'renewApprove' / 'renew' (phase 26 item 1): the renewal these calls
-   * belong to (wallet/handle.ts planHandleRenewal), and how the renewal's
-   * pre-flight passed just before this job was opened.
-   */
-  renewal?: HandleRenewalPlan;
-  preflightVia?: 'eth_call' | 'eth_simulateV1';
-}
-
-/** The USDC a job takes from the payer (register and renew), counted by the spending check and its notice. */
-function jobUsdcOutflow(j: Job): bigint | null {
-  if (j.kind === 'register' && j.record) return BigInt(j.record.total);
-  if (j.kind === 'renew' && j.renewal) return j.renewal.plan.total;
-  return null;
-}
-
 /** A name in "Your names": still being read, read (null when this wallet's accounts do not hold it), or a read that failed. */
 type OwnedRow = { label: string; value: OwnedHandle | null; error: string | null };
-
-/** Where the main view scrolls to when it is next laid out (pass p23-handle finding 2). */
-type ScrollAnchor = 'notice' | 'card' | 'answer' | 'sub' | 'names';
 
 /** How long after its first scroll an anchor keeps following layout changes (a judgement). */
 const ANCHOR_SETTLE_MS = 3_000;
@@ -235,7 +149,7 @@ function useHandleSmartAccount(
  */
 export function HandleScreen({ navigation }: Props) {
   const theme = useTheme();
-  const { t, tx } = useI18n();
+  const { t } = useI18n();
   const fieldLabel = useFieldLabels();
   const { accounts, activeAccount, signWith } = useWallet();
   const { evmChain } = usePrefs();
@@ -250,28 +164,15 @@ export function HandleScreen({ navigation }: Props) {
   const [aaConfig, setAaConfig] = useState<AaChainConfig | null>(null);
   const [pending, setPending] = useState<PendingHandles | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
-  const [phase, setPhase] = useState<Phase>('main');
+  // The flow's state (the phase, the messages, what a review shows, the result): handle/useHandleFlow.ts.
+  const flow = useHandleFlow();
+  const { phase, setPhase, formError, result, setResult, subError, setRenewal, setQuoted, knownLabels, pendingAnchor } = flow;
+  const { quoted, renewal, job, eoaQuote, aaQuote, quotedUrl, renewApproveTxid, notice } = flow.review;
   // Phase 27 item 2: the smart-account confirm's busy state while the checks before the device prompt run.
   const prePrompt = usePrePromptGuard();
   const [labelText, setLabelText] = useState('');
   const [ownerKind, setOwnerKind] = useState<HandleOwnerKind>('regular');
-  const [formError, setFormError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [quoted, setQuoted] = useState<HandleQuote | null>(null);
-  const [job, setJob] = useState<Job | null>(null);
-  const [eoaQuote, setEoaQuote] = useState<EvmSendQuote | null>(null);
-  const [aaQuote, setAaQuote] = useState<AaSendQuote | null>(null);
-  const [quotedUrl, setQuotedUrl] = useState<string | null>(null);
-  // userOpHash: set when a smart account sent it (pass p26-emu2 finding 2: the success view shows it beside the bundle transaction).
-  const [result, setResult] = useState<{ txid: string; explorerUrl: string | null; userOpHash?: string; title: string; body: string; anchor?: ScrollAnchor } | null>(null);
-  // Pass p26-emu2 finding 8: the regular account's renewal approval, shown on the renew step and the success view.
-  const [renewApproveTxid, setRenewApproveTxid] = useState<string | null>(null);
   const [subLabel, setSubLabel] = useState(HANDLE_SUB_LABEL_DEFAULT);
-  const [subError, setSubError] = useState<string | null>(null);
-  // Phase 26 item 1: the renewal being reviewed, and the names checked in
-  // the form that turned out to be held by this wallet (this session only).
-  const [renewal, setRenewal] = useState<{ owned: OwnedHandle; quoted: HandleRenewalQuote; plan: HandleRenewalPlan; preflight: RenewPreflight; url: string } | null>(null);
-  const [knownLabels, setKnownLabels] = useState<string[]>([]);
 
   // Pass p23-handle finding 2: every other phase replaces the main view, so
   // coming back to it (after Check, a confirm screen or an included step)
@@ -286,7 +187,6 @@ export function HandleScreen({ navigation }: Props) {
   // layout change (the countdown's text every block) from pulling a
   // screen-reader user, who moves without dragging, back to the anchor.
   const mainScroll = useRef<ScrollView>(null);
-  const pendingAnchor = useRef<{ anchor: ScrollAnchor; until: number | null } | null>(null);
   const onAnchorLayout = (anchor: ScrollAnchor, y: number) => {
     const pending = pendingAnchor.current;
     if (!pending || pending.anchor !== anchor) return;
@@ -489,363 +389,30 @@ export function HandleScreen({ navigation }: Props) {
     );
   }
 
-  // ------------------------------------------------------------ helpers
-  const currentEndpoint = async (): Promise<UsableEndpoint> => {
-    const fresh = await getEndpoint(EVM_CHAIN_ID);
-    if (!fresh || fresh.url === null) throw new Error(t('handle.refusal.noBlock'));
-    if (fresh.network.chainId !== caip2) throw new Error(t('handle.refusal.network', { network: fresh.network.label }));
-    if (fresh.url !== url) setEndpoint(fresh);
-    return { ...fresh, url: fresh.url };
-  };
-  const pinnedEndpointProblem = async (pinned: string): Promise<string | null> => {
-    let now: string | null = null;
-    try {
-      now = (await getEndpoint(EVM_CHAIN_ID))?.url ?? null;
-    } catch {
-      now = null;
-    }
-    return quoteEndpointChange(pinned, now);
-  };
+  // ------------------------------------------------------------ handlers
   const reload = () => setReloadTick((n) => n + 1);
-  const backToMain = (message: string | null, anchor: ScrollAnchor = message ? 'notice' : 'card') => {
-    pendingAnchor.current = { anchor, until: null };
-    setNotice(message);
-    setRenewApproveTxid(null);
-    setJob(null);
-    setEoaQuote(null);
-    setAaQuote(null);
-    setPhase('main');
-    reload();
-  };
-  const ownerLabelOf = (owner: string, kind: HandleOwnerKind) =>
-    kind === 'smart' ? `${t('receive.smart.label')} ${owner}` : `${activeAccount?.name ?? ''} ${owner}`.trim();
-
-  /** Quotes one job and opens its confirm screen. */
-  const openJob = async (next: Job) => {
-    setPhase('quoting');
-    setNotice(null);
-    try {
-      if (next.path === 'aa') {
-        if (!bundle) throw new Error(t('handle.owner.smartUnavailable'));
-        const outflow = jobUsdcOutflow(next);
-        const q = await prepareAaCalls(bundle, address, next.calls, {
-          displayTo: next.calls[0]!.to,
-          ...(outflow !== null ? { tokenSpend: { contract: HANDLE_USDC.address, amount: outflow, symbol: HANDLE_USDC.symbol } } : {}),
-        });
-        // A renewal is paid by the account that holds the name: the batch must come from it.
-        if (next.renewal && q.sender.toLowerCase() !== next.renewal.plan.payer.toLowerCase()) throw new Error(t('handle.renew.smartUnavailable', { name: next.name }));
-        setAaQuote(q);
-        setJob(next);
-        setPhase('aa-confirm');
-        return;
-      }
-      const start = await currentEndpoint();
-      const call = next.calls[0]!;
-      const q = await prepareEvmSend(start.url, address, call.to, call.value, call.data, caip2);
-      setQuotedUrl(start.url);
-      setEoaQuote(q);
-      setJob(next);
-      setPhase('tx-confirm');
-    } catch (e) {
-      const d = next.path === 'aa' && aaType ? describeAaError(e, { accountType: aaType, deployed: null }) : null;
-      backToMain(d ? `${d.title}\n${d.detail}` : describeSendErrorText(e));
-    }
-  };
-  const describeSendErrorText = (e: unknown) => {
-    const { title, detail } = describeSendError(e, symbol, symbol);
-    const clean = sanitizeEndpointMessage(detail);
-    return clean === '' ? title : `${title}\n${clean}`;
-  };
-
-  /** The next job for a prepared registration, from its progress. */
-  const jobFor = (rec: PendingHandle, p: HandleProgress): Job | null => {
-    const plan = planFromPending(rec);
-    const smart = rec.ownerKind === 'smart';
-    const path = smart ? 'aa' : 'eoa';
-    if (p.kind === 'prepare') {
-      const lines = handleCallLines(rec, 'prepare');
-      if (smart) {
-        return { kind: 'prepare', path, calls: plan.prepare.calls, lines, position: null, title: handlePromptTitle('prepare', { name: rec.name, smart }), record: rec, prepareIndex: null, name: rec.name };
-      }
-      return {
-        kind: 'prepare', path, calls: [plan.prepare.calls[p.next]!], lines: [lines[p.next]!], position: { index: p.next + 1, count: 3 },
-        title: handlePromptTitle('prepare', { name: rec.name, index: p.next + 1, count: 3 }), record: rec, prepareIndex: p.next, name: rec.name,
-      };
-    }
-    if (p.kind === 'ready') {
-      const lines = handleCallLines(rec, 'register');
-      if (smart) {
-        return { kind: 'register', path, calls: plan.register.calls, lines, position: null, title: handlePromptTitle('register', { name: rec.name, smart }), record: rec, prepareIndex: null, name: rec.name };
-      }
-      return {
-        kind: 'register', path, calls: [plan.register.calls[0]!], lines: [lines[0]!], position: { index: 1, count: plan.register.calls.length },
-        title: handlePromptTitle('register', { name: rec.name }), record: rec, prepareIndex: null, name: rec.name,
-      };
-    }
-    if (p.kind === 'reverse') {
-      const lines = handleCallLines(rec, 'register');
-      const call = plan.register.calls[1];
-      if (!call) return null;
-      return {
-        kind: 'reverse', path, calls: [call], lines: [lines[1]!], position: smart ? null : { index: 2, count: 2 },
-        title: handlePromptTitle('reverse', { name: rec.name }), record: rec, prepareIndex: null, name: rec.name,
-      };
-    }
-    return null;
-  };
-
-  // ------------------------------------------------------------ renewal
-  // Phase 26 item 1: renewing a name this wallet holds, for 28 days, paid by
-  // the account that holds it (wallet/handle.ts quoteHandleRenewal,
-  // planHandleRenewal). A renewal needs no commit secret and no wait, so no
-  // record is written to shiba-wallet.handle-pending.v1 for it.
-
-  /** Quotes the renewal of `o` and opens its review (with the pre-flight read just now). */
-  const onRenewReview = async (o: OwnedHandle) => {
-    setNotice(null);
-    if (o.ownerKind === 'smart' && !bundle) {
-      backToMain(t('handle.renew.smartUnavailable', { name: o.name }), 'names');
-      return;
-    }
-    setPhase('checking');
-    try {
-      const start = await currentEndpoint();
-      const node = simulationTransport(start.url);
-      const quoted = await quoteHandleRenewal(node, { label: o.label, payer: o.owner, payerLabel: ownerLabelOf(o.owner, o.ownerKind) });
-      const plan = planHandleRenewal(quoted, o.owner, o.ownerKind);
-      // Before the first transaction renew alone would revert without the
-      // approval, unless the registrar may already take the price: then an
-      // eth_call of renew; else the approval and renew simulated together.
-      const remaining = quoted.allowance >= quoted.quote.total ? [plan.plan.renew.calls[1]!] : plan.plan.renew.calls;
-      const preflight = await preflightRenewal(node, o.owner, remaining);
-      setRenewal({ owned: o, quoted, plan, preflight, url: start.url });
-      setPhase('renew-review');
-    } catch (e) {
-      backToMain(describeRenewalError(e, o.name), 'names');
-    }
-  };
-
-  /** From the review: the smart account's one batch, or the regular account's first transaction (the exact approval). */
-  const onRenewContinue = async () => {
-    if (!renewal) return;
-    const { plan, owned: o, preflight } = renewal;
-    setRenewal(null);
-    if (plan.payerKind === 'smart') {
-      await openJob({
-        kind: 'renew', path: 'aa', calls: plan.sends[0]!, lines: plan.lines, position: null,
-        title: handlePromptTitle('renew', { name: o.name, smart: true }), record: null, prepareIndex: null, name: o.name,
-        renewal: plan, ...(preflight.kind === 'ok' ? { preflightVia: preflight.via } : {}),
-      });
-      return;
-    }
-    if (plan.plan.payer.toLowerCase() !== address.toLowerCase()) {
-      backToMain(t('handle.renew.refusal.other', { name: o.name, detail: tx('the payer is not the active account') }), 'names');
-      return;
-    }
-    await openJob({
-      kind: 'renewApprove', path: 'eoa', calls: plan.sends[0]!, lines: [plan.lines[0]!], position: { index: 1, count: 2 },
-      title: handlePromptTitle('renewApprove', { name: o.name }), record: null, prepareIndex: null, name: o.name, renewal: plan,
+  // The handlers of this render: each runs a step of handle/handle-flow.ts with the real effects (handle/useHandleFlow.ts).
+  const { backToMain, ownerLabelOf, onEoaApprove, aaApproveGuarded, onCheck, onPrepare, onRegisterOrContinue, onForget, onReset, onRevoke, onAddSubname, onTargetReverse, onRenewReview, onRenewContinue } =
+    bindHandleActions(flow, {
+      address,
+      activeAccountName: activeAccount?.name,
+      evmChain,
+      symbol,
+      url,
+      bundle,
+      aaType,
+      shownSmartAddress,
+      record,
+      parentName,
+      labelText,
+      setLabelText,
+      ownerKind,
+      subLabel,
+      setEndpoint,
+      reload,
+      signWith,
+      present: (...alert) => Alert.alert(...alert),
     });
-  };
-
-  /**
-   * After a renewal's transaction was included: after the approval, the
-   * renew transaction (once its eth_call pre-flight passes — read again
-   * while a load-balanced endpoint has not caught up with the approval);
-   * after renew, the new expiry read back from the registry with the
-   * receipt's NameRenewed log.
-   */
-  const afterRenewalStep = async (done: Job, plan: HandleRenewalPlan, sent: { txid: string; explorerUrl: string | null; userOpHash?: string }) => {
-    if (!url) {
-      backToMain(null, 'names');
-      return;
-    }
-    const node = simulationTransport(url);
-    if (done.kind === 'renewApprove') {
-      const renewCalls = plan.sends[1]!;
-      let read: { progress: RenewPreflight; stale: boolean };
-      try {
-        read = await readProgressUntil(() => preflightRenewal(node, plan.plan.payer, renewCalls), (pre) => pre.kind !== 'ok');
-      } catch (e) {
-        backToMain(describeRenewalError(e, done.name), 'names');
-        return;
-      }
-      if (read.progress.kind !== 'ok') {
-        backToMain(renewPreflightSentence(read.progress, done.name), 'names');
-        return;
-      }
-      setRenewApproveTxid(sent.txid);
-      await openJob({
-        kind: 'renew', path: 'eoa', calls: renewCalls, lines: [plan.lines[1]!], position: { index: 2, count: 2 },
-        title: handlePromptTitle('renew', { name: done.name }), record: null, prepareIndex: null, name: done.name,
-        renewal: plan, preflightVia: read.progress.via,
-      });
-      return;
-    }
-    try {
-      const read = await readProgressUntil(() => readHandleRenewalResult(node, plan.plan, sent.txid), (o) => !o.result.extended);
-      if (read.stale) {
-        backToMain(t('handle.renew.notSeen', { hash: sent.txid, name: done.name }), 'names');
-        return;
-      }
-      setResult({ ...sent, title: t('handle.renew.success.title'), body: renewalDoneSentence(done.name, plan.plan, read.progress), anchor: 'names' });
-      setPhase('success');
-      reload();
-    } catch (e) {
-      backToMain(describeRenewalError(e, done.name), 'names');
-    }
-  };
-
-  /** After an included step: read the chain again and open what comes next. */
-  const afterStep = async (done: Job, sent: { txid: string; explorerUrl: string | null; userOpHash?: string }) => {
-    if ((done.kind === 'renewApprove' || done.kind === 'renew') && done.renewal) {
-      await afterRenewalStep(done, done.renewal, sent);
-      return;
-    }
-    if (done.kind === 'subname' || done.kind === 'targetReverse' || done.kind === 'revoke') {
-      // The smart account's own name was just set: read it again now (finding 1).
-      if (done.kind === 'targetReverse' && shownSmartAddress) void refreshPrimaryNameUntil(primaryNames, caip2, shownSmartAddress, done.name);
-      setResult({
-        ...sent,
-        title: t('handle.sent.title'),
-        anchor: done.kind === 'revoke' ? 'card' : 'sub',
-        body:
-          done.kind === 'subname' ? t('handle.sub.done', { sub: done.name, target: shownSmartAddress ?? '' })
-          : done.kind === 'targetReverse' ? t('handle.sub.reverseDone', { sub: done.name, target: shownSmartAddress ?? '' })
-          // Pass p23-handle finding 9: the result, not the instruction.
-          : t('handle.revoke.done', { who: done.revokeOwner ?? address }),
-      });
-      setPhase('success');
-      return;
-    }
-    const rec = done.record;
-    if (!rec || !url) {
-      backToMain(null);
-      return;
-    }
-    // A load-balanced endpoint can answer from a backend that has not seen
-    // the block just mined yet: while the chain still shows the step that was
-    // just included as not done, read again — every HANDLE_STEP_POLL_MS for
-    // up to HANDLE_STEP_POLL_MAX_MS (handle.ts readProgressUntil; pass
-    // p23-handle finding 3: it used to give up after 4 reads 4 s apart and
-    // leave the card behind until Check now was tapped).
-    const stale = (q: HandleProgress) =>
-      (done.kind === 'prepare' && q.kind === 'prepare' && (done.prepareIndex === null || q.next <= done.prepareIndex)) ||
-      (done.kind === 'register' && (q.kind === 'ready' || q.kind === 'wait')) ||
-      (done.kind === 'reverse' && q.kind === 'reverse');
-    const node = simulationTransport(url);
-    let p: HandleProgress;
-    try {
-      const read = await readProgressUntil(() => readHandleProgress(node, rec), stale);
-      if (read.stale) {
-        backToMain(t('handle.tx.notSeen', { hash: sent.txid }));
-        return;
-      }
-      p = read.progress;
-    } catch (e) {
-      backToMain(describeHandleError(e, rec.name));
-      return;
-    }
-    if (p.kind === 'done') {
-      // Registered and shown for the owner: the secret has no use any more.
-      await forgetPendingHandle(AsyncStorage, rec.signer).catch(() => undefined);
-      setResult({ ...sent, title: t('handle.success.title'), body: t('handle.success.body', { name: rec.name, owner: rec.owner }), anchor: 'sub' });
-      setPhase('success');
-      reload();
-      // Pass p23-handle finding 1: read the owner's primary name again now
-      // (it used to be cleared here and read only on the next focus), so the
-      // sub-name section appears without leaving the screen.
-      void refreshPrimaryNameUntil(primaryNames, caip2, rec.owner, rec.name);
-      return;
-    }
-    const next = p.kind === 'prepare' || p.kind === 'reverse' ? jobFor(rec, p) : null;
-    if (next) {
-      await openJob(next);
-      return;
-    }
-    backToMain(null);
-  };
-
-  /** The device check (and, for register, the progress and pre-flight before it). */
-  const authorizeJob = async (j: Job, quote: EvmSendQuote | AaSendQuote, sendUrl: string): Promise<boolean> => {
-    const spendingAndPrompt = async () => {
-      const withinLimits = await spendingGateForQuote({
-        chain: caip2,
-        owner: address,
-        from: address,
-        quote,
-        url: sendUrl,
-        ...(jobUsdcOutflow(j) !== null ? { quoteOutflows: [{ token: HANDLE_USDC.address, amount: jobUsdcOutflow(j)! }] } : {}),
-      });
-      if (!withinLimits) return false;
-      const auth = await requireLocalAuth(j.title);
-      // Pass p27-emu2 finding 5: titled "Not sent" like Send, Staking, Swap, Bridge and Lend (it said "Back").
-      if (!auth.ok) Alert.alert(tx('Not sent'), auth.message);
-      return auth.ok;
-    };
-    if (j.kind === 'renew' && j.renewal) {
-      // The renewal's pre-flight (an eth_call of renew from the payer, or the
-      // smart account's batch simulated in one block) runs again against the
-      // latest block BEFORE the spending check and the device prompt.
-      const payer = j.renewal.plan.payer;
-      const node = simulationTransport(sendUrl);
-      const gated = await gateRenewal({ name: j.name, preflight: () => preflightRenewal(node, payer, j.calls), authorize: spendingAndPrompt });
-      if (gated.kind === 'authorized') return true;
-      if (gated.kind === 'stopped') backToMain(gated.text, 'names');
-      return false;
-    }
-    if (j.kind !== 'register' || !j.record) return spendingAndPrompt();
-    const rec = j.record;
-    const node = simulationTransport(sendUrl);
-    const outcome = await gateRegister({
-      name: rec.name,
-      progress: () => readHandleProgress(node, rec),
-      preflight: () => preflightRegister(node, rec),
-      authorize: spendingAndPrompt,
-    });
-    if (outcome.kind === 'authorized') return true;
-    if (outcome.kind === 'wait') backToMain(t('handle.card.recheck'));
-    else if (outcome.kind === 'stopped') backToMain(outcome.text);
-    return false;
-  };
-
-  const onEoaApprove = async () => {
-    if (!job || !eoaQuote || !quotedUrl) return;
-    const sendUrl = quotedUrl;
-    const changed = await pinnedEndpointProblem(sendUrl);
-    if (changed) {
-      Alert.alert(QUOTE_ENDPOINT_CHANGED_TITLE, changed);
-      backToMain(null);
-      return;
-    }
-    if (!eoaQuote.simulation.ok) {
-      Alert.alert(tx('Not sent'), t('send.simulation.failed', { reason: eoaQuote.simulation.reason }));
-      return;
-    }
-    if (!(await authorizeJob(job, eoaQuote, sendUrl))) return;
-    setPhase('tx-sending');
-    try {
-      const sent = await signWith(EVM_CHAIN_ID, address, (signer) => sendEvm(sendUrl, signer, eoaQuote, evmChain.explorerTxBase));
-      // A setAddress on an existing resolver leaves no other trace a resume
-      // could read, so its hash is kept with the record at once.
-      let doneJob = job;
-      if (job.kind === 'prepare' && job.prepareIndex === 0 && job.record && !job.record.deploysResolver) {
-        const updated: PendingHandle = { ...job.record, recordTx: sent.txid };
-        await savePendingHandle(AsyncStorage, updated).catch(() => undefined);
-        doneJob = { ...job, record: updated };
-      }
-      const status = await waitForTx(simulationTransport(sendUrl), sent.txid);
-      if (status === 'success') await afterStep(doneJob, sent);
-      // Included with no receipt by the end of the wait: its outcome is not known, so the card reads the chain
-      // again (Check now) rather than saying it is not included.
-      else if (status === 'included') backToMain(t('handle.tx.notSeen', { hash: sent.txid }));
-      else backToMain(status === 'reverted' ? t('handle.tx.reverted', { hash: sent.txid }) : t('handle.tx.timeout', { hash: sent.txid }));
-    } catch (e) {
-      const d = describeSendError(e, symbol, symbol);
-      Alert.alert(d.title, d.detail);
-      backToMain(null);
-    }
-  };
 
   /**
    * A smart-account step (prepare, register, renew, reverse record), under
@@ -855,204 +422,6 @@ export function HandleScreen({ navigation }: Props) {
    * pre-flight and spending checks ('final') run, before the device prompt.
    */
   const onAaApprove = () => void prePrompt.guard.run((step) => aaApproveGuarded(step));
-  const aaApproveGuarded = async (step: PrePromptStep) => {
-    if (!job || !aaQuote || !bundle || !url) return;
-    try {
-      await checkAaQuoteBeforeApproval(bundle.bundler, aaQuote);
-    } catch (e) {
-      const d = describeAaError(e, { accountType: aaQuote.accountType, deployed: aaQuote.deployed }) ?? describeSendError(e, symbol, symbol);
-      Alert.alert(d.title, d.detail);
-      backToMain(null);
-      return;
-    }
-    step('final');
-    if (!(await authorizeJob(job, aaQuote, url))) return;
-    await afterDeviceApproval(step);
-    setPhase('aa-sending');
-    try {
-      const { userOpHash } = await signWith(EVM_CHAIN_ID, address, (signer) => sendAa(bundle, signer, aaQuote, { kind: 'handle' }));
-      const { summary } = await waitForAaReceipt(bundle, userOpHash, { timeoutMs: 120_000, pollMs: 3_000 });
-      if (summary.success === true && summary.txHash) {
-        await afterStep(job, { txid: summary.txHash, explorerUrl: evmChain.explorerTxBase ? `${evmChain.explorerTxBase}${summary.txHash}` : null, userOpHash });
-      } else {
-        backToMain(t('handle.tx.reverted', { hash: summary.txHash ?? userOpHash }));
-      }
-    } catch (e) {
-      const d = describeAaError(e, { accountType: aaQuote.accountType, deployed: aaQuote.deployed }) ?? describeSendError(e, symbol, symbol);
-      Alert.alert(d.title, d.detail);
-      // A smart-account quote is used once (aa.ts claimQuoteForSubmission).
-      backToMain(null);
-    }
-  };
-
-  const onCheck = async () => {
-    setFormError(null);
-    const check = checkHandleLabel(labelText);
-    if (!check.ok) {
-      setFormError(check.text);
-      return;
-    }
-    const owner = ownerKind === 'smart' ? shownSmartAddress : address;
-    if (!owner) {
-      setFormError(t('handle.owner.smartUnavailable'));
-      return;
-    }
-    // While the registrar is read the main view is replaced by a spinner (so
-    // nothing else on it can be tapped meanwhile); a refusal brings the main
-    // view back scrolled to the answer (finding 2), and the review opens as
-    // its own screen at its top.
-    setPhase('checking');
-    let checkUrl: string | null = null;
-    try {
-      const start = await currentEndpoint();
-      checkUrl = start.url;
-      const q = await quoteHandle(simulationTransport(start.url), { label: check.label, owner, ownerLabel: ownerLabelOf(owner, ownerKind) });
-      setQuoted(q);
-      setPhase('review');
-    } catch (e) {
-      // Phase 26 item 1: a name that is not available may be one this
-      // wallet already holds (a primary name can stop resolving once it has
-      // expired); then it joins "Your names", where it can be renewed.
-      if ((e as { reason?: unknown } | null)?.reason === 'unavailable' && checkUrl) {
-        try {
-          const owners: { address: string; kind: HandleOwnerKind }[] = [{ address, kind: 'regular' }];
-          if (shownSmartAddress) owners.push({ address: shownSmartAddress, kind: 'smart' });
-          const mine = await readOwnedHandle(simulationTransport(checkUrl), check.label, owners);
-          if (mine) {
-            setKnownLabels((l) => (l.includes(mine.label) ? l : [...l, mine.label]));
-            pendingAnchor.current = { anchor: 'answer', until: null };
-            setFormError(t('handle.renew.typedOwned', { name: mine.name }));
-            setPhase('main');
-            return;
-          }
-        } catch {
-          // The taken sentence below stands.
-        }
-      }
-      pendingAnchor.current = { anchor: 'answer', until: null };
-      setFormError(describeHandleError(e, check.name));
-      setPhase('main');
-    }
-  };
-
-  const onPrepare = async () => {
-    if (!quoted) return;
-    try {
-      const { record: rec } = newHandlePlan({ quoted, signer: address, ownerKind });
-      // The record (with the secret) is stored BEFORE anything is sent.
-      await savePendingHandle(AsyncStorage, rec);
-      setQuoted(null);
-      setLabelText('');
-      reload();
-      const next = jobFor(rec, { kind: 'prepare', next: 0, done: 0 });
-      if (next) await openJob(next);
-    } catch (e) {
-      backToMain(describeHandleError(e, quoted.quote.name));
-    }
-  };
-
-  const onRegisterOrContinue = async () => {
-    if (!record || !url) return;
-    setNotice(null);
-    try {
-      const node = simulationTransport(url);
-      const p = await readHandleProgress(node, record);
-      if (p.kind === 'ready') {
-        // Pre-flight before anything is quoted, too: a "too new" answer is a wait.
-        const pre = await preflightRegister(node, record);
-        if (pre.kind === 'too-new') {
-          backToMain(t('handle.card.recheck'));
-          return;
-        }
-        if (pre.kind !== 'ok') {
-          backToMain(pre.kind === 'failed' ? t('handle.preflight.failed', { reason: pre.reason }) : pre.kind === 'taken' ? t('handle.card.taken', { name: record.name }) : t('handle.card.expired', { name: record.name }));
-          return;
-        }
-      }
-      const next = jobFor(record, p);
-      // The pre-flight above passed for a register job (both owners: it is an
-      // eth_call of register() from record.owner, the smart account's own
-      // address for a smart owner); the review says so (finding 7).
-      if (next) await openJob(next.kind === 'register' ? { ...next, preflightOk: true } : next);
-      else backToMain(null);
-    } catch (e) {
-      backToMain(describeHandleError(e, record.name));
-    }
-  };
-
-  const onForget = () => {
-    if (!record) return;
-    Alert.alert(t('handle.forget.title'), t('handle.forget.body', { name: record.name, amount: formatUsdc(BigInt(record.total)) }), [
-      { text: t('common.cancel'), style: 'cancel' },
-      {
-        text: t('handle.forget.confirm'),
-        style: 'destructive',
-        onPress: () => {
-          void forgetPendingHandle(AsyncStorage, record.signer).then(
-            () => backToMain(null),
-            (e) => backToMain(describeHandleError(e)),
-          );
-        },
-      },
-    ]);
-  };
-
-  const onReset = () => {
-    Alert.alert(t('handle.button.reset'), t('handle.store.reset.body'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      { text: t('common.reset'), style: 'destructive', onPress: () => void resetPendingHandles(AsyncStorage).then(() => backToMain(null), () => backToMain(null)) },
-    ]);
-  };
-
-  const onRevoke = (owner: string, kind: HandleOwnerKind) => {
-    void openJob({
-      kind: 'revoke', path: kind === 'smart' ? 'aa' : 'eoa', calls: [revokeRegistrarApprovalCall()],
-      lines: [t('handle.revoke.note', { who: owner })], position: null, title: handlePromptTitle('revoke', { name: '' }),
-      record: null, prepareIndex: null, name: '', revokeOwner: owner,
-    });
-  };
-
-  const subPlan = async (): Promise<EnsSubnamePlan | null> => {
-    setSubError(null);
-    const sub = checkHandleSubLabel(subLabel);
-    if (!sub.ok) {
-      setSubError(sub.text);
-      return null;
-    }
-    if (!parentName || !shownSmartAddress || !url) {
-      setSubError(t('handle.sub.unavailable'));
-      return null;
-    }
-    try {
-      return await planHandleSubname(simulationTransport(url), {
-        parentLabel: parentName.slice(0, -'.eth'.length),
-        subLabel: sub.label,
-        owner: address,
-        target: shownSmartAddress,
-      });
-    } catch (e) {
-      setSubError(describeHandleError(e, parentName));
-      return null;
-    }
-  };
-  const onAddSubname = async () => {
-    const plan = await subPlan();
-    if (!plan || !shownSmartAddress) return;
-    await openJob({
-      kind: 'subname', path: 'eoa', calls: plan.step.calls,
-      lines: [t('handle.sub.callLine', { sub: plan.name, target: shownSmartAddress, resolver: plan.step.calls[0]!.to })],
-      position: null, title: handlePromptTitle('subname', { name: plan.name }), record: null, prepareIndex: null, name: plan.name,
-    });
-  };
-  const onTargetReverse = async () => {
-    const plan = await subPlan();
-    if (!plan || !plan.targetReverseCall || !shownSmartAddress) return;
-    await openJob({
-      kind: 'targetReverse', path: 'aa', calls: [plan.targetReverseCall],
-      lines: [t('handle.call.setName', { name: plan.name, owner: shownSmartAddress, reverse: ENS_V2_SEPOLIA.v1ReverseRegistrar })],
-      position: null, title: handlePromptTitle('targetReverse', { name: plan.name }), record: null, prepareIndex: null, name: plan.name,
-    });
-  };
 
   const busy = (text: string) => (
     <View style={styles.center}>

@@ -213,6 +213,16 @@ export const APP_SCRIPTS = {
   // its scenarios (used by check-lend-flow.mjs, and by check-lending.mjs and
   // check-aa.mjs for the checks they make by behaviour).
   'lend-trace.mjs': { kind: 'helper' },
+  // The Wallet handle screen's flow separated from its layout
+  // (src/screens/handle/), held as the Lend screen's is: every scenario
+  // against fixtures/handle-trace-before.json, each step of handle-flow.ts
+  // with recording fakes and planted mutants, the presenter, the review
+  // object and what handle-flow.ts loads and reaches.
+  'check-handle-flow.mjs': { kind: 'offline', summary: 'counts' },
+  // The Wallet handle screen's table on flow-trace.mjs (used by
+  // check-handle-flow.mjs, and by check-handle.mjs, check-aa.mjs and
+  // check-lending.mjs for the checks they make by behaviour).
+  'handle-trace.mjs': { kind: 'helper' },
   // The stand-ins the Staking and Lend tables share (the views' pieces, the
   // pre-prompt guard, the wallet's and the preferences' contexts and the
   // signature, the digest of what a view draws).

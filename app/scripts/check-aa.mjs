@@ -137,6 +137,7 @@ import { appSource } from './source-query.mjs';
 const catalogEnglish = (key, params) => appSource.catalogText(key, 'en', params);
 import { branchesIn, callSites, callsUnder, catchAround, elementsIn, functionIn, inOrder, mutantCaught, partHolding, readScreen, removed, screenParts } from './screen-parts.mjs';
 import { runScenario as runLendScenario, scenarios as lendScenarios } from './lend-trace.mjs';
+import { runScenario as runHandleScenario, scenarios as handleScenarios } from './handle-trace.mjs';
 
 // Pins on the Send screen come in two kinds. A SAFETY pin (the device check and
 // its title, the order of the gates before it, what the confirm shows as signed)
@@ -3431,10 +3432,34 @@ await (async () => {
     const oneDefaultGone = sources.map((src) => src.replace('options.estimateRetries ?? aaEstimateRetriesFor(', 'options.estimateRetries ?? AA_ESTIMATE_RETRIES_BURSTY ?? aaEstimateRetriesFor('));
     check('…mutant caught: a bundle constructor that no longer defaults to aaEstimateRetriesFor is refused', constructorDefaults(oneDefaultGone) !== 3);
     // The screens run the pre-prompt check before the device prompt (Lend and the wallet handle, the pass's two screens).
-    const handle = readFileSync(new URL('../src/screens/HandleScreen.tsx', import.meta.url), 'utf8');
-    check('the Handle screen calls checkAaQuoteBeforeApproval with the quote from prepareAaCalls before its device prompt',
-      handle.indexOf('await checkAaQuoteBeforeApproval(bundle.bundler, aaQuote);') > 0 &&
-        handle.indexOf('await checkAaQuoteBeforeApproval(bundle.bundler, aaQuote);') < handle.indexOf('if (!(await authorizeJob(job, aaQuote, url))) return;'));
+    // The Handle screen's, by behaviour, wherever its smart-account step is written: the screen run under Node
+    // (handle-trace.mjs, the table check-handle-flow.mjs holds to its record). After "Approve and send" on the smart
+    // account's confirm, the check is asked once, with the session's bundler and the quote of the confirm (the last
+    // one set), and the device prompt comes after it.
+    const HANDLE_RUN = 'prepare (smart): one operation, then the wait';
+    const handleCheckProblem = async (overlay = null) => {
+      const trace = await runHandleScenario(handleScenarios()[HANDLE_RUN], { overlay });
+      const bad = trace.find((e) => e[0] === 'error');
+      if (bad) return `the scenario did not run: ${JSON.stringify(bad)}`;
+      const pressed = trace.findIndex((e) => e[0] === 'press' && e[1] === 'Approve and send');
+      const quote = trace.slice(0, pressed).filter((e) => e[0] === 'set' && e[1] === 'aaQuote').at(-1)?.[2];
+      const after = trace.slice(pressed);
+      const checks = after.filter((e) => e[0] === 'call' && e[1] === 'checkAaQuoteBeforeApproval');
+      const checkAt = after.findIndex((e) => e[0] === 'call' && e[1] === 'checkAaQuoteBeforeApproval');
+      const promptAt = after.findIndex((e) => e[0] === 'call' && e[1] === 'requireLocalAuth');
+      const ok = pressed > 0 && typeof quote === 'string' && checks.length === 1 && JSON.stringify(checks[0][2]) === JSON.stringify(['#bundler', quote]) &&
+        checkAt >= 0 && promptAt > checkAt;
+      return ok ? '' : `the check ${JSON.stringify(checks)}, at ${checkAt}; the prompt at ${promptAt}; the quote of the confirm ${quote}`;
+    };
+    const handleProblem = await handleCheckProblem();
+    check('the Handle screen calls checkAaQuoteBeforeApproval with the session\'s bundler and the quote from prepareAaCalls, once, before its device prompt (behaviour)', handleProblem === '', handleProblem);
+    {
+      const anchor = 'await checkAaQuoteBeforeApproval(bundle.bundler, aaQuote);';
+      const rel = partHolding(appSource, screenParts(appSource, 'Handle'), anchor);
+      const text = readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
+      const found = text.split(anchor).length === 2 ? await handleCheckProblem({ [rel]: text.replace(anchor, () => 'await Promise.resolve();') }) : 'mutant not built';
+      check('MUTANT (the Handle smart-account confirm without the bundler\'s check) is caught (behaviour)', found !== '' && !found.startsWith('the scenario did not run') && found !== 'mutant not built', found);
+    }
     // The Lend screen's, by behaviour, wherever its smart-account step is written: the screen run under Node
     // (lend-trace.mjs, the table check-lend-flow.mjs holds to its record). After the confirm is pressed, the check is
     // asked once, with the session's bundler and the quote the review was prepared with (the last one set), and the

@@ -44,6 +44,7 @@ import { appSource, createSourceQuery } from './source-query.mjs';
 import { partHolding, partsText, screenParts } from './screen-parts.mjs';
 import { runScenario as runStakingScenario, scenarios as stakingScenarios } from './staking-trace.mjs';
 import { WORLD_CONSTANTS as LEND_WORLD, runScenario as runLendScenario, scenarios as lendScenarios } from './lend-trace.mjs';
+import { runScenario as runHandleScenario, scenarios as handleScenarios } from './handle-trace.mjs';
 
 async function rejection(fn) {
   try {
@@ -1076,7 +1077,7 @@ console.log('check-lending: mutation checks (each mutant must be caught)');
       ['src/screens/swap/swap-flow.ts', 'export async function swapFromSmartAccount(', 'await requireLocalAuth(', "progress({ kind: 'signing' });"],
       // The Staking screen's smart-account confirm is checked by behaviour below (stakingApprovedProblem), wherever
       // its step is written, and its call is counted over the screen's parts.
-      ['src/screens/HandleScreen.tsx', 'const aaApproveGuarded = async (step: PrePromptStep) => {', 'if (!(await authorizeJob(job, aaQuote, url))) return;', "setPhase('aa-sending');"],
+      // The Handle screen's smart-account confirm is checked by behaviour below, as the Staking and Lend screens' are.
       // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
       ['src/screens/SendScreen.tsx', 'const onSend = async (step: PrePromptStep = () => {}) => {', 'const auth = await requireLocalAuth(', "setPhase('sending');"],
       ['src/screens/GuardiansScreen.tsx', 'const onConfirm = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('sending');"],
@@ -1109,15 +1110,17 @@ console.log('check-lending: mutation checks (each mutant must be caught)');
     };
     const readApp = (f) => read(f);
     const badSites = sitesOk(readApp);
-    check('phase 29 item 1 (b): every guarded device prompt (16 sites in 12 files, and the Staking and Lend screens\' below) is followed by afterDeviceApproval right before the handler\'s next step',
+    check('phase 29 item 1 (b): every guarded device prompt (15 sites in 11 files, and the Staking, Lend and Handle screens\' below) is followed by afterDeviceApproval right before the handler\'s next step',
       badSites.length === 0, badSites.join('; '));
-    // The Staking and Lend screens' smart-account confirms, by behaviour: each screen run under Node (staking-trace.mjs
-    // and lend-trace.mjs, the tables check-staking-flow.mjs and check-lend-flow.mjs hold to their records). Right after
-    // the device prompt comes afterDeviceApproval with the guard's step, and right after it the phase change that
-    // hides the confirm ('aa-sending'); nothing the run records (a call or a state set) comes between.
+    // The Staking, Lend and Handle screens' smart-account confirms, by behaviour: each screen run under Node
+    // (staking-trace.mjs, lend-trace.mjs and handle-trace.mjs, the tables check-staking-flow.mjs, check-lend-flow.mjs
+    // and check-handle-flow.mjs hold to their records). Right after the device prompt comes afterDeviceApproval with the
+    // guard's step, and right after it the phase change that hides the confirm ('aa-sending'); nothing the run records
+    // (a call or a state set) comes between.
     const BY_BEHAVIOUR = [
       { screen: 'Staking', run: runStakingScenario, scenario: () => stakingScenarios()['smart: success, the receipt found, then the explorer and Done'] },
       { screen: 'Lend', run: runLendScenario, scenario: () => lendScenarios()['smart: success, the receipt found, then the explorer and Done'] },
+      { screen: 'Handle', run: runHandleScenario, scenario: () => handleScenarios()['prepare (smart): one operation, then the wait'] },
     ];
     const approvedProblem = async ({ run, scenario }, overlay = null) => {
       const trace = (await run(scenario(), { overlay })).filter((e) => e[0] !== 'drawn');
@@ -1146,7 +1149,7 @@ console.log('check-lending: mutation checks (each mutant must be caught)');
       const screens = readdirSync(join(APP_ROOT, 'src/screens'), { recursive: true }).filter((n) => n.endsWith('.tsx')).sort().map((n) => `src/screens/${n}`);
       const flowFiles = readdirSync(join(APP_ROOT, 'src/screens'), { recursive: true }).filter((n) => n.endsWith('.ts')).sort().map((n) => `src/screens/${n}`);
       const guarded = screens.filter((f) => read(f).includes('usePrePromptGuard()') && !f.endsWith('ColdSignScreen.tsx'));
-      // The Staking and Lend screens' parts are counted together, screen by screen: one call in all of a screen's parts
+      // The Staking, Lend and Handle screens' parts are counted together, screen by screen: one call in all of a screen's parts
       // (its one guarded prompt, checked by behaviour above), wherever it is written.
       const byBehaviour = BY_BEHAVIOUR.map((e) => ({ screen: e.screen, parts: screenParts(appSource, e.screen) }));
       const files = [...guarded, ...flowFiles, 'src/wallet/WalletConnectContext.tsx'].filter((f) => !byBehaviour.some((b) => b.parts.includes(f)));
