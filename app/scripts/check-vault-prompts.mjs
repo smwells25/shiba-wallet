@@ -491,6 +491,32 @@ console.log('check-vault-prompts: the two tables, by structure and by behaviour'
   check('in Spanish every entry answers the draft of its entry, read at the time of use', inSpanish.length === 0, inSpanish.join(', '));
 }
 
+// ---------------------------------------------------------------------------
+console.log('check-vault-prompts: the notes that quote a title quote the one the phone shows, in each language');
+// ---------------------------------------------------------------------------
+// The confirmation notes of a recurring payment and of a recurring swap (shown through t() by SessionsScreen.tsx
+// and DcaViews.tsx) tell the user the words of the session key's prompt. In each language each note quotes, between
+// double quotes, that language's entry for the prompt, and the Spanish note no longer quotes the English.
+{
+  const NOTES = ['sessions.recurring.payPrompt', 'dca.confirmEach'];
+  const TITLE = 'prompt.vault.sessionKeyRead';
+  const quoteProblem = (enT, esT) => {
+    const out = [];
+    for (const [lang, table] of [['en', enT], ['es', esT]]) {
+      for (const id of NOTES) if (!table[id]?.includes(`"${table[TITLE]}"`)) out.push(`${lang} ${id} does not quote "${table[TITLE]}"`);
+    }
+    for (const id of NOTES) if (esT[id]?.includes(`"${enT[TITLE]}"`)) out.push(`es ${id} still quotes the English "${enT[TITLE]}"`);
+    return out;
+  };
+  const now = quoteProblem(en, es);
+  check('each of the two notes quotes, in English and in Spanish, the session key prompt\'s title of its own language exactly',
+    now.length === 0, now.join('; '));
+  check('…mutant caught: the Spanish title changed in its entry only (the notes still quote the old words)',
+    quoteProblem(en, { ...es, [TITLE]: 'Usar la clave de la sesión' }).some((p) => /^es .* does not quote/.test(p)));
+  check('…mutant caught: one Spanish note quoting the English title again',
+    quoteProblem(en, { ...es, 'dca.confirmEach': es['dca.confirmEach'].replace(`"${es[TITLE]}"`, `"${en[TITLE]}"`) }).some((p) => /still quotes the English/.test(p)));
+}
+
 // The module specifiers a file imports (value and type imports, re-exports), in order.
 function importsOf(text) {
   const sf = ts.createSourceFile('f.ts', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);

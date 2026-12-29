@@ -1504,7 +1504,7 @@
    "key": "dca.confirmEach",
    "params": null,
    "en": "You confirm each swap in the wallet. The swap key signs it, not your account key, so your recovery phrase is never opened for it. If the swap key is protected by biometrics (it is when your recovery phrase was protected at set-up), the phone also asks once: \"Use the session key\".",
-   "es": "Confirmas cada intercambio en la billetera. Lo firma la clave de intercambio, no la clave de tu cuenta, así que tu frase de recuperación nunca se abre para ello. Si la clave de intercambio está protegida con biometría (lo está cuando tu frase de recuperación estaba protegida al configurarlo), el teléfono también pregunta una vez: \"Use the session key\"."
+   "es": "Confirmas cada intercambio en la billetera. Lo firma la clave de intercambio, no la clave de tu cuenta, así que tu frase de recuperación nunca se abre para ello. Si la clave de intercambio está protegida con biometría (lo está cuando tu frase de recuperación estaba protegida al configurarlo), el teléfono también pregunta una vez: \"Usar la clave de sesión\"."
   },
   "DCA_SPENDING_NOTE": {
    "key": "dca.spendingNote",
@@ -1582,7 +1582,7 @@
    "key": "sessions.recurring.payPrompt",
    "params": null,
    "en": "You confirm each payment in the wallet. The payment key signs it, not your account key, so your recovery phrase is never opened for it. If the payment key is protected by biometrics (it is when your recovery phrase was protected at set-up), the phone also asks once: \"Use the session key\".",
-   "es": "Confirmas cada pago en la billetera. Lo firma la clave del pago, no la clave de tu cuenta, así que tu frase de recuperación nunca se abre para ello. Si la clave del pago está protegida con biometría (lo está cuando tu frase de recuperación estaba protegida al configurarlo), el teléfono también pregunta una vez: \"Use the session key\"."
+   "es": "Confirmas cada pago en la billetera. Lo firma la clave del pago, no la clave de tu cuenta, así que tu frase de recuperación nunca se abre para ello. Si la clave del pago está protegida con biometría (lo está cuando tu frase de recuperación estaba protegida al configurarlo), el teléfono también pregunta una vez: \"Usar la clave de sesión\"."
   },
   "RECURRING_SPENDING_NOTE": {
    "key": "sessions.recurring.spending",
@@ -6582,7 +6582,7 @@
    "section": "screen",
    "id": "src/screens/DcaViews.tsx › DcaReviewView › dca.confirmEach #1",
    "en": "You confirm each swap in the wallet. The swap key signs it, not your account key, so your recovery phrase is never opened for it. If the swap key is protected by biometrics (it is when your recovery phrase was protected at set-up), the phone also asks once: \"Use the session key\".",
-   "es": "Confirmas cada intercambio en la billetera. Lo firma la clave de intercambio, no la clave de tu cuenta, así que tu frase de recuperación nunca se abre para ello. Si la clave de intercambio está protegida con biometría (lo está cuando tu frase de recuperación estaba protegida al configurarlo), el teléfono también pregunta una vez: \"Use the session key\"."
+   "es": "Confirmas cada intercambio en la billetera. Lo firma la clave de intercambio, no la clave de tu cuenta, así que tu frase de recuperación nunca se abre para ello. Si la clave de intercambio está protegida con biometría (lo está cuando tu frase de recuperación estaba protegida al configurarlo), el teléfono también pregunta una vez: \"Usar la clave de sesión\"."
   },
   {
    "section": "screen",
@@ -7524,7 +7524,7 @@
    "section": "screen",
    "id": "src/screens/SessionsScreen.tsx › SessionsScreen › when (phase === 'sub-confirm' || phase === 'sub-sending') && subPendingView && account and recurring › sessions.recurring.payPrompt #1",
    "en": "You confirm each payment in the wallet. The payment key signs it, not your account key, so your recovery phrase is never opened for it. If the payment key is protected by biometrics (it is when your recovery phrase was protected at set-up), the phone also asks once: \"Use the session key\".",
-   "es": "Confirmas cada pago en la billetera. Lo firma la clave del pago, no la clave de tu cuenta, así que tu frase de recuperación nunca se abre para ello. Si la clave del pago está protegida con biometría (lo está cuando tu frase de recuperación estaba protegida al configurarlo), el teléfono también pregunta una vez: \"Use the session key\"."
+   "es": "Confirmas cada pago en la billetera. Lo firma la clave del pago, no la clave de tu cuenta, así que tu frase de recuperación nunca se abre para ello. Si la clave del pago está protegida con biometría (lo está cuando tu frase de recuperación estaba protegida al configurarlo), el teléfono también pregunta una vez: \"Usar la clave de sesión\"."
   },
   {
    "section": "screen",
