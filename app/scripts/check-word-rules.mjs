@@ -1,7 +1,9 @@
 // Entirely OFFLINE: rules of wording held over the whole string table
 // (src/i18n/en.ts and src/i18n/es.ts), each in its own function that reads
 // two tables, so that every rule is also shown to catch a planted change in
-// a copy of the tables.
+// a copy of the tables; and the list of every place the product's name is
+// written (rule 4), read from the app's source files and shown to catch a
+// planted change in a copy of their texts.
 //
 //   1. A Spanish sentence that quotes the name of something the app shows
 //      (a list, a button) quotes the Spanish name the app shows, taken from
@@ -21,10 +23,31 @@
 //      entry holds "de el" or "a el", and neither does the session key's
 //      holder line ('sessions.grant.keyHeldBy') joined with any of the
 //      holder entries ('sessions.holder.*').
+//   4. Where the product's name is written. The name ("Shiba Wallet", and
+//      "Shiba" in the name of the app's own navigation-bar module) is
+//      written in a known set of places, listed in NAME_PLACES by file and
+//      by what each place is: the string table's entries in both languages,
+//      the English sentences and titles outside the tables, the places that
+//      are not wording (what other software reads: the passkey relying
+//      party's name, the browser provider's EIP-6963 name and its
+//      isShibaWallet flag, WalletConnect's metadata name), the native
+//      module's name, and app.json's name and permission texts. Every string
+//      literal, template part and JSX text of App.tsx and of every file under
+//      src that holds the name, and every string of app.json that holds it,
+//      must be a listed place, and every listed place must still hold it, so
+//      that a new place fails a named line and a rename of the product is a
+//      known set. Comments are not read; lower-case identifiers (the
+//      @shiba-wallet packages, the shiba-wallet/… payload types,
+//      window.__shibaWalletProvider) are not the display name and are not
+//      read either.
 //
 //   export PATH="$HOME/.nvm/versions/node/v24.21.0/bin:$PATH"
 //   node scripts/check-word-rules.mjs
 
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 import { en } from '../src/i18n/en.ts';
 import { es } from '../src/i18n/es.ts';
 import { fill } from '../src/i18n/index.ts';
@@ -144,6 +167,132 @@ function contractionProblems(ES) {
 }
 
 // ---------------------------------------------------------------------------
+// 4. Where the product's name is written
+// ---------------------------------------------------------------------------
+
+const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
+const NAME = /Shiba/;
+
+/** The entries that hold the name, each in both tables. */
+const NAME_ENTRIES = [
+  'lock.title', 'settings.reveal.warning', 'settings.reveal.warningImported', 'settings.about', 'settings.notifications.denied',
+  'coldAa.formatNote', 'multisig.import.notRecord', 'multisig.request.notRequest', 'multisig.qr.damaged', 'multisig.file.chooseJson',
+  'settings.navBar.unavailable', 'import.warning', 'importedKey.reveal.warning', 'coldSign.format', 'prompt.lock.unlock',
+  'prompt.wallet.loadAccounts',
+];
+
+/**
+ * Every other place: [file, the declaration or property that holds it ('' when none), a part of its text, what
+ * kind of place, what it is]. Kinds: 'shown' (a title or sentence outside the tables, shown on a screen, in a
+ * dialog, in an error or in a text the wallet hands to someone else), 'not wording' (read by other software),
+ * 'module' (the name of the app's own native module), 'app config' (app.json).
+ */
+const NAME_PLACES = [
+  ['App.tsx', 'title', 'Shiba Wallet', 'shown', 'the Home screen\'s header title'],
+  ['src/screens/WelcomeScreen.tsx', '', 'Shiba Wallet', 'shown', 'the Welcome screen\'s title'],
+  ['src/components/LockGate.tsx', '', 'Shiba Wallet is locked', 'shown', 'the lock screen\'s title (the English of lock.title)'],
+  ['src/screens/SettingsScreen.tsx', '', 'Shiba Wallet is non-custodial', 'shown', 'Settings\' About line (the English of settings.about)'],
+  ['src/screens/ImportScreen.tsx', '', 'Only enter a recovery phrase on a device you trust. Shiba Wallet', 'shown', 'the import warning (the English of import.warning)'],
+  ['src/components/ImportedKeyReveal.tsx', '', 'Shiba Wallet support will never', 'shown', 'the imported key\'s reveal warning (the English of importedKey.reveal.warning)'],
+  ['src/wallet/cold-aa.ts', 'COLD_AA_QR_DAMAGED', 'smart-account signing code', 'shown', 'a damaged smart-account signing QR code'],
+  ['src/wallet/cold-signing.ts', 'COLD_SIGN_QR_DAMAGED', 'cold-signing code, but it is damaged', 'shown', 'a damaged cold-signing QR code'],
+  ['src/wallet/cold-signing.ts', 'COLD_SIGN_NOT_A_REQUEST', 'cold-signing request', 'shown', 'a scanned text that is no cold-signing request'],
+  ['src/wallet/cold-signing.ts', 'COLD_SIGN_NOT_A_SIGNATURE', 'cold-signing signature', 'shown', 'a scanned text that is no cold-signing signature'],
+  ['src/wallet/deep-links.ts', 'DEEP_LINK_UNKNOWN_SENTENCE', 'does not open anything', 'shown', 'a link the app does not open'],
+  ['src/wallet/multisig.ts', 'shareText', 'multi-signature account (contains no secrets)', 'shown', 'the shared multisig record\'s heading (English for every language)'],
+  ['src/wallet/multisig.ts', 'shareText', 'A co-signer adds it in Shiba Wallet', 'shown', 'the shared multisig record\'s instruction'],
+  ['src/wallet/multisig.ts', '', 'is not a Shiba Wallet multisig record.', 'shown', 'the error for a text that is no multisig record (the English of multisig.import.notRecord)'],
+  ['src/wallet/multisig.ts', '', 'MULTISIG SIGNING REQUEST', 'shown', 'the shared signing request\'s heading'],
+  ['src/wallet/multisig.ts', '', 'Approve a request (as a co-signer)', 'shown', 'the shared signing request\'s instruction'],
+  ['src/wallet/multisig.ts', '', 'is not a Shiba Wallet multisig signing request.', 'shown', 'the error for a text that is no signing request (the English of multisig.request.notRequest)'],
+  ['src/wallet/multisig.ts', '', 'multisig code, but it is damaged', 'shown', 'a damaged multisig QR code (the English of multisig.qr.damaged)'],
+  ['src/wallet/multisig.ts', '', 'Choose a .json file exported by Shiba Wallet.', 'shown', 'a chosen file that is not a multisig record (the English of multisig.file.chooseJson)'],
+  ['src/wallet/notes.ts', '[TEXT]', 'gains report', 'shown', 'the title of the gains report'],
+  ['src/wallet/records-backup.ts', 'RECORDS_BACKUP_NOT_A_BACKUP', 'records backup', 'shown', 'a chosen file that is no records backup'],
+  ['src/wallet/recovery.ts', 'shareText', 'recovery record (contains no secrets)', 'shown', 'the shared recovery record\'s heading'],
+  ['src/wallet/recovery.ts', '', 'Choose a recovery record file', 'shown', 'a chosen file that is no recovery record'],
+  ['src/wallet/recovery.ts', '', 'RECOVERY REQUEST', 'shown', 'the shared recovery request\'s heading'],
+  ['src/wallet/recovery.ts', '', 'Approve a recovery (as a guardian)', 'shown', 'the shared recovery request\'s instruction'],
+  ['src/wallet/recovery.ts', '', 'Paste a guardian’s approval', 'shown', 'a pasted text that is no guardian\'s approval'],
+  ['src/config/passkey.ts', 'PASSKEY_RP_NAME', 'Shiba Wallet', 'not wording', 'the passkey relying party\'s display name, stored with every passkey the platform creates'],
+  ['src/wallet/browser-provider-script.ts', 'EIP6963_NAME', 'Shiba Wallet', 'not wording', 'the name the in-app browser\'s provider announces to sites (EIP-6963)'],
+  ['src/wallet/browser-provider-script.ts', '', 'isShibaWallet: true', 'not wording', 'the injected provider\'s isShibaWallet flag, which sites may test'],
+  ['src/wallet/walletconnect.ts', 'name', 'Shiba Wallet', 'not wording', 'WalletConnect\'s metadata name, which connected apps show'],
+  ['src/wallet/navigation-bar.ts', 'LOCAL_NAVIGATION_BAR_MODULE', 'ShibaNavigationBar', 'module', 'the name of the app\'s own native navigation-bar module'],
+  ['src/wallet/navigation-bar.ts', 'NAVIGATION_BAR_UNAVAILABLE_LOG', 'ShibaNavigationBar', 'module', 'the log line when no navigation-bar module is found'],
+  ['src/wallet/navigation-bar.ts', '', 'the ShibaNavigationBar module answered', 'module', 'the error when the module answers something else'],
+  ['app.json', 'expo.name', 'Shiba Wallet', 'app config', 'the app\'s name (the launcher and the store)'],
+  ['app.json', 'expo.plugins[expo-secure-store].faceIDPermission', 'uses Face ID', 'app config', 'the iOS Face ID permission text (secure store)'],
+  ['app.json', 'expo.plugins[expo-local-authentication].faceIDPermission', 'uses Face ID', 'app config', 'the iOS Face ID permission text (local authentication)'],
+  ['app.json', 'expo.plugins[expo-camera].cameraPermission', 'uses the camera', 'app config', 'the camera permission text'],
+];
+
+/** The files read: App.tsx, app.json and every .ts or .tsx file under src. */
+function nameFiles() {
+  const out = ['App.tsx', 'app.json'];
+  (function walk(dir) {
+    for (const n of readdirSync(join(APP, dir))) {
+      const rel = `${dir}/${n}`;
+      if (statSync(join(APP, rel)).isDirectory()) walk(rel);
+      else if (/\.tsx?$/.test(n)) out.push(rel);
+    }
+  })('src');
+  return out;
+}
+
+/** Every place of `text` (the file `rel`) that holds the name: { file, owner, text }. */
+function namePlacesIn(rel, text) {
+  if (!NAME.test(text)) return [];
+  if (rel.endsWith('.json')) {
+    const found = [];
+    const walk = (v, path) => {
+      if (typeof v === 'string') { if (NAME.test(v)) found.push({ file: rel, owner: path, text: v }); }
+      else if (Array.isArray(v)) v.forEach((x, i) => walk(x, `${path}[${Array.isArray(x) && typeof x[0] === 'string' ? x[0] : i}]`));
+      else if (v && typeof v === 'object') for (const k of Object.keys(v)) walk(v[k], path ? `${path}.${k}` : k);
+    };
+    walk(JSON.parse(text), '');
+    // A plugin entry is [name, options]: its options are addressed by the plugin's name, not by [1].
+    return found.map((f) => ({ ...f, owner: f.owner.replace(/\[([^\]]+)\]\[1\]/g, '[$1]') }));
+  }
+  const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true, rel.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const found = [];
+  const visit = (n) => {
+    if ((ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isTemplateHead(n) || ts.isTemplateMiddle(n) || ts.isTemplateTail(n) || ts.isJsxText(n)) && NAME.test(n.text)) {
+      let owner = '';
+      for (let p = n.parent; p; p = p.parent) {
+        if ((ts.isPropertyAssignment(p) || ts.isVariableDeclaration(p)) && p.name !== n) { owner = p.name.getText(sf); break; }
+        if (ts.isFunctionLike(p)) break;
+      }
+      found.push({ file: rel, owner, text: n.text });
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  return found;
+}
+
+/** What differs between the places that hold the name in `files` (rel → text) and the lists. */
+function nameProblems(files) {
+  const found = Object.entries(files).flatMap(([rel, text]) => namePlacesIn(rel, text));
+  const listed = [
+    ...NAME_ENTRIES.flatMap((id) => ['src/i18n/en.ts', 'src/i18n/es.ts'].map((file) => [file, `'${id}'`, 'Shiba', 'entry', `the string table entry ${id}`])),
+    ...NAME_PLACES,
+  ];
+  const out = [];
+  const matches = (item, f) => item[0] === f.file && (item[1] === '' || item[1] === f.owner) && f.text.includes(item[2]);
+  for (const item of listed) {
+    const n = found.filter((f) => matches(item, f)).length;
+    if (n !== 1) out.push(`${item[0]} ${item[1] || '(no declaration)'} "${item[2]}" (${item[4]}): found ${n} times, not once`);
+  }
+  for (const f of found) {
+    if (!listed.some((item) => matches(item, f))) out.push(`${f.file} ${f.owner || '(no declaration)'}: ${JSON.stringify(f.text.trim().slice(0, 80))} holds the product's name and is not listed`);
+  }
+  return out;
+}
+
+const NAME_FILES = Object.fromEntries(nameFiles().map((rel) => [rel, readFileSync(join(APP, rel), 'utf8')]));
+
+// ---------------------------------------------------------------------------
 // The rules over today's tables
 // ---------------------------------------------------------------------------
 
@@ -201,6 +350,34 @@ mutant('a full stop on a title of the ".title" form (pending.title)', 'titles', 
 mutant('a title listed as keeping its full stop that has lost it', 'titles', (EN) => { EN['broadcast.open.title'] = en['broadcast.open.title'].replace(/\.$/, ''); return en['broadcast.open.title'].endsWith('.'); });
 mutant('the merchant holder back to "el comercio" (joined: "en poder de el comercio")', 'contraction', (EN, ES) => { if (!es['sessions.holder.merchant'].startsWith('ese comercio')) return false; ES['sessions.holder.merchant'] = es['sessions.holder.merchant'].replace(/^ese comercio/, 'el comercio'); return true; });
 mutant('"de el" written in an entry', 'contraction', (EN, ES) => swap(ES, 'sessions.handover.body', 'el comercio', 'la clave de el comercio'));
+
+console.log('check-word-rules: where the product\'s name is written');
+const nameNow = nameProblems(NAME_FILES);
+check(`the product's name is written in exactly the ${NAME_ENTRIES.length * 2 + NAME_PLACES.length} listed places (${NAME_ENTRIES.length} entries in each table, ` +
+  `${NAME_PLACES.filter((p) => p[3] === 'shown').length} titles and sentences outside the tables, ${NAME_PLACES.filter((p) => p[3] === 'not wording').length} places that are not wording, ` +
+  `${NAME_PLACES.filter((p) => p[3] === 'module').length} of the native module's name, ${NAME_PLACES.filter((p) => p[3] === 'app config').length} in app.json), each found once`,
+  nameNow.length === 0, nameNow.join('; '));
+{
+  const planted = (label, rel, from, to) => {
+    const text = NAME_FILES[rel];
+    const anchored = typeof text === 'string' && text.split(from).length === 2;
+    const problems = anchored ? nameProblems({ ...NAME_FILES, [rel]: text.replace(from, to) }) : [];
+    check(`mutant caught: ${label}`, anchored && problems.length > 0, anchored ? 'not caught' : 'anchor not found');
+  };
+  planted('a new sentence with the name in a wallet module', 'src/wallet/deep-links.ts',
+    "export const DEEP_LINK_UNKNOWN_SENTENCE = 'This link does not open anything in Shiba Wallet.';",
+    "export const DEEP_LINK_UNKNOWN_SENTENCE = 'This link does not open anything in Shiba Wallet.';\nexport const OTHER = 'Open it in Shiba Wallet.';");
+  planted('a new title with the name in a screen\'s JSX', 'src/screens/WelcomeScreen.tsx', '>Shiba Wallet</Text>', '>Shiba Wallet</Text><Text>Welcome to Shiba Wallet</Text>');
+  planted('a new table entry with the name', 'src/i18n/en.ts', "  'lock.title': 'Shiba Wallet is locked',", "  'lock.title': 'Shiba Wallet is locked',\n  'lock.other': 'Shiba Wallet again',");
+  planted('the name taken out of a listed entry (lock.title in Spanish)', 'src/i18n/es.ts', "'Shiba Wallet está bloqueada'", "'La billetera está bloqueada'");
+  planted('the name taken out of a place that is not wording (PASSKEY_RP_NAME)', 'src/config/passkey.ts', "export const PASSKEY_RP_NAME = 'Shiba Wallet';", "export const PASSKEY_RP_NAME = 'Other Wallet';");
+  planted('the isShibaWallet flag renamed in the injected provider', 'src/wallet/browser-provider-script.ts', 'isShibaWallet: true,', 'isOtherWallet: true,');
+  planted('a listed sentence written a second time in its file', 'src/wallet/records-backup.ts',
+    "'This file is not a Shiba Wallet records backup, or it is incomplete. Nothing was restored.';",
+    "'This file is not a Shiba Wallet records backup, or it is incomplete. Nothing was restored.';\nconst AGAIN = 'This file is not a Shiba Wallet records backup.';");
+  planted('app.json\'s name changed', 'app.json', '"name": "Shiba Wallet",', '"name": "Other Wallet",');
+  planted('a new string with the name in app.json', 'app.json', '"name": "Shiba Wallet",', '"name": "Shiba Wallet",\n    "description": "Shiba Wallet",');
+}
 
 console.log(`\ncheck-word-rules: ${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

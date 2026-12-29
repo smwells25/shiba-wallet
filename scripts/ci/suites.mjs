@@ -315,8 +315,10 @@ export const APP_SCRIPTS = {
   // Rules of wording over the whole string table: a Spanish sentence quotes
   // the Spanish name of what it names, taken from that name's entry; no title
   // ends with a full stop (four kept, each with its reason); Spanish
-  // contracts "de el" and "a el", also in the session key's holder line; each
-  // rule with its mutants, planted in copies of the tables.
+  // contracts "de el" and "a el", also in the session key's holder line; the
+  // product's name is written only in its listed places (the tables, the
+  // sentences outside them, what other software reads, app.json); each rule
+  // with its mutants, planted in copies of the tables and of the files.
   'check-word-rules.mjs': { kind: 'offline', summary: 'counts' },
   // The test-network banner names its scope and each Bitcoin, Dogecoin and
   // Solana card carries a main-network or test-network mark: the scope of
