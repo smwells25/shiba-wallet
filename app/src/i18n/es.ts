@@ -4221,4 +4221,19 @@ export const es: Readonly<Partial<Record<StringId, string>>> = {
   'prompt.wallet.checkImport': 'Desbloquear tu frase de recuperación para comprobar que la clave no está ya en la billetera',
   'prompt.signet.derive': 'Calcular tus direcciones de Bitcoin signet',
   // ---- END the titles of the device prompts ----
+  // ---- BEGIN the titles of the key vault's own device prompts (wallet/storage.ts PROMPTS and RECORDS_BACKUP_PROMPTS; passed to the secure store only as authenticationPrompt)
+  'prompt.vault.protectWrite': 'Proteger tu frase de recuperación con biometría',
+  'prompt.vault.protectCheckNewWallet': 'Confirmar tu frase de recuperación protegida',
+  'prompt.vault.signFallback': 'Aprobar la firma con tu frase de recuperación',
+  'prompt.vault.sessionKeyWrite': 'Proteger la nueva clave de sesión con biometría',
+  'prompt.vault.sessionKeyRead': 'Usar la clave de sesión',
+  'prompt.vault.checkExisting': 'Comprobar la billetera ya guardada en este teléfono',
+  'prompt.vault.importedKeyWrite': 'Proteger la clave privada importada con biometría',
+  'prompt.vault.importedKeyCheck': 'Confirmar la clave privada importada protegida',
+  'prompt.vault.importedKeySign': 'Aprobar la firma con la clave privada importada',
+  'prompt.vault.importedKeyReveal': 'Mostrar la clave privada importada',
+  'prompt.vault.importedKeyRemove': 'Aprobar que se elimine la clave privada importada',
+  'prompt.recordsBackup.export': 'Aprobar la creación de una copia de seguridad cifrada de tus registros',
+  'prompt.recordsBackup.import': 'Aprobar la apertura de una copia de seguridad cifrada de tus registros',
+  // ---- END the titles of the key vault's own device prompts ----
 };

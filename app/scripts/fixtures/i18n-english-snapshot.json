@@ -8800,6 +8800,14 @@
     "en": "Sign an ownership proof"
   },
   {
+    "id": "prompt.recordsBackup.export",
+    "en": "Approve making an encrypted backup of your records"
+  },
+  {
+    "id": "prompt.recordsBackup.import",
+    "en": "Approve opening an encrypted backup of your records"
+  },
+  {
     "id": "prompt.recovery.approveAsGuardian",
     "en": "Approve this recovery as a guardian"
   },
@@ -8922,6 +8930,50 @@
   {
     "id": "prompt.upgrade.upgrade",
     "en": "Approve upgrading this account"
+  },
+  {
+    "id": "prompt.vault.checkExisting",
+    "en": "Check the wallet already stored on this phone"
+  },
+  {
+    "id": "prompt.vault.importedKeyCheck",
+    "en": "Confirm the protected imported private key"
+  },
+  {
+    "id": "prompt.vault.importedKeyRemove",
+    "en": "Approve deleting the imported private key"
+  },
+  {
+    "id": "prompt.vault.importedKeyReveal",
+    "en": "Reveal the imported private key"
+  },
+  {
+    "id": "prompt.vault.importedKeySign",
+    "en": "Approve signing with the imported private key"
+  },
+  {
+    "id": "prompt.vault.importedKeyWrite",
+    "en": "Protect the imported private key with biometrics"
+  },
+  {
+    "id": "prompt.vault.protectCheckNewWallet",
+    "en": "Confirm your protected recovery phrase"
+  },
+  {
+    "id": "prompt.vault.protectWrite",
+    "en": "Protect your recovery phrase with biometrics"
+  },
+  {
+    "id": "prompt.vault.sessionKeyRead",
+    "en": "Use the session key"
+  },
+  {
+    "id": "prompt.vault.sessionKeyWrite",
+    "en": "Protect the new session key with biometrics"
+  },
+  {
+    "id": "prompt.vault.signFallback",
+    "en": "Approve signing with your recovery phrase"
   },
   {
     "id": "prompt.wallet.checkImport",

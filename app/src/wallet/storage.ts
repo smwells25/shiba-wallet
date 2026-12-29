@@ -24,6 +24,8 @@ import {
   type SecureStoreItemOptions,
   type StoreProfile,
 } from './store-keys.ts';
+// The titles of the system prompts only (PROMPTS, RECORDS_BACKUP_PROMPTS).
+import { t } from '../i18n/index.ts';
 
 /**
  * NON-CUSTODIAL INVARIANT — the single most important property of this
@@ -219,18 +221,25 @@ export const PHRASE_PROTECTION_POLICY: PhraseProtectionPolicy = 'opt-in';
  */
 export const PHRASE_TICKET_TTL_MS = 30_000;
 
+/**
+ * The titles of the vault's system prompts. A title reaches expo-secure-store
+ * only as `authenticationPrompt`, the heading of the prompt; it is no part of
+ * a key's name or of its protection. Each entry is a getter that reads the
+ * string table in the app's language when it is used, so that a change of
+ * language reaches the next prompt; none is read when the module loads.
+ */
 export const PROMPTS = {
-  protectWrite: 'Protect your recovery phrase with biometrics',
-  protectCheckNewWallet: 'Confirm your protected recovery phrase',
-  signFallback: 'Approve signing with your recovery phrase',
-  sessionKeyWrite: 'Protect the new session key with biometrics',
-  sessionKeyRead: 'Use the session key',
-  checkExisting: 'Check the wallet already stored on this phone',
-  importedKeyWrite: 'Protect the imported private key with biometrics',
-  importedKeyCheck: 'Confirm the protected imported private key',
-  importedKeySign: 'Approve signing with the imported private key',
-  importedKeyReveal: 'Reveal the imported private key',
-  importedKeyRemove: 'Approve deleting the imported private key',
+  get protectWrite(): string { return t('prompt.vault.protectWrite'); },
+  get protectCheckNewWallet(): string { return t('prompt.vault.protectCheckNewWallet'); },
+  get signFallback(): string { return t('prompt.vault.signFallback'); },
+  get sessionKeyWrite(): string { return t('prompt.vault.sessionKeyWrite'); },
+  get sessionKeyRead(): string { return t('prompt.vault.sessionKeyRead'); },
+  get checkExisting(): string { return t('prompt.vault.checkExisting'); },
+  get importedKeyWrite(): string { return t('prompt.vault.importedKeyWrite'); },
+  get importedKeyCheck(): string { return t('prompt.vault.importedKeyCheck'); },
+  get importedKeySign(): string { return t('prompt.vault.importedKeySign'); },
+  get importedKeyReveal(): string { return t('prompt.vault.importedKeyReveal'); },
+  get importedKeyRemove(): string { return t('prompt.vault.importedKeyRemove'); },
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -1741,10 +1750,14 @@ export const RECORDS_BACKUP_SALT_BYTES = 32;
 /** Bytes of the derived AES-256-GCM key. */
 export const RECORDS_BACKUP_KEY_BYTES = 32;
 
-/** The device prompts of the records backup (one per export, one per import). */
+/**
+ * The device prompts of the records backup (one per export, one per import),
+ * each read from the string table in the app's language when it is used, as
+ * the entries of PROMPTS are.
+ */
 export const RECORDS_BACKUP_PROMPTS = {
-  export: 'Approve making an encrypted backup of your records',
-  import: 'Approve opening an encrypted backup of your records',
+  get export(): string { return t('prompt.recordsBackup.export'); },
+  get import(): string { return t('prompt.recordsBackup.import'); },
 } as const;
 
 /**

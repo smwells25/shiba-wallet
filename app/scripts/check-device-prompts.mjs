@@ -4,9 +4,11 @@
 // Every device prompt outside src/wallet/storage.ts asks for its title in the
 // app's language, through the string table: the English of each title is the
 // text the prompt showed before (in both languages), and a Spanish user now
-// sees an unreviewed Spanish draft. The key vault's own table of prompts
-// (storage.ts PROMPTS and RECORDS_BACKUP_PROMPTS) is not part of this, and
-// its uses are listed below by name. This suite shows:
+// sees an unreviewed Spanish draft. The key vault's own tables of prompts
+// (storage.ts PROMPTS and RECORDS_BACKUP_PROMPTS) read the string table in
+// the app's language as well; check-vault-prompts.mjs holds them, and here a
+// title read from them, imported from storage.ts, counts as translated. This
+// suite shows:
 //
 //   1. by behaviour, in English and in Spanish: the wallet modules that build
 //      a prompt's title (the send, the Solana token send, the bridge, the
@@ -35,7 +37,7 @@
 import ts from 'typescript';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, posix, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { check, passed, failed } from './harness.mjs';
 
@@ -192,14 +194,30 @@ const PROMPT_CALLEES = new Set(['requireLocalAuth', 'readPhrase', 'openPhrase', 
 /** The callee of lock.ts attemptUnlock, the unlock's device check. */
 const LOCK_FILE = 'src/wallet/lock.ts';
 /**
- * The calls left as they are, each [file, the title's text, how often]: the
- * key vault's table of prompts (its own change).
+ * The calls left as they are, each [file, the title's text, how often]. None
+ * is left: the key vault's tables, the last ones, read the string table too.
  */
-const LEFT = [
-  ['src/components/AccountsSection.tsx', 'PROMPTS.importedKeyRemove', 1],
-  ['src/components/AccountsSection.tsx', 'PROMPTS.importedKeyReveal', 1],
-  ['src/wallet/WalletContext.tsx', 'PROMPTS.signFallback', 1],
-];
+const LEFT = [];
+/**
+ * The key vault's tables of titles, whose entries read the string table in
+ * the app's language when they are used (held by check-vault-prompts.mjs). A
+ * title read from one counts as translated only where the file imports the
+ * table under its own name from storage.ts.
+ */
+const VAULT_TABLES = new Set(['PROMPTS', 'RECORDS_BACKUP_PROMPTS']);
+const VAULT_FILE = 'src/wallet/storage.ts';
+/** The vault's tables a file imports from storage.ts under their own names. */
+function vaultTablesOf(rel, sf) {
+  const out = new Set();
+  for (const st of sf.statements) {
+    if (!ts.isImportDeclaration(st) || !ts.isStringLiteral(st.moduleSpecifier) || !st.moduleSpecifier.text.startsWith('.')) continue;
+    const target = posix.normalize(posix.join(posix.dirname(rel), st.moduleSpecifier.text)).replace(/(\.ts)?$/, '.ts');
+    const named = st.importClause?.namedBindings;
+    if (target !== VAULT_FILE || st.importClause?.isTypeOnly || !named || !ts.isNamedImports(named)) continue;
+    for (const s of named.elements) if (!s.isTypeOnly && !s.propertyName && VAULT_TABLES.has(s.name.text)) out.add(s.name.text);
+  }
+  return out;
+}
 
 function sourceFiles(dir, out = []) {
   for (const name of readdirSync(dir)) {
@@ -211,14 +229,18 @@ function sourceFiles(dir, out = []) {
 }
 
 const UPPER = /^[A-Z][A-Z0-9_]*$/;
-/** Why a title is English, or null: a literal, a template, an English constant, or translateIn('en', …). */
-function englishTitle(arg) {
+/**
+ * Why a title is English, or null: a literal, a template, an English constant, or translateIn('en', …). `vaultTables`
+ * are the key vault's tables the file imports from storage.ts; an entry read from one of them is translated.
+ */
+function englishTitle(arg, vaultTables = new Set()) {
   let e = arg;
   while (ts.isParenthesizedExpression(e) || ts.isAsExpression(e)) e = e.expression;
   if (ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e)) return 'an English literal';
   if (ts.isTemplateExpression(e)) return 'an English template';
-  if (ts.isConditionalExpression(e)) return englishTitle(e.whenTrue) ?? englishTitle(e.whenFalse);
+  if (ts.isConditionalExpression(e)) return englishTitle(e.whenTrue, vaultTables) ?? englishTitle(e.whenFalse, vaultTables);
   if (ts.isIdentifier(e) && UPPER.test(e.text)) return 'an English constant';
+  if (ts.isPropertyAccessExpression(e) && ts.isIdentifier(e.expression) && vaultTables.has(e.expression.text)) return null;
   if (ts.isPropertyAccessExpression(e) && ts.isIdentifier(e.expression) && UPPER.test(e.expression.text)) return 'a constant\'s English';
   if (ts.isCallExpression(e) && e.expression.getText() === 'translateIn' && e.arguments[0] && ts.isStringLiteral(e.arguments[0]) && e.arguments[0].text === 'en') {
     return "translateIn('en', …)";
@@ -235,6 +257,7 @@ function scan(overlay = {}) {
     if (rel === 'src/wallet/storage.ts' || rel.startsWith('src/i18n/')) continue;
     const text = overlay[rel] ?? readFileSync(path, 'utf8');
     const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true, rel.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+    const vaultTables = vaultTablesOf(rel, sf);
     const visit = (node) => {
       if (ts.isCallExpression(node)) {
         const callee = node.expression.getText(sf);
@@ -242,7 +265,7 @@ function scan(overlay = {}) {
           const arg = node.arguments[0];
           const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
           calls.push({ file: rel, line, title: arg.getText(sf) });
-          const why = englishTitle(arg);
+          const why = englishTitle(arg, vaultTables);
           if (why) english.push({ file: rel, line, title: arg.getText(sf), why });
         }
       }
@@ -254,23 +277,28 @@ function scan(overlay = {}) {
 }
 
 /** The English titles not listed as left, and the listed places not found as often as listed. */
-function problems(result) {
+function problems(result, left = LEFT) {
   const norm = (s) => s.replace(/\s+/g, ' ').trim();
   const out = [];
-  for (const [file, title, times] of LEFT) {
+  for (const [file, title, times] of left) {
     const found = result.english.filter((x) => x.file === file && norm(x.title) === norm(title)).length;
     if (found !== times) out.push(`${file}: ${title} is found ${found} times, not ${times}`);
   }
   for (const x of result.english) {
-    if (!LEFT.some(([file, title]) => x.file === file && norm(x.title) === norm(title))) out.push(`${x.file}:${x.line} ${x.why}: ${x.title.slice(0, 100)}`);
+    if (!left.some(([file, title]) => x.file === file && norm(x.title) === norm(title))) out.push(`${x.file}:${x.line} ${x.why}: ${x.title.slice(0, 100)}`);
   }
   return out;
 }
 
 const result = scan();
 const found = problems(result);
-check(`the scan finds ${result.calls.length} device prompt calls outside storage.ts, and none hands an English title but the ${LEFT.length} listed places`,
+check(`the scan finds ${result.calls.length} device prompt calls outside storage.ts, and none hands an English title (${LEFT.length} places listed as left)`,
   result.calls.length >= 60 && found.length === 0, found.slice(0, 5).join('; '));
+// The titles read from the key vault's tables, as written: imported from storage.ts, they count as translated.
+const vaultTitles = result.calls.filter((c) => /^(PROMPTS|RECORDS_BACKUP_PROMPTS)\./.test(c.title)).map((c) => `${c.file} ${c.title}`);
+check('…the three titles read from the key vault\'s table (AccountsSection.tsx twice, WalletContext.tsx once) are among the calls and count as translated',
+  JSON.stringify(vaultTitles) === JSON.stringify(['src/components/AccountsSection.tsx PROMPTS.importedKeyRemove', 'src/components/AccountsSection.tsx PROMPTS.importedKeyReveal', 'src/wallet/WalletContext.tsx PROMPTS.signFallback']),
+  JSON.stringify(vaultTitles));
 // The Lend flow's three prompts, as written: the approval's entry, the action's label in the app's language (not
 // lendingActionTitle, its English reading, which the scan above cannot tell from a label) and the smart account's entry.
 const lendTitles = result.calls.filter((c) => c.file === 'src/screens/lend/useLendFlow.ts').map((c) => c.title.replace(/\s+/g, ' ').trim());
@@ -300,9 +328,21 @@ check('…the Lend flow\'s three prompts ask the table: the approval\'s entry, l
   check('mutant caught: the unlock asked with its English again', lock.split(lockAnchor).length === 2 && r.some((p) => /lock\.ts:\d+ an English literal/.test(p)), r.slice(0, 3).join('; '));
   const walletContext = readFileSync(join(APP, 'src/wallet/WalletContext.tsx'), 'utf8');
   const leftFrom = 'readPhrase(PROMPTS.signFallback)';
-  const r2 = problems(scan({ 'src/wallet/WalletContext.tsx': walletContext.replace(leftFrom, "readPhrase(t('prompt.unused'))") }));
+  // The list of places left is empty now; its rule is shown on a list that names one place the code no longer has.
+  const r2 = problems(scan({ 'src/wallet/WalletContext.tsx': walletContext.replace(leftFrom, "readPhrase(t('prompt.unused'))") }),
+    [['src/wallet/WalletContext.tsx', 'PROMPTS.signFallback', 1]]);
   check('mutant caught: a place listed as left that is no longer there (the list can only shrink with the code)',
     walletContext.split(leftFrom).length === 2 && r2.some((p) => /is found 0 times, not 1/.test(p)), r2.slice(0, 3).join('; '));
+  // The vault's tables count as translated only when imported from storage.ts under their own names.
+  const ACCOUNTS = 'src/components/AccountsSection.tsx';
+  const accounts = readFileSync(join(APP, ACCOUNTS), 'utf8');
+  const importFrom = "import { PROMPTS, dropPhraseTicket } from '../wallet/storage';";
+  const r3 = problems(scan({ [ACCOUNTS]: accounts.replace(importFrom, "import { dropPhraseTicket } from '../wallet/storage';\nimport { PROMPTS } from './prompt-titles';") }));
+  check('mutant caught: a table named PROMPTS imported from another file than storage.ts (its titles count as English)',
+    accounts.split(importFrom).length === 2 && r3.some((p) => /AccountsSection\.tsx:\d+ a constant's English: PROMPTS\.importedKeyRemove/.test(p)), r3.slice(0, 3).join('; '));
+  const otherTable = problems(scan({ 'src/wallet/WalletContext.tsx': walletContext.replace(leftFrom, 'readPhrase(SIGN_PROMPTS.signFallback)') }));
+  check('mutant caught: a title read from another upper-case table than the vault\'s (WalletContext.tsx)',
+    walletContext.split(leftFrom).length === 2 && otherTable.some((p) => /WalletContext\.tsx:\d+ a constant's English: SIGN_PROMPTS\.signFallback/.test(p)), otherTable.slice(0, 3).join('; '));
 }
 
 // ---------------------------------------------------------------------------
@@ -385,6 +425,19 @@ const PROMPT_USES = [
   ["src/wallet/sessions.ts", "t('prompt.revoke.dca')"],
   ["src/wallet/sessions.ts", "t('prompt.revoke.session')"],
   ["src/wallet/spl-tokens.ts", "t('prompt.send.amount', { amount: formatBaseUnits(q.quote.amount, q.quote.decimals), symbol: q.symbol })"],
+  ["src/wallet/storage.ts", "t('prompt.vault.protectWrite')"],
+  ["src/wallet/storage.ts", "t('prompt.vault.protectCheckNewWallet')"],
+  ["src/wallet/storage.ts", "t('prompt.vault.signFallback')"],
+  ["src/wallet/storage.ts", "t('prompt.vault.sessionKeyWrite')"],
+  ["src/wallet/storage.ts", "t('prompt.vault.sessionKeyRead')"],
+  ["src/wallet/storage.ts", "t('prompt.vault.checkExisting')"],
+  ["src/wallet/storage.ts", "t('prompt.vault.importedKeyWrite')"],
+  ["src/wallet/storage.ts", "t('prompt.vault.importedKeyCheck')"],
+  ["src/wallet/storage.ts", "t('prompt.vault.importedKeySign')"],
+  ["src/wallet/storage.ts", "t('prompt.vault.importedKeyReveal')"],
+  ["src/wallet/storage.ts", "t('prompt.vault.importedKeyRemove')"],
+  ["src/wallet/storage.ts", "t('prompt.recordsBackup.export')"],
+  ["src/wallet/storage.ts", "t('prompt.recordsBackup.import')"],
 ];
 
 /** Every use of a prompt.* id under src outside the i18n tables, in the order of PROMPT_USES. */

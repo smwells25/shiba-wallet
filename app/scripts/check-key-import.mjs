@@ -1576,7 +1576,9 @@ console.log('check-key-import: mutation checks (broken copies of storage.ts must
     if (!original.includes(from)) throw new Error(`mutation anchor not found: ${from}`);
     n += 1;
     const file = join(dir, `storage-m${n}.ts`);
-    writeFileSync(file, original.replace(from, to));
+    // The string table is imported from the real module (the titles of the prompts), as account-ids.ts's imports are.
+    writeFileSync(file, original.replace(from, to)
+      .replace("from '../i18n/index.ts'", `from '${pathToFileURL(join(HERE, '..', 'src', 'i18n', 'index.ts')).href}'`));
     return import(file);
   };
   try {

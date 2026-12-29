@@ -268,6 +268,13 @@ export const APP_SCRIPTS = {
   // of every file under src for an English title handed to a device prompt,
   // with its mutants.
   'check-device-prompts.mjs': { kind: 'offline', summary: 'counts' },
+  // The titles of the key vault's own device prompts (storage.ts PROMPTS and
+  // RECORDS_BACKUP_PROMPTS): every vault operation with a recording secure
+  // store, equal in English to the record taken before the titles followed
+  // the app's language, in Spanish different only in the titles, the second
+  // wallet's equal to the real one's; and the tables' structure, imports and
+  // uses, with their mutants.
+  'check-vault-prompts.mjs': { kind: 'offline', summary: 'counts' },
   // The test-network banner names its scope and each Bitcoin, Dogecoin and
   // Solana card carries a main-network or test-network mark: the scope of
   // each card for every combination of network choices, the banner's text for

@@ -4228,4 +4228,19 @@ export const en = {
   'prompt.wallet.checkImport': 'Unlock your recovery phrase to check the key is not already in the wallet',
   'prompt.signet.derive': 'Work out your Bitcoin signet addresses',
   // ---- END the titles of the device prompts ----
+  // ---- BEGIN the titles of the key vault's own device prompts (wallet/storage.ts PROMPTS and RECORDS_BACKUP_PROMPTS; passed to the secure store only as authenticationPrompt)
+  'prompt.vault.protectWrite': 'Protect your recovery phrase with biometrics',
+  'prompt.vault.protectCheckNewWallet': 'Confirm your protected recovery phrase',
+  'prompt.vault.signFallback': 'Approve signing with your recovery phrase',
+  'prompt.vault.sessionKeyWrite': 'Protect the new session key with biometrics',
+  'prompt.vault.sessionKeyRead': 'Use the session key',
+  'prompt.vault.checkExisting': 'Check the wallet already stored on this phone',
+  'prompt.vault.importedKeyWrite': 'Protect the imported private key with biometrics',
+  'prompt.vault.importedKeyCheck': 'Confirm the protected imported private key',
+  'prompt.vault.importedKeySign': 'Approve signing with the imported private key',
+  'prompt.vault.importedKeyReveal': 'Reveal the imported private key',
+  'prompt.vault.importedKeyRemove': 'Approve deleting the imported private key',
+  'prompt.recordsBackup.export': 'Approve making an encrypted backup of your records',
+  'prompt.recordsBackup.import': 'Approve opening an encrypted backup of your records',
+  // ---- END the titles of the key vault's own device prompts ----
 } as const;

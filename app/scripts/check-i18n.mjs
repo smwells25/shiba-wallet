@@ -934,6 +934,15 @@ const DEVICE_PROMPTS_NEW = [
   'prompt.lock.unlock', 'prompt.appLock.backup', 'prompt.appLock.passphraseCheck', 'prompt.wallet.loadAccounts', 'prompt.wallet.newAccount', 'prompt.wallet.checkImport',
   'prompt.signet.derive',
 ];
+// The titles of the key vault's own device prompts (wallet/storage.ts PROMPTS and RECORDS_BACKUP_PROMPTS, passed to the
+// secure store only as authenticationPrompt), which showed their English in both languages before and now follow the
+// app's language; one delimited block after the block of the other device prompts in en.ts / es.ts (checked by
+// scripts/check-vault-prompts.mjs).
+const VAULT_PROMPTS_NEW = [
+  'prompt.vault.protectWrite', 'prompt.vault.protectCheckNewWallet', 'prompt.vault.signFallback', 'prompt.vault.sessionKeyWrite', 'prompt.vault.sessionKeyRead',
+  'prompt.vault.checkExisting', 'prompt.vault.importedKeyWrite', 'prompt.vault.importedKeyCheck', 'prompt.vault.importedKeySign', 'prompt.vault.importedKeyReveal',
+  'prompt.vault.importedKeyRemove', 'prompt.recordsBackup.export', 'prompt.recordsBackup.import',
+];
 const NETWORK_SCOPE_NEW = ['banner.scope.evm', 'banner.scope.othersMain', 'banner.scope.bitcoinTest', 'banner.scope.solanaTest',
   'banner.scope.bitcoinSolanaTest', 'banner.scope.othersMixed', 'network.mark.main', 'network.mark.main.spoken'];
 // Phase 29 item 5, slice p29-K (the Spanish sweep): the <T>{…}</T> expressions the slice added. Each is an exported
@@ -986,7 +995,8 @@ const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 
     BRIDGE_RECHECK_NEW, NAVBAR_FIX_NEW, IOS_FIX_NEW, SOLANA_FIX_NEW, AA_TRIM_NEW, RECHECK_FIX_NEW, UNBLOCK_FIX_NEW, SOLHIST_NEW, GAINS_NEW, NFT_ENS_NEW,
     PENDING_FORGET_NEW, DOGE_ENDPOINT_NEW, EMU1_FIX_NEW, EMU2_FIX_NEW, P27_SCREENS_NEW, P27_ACTIVITY_NEW, P28_PROMPT_NEW, BTC_SIGNET_NEW, P28_FIX_NEW,
     P28_EMU3_NEW, P28_EMU2_NEW, P29_APPROVED_NEW, P29_LANES_NEW, P29H_NEW, P29J_NEW, P31_2_NEW, P31_2B_NEW, P31_3_NEW, P31_3B_NEW, P31_7_NEW, P31_10_NEW,
-    P32_1I_NEW, P32_1K_NEW, P32_7E_NEW, P32_7I_NEW, P33_13_NEW, P33_21A_NEW, P33_25B_NEW, ACCOUNTS_UNREADABLE_NEW, ACCOUNTS_RESET_NEW, WIPE_CHECK_NEW, NETWORK_SCOPE_NEW, REMOVABLE_MODULE_NEW, P36_44_NEW, DEVICE_PROMPTS_NEW];
+    P32_1I_NEW, P32_1K_NEW, P32_7E_NEW, P32_7I_NEW, P33_13_NEW, P33_21A_NEW, P33_25B_NEW, ACCOUNTS_UNREADABLE_NEW, ACCOUNTS_RESET_NEW, WIPE_CHECK_NEW, NETWORK_SCOPE_NEW, REMOVABLE_MODULE_NEW, P36_44_NEW, DEVICE_PROMPTS_NEW,
+    VAULT_PROMPTS_NEW];
   const isLater = (id) => id.startsWith('settings.language.') || handleNew(id) || insightsNew(id) || spendingSolNew(id) || lendNew(id) || LATER_LISTS.some((l) => l.includes(id));
   // Every entry is accounted for: migrated (by id; its English is not compared), or in one of the named groups whose own
   // checks below look after it. A new entry is added to a group here; nothing is added to the fixture any more.
@@ -1709,6 +1719,44 @@ const NFT_ENS_NEW = ['nft.ens.collection', 'nft.ens.is', 'nft.ens.isUnchecked', 
       !block(enSrc.replace("  'prompt.lock.unlock':", "  'prompt.lock.unlockX':")) && !block(esSrc.replace("  'prompt.send.amount':", "  'prompt.send.amountX':")));
     check('device prompts (mutant): an English title one character off, or a Spanish draft that is the English, is refused',
       !textsOk({ ...en, 'prompt.swap.swap': 'Swap {amount} {sell} to {buy}' }, es) && !textsOk(en, { ...es, 'prompt.phrase.reveal': en['prompt.phrase.reveal'] }));
+  }
+  // The titles of the key vault's own device prompts: the English of each is, byte for byte, the sentence its table in
+  // wallet/storage.ts held before, the Spanish an unreviewed draft of its own; one delimited block after the block of the
+  // other device prompts.
+  {
+    const enSrc = readFileSync(join(APP, 'src/i18n/en.ts'), 'utf8');
+    const esSrc = readFileSync(join(APP, 'src/i18n/es.ts'), 'utf8');
+    const block = (src) => {
+      const b = src.lastIndexOf("// ---- BEGIN the titles of the key vault's own device prompts");
+      const e = src.lastIndexOf("// ---- END the titles of the key vault's own device prompts ----");
+      return b > 0 && e > b && src.lastIndexOf('// ---- END the titles of the device prompts ----') < b &&
+        VAULT_PROMPTS_NEW.every((id) => { const at = src.indexOf(`'${id}'`); return at > b && at < e; }) &&
+        ONLY_BLOCKS_THEN_CLOSE.test(src.slice(src.indexOf('\n', e) + 1));
+    };
+    const WANT = {
+      'prompt.vault.protectWrite': ['Protect your recovery phrase with biometrics', 'Proteger tu frase de recuperación con biometría'],
+      'prompt.vault.protectCheckNewWallet': ['Confirm your protected recovery phrase', 'Confirmar tu frase de recuperación protegida'],
+      'prompt.vault.signFallback': ['Approve signing with your recovery phrase', 'Aprobar la firma con tu frase de recuperación'],
+      'prompt.vault.sessionKeyWrite': ['Protect the new session key with biometrics', 'Proteger la nueva clave de sesión con biometría'],
+      'prompt.vault.sessionKeyRead': ['Use the session key', 'Usar la clave de sesión'],
+      'prompt.vault.checkExisting': ['Check the wallet already stored on this phone', 'Comprobar la billetera ya guardada en este teléfono'],
+      'prompt.vault.importedKeyWrite': ['Protect the imported private key with biometrics', 'Proteger la clave privada importada con biometría'],
+      'prompt.vault.importedKeyCheck': ['Confirm the protected imported private key', 'Confirmar la clave privada importada protegida'],
+      'prompt.vault.importedKeySign': ['Approve signing with the imported private key', 'Aprobar la firma con la clave privada importada'],
+      'prompt.vault.importedKeyReveal': ['Reveal the imported private key', 'Mostrar la clave privada importada'],
+      'prompt.vault.importedKeyRemove': ['Approve deleting the imported private key', 'Aprobar que se elimine la clave privada importada'],
+      'prompt.recordsBackup.export': ['Approve making an encrypted backup of your records', 'Aprobar la creación de una copia de seguridad cifrada de tus registros'],
+      'prompt.recordsBackup.import': ['Approve opening an encrypted backup of your records', 'Aprobar la apertura de una copia de seguridad cifrada de tus registros'],
+    };
+    const textsOk = (enT, esT) => VAULT_PROMPTS_NEW.length === 13 && Object.keys(WANT).join() === VAULT_PROMPTS_NEW.join() &&
+      VAULT_PROMPTS_NEW.every((id) => enT[id] === WANT[id][0] && esT[id] === WANT[id][1] && esT[id] !== enT[id] && !/[{}]/.test(enT[id] + esT[id]));
+    check("the key vault's prompts: the 13 titles, each with the English its table held before and a Spanish draft of its own, no placeholder",
+      textsOk(en, es));
+    check("the key vault's prompts: one delimited block after the other device prompts' block in each table, holding every id", block(enSrc) && block(esSrc));
+    check("the key vault's prompts (mutant): an id taken out of the block is refused",
+      !block(enSrc.replace("  'prompt.vault.sessionKeyRead':", "  'prompt.vault.sessionKeyReadX':")) && !block(esSrc.replace("  'prompt.recordsBackup.import':", "  'prompt.recordsBackup.importX':")));
+    check("the key vault's prompts (mutant): an English title one character off, or a Spanish draft that is the English, is refused",
+      !textsOk({ ...en, 'prompt.vault.signFallback': 'Approve signing with your recovery phrase.' }, es) && !textsOk(en, { ...es, 'prompt.vault.sessionKeyRead': en['prompt.vault.sessionKeyRead'] }));
   }
   // The sentence of a change to the account list refused because the stored record cannot be read by this version of
   // the app, in its own delimited block at the end of each table, with its Spanish draft, used by wallet/accounts.ts.
