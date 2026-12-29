@@ -7397,13 +7397,15 @@ which signature stands for which request, what the screen hands the
 hook), 37 fail a named line of check-cold-sign-flow. The one that
 survives drops the clearing of the smart account's bundle on the way
 back to the form; nothing reads the bundle before the next review sets
-it again, so no behaviour changes with it. - The staged secret scan
-clean; the search for the private matter of H-04 nothing; the whole
-offline runner on the tree committed, started while no other whole run
-was going: ALL GREEN in one run (10:43:29 to 10:56:22 UTC): engine 1,833
-passed; app 20,712 passed across 109 suites, 2 live-only skipped; repo
-3,693 passed across 21 suites; engine types 0 errors; 144 steps passed,
-2 skipped; 772.0 s. The tree on main equals the one the run was made on.
+it again, so no behaviour changes with it.
+
+The staged secret scan clean; the search for the private matter of H-04
+nothing; the whole offline runner on the tree committed, started while
+no other whole run was going: ALL GREEN in one run (10:43:29 to 10:56:22
+UTC): engine 1,833 passed; app 20,712 passed across 109 suites, 2
+live-only skipped; repo 3,693 passed across 21 suites; engine types 0
+errors; 144 steps passed, 2 skipped; 772.0 s. The tree on main equals
+the one the run was made on.
 
 WHAT THE BUILDER FOUND AND DID NOT CHANGE (C-132): the broadcast is made
 for the account of the moment and nothing compares it with the account
@@ -7495,13 +7497,15 @@ the CTO's in the six pieces, WarningBox and the two tables (the tones'
 speech, the focus controller, the fold's state and its data-only rule,
 the row's exact line, the rounding, the result's buttons and notices,
 one changed character of WarningBox, an entry's words), all 33 fail a
-named line. - The staged secret scan clean; the search for the private
-matter of H-04 nothing; the whole offline runner on the tree committed,
-started while no other whole run was going: ALL GREEN in one run
-(11:06:39 to 11:19:52 UTC): engine 1,833 passed; app 20,799 passed
-across 110 suites, 2 live-only skipped; repo 3,693 passed across 21
-suites; engine types 0 errors; 145 steps passed, 2 skipped; 791.7 s. The
-tree on main equals the one the run was made on.
+named line.
+
+The staged secret scan clean; the search for the private matter of H-04
+nothing; the whole offline runner on the tree committed, started while
+no other whole run was going: ALL GREEN in one run (11:06:39 to 11:19:52
+UTC): engine 1,833 passed; app 20,799 passed across 110 suites, 2
+live-only skipped; repo 3,693 passed across 21 suites; engine types 0
+errors; 145 steps passed, 2 skipped; 791.7 s. The tree on main equals
+the one the run was made on.
 
 WHAT IS LEFT (C-133). Nothing was drawn on a device: how the pieces
 look, how Android draws the warning sign (U+26A0 without a variation
@@ -7531,3 +7535,677 @@ changes; no result screen changes and no failure moves into the screen,
 both being slice 36-34's; no box changes its tone; nothing that is a
 warning today is folded; Handle joins the layout, as the reviewer
 judged.
+
+### The fourteenth push of phase 36 (2026-12-29)
+
+Under the same answer (H-05), the CTO pushed `b67b240..6e870a2` at 11:39
+UTC on 2026-12-29: three commits, ceea825 (slice 36-12), 932704f (slice
+36-31) and 6e870a2 (the records of the thirteenth push and of the two
+slices). The checks before the push, all on 6e870a2: the whole offline
+runner in the main checkout, read before the push, ALL GREEN in one run
+(11:25:48 to 11:38:43 UTC; engine 1,833; app 20,799 across 110 suites, 2
+live-only skipped; repository suites 3,693 across 21; engine types 0
+errors across 5 packages; 145 steps passed, 2 skipped; 774.3 s), the
+checkout clean and at 6e870a2 before and after; the secret scan of each
+of the three trees, clean (941 files in the first, 950 in the two
+others, 7 binary files skipped); the CTO's own search of the 40,126
+added lines and the 168 message lines, with nothing found but lines
+looked at by kind: 627 lines with a value of 64 hexadecimal digits, of
+which 623 are in the Cold sign record (operation hashes, signing
+digests, transaction hashes, call data, and signatures made with the
+keys of the published BIP-39 test phrase, which 72 files of the
+repository already use and the scan allows by name; stand-in values that
+are one byte repeated), two are SHA-256 values of a record's children
+and two the SHA-256 of WarningBox.tsx; and addresses with a path that
+are example hosts or a public block explorer with a stand-in hash; the
+search for the private matter of H-04, nothing; no commit from before
+the rebuild of phase 34 reachable from main; one stash entry, the held
+one (Q-13). CI on 6e870a2: "completed, success", read at 11:54 UTC
+through the public API (.local/helpers/ci-check.sh).
+
+### p36-s32p (2026-12-29): the fold's new kinds, the first patch of slice 36-32 (decision 5; commit 4900028)
+
+Built by the builder of slice 36-31, from the CTO's brief for slice
+36-32 (.local/p36/BRIEF-36-32.md) and the answers to its reading report.
+Slice 36-32 puts the one confirm layout on the reviews of Lend, Staking,
+Handle and Bridge, one patch per screen; this patch comes before them
+and changes one piece that no screen uses yet, so it changes nothing a
+person sees.
+
+WHAT 36-32 IS, AS THE CTO BRIEFED IT. The review before the press only,
+in the order: the network badge and the title; a summary sentence with
+the rows a person checks; the fee and the total; everything that warns
+or asks, each piece as it is today; a closed "Details"; the buttons. No
+step of a flow changes, no result screen and no failure shown in place
+(slice 36-34), and no tone (slice 36-31b). Nothing that is a warning
+today is folded, the amount that leaves never goes through the fee's
+rule, and a script of facts shows per screen that the steps are
+identical and that the same facts are shown, apart from a list that is
+explained (H-28).
+
+WHAT THE READING REPORT CHANGED. (1) The flow records are not re-made by
+their suites' own commands, as the brief said: `--record` refuses a tree
+that has the flow file. One shared `--re-record` mode is approved, which
+writes a record only when every event other than what is drawn equals
+the record's, with mutants. (2) The reviewers' tables for the slots sent
+some sentences that name a risk to "Details"; the builder caught it.
+They stay above the fold, at the head of the warnings: Staking's notes
+of a plan (a withdrawal request that cannot be cancelled and may pay
+less, the lock of rETH), Bridge's notes of a route (the pool and the
+retry of a delivery, "may fail if sent as quoted", who controls the
+deployment) and Lend's reserve card (paused, frozen). (3) Reviewer C was
+asked again for the summary sentences of the steps the first answers did
+not cover (an approval of a token, Handle's smart-account preparation),
+and agreed that the risk sentences stay above the fold. The answers and
+the CTO's decisions are in .local/p36/uxd/R-confirm-followup.md. ONE
+DECISION GOES AGAINST THE REVIEWER: the Token and Spender rows of an
+approval stay above the fold with the summary, the spender being what a
+person should check before allowing it; the reviewer had them in
+"Details". (4) Handle's 'review' and 'renew-review' are left out; its
+Retry and Mint panels get the fee's rule and the order of the slots but
+no summary sentence, whose wording waits for a later slice.
+
+THE PATCH (patch id a6adbd0520be99bf65746410df3fb3aa714ad717; three
+files). app/src/ui/ConfirmDetails.tsx: an item of the fold may be a
+`heading` (footnote size, semibold, drawn with the header role), and a
+`line` may be `selectable` and may take the tone `text` in place of the
+muted one; the builder's reading of the four screens found such lines
+among those that belong in the fold (headings such as "What this sends",
+the call lines that say what is signed, sentences whose text can be
+selected). Nothing else of the piece changes: an item is data, never an
+element, and no tone of a warning exists inside the fold.
+check-confirm-pieces (78 to 84 checks; 43 planted mutants to 49) and its
+record (210 cases unchanged, 6 added).
+
+THE CTO'S REVIEW. The patch applied on the commit of the records before
+it; the diff read; the record compared case by case (before 210, after
+216, none gone, none changed, 6 added); the suite 84 passed; 7 of 7
+mutants of the CTO's fail a named line (a line without a tone drawn in
+the text colour; a line selectable unless it says no; a heading drawn in
+the text colour; a heading without its speech properties; a heading
+drawn although the fold is closed; a line that may carry a function; a
+heading as heavy as a title).
+
+The staged secret scan clean; the search for the private matter of H-04
+nothing; the whole offline runner on the tree committed, started while
+no other whole run was going: ALL GREEN in one run (12:07:44 to 12:21:29
+UTC): engine 1,833 passed; app 20,805 passed across 110 suites, 2
+live-only skipped; repo 3,693 passed across 21 suites; engine types 0
+errors; 145 steps passed, 2 skipped; 823.7 s. The tree was
+319b40c3a11c827cfe1f60acd0a51ec3f9c35323 before and after, with no stray
+file. The tree on main equals the one the run was made on.
+
+NOT ESTABLISHED: nothing was drawn on a device; no screen uses the piece
+yet.
+
+### p36-s14 (2026-12-29): the connected-app sheet by kind of request (stage 3, slice 36-14; commit e6fa710)
+
+Built by the builder of slices 36-15 to 36-19, from the CTO's brief
+(.local/p36/BRIEF-36-14.md). MEANT TO LEAVE BEHAVIOUR AS IT IS. The
+builder's patch (patch id 93f15060358f4be7b6a6fdc31229508d927b69cd; 55
+files, 5,513 lines added and 2,350 removed), made against the commit of
+slice 36-31, applies unchanged on the commits that followed it and is
+committed as handed back.
+
+WHAT MOVED. app/src/components/WcApprovalSheet.tsx (2,500 lines) keeps
+initialTxQuote, WcApprovalSheet, REACH_LINE_IDS and its re-exports (577
+lines). The new folder app/src/components/wc-approval-sheet/ holds
+styles.ts; parts.tsx (TxFields, PasskeySignerChoice, SigningAccountRows,
+SmartSigningNote, Field, truncateHex); frame.tsx (ApprovalFrame,
+ApprovalFooter, SheetContexts, ApproveButton, IdentityBanner); and one
+file per body: SentView, ProposalBody, RequestBody, PersonalSignBody
+(with SiweSummaryCard), SmartAccountTxBody (with SendCallsAnnotations),
+PermissionRequestBody, and TypedDataBody (with TypedDataSummaryCard) and
+TransactionBody, the two branches that were written inline in
+RequestBody and are now components. The WalletConnect provider no longer
+imports from a component file: app/src/wallet/wc-approval.ts holds
+txApprovalAllowed and its five types; app/src/wallet/app-lock-state.ts
+holds the lock's context and useAppLock (LockGate.tsx stays the one
+provider of that state and re-exports the hook);
+app/src/wallet/spending-gate.ts holds spendingGateForQuote and
+confirmSpendingCheck word for word (SpendingPolicyViews.tsx re-exports
+both). WalletConnectContext.tsx changes three import lines and nothing
+else. Importers that still take these names from the old places, all
+through the re-exports: SendScreen, PendingTransactions, the hooks of
+the Bridge, Handle, Lend, Staking and Swap flows and of Cold sign
+(spending gate); App.tsx and BrowserScreen.tsx (useAppLock); WcSheetHost
+(the sheet and the sent view).
+
+HOW SAMENESS IS SHOWN. A new tracer, wc-approval-trace.mjs, runs the
+provider, its host and the sheet under Node with stand-ins in the 88
+scenarios of wc-approval-scenarios.mjs: every kind of request, and every
+refusal that can be reached from the sheet, named one by one. On the
+sheet: a batch and a permission request on a regular account; no
+configuration; the settings changed; the sender mismatch; the bundler
+estimate failed; the quote failed; the simulation failed and held until
+the override; the identity acknowledgement (scam, origin mismatch, the
+sign-in domain gate); an earlier answer still running; the proposal
+declined; the endpoint moved and quoted again; the second quote failed;
+the narrowed grant's error; locked; no wallet ready. In the provider: an
+earlier answer still running; watch-only refused before any device
+prompt; the device prompt refused; the claim refused; the connection
+failed or rejected; the spending limit for a transaction, a smart
+account's transaction and a batch, before the device prompt; the fee
+risen; the second check throwing; a stale request declined; the signer
+refusing; an account that cannot sign, for a message and for typed data;
+the three passkey refusals; a duplicate batch id; a quote from another
+account; the endpoint changed after the prompt; the send failed; an
+install not confirmed or not included; the dApp that could not be told.
+The record of the tree before is
+app/scripts/fixtures/wc-approval-record.json (88 scenarios, 7,658
+lines), and the new suite check-wc-approval (119 checks) holds the tree
+after to it, holds the ten moved declarations to the SHA-256 they had
+before (the word "export" apart), holds that the lock's state has one
+provider, and plants 20 mutants of the path, each caught by a named
+scenario, with one control mutant that changes nothing. Across the steps
+that draw the sheet again, no instance under the two new components is
+made anew or lost. check-wc-host (133 to 136): the provider's three
+entries in the list of what the wallet folder takes from drawing files
+are gone, one entry is added for the Alert of the spending gate, and
+three mutants put the old imports back. The app's count rises by 122,
+from 20,799 across 110 suites to 20,921 across 111, and by nothing else.
+
+THE READS AND PINS THAT FOLLOWED. A new helper, wc-sheet-source.mjs,
+gives the sheet's files as one text; the suites that read the sheet's
+text read it through the helper (check-wc, check-aa, check-approvals,
+check-devmode, check-i18n, check-i18n-coverage, check-notes,
+check-sessions, check-sheet-a11y, check-spending-policy, check-staking,
+check-typed-data, check-lanes, check-key-import and others), and the
+pins that named the old file name the file the code is in now, their
+mutants still planted (check-ui-pieces, check-type-scale,
+check-wallet-words, check-ui-containers, check-device-prompts,
+check-duress). Five records are converted in place, every entry found
+again apart from the file it names: type-scale.json (377 entries),
+type-scale-styles.json (256), ui-containers-before.json (207),
+ui-pieces-before.json (421, of which eleven also change the function
+they sit in, from RequestBody to one of the two new components) and
+wallet-words-before.json (1,338). Two checks of the phase 31
+demonstration (demo/agent-purchase/checks/check-agent-walletconnect.mjs
+and check-agent-regular-account.mjs) read the sheet through the same
+helper, one line each, approved by the CTO beforehand; their outputs are
+byte-identical (183 and 106 passed) and two mutants of the builder's
+still fail them. It is the first import from demo/ into app/scripts; the
+app imports nothing from demo/.
+
+ONE SCENARIO OF AN EARLIER RECORD WAS WRONG. The record the builder
+first took, on the commit of slice 36-15, pressed Reject where its
+fortieth scenario meant Sign, so the refusal "…cannot sign. Reconnect
+the dApp." for typed data was never reached. The scenario was corrected
+before the record that is the fixture was taken; the records taken on
+the two later bases are byte-identical to each other.
+
+THE CTO'S REVIEW. The record taken by the CTO with the builder's
+take-record script on a fresh tree at the commit before (6e870a2) with
+only the tracer and its scenarios added, and again on the patched tree,
+has the same lines in both (88 scenarios, 7,658 lines, 0 failed runs)
+and equals the fixture. The provider's change was read (three import
+lines) and LockGate's (the context and the hook leave it, three lines
+take them back in); the spending gate's body was compared with the lines
+taken out of SpendingPolicyViews.tsx (the imports differ, nothing else);
+every line of the old sheet was looked for in the new files (what
+differs is the import lists, the word "export", and the properties
+handed to the two new components). The builder's comparison of the five
+converted records was run again by the CTO between the two trees: every
+entry found again, none added, none lost. The changed lines of every
+older suite were read. Of 21 mutants of the CTO's (eleven in the
+provider: an approval that goes on while an earlier answer runs, a
+refused device prompt that connects or approves all the same, the
+spending gate asked for another owner, not asked for a batch, or told no
+endpoint, a stale request declined without releasing its claim, the line
+after the device prompt, a batch under the title of one transaction, a
+risen fee approved all the same, the watch-only refusal with no word;
+two in the rule of approval; four in the spending gate; one in the
+lock's state; three in the transaction body), 21 fail a named line of
+check-wc-approval.
+
+WHAT THE CTO FOUND: THE REAL SPENDING GATE IS RUN BY NO CHECK. Five of
+the 21 mutants, the four of the spending gate (a limit that cannot be
+read letting the send go on, a check that throws letting it go on, "Send
+anyway" offered although the limit forbids it, a dismissed question
+counted as yes) and the one of the lock's state, fail one line only: the
+digest of the moved declarations. Planted again and run against
+check-spending-policy, check-wc, check-wc-host, check-duress and
+check-i18n alone, none of the five fails anything. The CTO then read
+app/scripts for every loader of the module: each tracer (the new one,
+Cold sign's, the swap's and the shared stand-ins of the EVM screens)
+stands in for spendingGateForQuote and confirmSpendingCheck, and the
+suites that read the real file read its text. So the decisions of the
+gate that stands between a spending limit and a signature are held,
+since this slice, by a digest of their text, and before it by pins on
+single lines; no check runs them. The slice changes nothing in them (the
+body is the old one word for word). A follow-up, slice 36-14b, adds a
+suite that runs the real module under Node, which is possible now that
+it is not in a component file; it changes no code of the app (C-134).
+
+The staged secret scan clean; the search for the private matter of H-04
+nothing; the whole offline runner on the tree committed, started while
+no other whole run was going: ALL GREEN in one run (12:24:52 to 12:37:17
+UTC): engine 1,833 passed; app 20,927 passed across 111 suites, 2
+live-only skipped; repo 3,693 passed across 21 suites; engine types 0
+errors; 146 steps passed, 2 skipped; 744.4 s. The tree was
+4928e4a83ab165672c26132c0e3c2fae649bb7ed before and after, with no stray
+file. The tree on main equals the one the run was made on.
+
+ONE CHECK IS LOOSER. check-sheet-a11y held the order in which the
+sheet's two consent switches are written in one file ("Send anyway"
+before the identity acknowledgement); they are in two files now, and it
+holds that there are exactly those two. What is drawn, and in which
+order, is held by the new record.
+
+WHAT THE BUILDER FOUND AND DID NOT CHANGE (C-134): four re-checks of the
+provider cannot be reached from the sheet, whose own gates refuse first,
+and so have no scenario ('Wallet account unavailable.'; the provider's
+own identity check and its release on a quote of another sender or
+owner; a passkey on an account that is not a Kernel account; the release
+of a batch or a permission request on a regular account); starting the
+"Send anyway" switch on is a mutant no check can see, the reset at each
+new quote turning it off on the first drawing, so the builder's mutant
+targets the reset; the allow-list of the coverage scan is matched with
+the sheet as one unit, the word "Ethereum" now being in three of its
+files; app/src/screens/coldSign/cold-sign-flow.ts, a module that draws
+nothing, imports types from the component file SpendingPolicyViews.tsx,
+as it did before this slice.
+
+NOT ESTABLISHED: nothing was run on a device. The record is a trace
+under stand-ins, not a rendering by React Native, so the sheet's look is
+unverified (C-106).
+
+### p36-s14b (2026-12-29): the spending gate run by a check (stage 3, slice 36-14b; commit 44d7207)
+
+A follow-up of slice 36-14, ordered by the CTO after its review, built
+by the same builder. CHECKS ONLY: no file under app/src changes, no
+other suite and no fixture. The builder's patch (patch id
+5628c359cf2b914a271dcb4df45d948bfe90e28c; two files, 673 lines added) is
+committed as handed back.
+
+WHY. The CTO's mutants of slice 36-14 showed that the decisions of the
+spending limit's gate before a signature (spendingGateForQuote and
+confirmSpendingCheck) were run by no check (entry p36-s14). Since the
+gate left its component file for app/src/wallet/spending-gate.ts, whose
+only drawing import is Alert, it can be run under Node.
+
+THE SUITE. app/scripts/check-spending-gate.mjs (59 checks), registered
+in scripts/ci/suites.mjs, compiles the real module from source and runs
+it with stand-ins for react-native's Alert (the title, the message, the
+buttons and the options are recorded; the check presses a button or
+dismisses) and for the device prompt, with the real string table, and
+with the real spending-policy module apart from evaluateBeforeSigning,
+which records what the gate hands it and answers, throws or rejects as a
+row sets it; one row holds that the module loads those four modules and
+no other. The builder chose the stand-in for the evaluation over the
+real one with stored data because the gate calls it without a store, and
+under Node the default store has no reader; reading the stored limits
+stays with check-spending-policy.
+
+- confirmSpendingCheck: no limit and a send that fits answer yes and
+  show nothing; limits that cannot be read show the check's own title
+  and message and answer no; over a limit without the override there is
+  one button (OK), the message ends "Nothing was signed.", and the
+  button and a dismissal answer no; with the override there are Cancel
+  and "Send anyway", Cancel and a dismissal answer no and "Send anyway"
+  answers yes with no device prompt unless the caller asked for one;
+  where it did, the prompt is asked with its own sentence, an accepted
+  prompt answers yes and a refused one shows "Not sent" with the
+  prompt's message and answers no; the first answer stands.
+- spendingGateForQuote: everything it hands the evaluation for a regular
+  account's quote (with and without call data), a token's and a smart
+  account's (the network and the owner; the spender, which is the quoted
+  sender or the smart account; the calls; the fee, 0 when sponsored; the
+  endpoint, null included; a swap's sell amount only when given); the
+  device check on the override asked only when exactly `true` was handed
+  in; a failure of the evaluation or of the reading of the quote, thrown
+  or rejected, an Error or not, shows "Spending limits could not be
+  checked" with the reason and answers no.
+- The sentences are held in English and in Spanish; the re-export from
+  SpendingPolicyViews.tsx by a read of its source.
+- 26 mutants of the module's text and one of the re-export, planted by
+  the suite, each fail a named row; a control mutant (a comment) fails
+  none.
+
+WHAT THE BUILDER FOUND AND DID NOT CHANGE: after an alert is dismissed,
+the handler of "Send anyway" would still run if the button were pressed,
+and where the device check is asked for it would still show the prompt
+(a refusal would show "Not sent"); the answer stays no. React Native
+gives no press after a dismissal, so it cannot be reached on a device.
+It is held as today's behaviour by a named row, with a mutant that
+guards the handler failing that row. The module's own comments match
+what the rows show.
+
+THE CTO'S REVIEW. The suite's loader and stand-ins were read and its
+rows and mutants by name; 59 passed on the tree committed. Twelve
+mutants of the CTO's in the module, planted in the file itself: the four
+that the suites of slice 36-14 did not catch by behaviour (a limit that
+cannot be read letting the send go on, a check that throws letting it go
+on, "Send anyway" offered although the limit forbids it, a dismissed
+question counted as yes) and eight more (a refused device check counted
+as yes, the override never asking the device, the limits asked for the
+quoted sender in place of the owner, a swap's sell amount not handed on,
+the fee left out, a send that fits asking all the same, a send over the
+limit passing, the plain refusal's button answering yes); 12 of 12 fail
+a named row of the new suite.
+
+The staged secret scan clean; the search for the private matter of H-04
+nothing; the whole offline runner on the tree committed, started while
+no other whole run was going: 12:37:32 to 12:53:12 UTC, ALL GREEN:
+engine 1,833 passed; app 20,986 passed across 112 suites (2 live-only
+skipped); repo suites 3,693 across 21; engine types 0 errors; 147 steps
+passed, 0 failed, 2 skipped; 939.1 s. The tree was the same before and
+after the run, with no stray file. The tree on main equals the one the
+run was made on.
+
+NOT ESTABLISHED: the evaluation itself on the gate's own path, with the
+stored limits, is not run by this suite; how Android and iOS draw and
+dismiss the alerts was not looked at on a device.
+
+### p36-s13 (2026-12-29): Multisig's flow apart from its layout (stage 3, slice 36-13; commit a65bf99)
+
+Built by the builder of slices 36-8 to 36-12; the last of the flow
+slices. MEANT TO LEAVE BEHAVIOUR AS IT IS. The builder's patch (patch id
+ec20f12d47167ac17aa4d48c88a60f6aad909a16; 17 files), made against the
+commit of slice 36-12, was applied by the CTO on the commits of slices
+36-14 and 36-14b by a three-way merge, with no manual change, and the
+suites both sides touched were run singly on the result before the whole
+run (check-wallet-words 222, check-i18n-coverage 30, check-lending 173,
+check-pending 491, check-multisig 455, check-flow-trace 155, check-i18n
+505, none failed).
+
+WHAT MOVED. app/src/screens/MultisigScreen.tsx keeps the layout, the
+effect that sets the title (registered before the flow's effects, so
+that it still runs first) and the two dialogs that have buttons ("Start
+a new operation?" and "Remove this multisig from this wallet?"), whose
+buttons call steps of the flow. The fourteen phases, the table of the
+phase that follows each action and outcome (twenty transitions), four
+pure helpers and the steps are in
+app/src/screens/multisig/multisig-flow.ts, which imports types only: the
+lists and their deployments, the chain note, the create form's review,
+the network check, create and import, a new operation's calls and its
+signing request, an approval added, the quote for submission, the words
+of a failed submission, the submission and the wait for its receipt, the
+co-signer's approval, a file read, a record removed. Each receives its
+effects and returns an outcome. The state in its old names and order,
+the pre-prompt guard, the endpoint's effect, the lists' reload and the
+focus effect are in multisig/useMultisigFlow.ts, with the binding of the
+steps; the simple alerts ("Not sent", "Not approved" and a removal's
+unfinished step) go through one presenter that the screen hands in.
+MultisigViews.tsx and wallet/multisig.ts are untouched.
+
+THE ORDER OF THE GATES, unchanged, as the builder read it and as the
+suite pins it by anchors in wallet/multisig.ts and in the tracer's
+stand-ins. The submission: the feature allowed, the quote checked again
+before approval, the device prompt, a cancelled prompt ending it, the
+wallet's signer for the record's local signer, the store. The
+co-signature: the feature allowed, the device prompt, a cancelled prompt
+ending it, the signer for the review's signer, the approval recorded.
+The flow file reads no key: the two steps that sign hand the device
+prompt and the signer, as they receive them, to the gated steps of
+wallet/multisig.ts.
+
+HOW SAMENESS IS SHOWN. A new tracer, multisig-trace.mjs, runs the screen
+under Node in 196 scenarios; the record of the tree before is
+app/scripts/fixtures/multisig-trace-before.json, and the new suite
+check-multisig-flow (458 checks) holds the tree after to it, holds that
+no key is read before the device prompt, runs each step with recording
+fakes and plants mutants (the guards against a late answer, every branch
+of the error wording, values handed over swapped for others of the same
+type, the two signing paths swapped, the threshold off by one, the
+network and account of the moment, the order of the stages, the keys).
+Four lines that no scenario can reach are held by rows on the steps
+instead (the receipt's guard, the comparison with the last quote, the
+error wording with no record, the refusal in English). The shared helper
+flow-trace.mjs gains stand-ins for the navigation hooks and a step that
+gives the screen the focus (check-flow-trace 134 to 155); the records of
+the six other flow suites are byte-identical. check-multisig (455):
+fourteen pins read the screen's parts. check-lending (171 to 173): the
+approved stage of the submission is held by behaviour, the count of
+files that call the guard going from 13 to 12 because Multisig's call is
+in the hook. check-pending and check-i18n read the screen's parts.
+check-wallet-words: the place of the create form's refusal is held by
+behaviour under its old key, the run made with the Review button's
+condition taken out, since the screen disables the button; and its cache
+of moved rows is keyed by place and language, where it was keyed by the
+language alone. One entry of the coverage scan's allow-list for the
+hook's endpoint sentence, "localized where shown", as Bridge's.
+
+THE RECORD'S FIELD NAME. The pre-commit secret scan refused five lines
+of the first record: a drawn history row's React key holds an
+operation's request id, 64 hexadecimal digits after the word "key". The
+CTO's decision: the scan and its allow-lists are not touched; the tracer
+writes the field as `listId`, the value whole. The record was taken
+again on the tree before; the first record with the field renamed (1,085
+fields) equals it byte for byte; the suite holds the rename with two
+mutants.
+
+THE CTO'S REVIEW. The record taken by the CTO on a fresh tree at 6e870a2
+with only the tracer and the helper's change added is byte-identical to
+the fixture (196 scenarios). The flow file was read whole; the hook's
+submission, with its cancelled and failed ends, was read against the old
+handler; the lines the slice adds to the screen and the changed lines of
+the five older suites were read. 35 mutants of the CTO's, 23 in the flow
+file and 12 in the hook (a late answer applied, the network check
+skipped or ignored, the decimals, an approval not stored, the quote of
+another operation, the outcome not stored, the wait for a receipt, the
+device prompt left out or asked before the last step is drawn, a
+cancelled prompt told as an error, the quote kept after a failure or
+after Back, a removed record left selected, the key chain), each failing
+a named line of check-multisig-flow. One of them had to be planted
+again: its first form put the constant's own value in its place and
+changed nothing; with a value that differs it fails eleven named lines.
+
+The staged secret scan clean; the search for the private matter of H-04
+nothing; the whole offline runner on the tree committed, started while
+no other whole run was going: 12:53:23 to 13:09:02 UTC, ALL GREEN:
+engine 1,833 passed; app 21,533 passed across 113 suites (2 live-only
+skipped); repo suites 3,693 across 21; engine types 0 errors; 148 steps
+passed, 0 failed, 2 skipped; 938.1 s. The tree was the same before and
+after the run, with no stray file. Of the 547 checks the app gains, 458
+are the new suite, 21 the helper's suite, 2 check-lending and 66 the six
+older flow suites, each of which runs the eleven new rows of the
+helper's probe. The tree on main equals the one the run was made on.
+
+WHAT THE BUILDER FOUND AND DID NOT CHANGE (C-135), each held by named
+scenarios as today's behaviour: (1) the account of the moment is not
+compared with the reviewed one at the last press of a submission or of a
+co-signature, so the device prompt is shown, and by the builder's
+reading the phrase opened, before the signer refuses (scenarios "submit:
+the account changed to Account 2 between the confirm and Approve" and
+"cosign: the account changed to Account 2 between the review and
+Approve"); (2) the co-signer's network is not checked again at the press
+("cosign: the network changed between the review and Approve"); (3) a
+failed read of the lists, or a failed write to the store, after an
+operation was sent shows an error and returns to the collecting view
+although the operation was sent; (4) there is no guard for a closed
+screen: states are still set after it is left; (5) a bare signature over
+another request reads as "… is not a signer of this multisig."; (6)
+after a change of network the selected record is gone and the list is
+shown while the phase stays. The first two belong with Q-62.
+
+NOT ESTABLISHED: nothing was run on a device; the helper's React and
+navigation are stand-ins.
+
+### p36-s27 (2026-12-29): Settings as an index of eleven sub-screens (slice 36-27; commit 69f1e0b)
+
+Built by the builder of the words (slices 36-22 and 36-23), from the
+answers of the reviewer of Settings (p36-uxd-R) and after the question
+of the revealed phrase and the wipe was settled (p36-s27A). NOT A SLICE
+THAT LEAVES BEHAVIOUR AS IT IS: the structure of Settings changes by
+decision; what is meant to stay is every section's own code, the
+reveal's gate and the wipe's steps.
+
+WHAT CHANGED. app/src/screens/SettingsScreen.tsx is an index of rows (a
+new piece, app/src/ui/ListRow.tsx): Accounts and backup, Privacy &
+security, Networks, Smart account, Connections, Tokens and contacts,
+Prices and swaps, Language; then Mainnet readiness, Developer and the
+Danger zone. Each row opens a sub-screen of its own (eleven new files
+app/src/screens/settings/Settings*Screen.tsx, eleven routes of the one
+stack, registered in the branch App.tsx draws while a wallet exists, and
+added beside 'Settings' to both allow lists of wallet/watch-only.ts). A
+row may state under its title what is already known from stored settings
+(the active account, the lock, the network, fiat values or swaps being
+off, the language). The choice of the network (the test-network switches
+and the custom networks) leaves the Developer section for a new
+NetworkChoiceSection on the Networks sub-screen. 71 entries of each
+string table change their sentence, in English and in Spanish, to name a
+place in Settings where it now is, ten of them naming a place where they
+said "in Settings" or "above"; thirteen entries are new. The buttons and
+links that opened Settings to reach one section open its sub-screen (the
+browser's "Open Settings" opens Networks, where the network is changed;
+its label stays). The English sentences outside the tables keep their
+old paths until slice 36-27b (C-130 (1); the builder's list of them, 54
+lines with their places on the commit of slice 36-14, is kept with the
+slice's evidence).
+
+THE REVEALED PHRASE AND THE WIPE. The reveal is on the Accounts and
+backup sub-screen and the wipe on the Danger zone sub-screen. The wipe's
+last step was "hide the revealed phrase, then wipe" and is the wipe
+alone: the phrase's state is no longer on the screen that wipes.
+check-wipe-check (63 to 81) holds the new shape: the state declared
+once, in Accounts and backup; the wallet's wipe taken only by the Danger
+zone and the phrase only by Accounts and backup and the app lock's
+section; the capture block the one effect on that state; the reveal only
+from the destructive button of its dialog and after the device check;
+only the index naming the Danger route; every Settings route in the
+wallet's branch; no route setting an option that could keep a screen
+after the wipe.
+
+AN EXPERT'S SECOND READING, ordered by the CTO before the commit because
+the change touches the reveal and the wipe (H-32): a reviewer on Opus,
+read-only, given the code and the questions and not the CTO's
+conclusion, read the staged change against the installed library
+(@react-navigation/native 7.4.1, native-stack 7.19.2, core 7.22.1,
+routers 7.6.4; expo-screen-capture 57.0.4). Its answer: NO REGRESSION.
+The reveal's dialog, device check and read are the same line for line;
+the wipe's flow differs only in comments and in the removed line; when
+the wallet's screens are no longer registered the router removes their
+routes (src/StackRouter.tsx, getStateForRouteNamesChange, read by the
+CTO too) and the app sets none of the options that could keep one; a
+watched or multi-signature account reaches nothing it did not reach. In
+the ordinary path the change removes a case that existed before: on the
+old single screen a revealed phrase stayed on view behind the wipe's
+dialogs and after a refused check. What it found that is OLDER than the
+slice is in C-136 and Q-70.
+
+HOW THE CTO APPLIED IT. The builder's patch (stable patch id
+efcbfd554fd43d4c54879f6def283d290815a19d; 78 files), made against the
+commit of slice 36-14, was applied on the commit of slice 36-13 by a
+three-way merge with no manual change. One amendment followed: the
+record of the Multisig flow, new with slice 36-13, held five of the
+changed sentences, and check-multisig-flow failed five lines; the
+builder's own script (amend-english.mjs, from its table of changed
+entries) amended the record, 9 replaced of 9 found, and the suite passes
+with 458. The same script, run dry by the CTO over all 45 fixtures of
+the merged tree, would change two more, both records of an earlier tree
+kept as they were on purpose (i18n-english-before.json and
+settings-split-before.json).
+
+THE CTO'S REVIEW. Every code line of the eleven sub-screens and of
+NetworkChoiceSection was compared with the old Settings screen and the
+old Developer section: apart from each function's own first lines, the
+Networks and Prices sub-screens' wiring of their anchors and the index
+itself, each is a line of the old files; of the old screen's lines,
+fifteen are in no new file (its signature, its reading of the wallet and
+the settings, and the wipe step's hiding line). The index, the Accounts
+and backup and the Danger zone sub-screens were read whole. The changed
+sentences of both tables were tabulated by path (old to new) and read
+against the groups. The changed lines of the smaller suites and what
+check-wipe-check loses and gains were read. Twenty-eight suites that
+both slices touch were run singly on the merged tree before the whole
+run. 37 mutants of the CTO's, each failing a named line: the reveal (the
+phrase shown after a refused device check, read before the check, the
+check asked for no secret, the capture block not set or never lifted, no
+confirmation), the wipe (made without the device check, the check
+opening the phrase or always passing, a confirmation skipped, a refusal
+told as nothing, the Danger zone reading the phrase, Accounts and backup
+or the index taking the wipe), the index (a row opening another group,
+the Danger row not drawn as danger, three wrong values), the navigator
+(a route drawing another sub-screen), the allow lists (Send added for a
+watched account, a sub-screen lost for a multi-signature one), the
+browser's button and the approvals' link, the words (a path naming the
+wrong group, a sentence left with its old path in English and in
+Spanish, a group renamed in one language, the readiness hint), a section
+gone from a sub-screen, and the row (its spoken label, its role, its
+height). They are caught by check-wipe-check (10), check-settings-split
+(20), check-key-import (3), check-watch-only, check-records-backup,
+check-browser and check-i18n (one each).
+
+The staged secret scan clean; the search for the private matter of H-04
+nothing; the whole offline runner on the tree committed, started while
+no other whole run was going: 13:26:16 to 13:39:04 UTC, ALL GREEN:
+engine 1,833 passed; app 21,630 passed across 113 suites (2 live-only
+skipped); repo suites 3,693 across 21; engine types 0 errors; 148 steps
+passed, 0 failed, 2 skipped; 767.6 s. The tree was the same before and
+after the run, with no stray file. The tree on main equals the one the
+run was made on.
+
+FOUND BY THE BUILDER, OLDER THAN THE SLICE AND NOT CHANGED:
+check-tokens, at its line 775, reads 400 characters from the first
+mention of MULTISIG_ALLOWED_ROUTES in watch-only.ts, which is a comment
+and not the list, so its test that the list holds no 'Send' never reads
+the list (C-136 (3)). The list itself is held elsewhere: the CTO's
+mutant that adds 'Send' to the watched account's list fails five named
+lines of check-watch-only, which compares the whole list.
+
+NOT ESTABLISHED: nothing was run on a device (C-106): the index's look,
+each sub-screen's scroll and its way back, the browser's button landing
+on Networks with its page open behind, the reveal and its capture block,
+the wipe from the Danger zone, the anchors of Networks and of Prices and
+swaps, TalkBack on the rows, the Spanish titles. Every Spanish string is
+an unreviewed draft (H-02). docs/DEMO.md and other documents that name
+"Settings → Developer" for what is now in Networks were not brought into
+line.
+
+### p36-cto-40 (2026-12-29): what the CTO decided between the fourteenth and the fifteenth push
+
+Decided by the CTO without asking, within the recorded answers, and
+reported to the Chairperson in the session.
+
+1. BUILDERS MAKE NO WHOLE RUNS. Several builders at work at once had
+   made whole runs of the offline runner that overlapped each other and
+   the CTO's, and the runner has checks that fail under load (C-84).
+   Since slice 36-14 a builder runs the type check, the lint and the
+   suites its change touches, singly; the CTO's own whole run on the
+   tree to be committed is the gate, one run at a time, and the tree is
+   compared before and after it.
+2. A BUILDER'S PATCH MAY BE APPLIED BY THE CTO BY A THREE-WAY MERGE on a
+   newer tip, in place of a rebase by the builder, when it merges with
+   no manual change; the suites both sides touch are then run singly
+   before the whole run. So slices 36-13 and 36-27 were applied. Where a
+   later slice's change meets a fixture that an earlier one added, the
+   CTO re-makes the fixture with the builder's own script and records
+   the counts (36-27 on the Multisig record).
+3. THE ORDER OF LANDING was 36-14, 36-14b, 36-13, 36-27; the layout
+   slices of 36-32 are rebased once, on the commit of 36-27.
+4. THE REVIEWER OF THE CONFIRM LAYOUT WAS ASKED AGAIN after Lend was
+   built (its answers 8 and 9 are kept outside the repository, in
+   .local/p36/uxd/R-confirm-followup.md) and both answers are taken as
+   given: the phrase for a regular account takes its parentheses, "your
+   regular account ({account})"; and on a smart account's review the
+   sentence that says one operation also approves a contract to take
+   funds ("One operation, all-or-nothing: (1) approve exactly …") is not
+   folded under "Details": it stays directly under the summary. The
+   reviewer read no code for these answers and did not verify that the
+   Pool uses the whole allowance in the same operation.
+5. THE RULE THE CTO DREW FROM ANSWER 9 AND GAVE THE BUILDER for Staking
+   and Handle, with H-28: on every review whose transaction or operation
+   gives a contract an allowance, the line that names the spender and
+   the exact amount stays above the fold. So Staking's batch sentence
+   and Handle's approval call lines and renewal batch sentence stay
+   above; an introduction that asks for nothing and names no risk
+   (staking.approve.intro, handle.prepare.smartNote) may be folded, as
+   the reviewer folded Lend's; a note that says an operation "may fail"
+   (aa.kernelNote.alchemy) stays above.
+6. A SHORTENED TOTAL IS HELD TO H-28 BY TWO ROWS on every screen that
+   gets the layout: the amount that leaves is drawn exactly, above the
+   fold, on every view with a shortened figure; and the fee's or total's
+   row is handed the exact figure of the record before, which a press
+   shows. On Handle, where the amount that leaves is only in the call
+   lines, the summary sentence is taken as the place of the exact
+   amount.
+7. AN EXPERT'S SECOND READING IS ORDERED WHERE A SLICE MOVES THE REVEAL
+   OR THE WIPE (H-32), read-only and on Opus, and it is given the code
+   and the questions, not the CTO's conclusion. The first was made for
+   slice 36-27 (p36-s27).
+8. THE DOCUMENTS' PLACES IN SETTINGS are a slice of their own, 36-27c,
+   ordered from the builder of the words when 36-27 was committed:
+   documents of the present only; the safety rules of
+   docs/agent-rules/EMULATOR.md are reworded only by the CTO's hand, no
+   prohibition weakened.
