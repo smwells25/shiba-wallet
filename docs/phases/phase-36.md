@@ -9663,3 +9663,233 @@ of the staged change was clean (3 files).
 NOT ESTABLISHED. The times of the three suites on a quiet machine: alone
 they took the CTO 10 s, 17 s and 39 s beside another builder's suites (8
 s, 13 s and 29 s before the change on an earlier, quieter hour).
+
+### p36-s32-bridge (2027-01-02): the Bridge's reviews on the one confirm
+layout (slice 36-32, fifth and last patch; commit 55ae7d2)
+
+Built by the builder of the confirm pieces, rebased by it on the split
+of the layout's suites (on 9e7b463). The three review steps of the
+Bridge screen (the approval, the regular account's confirm and the smart
+account's operation) are laid out as the one confirm layout of H-28, as
+Lend's, Staking's and the wallet handle's were, and the delivery and
+mint panels hand their fee to the fee row. What the screen does is
+unchanged: every step, argument, button and alert of the 142 scenarios
+recorded before is the record's, and ten scenarios are added. WITH IT
+SLICE 36-32 IS COMPLETE: its five patches are 4900028, 505f998, d111a50,
+a3e7e74 and 55ae7d2.
+
+ABOVE THE FOLD. The network badge and the route's header; the new
+summary sentence ('You send {amount} from {source} on {network} to
+{destination}, through {provider}.', the amount with every decimal
+place; the approval step says what it allows and that nothing is bridged
+yet); the line on the approval, or on the pool's lack of one; the fees
+and totals; the row of what leaves the account for the bridge, never
+shortened; a smart account's deposit note directly under its fee; the
+layer 1 note and a layer-2 network's worst-case sentence with the fee
+rows; the adapter's notes at the head of the warnings; the time lines;
+the recipient's warnings; the provider's trust statement; the
+balance-change preview, the risk warnings and the spending-limit notice.
+
+FOLDED UNDER "DETAILS", each as it was drawn: what is signed (the call
+lines), the fee notes, the pinned summary and pool, the account rows, a
+smart account's address, balance and deployment, the worst-case sentence
+except on an OP-stack network, the sentences that a pre-flight or a
+simulation passed, and the line of the approval's transaction. Nothing
+that asks for an action or names a risk is folded, and no line that was
+a warning.
+
+NEW IN app/src. screens/bridge/bridge-summary.ts (the summary sentence,
+which names the plan's sending network), two entries in each string
+table ('confirm.summary.bridge.send' and '.approve'; the Spanish ones
+are unreviewed drafts, H-02), and in wallet/bridge.ts an additive
+`figure` ({ amount, decimals, symbol } or null) on the fee lines and the
+source fee rows, so that a provider's fee can be drawn by the fee row of
+slice 36-31 (six significant digits, rounded up only, the exact figure
+one press away). A fee whose model gives no figure stays in words.
+
+THE FLOW TABLE gains ten scenarios (152), each added on the screen and
+the wallet module as they were before the patch, where it is drawn the
+same: the adapter's note with a recipient warning; a fee of more than
+six significant digits on both steps; an OP-stack sending network with
+its layer 1 data fee and Circle's fee in USDC, whose figure has six
+decimals; a sponsored operation from a smart account not deployed yet;
+and six in which the active network is changed in Settings while a
+review step is open and the step is then pressed. check-bridge-flow has
+458 checks (442 before). The six hold what the screen does today as rows
+named TODAY'S BEHAVIOUR and repair nothing: at the same address the Send
+and the approval go through on the quote made for the network before; at
+another address they are refused before any prompt; the smart account's
+operation does nothing. This is C-140, put to the Chairperson as Q-74.
+On such a confirm the badge names the new network and the summary the
+plan's.
+
+THE LAYOUT'S CHECKS. The Bridge's eleven rules and 26 mutants are in
+confirm-layout-bridge.mjs, run by four suites because each mutant runs
+the Bridge's flow table again: check-confirm-layout-bridge (21 checks),
+-bridge-2 (7), -bridge-3 (7) and -bridge-4 (5). Every fee row is held to
+the amount, the decimals and the symbol of its figure; a sponsored
+operation keeps its row "Network fee" in words; on an OP-stack sending
+network the worst-case sentence, the layer 1 data fee, the operator fee
+and the sentence that the layer 1 fee cannot be capped are held together
+above "Details". The kit gains the provider's trust statement as a piece
+that warns, a screen's own slot told where the order stands, and a
+summary held to the route's sending network where a screen names one.
+check-bridge has 480 checks (474 before). Fixtures re-made by their own
+commands: bridge-trace-before.json (the ten scenarios added, then
+re-recorded: 133 views drawn differently, no step changed),
+confirm-figures-before.json (the part "bridge": 133 review views with a
+fee or total, from 69f1e0b), ui-pieces-before.json,
+ui-containers-before.json and i18n-english-snapshot.json.
+
+THE FIRST HAND-BACK OF THE DAY WENT BACK (p36-cto-43, point 4). Of the
+CTO's 34 own mutants on it, 27 were caught by the Bridge's layout suite
+and three more by check-bridge. The other four were on paths of the
+screen that no scenario of the table reached: a provider's fee figure
+with other than 18 decimals and the sentence that the layer 1 fee cannot
+be capped, which no suite caught, and the sponsored row and the bundler
+note of an account not deployed yet, which only a pin on the source in
+check-ui-containers caught. The builder added two scenarios, a rule for
+the layer 1 lines, the comparison of a figure's decimals and symbol, and
+five mutants in a fourth suite. The patch that is committed (stable
+patch id 899e06012cc8b03974fc49d9e6f413027d165155, 23 files) has the
+same screen, wallet module and strings as the first, file by file by
+hash.
+
+CHECKED BY THE CTO on the committed version. The private search of the
+patch: nothing; the only dates in it are constants of the source. Read
+whole: the screen, bridge-summary.ts, the change of wallet/bridge.ts,
+the strings, the rules and the changes of the table. The five fixtures
+re-made by the CTO with their commands: byte for byte the patch's.
+Singly, all passed: check-confirm-layout 12, the Bridge's four suites
+21, 7, 7 and 5, check-bridge-flow 458, check-bridge 480, check-ui-pieces
+140, check-i18n 512, check-sheet-a11y 105, check-confirm-pieces 84,
+check-ui-home 73. OWN MUTANTS: 34 of 34 caught by named lines, 33 by the
+Bridge's layout suites and one (Circle's fee figure one base unit above
+its text, in wallet/bridge.ts) by check-bridge. The patch applies on
+56bb509 by three-way merge (the suite registry alone). THE WHOLE OFFLINE
+RUNNER on the tree (e44bc27c4944de254f2998d613b6695b2b8653f2) in an
+isolated worktree, 08:53:56 to 09:11:28 UTC, with three jobs: ALL GREEN
+(engine 1,833; app 22,515 across 125 suites, 2 live-only skipped; repo
+3,693 across 21; 160 steps passed, 2 skipped; 1,050.6 s), the tree the
+same before and after, no stray file; the tree committed on main is the
+same tree. The app count grows by 62: the 40 checks of the four new
+suites, 16 of check-bridge-flow and 6 of check-bridge. Inside the run
+the four suites took 100.3 s, 88.8 s, 87.8 s and 63.3 s, and the slowest
+suite of all 150.0 s (check-confirm-layout-handle). The secret scan of
+the staged change was clean (23 files).
+
+NOT ESTABLISHED. Nothing was run on a device, and no reviewer has read
+the new layout or the two sentences on a screen (C-106). FOUND WHILE
+REVIEWING, NOT CHANGED: C-142.
+
+### p36-s32u (2027-01-02): the confirm layout's shared rules run on
+made-up review views (checks only; commit 1222c0f)
+
+Built by the builder of the confirm pieces on the Bridge's patch, as
+p36-cto-43 (point 5) orders it, and added to by the CTO in review.
+Nothing under app/src, no record and no fixture changes.
+
+WHAT IT CLOSES. The CTO's own mutants of p36-s32t had shown that six
+conditions of the rules every screen of the layout is held to
+(confirm-layout-kit.mjs) could be made always false with no suite
+failing, before the split as after it: no screen's flow table draws the
+fault each one is there to find. They are the folded warning in the
+warnings rule, the count of "Details" and "Details" handed more than its
+items in the fold rule, the badge's network in the summary rule, the
+folded approval line, and the count of views in the figures rule. The
+builder found the summary rule's branch for a screen that names its
+route's sending network (the Bridge) in the same position.
+
+THE CHANGE. check-confirm-layout gains a rule that runs the kit's rules
+on made-up review views of a made-up screen: for each condition, a view
+with the fault must give the problem the condition finds, and the same
+view without the fault must give none (18 rows). It gains eight mutants
+of the kit, one for each condition made blind and one that holds a
+screen with a route to the badge's network. The rule reads the kit of
+the tree, which the kit now offers as tree.kit() (a scratch copy when a
+mutant changed it, as is done for flow-rerecord.mjs), and
+figuresProblems takes the record's figures as an optional argument so
+that the rows can hand it made-up ones.
+
+ADDED BY THE CTO IN REVIEW, and not sent back for it (p36-cto-44, point
+3). Of the CTO's 17 own mutants on the hand-back, 16 were caught. The
+one that was not left a scratch copy's imports beside the scratch file,
+so that the copy could not be loaded: every mutant of the kit was then
+counted as caught because the rule threw, not for what its rows found.
+The CTO added a second rule and two mutants for it: a copy of the kit
+with one comment added is made through the kit of the tree and must be
+loaded in the kit's place, and all 18 rows must hold on it. For that, a
+copy points its imports at the scripts folder and no longer at its own
+folder, so that a copy can make a copy. The hand-back as it came (stable
+patch id bee5135a0856f6ab5c5436fc3a15999e12a0fbf7) is kept beside the
+evidence; the patch that is committed has the stable id
+df77a5b2ffc6955f29e1a3dabf84a10b2efd998b (3 files).
+
+NO CHECK LOST. check-confirm-layout has 24 checks (12 before). THE CTO
+COMPARED THE ROWS BY NAME: none lost, none doubled, twelve new (the two
+rules and the ten mutants), no FAIL line in a green run.
+
+CHECKED BY THE CTO. The private search of the patch: nothing; no date
+and no phase or slice id added. The CTO read the hand-back whole. OWN
+MUTANTS on the committed version: 17 of 17 caught by named lines of
+check-confirm-layout, each narrower than the builder's: one part of a
+condition left standing (a warning box's sentence, a failed simulation
+or a screen's own sentence folded; no "Details" or two; a title among
+the props of "Details"; a review without a badge, or a badge never
+compared; a route not known, or never compared; a folded approval line
+found only when it is the words alone; fewer views than the record; the
+figures handed ignored), the copy of the kit never used or not loadable,
+and the rows made deaf. THE WHOLE OFFLINE RUNNER on the tree
+(cbdd2bbb5c9582a9b3e4ac10d08d67e65aee2b2d) in an isolated worktree on
+2027-01-02: 09:19:06 to 09:35:59 UTC, three jobs, ALL GREEN (engine
+1,833; app 22,527 across 125 suites, 2 live-only skipped; repo 3,693
+across 21; 160 steps passed, 2 skipped; 1,012.3 s; check-confirm-layout
+1.3 s inside it), the tree the same before and after, no stray file. The
+tree committed on main is the same tree. The secret scan of the staged
+change was clean (3 files).
+
+NOT ESTABLISHED, AND ONE LIMIT. The rule on the copy shows that a copy
+loads and answers as the kit on disk does; it does not show, for each of
+the eight mutants, which rows fail (a run with --mutant prints them; the
+CTO read the run of one of the eight, in which the two rows on the count
+of "Details" were the ones that failed). Pointing a copy's imports at
+its own folder again, done on disk, is found by no row: it matters only
+to a copy of a copy, which the two mutants of the new rule are. The
+suite fails on it all the same, but only because one mutant's anchor is
+that line and can then not be built (tried by the CTO).
+
+### p36-cto-44 (2027-01-02): what the CTO decided after the seventeenth
+push
+
+1. THE BRIDGE'S RETURN IS CLOSED. The second version closes the four
+   paths the first left unreached (p36-s32-bridge), and slice 36-32 is
+   complete. The third emulator pass (C-106) may now look at the four
+   screens on the one layout; it is not begun.
+
+2. THE SLICE FOR THE SHARED READER OF THE SOURCE IS ORDERED (C-141, item
+   2; working name p36-s49), from the builder of the flows, on 56bb509:
+   app/scripts/source-query.mjs answers each file-exists question once
+   per query, and an overlay hands the question to its base. The order
+   says: measure first; the offline guard is not touched; a table of
+   every caller that writes under the root after a query was made, since
+   an answer kept could then be stale; the rows of every suite that
+   reaches the reader compared by name before and after; mutants of its
+   own; the times plain and through the runner; and the runner's comment
+   on the slowest suite brought up to date (item 3). It is not handed
+   back yet.
+
+3. THE CTO ADDED TO A BUILDER'S PATCH IN REVIEW INSTEAD OF RETURNING IT
+   (p36-s32u): one rule and two mutants in a suite, and one constant in
+   the kit, found necessary by the CTO's own mutant. The reason is cost:
+   the builder had finished, the addition is small and checks only, and
+   the CTO's mutants and the whole run were made on the result. What the
+   CTO wrote was therefore reviewed by mutants and by the runner, and by
+   nobody else. A change under app/src found in review still goes back
+   to its builder.
+
+4. A DISPLAY LIMIT OF THE BRIDGE'S MODEL IS RECORDED AND NOT CHANGED
+   (C-142). It is not on any screen today, and a repair belongs with the
+   first route that would show it.
+
+5. THE ORDER FROM HERE is C-105's: the second patch of 36-29, then the
+   tones. The eighteenth push follows the records of these commits.
