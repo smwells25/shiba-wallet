@@ -325,10 +325,25 @@ export const APP_SCRIPTS = {
   // fee in USDC and the passkey); no key before the device prompt; the
   // order of the gates before every signature; a refusal ending the send;
   // today's behaviour where the account or the network changes between the
-  // review and the send; and mutants of the screen for each of these.
+  // review and the send; the helper's own rules and the send step's import
+  // closure. The mutants of the screen's parts are in the two suites below,
+  // so that no one suite comes near the runner's time limit.
   'check-send-flow.mjs': { kind: 'offline', summary: 'counts' },
+  // Mutants of the Send screen's parts, each held to the row of
+  // check-send-flow.mjs it names: the gates moved or dropped for every family
+  // and source, a refusal that does not end the send, and mutants of the
+  // screen's steps caught by the record.
+  'check-send-flow-mutants.mjs': { kind: 'offline', summary: 'counts' },
+  // The key read moved before the device prompt, for every family and
+  // source, each held to the row NO KEY BEFORE THE DEVICE PROMPT of
+  // check-send-flow.mjs over every scenario.
+  'check-send-flow-key-mutants.mjs': { kind: 'offline', summary: 'counts' },
+  // The rules and the planting of mutants that the three suites of the Send
+  // screen's flow share (no key before the device prompt, a refusal ending
+  // the send, the order of the gates, the record and its traces).
+  'send-flow-rules.mjs': { kind: 'helper' },
   // The Send screen's table on flow-trace.mjs: its stand-ins, its world and
-  // its scenarios (used by check-send-flow.mjs).
+  // its scenarios (used by the three suites of the Send screen's flow).
   'send-trace.mjs': { kind: 'helper' },
   // The stand-ins the Staking and Lend tables share (the views' pieces, the
   // pre-prompt guard, the wallet's and the preferences' contexts and the

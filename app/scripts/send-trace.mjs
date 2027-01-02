@@ -1,4 +1,5 @@
-// A helper for check-send-flow.mjs (not a suite): the Send screen run under
+// A helper for check-send-flow.mjs, check-send-flow-mutants.mjs and
+// check-send-flow-key-mutants.mjs (not a suite): the Send screen run under
 // Node, its handlers pressed as a person would press them, and everything it
 // does recorded as a trace.
 //
