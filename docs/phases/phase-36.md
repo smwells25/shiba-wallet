@@ -9583,3 +9583,83 @@ ordered.
    payment-request handlers) IS NOT ORDERED YET. The Bridge's return and
    the two follow-ups come first, and after them the second patch of
    36-29 and the tones, as C-105 orders them.
+
+### The seventeenth push of phase 36 (2027-01-02)
+
+Under the same answer (H-05), the CTO pushed `6868ca0..f99d387` at 07:49
+UTC on 2027-01-02: seven commits, ab257fe (the send step of slice 36-30
+in a file of its own), a3e7e74 (Handle of slice 36-32), 3d6900a (the
+records of the sixteenth push, of those two and of the finding C-140),
+02dba3d and e9b1528 (the two splits of C-141), 9e7b463 (Max and Review
+of slice 36-30 in a file of their own) and f99d387 (their records). The
+push had been held until both splits were in (p36-cto-42), because the
+whole run of 03:57 UTC had lost a suite to the runner's time limit. The
+checks before the push, all on f99d387: the whole offline runner in the
+main checkout, read before the push, ALL GREEN in one run (07:33:06 to
+07:48:01 UTC, three jobs; engine 1,833; app 22,445 across 121 suites, 2
+live-only skipped; repository suites 3,693 across 21; engine types 0
+errors across 5 packages; 156 steps passed, 2 skipped; 894.2 s; the
+slowest suite 159.0 s), the checkout clean and at f99d387 before and
+after, nothing else of the CTO's running beside it (one builder was
+running single suites); the secret scan of each of the seven trees,
+clean (1,002, 1,003, 1,003, 1,010, 1,013, 1,014 and 1,014 files, 7
+binary files skipped in each); the CTO's own search of the 5,688 added
+lines and the 434 message lines, with nothing found but eight lines with
+a value of 64 hexadecimal digits, looked at one by one: six lines of the
+wallet handle's flow record that hold the table's stand-in transaction
+hash (0x01 thirty-two times) and two SHA-256 values of children in the
+containers' record; the search for the private matter of H-04, nothing;
+no commit from before the rebuild of phase 34 reachable from main; one
+stash entry, the held one (Q-13). CI on f99d387: "completed, success",
+read at 08:09 UTC through the public API (.local/helpers/ci-check.sh).
+
+### p36-s30d (2027-01-02): the verdicts of the Send flow's mutants held by rows of their own (checks only; commit cc3f182)
+
+Built by the builder of the flows on 9e7b463, as p36-cto-43 (point 5)
+orders it. Nothing under app/src, no record and no fixture changes.
+
+WHAT IT CLOSES. The CTO's own mutants of p36-s30t had shown that the
+line which counts a mutant of the screen as caught by the record could
+be blinded with no suite failing: a mutant whose scenarios all ran as
+recorded, and a mutant that does not load, would both have counted as
+caught. The same was true, the builder found, of the verdicts of the
+gate mutants and the refusal mutants.
+
+THE CHANGE. The three verdicts (of a record mutant, in
+send-flow-rules.mjs; of a gate mutant and of a refusal mutant, in
+check-send-flow-mutants.mjs) now return their verdict, and the rows of
+the mutants check what they return, under the same names. Each verdict
+is judged on two made-up mutants of the send step that it must not count
+as caught: a comment, which changes nothing any scenario records, and a
+statement cut short, which does not load (six new rows). The key
+mutants' verdict gains two rows for its other two conditions (no hit in
+the family named; a key read moved for other families as well), and its
+row on a mutant that does not load now judges that mutant for every
+family, so that only the load condition refuses it. THE BUILDER SAID
+PLAINLY that its report of p36-s30t was wrong on that row: it held the
+outcome, not that one condition. The refusals' verdict has one
+condition, not two: a mutant that does not load gives no event after a
+refusal, and a row holds that it is not counted as caught.
+
+NO CHECK LOST. 412 checks against 404 (329, 61 and 22). THE CTO COMPARED
+THE ROWS BY NAME: none lost, none doubled, eight new, no FAIL line in a
+green run.
+
+CHECKED BY THE CTO. The private search of the patch: nothing; no date
+and no phase or slice id added. The patch (stable id
+bf18edc34bda9fc160fb31d82712501f27bb68ce, 3 files) applies on f99d387
+unchanged; the CTO read it whole. OWN MUTANTS: 13 of 13 caught by named
+lines: each of the eight conditions of the four verdicts taken out in
+turn by the CTO's own edits, and the five rule mutants of p36-s30t that
+were caught before. THE WHOLE OFFLINE RUNNER on the tree
+(5fd5f9f5397927f94536e5c143a8499368425757) in an isolated worktree on
+2027-01-02: 08:01:05 to 08:15:34 UTC, three jobs, ALL GREEN (engine
+1,833; app 22,453 across 121 suites, 2 live-only skipped; repo 3,693
+across 21; 156 steps passed, 2 skipped; 868.4 s; the three suites 17.5
+s, 30.7 s and 82.5 s inside it), the tree the same before and after, no
+stray file. The tree committed on main is the same tree. The secret scan
+of the staged change was clean (3 files).
+
+NOT ESTABLISHED. The times of the three suites on a quiet machine: alone
+they took the CTO 10 s, 17 s and 39 s beside another builder's suites (8
+s, 13 s and 29 s before the change on an earlier, quieter hour).
