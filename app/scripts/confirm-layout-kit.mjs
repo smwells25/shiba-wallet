@@ -19,8 +19,9 @@
 //
 //   - The tree a run reads (treeOf): the files on disk with a mutant's texts
 //     in place, and what is read from it (the app's code taken by
-//     ui-pieces-eval.mjs, flow-rerecord.mjs, and every scenario of a screen's
-//     flow table run on the tree's screen files), each made once per tree.
+//     ui-pieces-eval.mjs, flow-rerecord.mjs, this kit itself, and every
+//     scenario of a screen's flow table run on the tree's screen files), each
+//     made once per tree.
 //     A screen's runs depend only on its own screen files (the table compiles
 //     those and stands in for every other module), so a tree that changes
 //     none of them shares the runs of the tree on disk instead of running
@@ -80,6 +81,10 @@ export function check(name, ok, detail = '') {
 
 export const FLOW_RERECORD_REL = 'scripts/flow-rerecord.mjs';
 export const SOURCE_PHRASE_REL = 'src/wallet/source-phrase.ts';
+/** This file, by its path inside the app, for the mutants that change it (check-confirm-layout.mjs plants them). */
+export const KIT_REL = 'scripts/confirm-layout-kit.mjs';
+/** The folder of the check scripts: this file's own, also when this file is read from a scratch copy elsewhere. */
+const SCRIPTS_DIR = join(APP_ROOT, 'scripts');
 /** The exact fee and total figures the records held before the layout, written by confirm-facts.mjs --write-figures. */
 const FIGURES_FILE = join(APP_ROOT, 'scripts', 'fixtures', 'confirm-figures-before.json');
 const FEE_FIGURE_REL = 'src/ui/fee-total-figure.ts';
@@ -136,6 +141,18 @@ export function treeOf(overlay) {
       if (!(FLOW_RERECORD_REL in overlay)) return import('./flow-rerecord.mjs');
       const file = join(scratchDir(), 'flow-rerecord.mjs');
       writeFileSync(file, overlay[FLOW_RERECORD_REL]);
+      return import(pathToFileURL(file).href);
+    }),
+    /**
+     * This kit as the tree holds it, loaded from a scratch copy when a mutant
+     * changed it; the copy's own imports are pointed at the files of the
+     * scripts folder, so that it loads the same helpers, and a copy that makes
+     * a copy of its own does the same.
+     */
+    kit: () => once('kit', async () => {
+      if (!(KIT_REL in overlay)) return import('./confirm-layout-kit.mjs');
+      const file = join(scratchDir(), 'confirm-layout-kit.mjs');
+      writeFileSync(file, overlay[KIT_REL].replace(/(from |import\()'\.\/([^']+)'/g, (_, before, rel) => `${before}'${pathToFileURL(join(SCRIPTS_DIR, rel)).href}'`));
       return import(pathToFileURL(file).href);
     }),
     /** Every scenario of a screen's flow table run on this tree's screen files: [{ name, world, trace, views }]. */
@@ -359,10 +376,12 @@ export async function ruleRecord(tree, screen) {
  * order and, for each, the exact text of fee-total-figure.ts (the figure a
  * press on a shortened row shows, as check-confirm-pieces.mjs holds) with the
  * symbol, equal to the Row of the record before; and no view of the record
- * before that had such a Row is left without its FeeTotalRow.
+ * before that had such a Row is left without its FeeTotalRow. `figures` is
+ * the record before by screen id (the fixture file unless a check hands it
+ * made-up figures).
  */
-export async function figuresProblems(tree, screenId, reviews) {
-  const fixture = JSON.parse(readFileSync(FIGURES_FILE, 'utf8'))[screenId];
+export async function figuresProblems(tree, screenId, reviews, figures = JSON.parse(readFileSync(FIGURES_FILE, 'utf8'))) {
+  const fixture = figures[screenId];
   if (!fixture) return [`the figures of the record before hold no part for ${screenId}`];
   const figure = await tree.evaluator().component(FEE_FIGURE_REL, 'feeOrTotalFigure');
   const problems = [];

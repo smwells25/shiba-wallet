@@ -530,9 +530,10 @@ export const APP_SCRIPTS = {
   // (no network).
   'check-confirm-pieces.mjs': { kind: 'offline', summary: 'counts' },
   // The shared parts of the one confirm layout: the phrase for the paying
-  // account, a row folded under "Details" held to the Row it stands for, and
-  // the re-record mode of the flow suites; with mutants of every rule (no
-  // network). The review steps of each screen are held by the suites below.
+  // account, a row folded under "Details" held to the Row it stands for, the
+  // re-record mode of the flow suites, and the rules every screen is held to
+  // run on made-up review views; with mutants of every rule (no network). The
+  // review steps of each screen are held by the suites below.
   'check-confirm-layout.mjs': { kind: 'offline', summary: 'counts' },
   // Lend's review steps in the one confirm layout, run in every scenario of
   // its flow table: the order of the layout, nothing that warns folded, one
