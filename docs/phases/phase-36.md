@@ -8209,3 +8209,589 @@ reported to the Chairperson in the session.
    documents of the present only; the safety rules of
    docs/agent-rules/EMULATOR.md are reworded only by the CTO's hand, no
    prohibition weakened.
+
+### The fifteenth push of phase 36 (2026-12-29)
+
+Under the same answer (H-05), the CTO pushed `6e870a2..9f3cd98` at 14:11
+UTC on 2026-12-29: six commits, 4900028 (the first patch of slice
+36-32), e6fa710 (slice 36-14), 44d7207 (slice 36-14b), a65bf99 (slice
+36-13), 69f1e0b (slice 36-27) and 9f3cd98 (the records of the fourteenth
+push and of the five). The checks before the push, all on 9f3cd98: the
+whole offline runner in the main checkout, read before the push, ALL
+GREEN in one run (13:56:35 to 14:10:42 UTC; engine 1,833; app 21,630
+across 113 suites, 2 live-only skipped; repository suites 3,693 across
+21; engine types 0 errors across 5 packages; 148 steps passed, 2
+skipped; 846.7 s), the checkout clean and at 9f3cd98 before and after;
+the secret scan of each of the six trees, clean (950, 969, 970, 975, 988
+and 988 files, 7 binary files skipped in each); the CTO's own search of
+the 26,550 added lines and the 450 message lines, with nothing found but
+lines looked at by kind: 1,062 lines with a value of 64 hexadecimal
+digits, of which 927 are in the Multisig record (stored records, request
+ids, operation hashes, call data, and approvals and signatures made with
+the keys of the published BIP-39 test phrase, which the tracer's header
+says and the scan allows by name), 99 in the record of the connected-app
+sheet (SHA-256 values of its scenarios and of the moved declarations),
+22 SHA-256 values of children in the containers' record, two digests of
+the wallet provider's record, eleven long lines of four flow records and
+of the network-removal table in which a changed sentence stands beside a
+stand-in address or call data, and one line of call data in the sheet's
+scenarios; no address with a path; the search for the private matter of
+H-04, nothing; no commit from before the rebuild of phase 34 reachable
+from main; one stash entry, the held one (Q-13). CI on 9f3cd98:
+"completed, success", read at 14:26 UTC through the public API
+(.local/helpers/ci-check.sh).
+
+### p36-s27c (2026-12-29): the documents name the new places in Settings (slice 36-27c; commit 81dd425)
+
+Built by the builder of the words, after slice 36-27 (Settings as an
+index of eleven sub-screens, C-136 (2)). No behaviour changes: under
+app/ the slice changes three pinned sentences of one check and one
+comment.
+
+WHAT CHANGED. 106 edits in twelve documents (docs/DEMO.md 55 lines,
+docs/PRIVACY.md 16, docs/CONTRIBUTING.md, docs/DEVICE_BUILDS.md,
+docs/DURESS_WALLET.md, docs/FEATURE_UNIVERSE.md, docs/THREAT_MODEL.md,
+docs/STORE_LISTING.md, docs/ARCHITECTURE.md, docs/BITCOIN_ASSETS.md,
+docs/BRIDGE_PROVIDERS.md and demo/agent-purchase/README.md): every path
+into Settings that a reader is told to follow names the row of the index
+and the section on its sub-screen. docs/CONTRIBUTING.md says that
+Settings is an index whose rows open sub-screens and how a check reads
+it. app/scripts/check-insights.mjs: the wiring pin of DEMO step 51 and
+its mutant read the path the edited step gives (144 checks before and
+after; the builder showed that the old pin fails on the edited step, so
+the pin reads the sentence). The builder's table of the edits and its
+search for the old paths are kept in
+.local/p36/slices/p36-s27c-evidence/.
+
+LEFT AS WRITTEN, on purpose: sentences that record what a past pass saw;
+"Sepolia test mode" where it is the mode's name; the histories and the
+phase records. Left for slice 36-27b: the names of checks and the
+comments in app/scripts that still say "Settings → Developer", and the
+English sentences outside the string tables (C-130 (1)).
+
+THE CTO'S OWN EDITS, made by exact replacement and not taken from the
+builder's second patch. (1) docs/agent-rules/EMULATOR.md: the rule on
+scrolling Settings covers the index and every sub-screen (slow swipes at
+the screen edge, never a fling; the index's last row opens the Danger
+zone, which holds the wipe), and two prohibitions are added for the
+emulator's real wallet: its Danger zone row is never opened and "Show
+recovery phrase" is never pressed. Nothing the rule forbade is allowed
+by the new words. (2) docs/THREAT_MODEL.md, rows T-03, T-04, T-72 and
+T-77: four references to SettingsScreen.tsx, stale since the sections
+left that file, name the files that hold the code today, each found by a
+search of the source. (3) docs/AGENT_MANDATE_FEATURE.md, section 5: a
+dated note says that the "Session keys" section is drawn on Settings →
+Smart account since this phase, so that the plan of phase 37 places the
+new section there; the design is not changed. (4)
+app/src/config/readiness.ts: one comment.
+
+HOW IT WAS VERIFIED. The CTO read every edit of the builder's patch
+(stable patch id ac7a6a0d9653d7c08d7936440512a665358a2f84) and checked
+the new paths against the sub-screens that draw each section and against
+the labels of the English table. The whole offline runner on the tree to
+be committed (ae1e7c14489a074a74406b7d9696975301305080), in an isolated
+worktree: 14:21:07 to 14:32:31 UTC, ALL GREEN (engine 1,833 passed; app
+21,630 passed across 113 suites, 2 live-only skipped; repo suites 3,693
+across 21; engine types 0 errors; 148 steps passed, 0 failed, 2 skipped;
+683.4 s). The tree was the same before and after the run, with no stray
+file. The staged secret scan clean (16 files); the search for the matter
+kept private gives 0.
+
+NOT ESTABLISHED: no step of docs/DEMO.md has been walked with the new
+paths (C-106).
+
+### p36-s32-lend (2026-12-29): Lend's reviews on the one confirm layout (slice 36-32, second patch; commit 505f998)
+
+Built by the builder of the confirm pieces (slice 36-31), from the
+reviewers' answers (C-130, and the follow-up answers recorded in
+p36-cto-40), rebased once on the commit of slice 36-27.
+
+WHAT CHANGED. The three review steps of app/src/screens/LendScreen.tsx
+(the approval, the supply or withdrawal from the regular account, the
+smart account's operation) follow the layout of H-28: the badge and the
+title; one summary sentence and the rows a person checks; the fee;
+everything that warns or asks, as it was; "Details", closed; the
+buttons. ABOVE THE FOLD: the new summary sentence, with the exact
+amount, the network of the badge and the paying account; the Token and
+Spender rows of an approval; the sentence that says a smart-account
+operation also approves Aave's Pool, with the exact amount, directly
+under the summary; the amount row, exact; the fee; the reserve card, the
+imported-key notice, the balance-change preview, the risk warnings, the
+spending-limit notice and the warning of a failed simulation. FOLDED,
+each as it was drawn: the account row with its address, the "What this
+sends" heading with its call lines, the pinned Pool row, the calls of an
+operation, the smart account's address, balance and deployment, the
+worst-case sentence, the sentence that a simulation or a gas estimate
+passed, and the approval's introduction sentence, whose content the
+summary now gives. Nothing that asks for an action or names a risk is
+folded, and no line that was a warning. THE FEE is drawn by the fee row
+of slice 36-31, shortened to six significant digits and rounded up only,
+with the exact figure one press away; a sponsored operation says so in
+words, as before. The amount that leaves is never shortened.
+
+NEW FILES under app/src: wallet/source-phrase.ts (the phrase for the
+paying account, for every kind of account), ui/row-detail-item.ts (a
+confirm row as an item of "Details" with the speech props the row gives
+it) and screens/lend/lend-summary.ts; twelve entries in each string
+table, the Spanish ones unreviewed drafts (H-02).
+
+THE CHECKS. A new suite, app/scripts/check-confirm-layout.mjs (36
+checks, 22 mutants each caught by the rules it names): over every review
+view of every scenario it holds the order of the layout, nothing that
+warns under or after "Details", one "Details" handed only its items, the
+summary naming the badge's network, the exact amount and the paying
+account, the fee handed to the fee row in base units, the approval
+sentence directly under the summary, every fee equal to the figure the
+record held before the layout (a new fixture,
+confirm-figures-before.json), and the exact amount above a shortened
+fee. Two new helpers: flow-rerecord.mjs gives a flow suite a re-record
+mode that writes the record only when every event other than the drawing
+equals the record's, and a mode that adds a scenario only when run on
+the screen code the record was taken from; confirm-facts.mjs runs every
+scenario on a base commit's screen and on the tree and compares what the
+review steps tell a person as facts without their order, refusing a fact
+gone or added other than the summary. The flow record was brought up to
+date by those modes: one scenario added on the base screen (a fee of
+more than six significant digits), then 87 views drawn differently and
+no step changed.
+
+HOW THE CTO REVIEWED IT. The rebased patch (stable patch id
+2538591b1be836a0365f5ea99d653778023d5a1f; 20 files) has the same files
+under app/src and the same tools as the tree read before the rebase,
+apart from the merge in check-sheet-a11y.mjs. Read: the screen's diff
+line by line against H-28; the two helpers; the rules of the new suite;
+the facts logs in English and Spanish (88 scenarios, 87 review views
+compared by their facts, 269 other views drawn exactly as on the base,
+nothing refused). The five fixtures re-made by the CTO, by their own
+commands, on a tree holding the patch without them: byte for byte the
+builder's. Own mutants: 22 of 22 caught by named lines of
+check-confirm-layout (a warning or a notice removed, the fee row handed
+the amount, the deposit or nine decimals, the summary naming another
+account, network or amount, the approval sentence never drawn, a failed
+simulation not warned of, a sponsored operation given a figure, a folded
+row losing its address or its spoken sentence, an upgraded or recovered
+account misnamed, a word changed in either language). The whole offline
+runner on the tree to be committed
+(0914c144c8354dc563f1e9eba6580daf4b07ec21), in an isolated worktree:
+14:35:58 to 14:48:54 UTC, ALL GREEN (engine 1,833 passed; app 21,671
+passed across 114 suites, 2 live-only skipped; repo suites 3,693 across
+21; engine types 0 errors; 149 steps passed, 0 failed, 2 skipped; 775.5
+s). The tree was the same before and after the run, with no stray file.
+The app count grows by 41: the new suite 36, check-i18n 4,
+check-lend-flow 1. The staged secret scan clean (20 files); the search
+for the matter kept private gives 0.
+
+NOT ESTABLISHED: nothing of the layout has been seen on a device, with
+TalkBack or in the dark theme (C-106); the colours and sizes of the
+lines are outside what the facts compare (the sentence that a simulation
+passed was drawn in the success colour and is now a folded line in the
+muted colour). Staking, the wallet handle and the Bridge follow as their
+own patches.
+
+### p36-s32-staking (2026-12-29): Staking's reviews on the one confirm layout (slice 36-32, third patch; commit d111a50)
+
+Built by the builder of the confirm pieces, before Lend's patch was
+committed, then rebased on its commit and handed back alone.
+
+WHAT CHANGED. The three review steps of
+app/src/screens/StakingScreen.tsx (the approval, the stake, unstake,
+wrap or claim from the regular account, the smart account's operation)
+follow the layout of H-28, as Lend's do. ABOVE THE FOLD: the new summary
+sentence, with the exact amount, the network of the badge and the paying
+account (for example "Stake 0.123456789012345678 test ETH with Lido for
+stETH on Ethereum Sepolia, from your regular account (Main account).");
+the Token and Spender rows of an approval; the sentence that says a
+smart-account operation also approves the staking contract, with the
+exact amount, directly under the summary; the outcome card, whose "You
+send" line gives the amount in full; the fee, and the worst-case total
+when the network's coin is sent; a smart account's deposit note directly
+under its fee; the bundler note on a smart account that is not deployed
+yet and the plan's notes, at the head of the warnings; the imported-key
+notice, the balance-change preview, the risk warnings, the
+spending-limit notice and the warning of a failed simulation. FOLDED,
+each as it was drawn: the account row with its address, the row of the
+contract with its address, the calls of an operation, the smart
+account's address, balance and deployment, the worst-case sentence, the
+sentence that a simulation or a gas estimate passed, and the approval's
+introduction sentence, whose content the summary now gives. Nothing that
+asks for an action or names a risk is folded, and no line that was a
+warning. THE FEE AND THE TOTAL are drawn by the fee row of slice 36-31,
+shortened to six significant digits and rounded up only, with the exact
+figure one press away; a sponsored operation says so in words, as
+before. The amount that leaves is never shortened.
+
+NEW under app/src: screens/staking/staking-summary.ts, and two entries
+in each string table, the Spanish ones unreviewed drafts (H-02).
+
+THE CHECKS. app/scripts/check-confirm-layout.mjs has 59 checks (23 more)
+and 35 mutants (13 more): its rules of order, warnings, fold, summary
+and record are written once for a screen and run over Lend and over
+Staking; for Staking it also holds the Token and Spender rows above the
+fee, the fee and the total handed to the fee row in base units, the
+deposit note under a smart account's fee, the plan's notes and the
+bundler note above "Details", every fee and total equal to the figure
+the record held before the layout (86 views more in
+confirm-figures-before.json), and the exact amount on the outcome card
+above a shortened figure. The flow record was brought up to date by the
+two modes of slice 36-32's second patch: one scenario added on the
+screen before the patch (a fee and a total of more than six significant
+digits), then 87 views drawn differently and no step changed (79
+scenarios).
+
+HOW THE CTO REVIEWED IT. The rebased patch (stable patch id
+f21a0e1b7ea6235561bdc84f6e8c1caa32290dfa; 17 files). Read: the screen's
+diff line by line against H-28; the changed and the new rules of the
+suite; the facts logs in English and Spanish (79 scenarios, 87 review
+views compared by their facts, 247 other views drawn exactly as on the
+base, nothing refused). The five fixtures re-made by the CTO, by their
+own commands, on a tree holding the patch without them: byte for byte
+the builder's. Own mutants: 24 of 24 caught by named lines, 23 of
+check-confirm-layout and one of check-i18n (a notice, the plan's notes,
+the bundler note, the outcome card or the deposit note removed, the fee
+row handed the total, the amount, the deposit or nine decimals, a total
+drawn where nothing is sent, the summary naming another account,
+network, coin or amount, the approval sentence never drawn, a failed
+simulation not warned of, a sponsored operation given a figure, a folded
+row gone or losing the value a call sends, a word changed in either
+language). The whole offline runner on the tree to be committed
+(41925a4eda6bc5039131b7bbced3906a0d8d7a3d), in an isolated worktree:
+15:22:12 to 15:32:52 UTC, ALL GREEN (engine 1,833 passed; app 21,695
+passed across 114 suites, 2 live-only skipped; repo suites 3,693 across
+21; engine types 0 errors; 149 steps passed, 0 failed, 2 skipped; 640.3
+s). The tree was the same before and after the run, with no stray file.
+A first run, made while the CTO's mutants used the same machine, was not
+green: check-multisig-flow, which the patch does not touch, was stopped
+at its 300 seconds with every check before that passing; in the run
+alone it passes. The app count grows by 24: check-confirm-layout 23,
+check-staking-flow 1. The staged secret scan clean (17 files); the
+search for the matter kept private gives 0.
+
+NOT ESTABLISHED: nothing of the layout has been seen on a device, with
+TalkBack or in the dark theme (C-106); colours and sizes are outside
+what the facts compare. A claim's summary says "from your regular
+account" where the coins arrive at that account: it is the reviewers'
+one sentence for every staking action ("{action} on {network}, from
+{source}.", .local/p36/uxd/R-confirm.md) applied to a claim, and it is
+noted for their next reading. The wallet handle and the Bridge follow as
+their own patches.
+
+### p36-s29a (2026-12-29): the store and the rules of the one test mode (slice 36-29, first patch; commit bfb0992)
+
+Built by the builder of the reads from its plan
+(.local/p36/plan-36-29.md, kept outside the repository) and the CTO's
+decisions and correction of p36-cto-41. Nothing a user can reach
+changes: nothing in the app writes the new answer, no screen asks the
+question, and every wallet reads the networks it read before.
+
+WHAT IS STORED. The preference record gains one field, testMode ('on',
+'off' or 'later'; absent while the question was never answered). The
+three older fields (the EVM network chosen, Solana devnet, Bitcoin
+signet) stay the only source of every chain's network, for this build
+and for an older one. THE MODE IN EFFECT (app/src/config/prefs.ts,
+testModeOf) is 'on' only when the stored answer is 'on' and all three
+are on test networks, 'off' only when the answer is 'off' and all three
+are on main networks, and otherwise "not chosen"; only the mode in
+effect is acted on, so a chain is never read on a network other than the
+one the three fields name, also after an older build changed a switch.
+
+THE RULES, each a function of that file unless named otherwise. THE
+ANSWERS (saveTestModeAnswer, which nothing calls yet): 'on' keeps an EVM
+test network already chosen and otherwise chooses Ethereum Sepolia, with
+Solana devnet and Bitcoin signet; 'off' keeps a main network the user
+added and otherwise chooses Ethereum mainnet; 'later' writes the answer
+alone; an answer is one write of the whole record, read back, and
+reported saved only when the record read back carries it. THE SCOPE OF A
+NETWORK CHANGE (saveNetworkChoice, through which the four network
+setters of app/src/wallet/PrefsContext.tsx now save): in effective 'on'
+or 'off' a change that would leave the mode is refused with a
+TestModeScopeError and nothing is written, and a change inside it is
+saved; while the mode is not chosen, which is every wallet today, it
+writes exactly what savePrefs wrote. DOGECOIN
+(app/src/config/networks.ts): in effective 'on' only, it resolves to no
+endpoint in getEndpoint, getAllEndpoints and the health peek, its stored
+endpoint kept; the Dogecoin mainnet demonstration is out of the mode's
+reach, since send.ts loads neither prefs.ts nor networks.ts. A CUSTOM
+NETWORK THAT IS THE CHOICE, removed or reset
+(app/src/wallet/custom-networks.ts): Ethereum Sepolia in effective 'on',
+reported as switchedToSepolia, and Ethereum mainnet in every other
+state, as before. THE RECORD'S STATE (readPrefsRecord): absent, readable
+or unreadable, beside loadPrefs, whose result it does not change; the
+question is never shown over a record that cannot be read
+(testModeQuestionShown, which nothing draws yet; C-137).
+
+THE CHECKS. A new suite, app/scripts/check-test-mode.mjs (300 checks, 22
+mutants), and a fixture, test-mode-states-before.json: the stored
+records of 54 states (the sixteen combinations of the switches, older
+and damaged records, no record, a store that throws, every answer
+consistent, contradicted and invalid, Dogecoin with and without an
+endpoint) and what the tree before the slice read from each (loadPrefs,
+the network of each slot, every endpoint), recorded from commit 81dd425
+by the suite's --record. 50 states read exactly as before; four differ
+only in Dogecoin's endpoint, all in effective 'on', which no wallet can
+be in yet. For each of the 47 states where the mode is not chosen and
+each of eleven changes, saveNetworkChoice stores the same text as the
+earlier savePrefs, or throws the same. A record written by an answer and
+read by the earlier prefs.ts, which the fixture keeps with its hash,
+gives the same networks; a record that earlier file rewrites loses the
+answer and reads as not chosen on the same networks.
+
+HOW THE CTO REVIEWED IT. The patch (stable patch id
+af6d0d5ad81df9201c558d6f171d5098d0573de3; 7 files; built on 81dd425 and
+applied on the commit of Staking, where the four source files it changes
+are the same). Read: the four source diffs and the whole suite. The
+fixture recorded again by the CTO from a bare 81dd425 tree: byte for
+byte the patch's, and the prefs.ts it keeps has the hash of 81dd425's
+file. Own mutants: 30 of 30 caught by named lines of the new suite (the
+mode in effect counted with one chain contradicting it, or after
+'later'; an answer leaving Solana where it was, keeping an EVM test
+network after 'off', or changing a network with 'later'; a record state
+told wrongly; a read changed by the answer alone; the answer lost by a
+later save; the scope rule too loose, too strict, or writing before it
+refuses; the answer in two writes; Dogecoin withheld after 'later',
+resolved in 'on' by each of the three reads, or every chain withheld;
+the removal and the reset in each wrong state; a setter or the setters'
+save left on the plain path). The whole offline runner on the tree to be
+committed (2e66d6f941e4767ca9d521e2174850e0aea692cd), in an isolated
+worktree: 15:34:49 to 15:44:36 UTC, ALL GREEN (engine 1,833 passed; app
+21,995 passed across 115 suites, 2 live-only skipped; repo suites 3,693
+across 21; engine types 0 errors; 150 steps passed, 0 failed, 2 skipped;
+585.6 s). The tree was the same before and after the run, with no stray
+file. The app count grows by the 300 checks of the new suite. The staged
+secret scan clean (7 files); the search for the matter kept private
+gives 0. No expert second reading was hired for this patch: it changes
+nothing reachable, and the CTO was not on the fence about it (H-32); the
+second patch, which makes the answer reachable, gets one.
+
+WHAT BUILDING SHOWED, beyond the plan. (1) The removal screen of a
+custom network (app/src/screens/settings/CustomNetworksSection.tsx)
+chooses Ethereum mainnet itself before it removes the chosen network; in
+effective 'on' the scope rule would refuse that, and the removal would
+end in "Nothing was removed". It cannot happen before the answer can be
+given. (2) In effective 'on' a read of Dogecoin's endpoint ends in
+today's sentence about setting a Blockbook endpoint, which is wrong in
+test mode. (3) An empty stored value, which the tree before treated as
+no record, is told as unreadable, with the same defaults. (4)
+saveNetworkChoice reads the record once more before it writes; the read
+and the write are no more atomic than savePrefs was.
+
+OWED BY THE SECOND PATCH (not ordered): the question and its screen,
+with the mode and the record's state in PrefsContext; the refusal's own
+words (today the entry "The network was not changed") and the sentence
+for a switch to Ethereum Sepolia, which a row of the suite holds absent
+until then; points (1) and (2) above; Dogecoin's card on Home, Receive,
+Activity and Portfolio, and its scope "none"; the words to the
+reviewers. NOT ESTABLISHED: nothing of this has run in the app or on a
+device.
+
+### p36-s30a (2026-12-29 and 2027-01-02): the Send screen's flow recorded and its gates pinned, before the split (slice 36-30, part 1; commit a85e94a)
+
+Built by the builder of the flows. No file under app/src changes: this
+part only adds the checks that the split of
+app/src/screens/SendScreen.tsx (3,215 lines) will be held to, as
+p36-cto-41 decided.
+
+WHAT IT ADDS. app/scripts/send-trace.mjs, the Send screen's table on the
+flow helper, with stand-ins of its own (the shared stand-ins of the EVM
+screens are used and not changed) and 194 scenarios: every family
+(Ethereum Sepolia and Base Sepolia, Bitcoin and signet, Dogecoin, Solana
+and devnet), every source (the regular account, an imported key, a
+watch-only account, the smart account with the owner's key, with the fee
+in USDC by both ways, and with the passkey), the coin, the token and the
+NFT, the payment request's pre-fill, every refusal of the form, a
+cancelled and a failing device prompt, the spending limits refusing,
+allowing and failing, and a changed account, network or endpoint between
+the review and the send. app/scripts/fixtures/send-trace-before.json,
+their record, one event a line. app/scripts/check-send-flow.mjs (373
+checks): every scenario as recorded; NO KEY BEFORE THE DEVICE PROMPT
+over every scenario; A REFUSAL ENDS THE SEND; the order of the gates
+from the final press to the send, family by family and source by source
+(seventeen rows; for example, for a regular account on Ethereum: the
+endpoint read, the spending limits, the device prompt, signWith, the
+phrase, the send; for Bitcoin, Dogecoin and Solana the same without the
+spending limits; for the passkey no device prompt, no signWith and no
+key); and 61 mutants (the key read moved before the prompt for each
+family and source, the gates moved or dropped, a refusal not ending the
+send, 25 caught by the record, 4 of the helper). Seven lines are added
+to the shared helper flow-trace.mjs and none changed: a namespace import
+where the table names the module, and navigation.replace.
+
+THE OLDER SUITES. 24 suites read the Send screen's file by name; each
+read now takes the text of the screen's parts (today the one file, byte
+for byte), so that the split does not blind them. By the builder's count
+the 66 wiring pins in 23 suites are the same before and after, every
+changed suite gives its earlier count, and one edit of the screen per
+pin suite is caught through the new read. Its table (kept with the
+evidence) marks what each pin will mean after the split and names the
+four that compare an order within one text, which part 2 must pin to the
+part that holds both anchors.
+
+TODAY'S BEHAVIOUR, RECORDED AND NOT CHANGED: C-138, held by rows of the
+new suite; four of its points are put to the Chairperson as Q-73.
+
+HOW THE CTO REVIEWED IT. The patch (stable patch id
+7acb04a985eb7a3e59299babee0a7fc476f2b865; 29 files, none under app/src;
+built on 9f3cd98, applied on the commit of slice 36-29's first patch,
+where the screen's file and the flow helper are the same). Read: the
+suite's rules of the key, the refusal and the record, the changed lines
+of the older suites, the evidence's account of the scenarios, and onSend
+itself for the findings. The record taken again by the CTO on a bare
+9f3cd98 tree with the patch's tools: the same file (sha256
+edc896b0c4c9777580da0c20039662163430f273f2221df1d86d03014f65cd9d). Own
+mutants of the screen, run on 2027-01-02: 16 of 16 caught by named
+lines, 14 of check-send-flow (no spending limits for a token or an NFT
+send, the passkey's override given to every send, a refused device
+prompt going on, a token or a Solana send losing its sender, a stage
+gone or run for the wrong source, an endpoint that cannot be read
+letting the send through, the quote kept after the endpoint changed, the
+passkey's operation not remembered, a quote made for the wrong chain,
+without its options or pinned to the wrong address) and two through the
+new read of an older suite (check-nfts, check-pending). The whole
+offline runner on the tree to be committed
+(acc551ec2d7508fa68a025c659a7c7db18e4dba8), in an isolated worktree, on
+2026-12-29: 15:47:15 to 15:58:40 UTC, ALL GREEN (engine 1,833 passed;
+app 22,368 passed across 116 suites, 2 live-only skipped; repo suites
+3,693 across 21; engine types 0 errors; 151 steps passed, 0 failed, 2
+skipped; 684.4 s). The tree was the same before and after the run, with
+no stray file. The app count grows by the 373 checks of the new suite,
+and every older suite keeps its count. That worktree was emptied by the
+system's cleanup of the temporary folder during a pause of three days
+(p36-cto-41, point 9); the patch applied again on the tip in two fresh
+worktrees gives the same tree, and the mutants ran there. The staged
+secret scan clean (29 files); the search for the matter kept private
+gives 0.
+
+NOT ESTABLISHED: everything runs under Node with stand-ins for the
+wallet, the networks, the bundler and the paymasters; nothing on a
+device. The stand-in of signWith follows the wallet's as the builder
+read it (the CTO read that the refusal of a changed account needs the
+seed, app/src/wallet/accounts.ts, deriveSignerFor). PART 2, the split,
+is not begun; its cut is in p36-cto-41.
+
+### p36-cto-41 (2026-12-29 and 2027-01-02): the CTO's decisions between the fifteenth push and the next
+
+1. SLICE 36-30 (Send's flow apart from its layout) IS CUT IN TWO, at the
+   proposal of the builder of the flows, who measured the screen on
+   9f3cd98: app/src/screens/SendScreen.tsx has 3,215 lines, of which
+   about 1,900 are handlers, against about 1,100 for the largest flow
+   separated so far; 66 marked wiring pins in 23 suites name the file.
+   PART 1, "checks first", changes no file under app/src: every read of
+   the file in the older suites reads the Send screen's parts, the
+   scenarios and their record are taken on the unsplit screen, and the
+   rules (the order of the gates per family and source, no key before
+   the device prompt) are held with mutants. PART 2, the split itself,
+   is planned by family (Bitcoin, Dogecoin and Solana first, then the
+   EVM regular account, then the smart account and the passkey), each
+   patch held to part 1's record; it is not begun before part 1 is
+   committed. The CTO's reason: about 1,900 lines of handlers that move
+   funds are more than one review should carry.
+
+2. SLICE 36-29 (one test mode, H-28): THE PLAN IS WRITTEN AND PATCH A IS
+   ORDERED, BUILT AND COMMITTED (p36-s29a); NOTHING A USER CAN REACH IS
+   CHANGED YET. The builder of the reads wrote the plan read-only
+   (.local/p36/plan-36-29.md, 897 lines, kept outside the repository).
+   Its core: the three stored switches stay the one source of every
+   chain's network, so that every read is unchanged and an older build
+   reads the networks the mode wrote; a new stored field holds the
+   answer (absent, later, on, off); the mode in effect is "on" or "off"
+   only when the stored switches agree with the answer. The points H-28
+   does not settle, decided by the CTO: the answer is one for the
+   device, as the switches are today; a new install is asked too, the
+   first time a wallet is open, and the first-run screens are not
+   touched; "Decide later" is allowed, is recorded, and a dismissal
+   counts as it; "on" keeps an EVM test network already chosen and
+   starts on Ethereum Sepolia only from a main network; "off" keeps a
+   main network the user added; after an answer the choice of the EVM
+   network never changes between test and main except through the mode;
+   in test mode Dogecoin resolves to no endpoint, and Receive, Activity
+   and Portfolio say that it has no test network; the answer is a field
+   of the same record, and a second question after a downgrade on the
+   development device is accepted; the question is not shown over a
+   record that cannot be read (C-137); Home's Dogecoin card is changed
+   within this slice, in its second patch, because H-28's own words say
+   what the card shows, and the cut (H-27) moves the redesign of Home
+   and not this card's content. The words go to the reviewers with the
+   second patch.
+
+3. ONE CORRECTION TO THAT PLAN, the CTO's: the plan had the choice of
+   the EVM network refuse a change between test and main already before
+   the answer. In the first patch that would have been visible (today's
+   Settings → Networks goes from Ethereum Sepolia to "Off (mainnet)" and
+   back, and docs/DEMO.md walks it) with no screen yet to give the
+   answer. PATCH A (the store and the rules: the field, the mode in
+   effect, the read that tells an absent record from an unreadable one,
+   the fallback of a removed custom network, Dogecoin's endpoint, a new
+   suite with a record of every stored state taken first on the tree
+   before) therefore leaves every behaviour reachable today as it is;
+   the refusal comes with the second patch, with the screen that offers
+   the two answers. The second patch is not ordered.
+
+4. PUT TO THE CHAIRPERSON, none blocking: Q-71 (which answer a pass may
+   give on the emulator's real wallet; until then "Decide later" only)
+   and Q-72 (whether the app should say when its settings could not be
+   read, C-137).
+
+5. SLICE 36-32, THE WALLET HANDLE, four points of its builder decided: a
+   regular account's renewal approval whose simulation failed draws no
+   "Details" rather than an empty one, on that view only; the line of a
+   revoke is folded, because it grants nothing and the summary says that
+   the approval is removed (the rule of p36-cto-40 covers a line that
+   grants an allowance); the facts helper may write the call lines and
+   the note as the texts their real components draw, shown at the
+   hand-back to come from the tree's components; a comment moved.
+   Staking was rebased first and handed back alone (p36-s32-staking);
+   the wallet handle follows it.
+
+6. PART 2 OF SLICE 36-30 IS CUT BY LAYER, NOT BY FAMILY (this replaces
+   the cut of point 1). The builder of the flows reported, before
+   beginning it, that the families do not separate: in onSend the
+   compare of the endpoint, the one condition of the spending limits,
+   the one device prompt, the "approved" stage and the catch are shared
+   by every family, and every regular-account family signs inside one
+   signWith callback; in the review and in Max the families are branches
+   of one try block with a shared beginning and end. A cut by family
+   would move the shared gates in its first patch and touch them again
+   in the next. The CTO read onSend and agrees. The three patches, each
+   held to the record of part 1: (1) onSend, with its gates, the prompt,
+   the dispatch inside signWith and the catch, for all families at once
+   (about 275 lines, the part the gate-order rows and the key mutants
+   pin); (2) the quoting of the review and of Max (about 500 lines); (3)
+   the state, the effects and the payment-request handlers, into the
+   hook. The reason for a cut stays the same: no single review carries
+   all the handlers that move funds. Part 2 is not begun before part 1
+   is committed. Part 1 being committed on 2027-01-02, the first of the
+   three patches (the send step alone, to be handed back as p36-s30b)
+   was ordered on that day from the builder of the flows: the record of
+   part 1 is neither re-recorded nor edited, nothing recorded under
+   C-138 is repaired, the new file opens no key and imports nothing that
+   can, every mutant of the suite still bites in the file that now holds
+   its anchor, and no pin of an older suite is weakened. The two other
+   patches are not ordered.
+
+7. THE BRIDGE, the last patch of slice 36-32, IS ORDERED from the
+   builder of the confirm pieces, on its Handle commit, under the
+   conditions of the three screens before it; it runs one suite at a
+   time, because a whole run of the CTO's was lost to load on this day
+   (check-multisig-flow stopped at its 300 seconds while the CTO's own
+   mutants ran beside it; the run alone was green). Since then the CTO
+   runs nothing beside a whole run.
+
+8. FOUR POINTS OF THE SEND SCREEN'S GATES ARE PUT TO THE CHAIRPERSON
+   (Q-73, from C-138), none blocking; the title and the button that name
+   the coin differently on Ethereum Sepolia are noted for the reviewers.
+
+9. THE PAUSE AND THE TEMPORARY FOLDER (2027-01-02). The Chairperson
+   asked for a pause on 2026-12-29 at about 15:50 UTC and gave the all
+   clear on 2027-01-02 at about 01:35 UTC. In between, the system's
+   daily cleanup of the temporary folder emptied the CTO's two review
+   worktrees (their link to the repository and most of their files), as
+   docs/agent-rules/VERIFY_AND_COMMIT.md warns after three idle days.
+   Nothing was lost: the drafts, the logs and the verdict of the last
+   whole run had been copied under .local/p36/ before the pause. On
+   return the CTO saved the uncommitted Bridge work of the builder of
+   the confirm pieces as a patch
+   (.local/p36/slices/p36-s32-bridge-wip/), touched every file of the
+   scratchpad as the rule says, and checked that Metro's worktree and
+   the builder's had lost no file (no deleted file by git, Metro still
+   listening on port 8081). The builder was told to make scratch commits
+   and to keep its logs under .local/. Nothing on the emulator was
+   touched.
