@@ -674,7 +674,7 @@ console.log('check-token-gas: confirm-screen sentences');
   check('spread text (exact, from chain)', tokenGasSpreadText(0n) === '0% (0 basis points), read from the paymaster' && tokenGasSpreadText(1_000n) === '10% (1000 basis points), read from the paymaster' && tokenGasSpreadText(5n) === '0.05% (5 basis points), read from the paymaster');
   check('the estimate-after-approval sentence', TOKEN_GAS_ESTIMATE_AFTER_APPROVAL === 'The bundler’s gas estimate runs after you approve, because Circle’s paymaster needs a permit signed by your smart account first. If the estimate fails, nothing is sent.');
   check('charged sentence', tokenGasChargedSentence('0.005392', '0.015291') === 'Network fee charged: 0.005392 USDC (up to 0.015291 USDC was permitted; the rest was refunded in the same transaction).');
-  const send = readFileSync(new URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8');
+  const send = partsText(appSource, screenParts(appSource, 'Send'));
   // Phase 14 integration: the confirm renders tokenGasConfirmLines (both
   // sources); the Circle strings it yields are pinned byte for byte against
   // these functions in the "SendScreen wiring" section at the end.
@@ -1142,7 +1142,7 @@ console.log('check-token-gas: footnote, fee copy and funding titles');
   check('…and its batch form keeps the atomic-batch sentence', /one atomic operation/.test(batchNote) && /paid in USDC through Circle’s paymaster and is shown above/.test(batchNote));
   const { tokenGas: _omit, ...plain } = nativeQuote;
   check('control: an ETH-fee quote keeps the plain notes', aaPreviewNote(plain) === PREVIEW_AA_NOTE && aaPreviewNote({ ...plain, calls: [plain.calls[0], plain.calls[0]] }) === PREVIEW_AA_BATCH_NOTE);
-  const sendSrc = readFileSync(new URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8');
+  const sendSrc = partsText(appSource, screenParts(appSource, 'Send'));
   // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('wiring: SendScreen picks the footnote with aaPreviewNote(quote)', sendSrc.includes('note={aaPreviewNote(quote)}') && !sendSrc.includes('PREVIEW_AA_BATCH_NOTE : PREVIEW_AA_NOTE'));
 
@@ -2703,8 +2703,7 @@ console.log('check-token-gas: the ERC-7677 source (Pimlico’s ERC-20 paymaster 
   console.log('check-token-gas: SendScreen wiring for both USDC-fee sources');
   const { formatUnits: fmtUnits } = await import('../src/wallet/balances.ts');
   const ex = (v, d) => fmtUnits(v, d, d);
-  const sendPath = new URL('../src/screens/SendScreen.tsx', import.meta.url);
-  const sendNow = readFileSync(sendPath, 'utf8');
+  const sendNow = partsText(appSource, screenParts(appSource, 'Send'));
   // What the USDC-fee confirm and success views show (the fee, the worst
   // case, the grant in a warning box, the notes, the charge, the risk card and
   // the spending notice) is asked of the Send screen's parts as structure

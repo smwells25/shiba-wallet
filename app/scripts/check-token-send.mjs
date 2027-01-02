@@ -43,6 +43,8 @@ import {
   saveSpendingPolicy,
 } from '../src/wallet/spending-policy.ts';
 import { check, failed, passed } from './harness.mjs';
+import { appSource } from './source-query.mjs';
+import { partsText, screenParts } from './screen-parts.mjs';
 
 async function checkRejects(name, promiseFn, messagePattern) {
   try {
@@ -837,7 +839,7 @@ console.log('fee coin passed by every caller (source):');
 // ---------------------------------------------------------------------------
 {
   console.log('\n— each Send view has its own ScrollView key —');
-  const screen = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/screens/SendScreen.tsx'), 'utf8');
+  const screen = partsText(appSource, screenParts(appSource, 'Send'));
   const EXPECTED = ['send-aa-confirm', 'send-aa-success', 'send-confirm', 'send-erc20-confirm', 'send-form', 'send-nft-confirm', 'send-success'];
   const keysOf = (src) => [...src.matchAll(/<Screen key="(send-[a-z0-9-]+)"/g)].map((m) => m[1]).sort();
   const keys = keysOf(screen);

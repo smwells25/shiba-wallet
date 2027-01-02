@@ -1183,7 +1183,7 @@ console.log('check-lending: mutation checks (each mutant must be caught)');
       const passkey = read('src/screens/PasskeyScreen.tsx');
       const test = passkey.slice(passkey.indexOf('const onTest = async (step: PrePromptStep) => {'), passkey.indexOf('const onRemove'));
       // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
-      const send = read('src/screens/SendScreen.tsx');
+      const send = partsText(appSource, screenParts(appSource, 'Send'));
       const branch = send.slice(send.indexOf("if (quote.kind === 'aa' && quote.passkey) {"), send.indexOf('const auth = await requireLocalAuth(', send.indexOf("if (quote.kind === 'aa' && quote.passkey) {")));
       check('phase 29 item 1 (b): the passkey-signed paths (Passkey test, Send with a passkey) claim no "approved" stage',
         test.length > 0 && branch.length > 0 && !test.includes('afterDeviceApproval') && !branch.includes('afterDeviceApproval') &&

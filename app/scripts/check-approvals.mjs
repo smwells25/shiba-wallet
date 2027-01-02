@@ -1073,7 +1073,7 @@ console.log('own accounts on the risk card:');
 
   const riskSrc = (await import('node:fs')).readFileSync(new URL('../src/components/RiskWarnings.tsx', import.meta.url), 'utf8');
   check('RiskWarnings passes ownAccounts built from every account and the chain’s AA configuration', /ownWalletAddresses\(accountList, aa\)/.test(riskSrc) && /ownAccounts,/.test(riskSrc) && /getAaConfig\(evmChain\.caip2\)/.test(riskSrc));
-  const sendSrc = (await import('node:fs')).readFileSync(new URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8');
+  const sendSrc = partsText(appSource, screenParts(appSource, 'Send'));
   const succ = sendSrc.slice(sendSrc.indexOf('const renderSuccessContact'), sendSrc.indexOf('<SaveContactInline', sendSrc.indexOf('const renderSuccessContact')));
   // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('wiring: success screen: an own address is named and returns BEFORE "Save as contact" is offered', /findOwnAddress\(address, ownAddresses\)/.test(succ) && /if \(own\) \{/.test(succ) && /one of your own accounts in this wallet/.test(succ));

@@ -316,6 +316,20 @@ export const APP_SCRIPTS = {
   // The Multisig screen's table on flow-trace.mjs: its stand-ins, its world
   // and its scenarios (used by check-multisig-flow.mjs).
   'multisig-trace.mjs': { kind: 'helper' },
+  // The Send screen's flow, held to fixtures/send-trace-before.json (taken
+  // with `node scripts/check-send-flow.mjs --record` on the tree before its
+  // flow is separated from its layout): every scenario of every family
+  // (Ethereum and its test networks, the token, the NFT, Bitcoin, Bitcoin
+  // signet, Dogecoin, Solana and its devnet) and source (the regular
+  // account, an imported key, the smart account with the owner's key, the
+  // fee in USDC and the passkey); no key before the device prompt; the
+  // order of the gates before every signature; a refusal ending the send;
+  // today's behaviour where the account or the network changes between the
+  // review and the send; and mutants of the screen for each of these.
+  'check-send-flow.mjs': { kind: 'offline', summary: 'counts' },
+  // The Send screen's table on flow-trace.mjs: its stand-ins, its world and
+  // its scenarios (used by check-send-flow.mjs).
+  'send-trace.mjs': { kind: 'helper' },
   // The stand-ins the Staking and Lend tables share (the views' pieces, the
   // pre-prompt guard, the wallet's and the preferences' contexts and the
   // signature, the digest of what a view draws).

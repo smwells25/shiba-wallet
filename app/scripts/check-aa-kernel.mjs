@@ -77,7 +77,7 @@ import {
 } from './fakes-kernel.mjs';
 import { check, failed, passed } from './harness.mjs';
 import { appSource } from './source-query.mjs';
-import { elementsIn, mutantCaught, screenParts } from './screen-parts.mjs';
+import { elementsIn, mutantCaught, partsText, screenParts } from './screen-parts.mjs';
 import { en as EN_TABLE } from '../src/i18n/en.ts';
 
 // The sentences these names held live only in the string table; they are read from it by key, under the names
@@ -724,7 +724,7 @@ console.log('check-aa-kernel: deployment note depends on the bundler host (bug B
   // The function aa.ts exports under the name, read in the file that defines it.
   const body = appSource.findExported('src/wallet/aa.ts', 'isAlchemyBundlerUrl').node.getText();
   check('the host check parses maskUrlForDisplay(...) output, never the raw URL', body.includes('maskUrlForDisplay(bundlerUrl)') && !/new URL\(/.test(body));
-  const sendSource = readFileSync(new URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8');
+  const sendSource = partsText(appSource, screenParts(appSource, 'Send'));
   // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('wiring: SendScreen confirm uses kernelDeploymentNote(configured bundler), not the constant', sendSource.includes('kernelDeploymentNote(aaConfig?.bundlerUrl ?? null)') && !sendSource.includes('KERNEL_BUNDLER_NOTE') && !sendSource.includes("'aa.kernelNote.alchemy'"));
   const rejection = new Error('RPC error -32502: account uses banned opcode: CREATE2 (eth_sendUserOperation)');

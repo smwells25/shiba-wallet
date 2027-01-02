@@ -118,6 +118,7 @@ import { KERNEL_ACCOUNT_0, OWNER_0, TEST_MNEMONIC, decodeKernelExecute, fakeKern
 import { check, failed, mutantLoader, passed, writeModuleCopies } from './harness.mjs';
 import { appSource, packageLoadRows } from './source-query.mjs';
 import { en as EN_TABLE } from '../src/i18n/en.ts';
+import { partsText, screenParts } from './screen-parts.mjs';
 
 // The sentences these names held live only in the string table; they are read from it by key, under the names
 // their module exported them by before.
@@ -1410,7 +1411,7 @@ console.log('check-passkeys: the passkey Max probes with a non-zero value');
 
   // SendScreen wiring (source): the passkey Max goes through
   // maxPasskeySendDetails; the zero-value passkey probe is gone.
-  const sendSrc = readFileSync(new URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8');
+  const sendSrc = partsText(appSource, screenParts(appSource, 'Send'));
   // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('wiring: SendScreen: the passkey Max calls maxPasskeySendDetails(pbundle, validation.normalized) and no zero-value preparePasskeyCalls probe remains',
     sendSrc.includes('max = (await maxPasskeySendDetails(pbundle, validation.normalized)).amount;') &&

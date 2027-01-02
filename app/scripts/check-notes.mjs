@@ -37,7 +37,7 @@ import { directionLabel } from '../src/wallet/history.ts';
 import { check, failed, passed } from './harness.mjs';
 import { appSource } from './source-query.mjs';
 import { wcSheetText } from './wc-sheet-source.mjs';
-import { readScreen } from './screen-parts.mjs';
+import { partsText, readScreen, screenParts } from './screen-parts.mjs';
 import { translateIn } from '../src/i18n/index.ts';
 
 const {
@@ -452,7 +452,7 @@ console.log('TransactionNoteField on every success view (source checks)');
 // Send, Swap and Sessions success views and on the WalletConnect sent view.
 const readSrc = (rel) => readFileSync(join(HERE, '..', rel), 'utf8');
 const FIELD = readSrc('src/components/TransactionNoteField.tsx');
-const SEND = readSrc('src/screens/SendScreen.tsx');
+const SEND = partsText(appSource, screenParts(appSource, 'Send'));
 const SWAP = readSrc('src/screens/SwapScreen.tsx');
 // The Swap screen's outcomes are mapped to its state in this hook; the views stay in the screen.
 const SWAP_FLOW = readSrc('src/screens/swap/useSwapFlow.ts');

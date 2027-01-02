@@ -503,7 +503,7 @@ check('cleanRequestText: blank label is omitted', (() => { const r = cleanReques
 // 7. Source checks on the screens.
 // ---------------------------------------------------------------------------
 console.log('\n# screens');
-const send = src('screens/SendScreen.tsx');
+const send = partsText(appSource, screenParts(appSource, 'Send'));
 const receive = src('screens/ReceiveScreen.tsx');
 const views = src('components/PaymentRequestViews.tsx');
 // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.

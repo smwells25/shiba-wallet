@@ -426,7 +426,7 @@ console.log('\nSeparation: a token never appears on another network (with contro
     ['useHistory logs fallback', '../src/wallet/useHistory.ts', 'listTokens(endpoint.network.chainId)'],
     ['SpendingLimitsScreen', '../src/screens/SpendingLimitsScreen.tsx', 'listTokens(scope.chain)'],
   ];
-  for (const [name, rel, needle] of consumers) check(`${name} reads one chain's list (${needle})`, src(rel).includes(needle));
+  for (const [name, rel, needle] of consumers) check(`${name} reads one chain's list (${needle})`, (name === 'SendScreen' ? partsText(appSource, screenParts(appSource, 'Send')) : src(rel)).includes(needle));
   check('useTokenBalances reads each balance only on the token\'s own chain', src('../src/wallet/useTokenBalances.ts').includes('expectedChain: token.assetId.chainId,'));
   // Asked of the Send screen's parts as structure (screen-parts.mjs), so it holds when the screen is split up: every
   // token quote and Max call names the token's own chain.

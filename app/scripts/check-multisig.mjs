@@ -557,7 +557,7 @@ console.log('check-multisig: honesty lines (exact text)');
   };
   check('confirm: the fee and total rows sit ABOVE the preview, whose note says "shown separately above" (source)', feeOrderOk(screen));
   {
-    const sendSrc = readFileSync(join(HERE, '..', 'src', 'screens', 'SendScreen.tsx'), 'utf8');
+    const sendSrc = partsText(appSource, screenParts(appSource, 'Send'));
     const aaFee = sendSrc.indexOf("label={quote.sponsored ? 'Network fee' : 'Max network fee (bundler estimate)'}");
     const aaPreview = sendSrc.indexOf('note={aaPreviewNote(quote)}');
     // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.

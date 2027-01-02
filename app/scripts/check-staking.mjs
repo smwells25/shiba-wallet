@@ -977,7 +977,7 @@ console.log('check-staking: success notes, the balances holder line and the smar
   // The smart-account success view mirrors SendScreen's: the receipt poll,
   // "Bundling…", the included / reverted line, the bundle transaction and
   // the explorer link gated on the profile's explorerTxBase.
-  const send = readFileSync(join(APP_ROOT, 'src/screens/SendScreen.tsx'), 'utf8');
+  const send = partsText(appSource, screenParts(appSource, 'Send'));
   const flat = (t) => t.replace(/\s+/g, ' ');
   const shared = [
     'Bundling… waiting for the UserOperation receipt.',

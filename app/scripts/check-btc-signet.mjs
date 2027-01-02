@@ -44,7 +44,7 @@ import { en } from '../src/i18n/en.ts';
 import { es } from '../src/i18n/es.ts';
 import { check, failed, memoryStore, passed } from './harness.mjs';
 import { appSource } from './source-query.mjs';
-import { callSites, callsUnder, declarationsIn, elementsIn, mutantCaught, readScreen, screenParts } from './screen-parts.mjs';
+import { callSites, callsUnder, declarationsIn, elementsIn, mutantCaught, partsText, readScreen, screenParts } from './screen-parts.mjs';
 import { walletProviderText } from './wallet-provider-source.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -332,7 +332,7 @@ console.log('check-btc-signet: the screens\' wiring (source)');
 const settings = readScreen(appSource, 'Settings', 'ScrollView');
 const home = read('src/screens/HomeScreen.tsx');
 const receive = read('src/screens/ReceiveScreen.tsx');
-const sendScreen = read('src/screens/SendScreen.tsx');
+const sendScreen = partsText(appSource, screenParts(appSource, 'Send'));
 const activity = read('src/screens/ActivityScreen.tsx');
 // The wallet provider: WalletContext.tsx and the hooks it is composed of (wallet-provider-source.mjs).
 const wallet = walletProviderText(read);

@@ -42,7 +42,7 @@ import { check, failed, passed } from './harness.mjs';
 import { en as EN_TABLE } from '../src/i18n/en.ts';
 import { appSource } from './source-query.mjs';
 import ts from 'typescript';
-import { callSites, declarationsIn, elementsIn, guardsOf, mutantCaught, removed, screenParts } from './screen-parts.mjs';
+import { callSites, declarationsIn, elementsIn, guardsOf, mutantCaught, partsText, removed, screenParts } from './screen-parts.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SPL_PATH = resolve(HERE, '../src/wallet/spl-tokens.ts');
@@ -263,7 +263,7 @@ check('the devnet entry: Solana JSON-RPC, 9 decimals, "test SOL", the two docume
       activity.includes('const explorerChainId = solanaDevnetSlot ? SOLANA_DEVNET_CAIP2 : btcSignetSlot ? BITCOIN_SIGNET_CAIP2 : chainId;') &&
       activity.includes('chainId={explorerChainId}') && activity.includes('explorerTxUrl(explorerChainId, id, evmChain.explorerTxBase)'));
   const sendSrc = readFileSync(resolve(HERE, '../src/wallet/send.ts'), 'utf8');
-  const sendScreen = readFileSync(resolve(HERE, '../src/screens/SendScreen.tsx'), 'utf8');
+  const sendScreen = partsText(appSource, screenParts(appSource, 'Send'));
   // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('the SOL send’s success link: solscan only when the network that sent is Solana mainnet',
     sendSrc.includes('explorerUrl: networkChainId === SOLANA_CHAIN_ID ? `https://solscan.io/tx/${signature}` : null,') &&

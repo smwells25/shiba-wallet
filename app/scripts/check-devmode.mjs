@@ -82,7 +82,7 @@ import {
 } from '../src/config/networks.ts';
 import { check, failed, passed } from './harness.mjs';
 import { appSource } from './source-query.mjs';
-import { isScreenPart, readScreen } from './screen-parts.mjs';
+import { isScreenPart, partsText, readScreen, screenParts } from './screen-parts.mjs';
 import { WC_SHEET_FILES, wcSheetText } from './wc-sheet-source.mjs';
 
 // The sentences these names held live only in the string table; they are read from it by key, under the names
@@ -1752,7 +1752,7 @@ console.log('\n== Hoodi and OP Sepolia profiles (phase 18) ==');
   // wiring pin (SettingsScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('wiring: Settings Apps blurb names that button by its new label',
     settingsSrc.replace(/\s+/g, ' ').includes('(open it with the &quot;Connected apps&quot; button in the WalletConnect section above, or with &quot;Manage connections&quot; in Apps)'));
-  const sendSrc = read('../src/screens/SendScreen.tsx');
+  const sendSrc = partsText(appSource, screenParts(appSource, 'Send'));
   // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('wiring: Send: the recipient placeholder offers ENS names only where the profile looks them up',
     sendSrc.includes('const namesOffered = route.params.chainId === EVM_CHAIN_ID && nameRegistry.ok;') &&

@@ -45,6 +45,8 @@ import { groupThousands as simulationGroupThousands } from '../src/wallet/simula
 import { USDC_MAINNET } from '../src/wallet/erc20.ts';
 import { KNOWN_TEST_NETWORK_TOKENS } from '../src/wallet/tokens.ts';
 import { check, failed, passed } from './harness.mjs';
+import { partsText, screenParts } from './screen-parts.mjs';
+import { appSource } from './source-query.mjs';
 
 async function checkRejects(name, promiseFn, messagePattern) {
   try {
@@ -398,7 +400,7 @@ const WEI = 10n ** 18n;
     a11y.maskedSpokenProps(fiatLine(masked)).accessibilityLabel === '≈ (amount hidden)');
   check('…a shown fiat line gets no label of its own (read exactly as before)',
     Object.keys(a11y.maskedSpokenProps(fiatLine(formatFiat(q('2674.34'), WEI, 18, { hidden: false, nowMs: T0 })))).length === 0);
-  const send = readFileSync(new URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8');
+  const send = partsText(appSource, screenParts(appSource, 'Send'));
   const swap = readFileSync(new URL('../src/screens/SwapScreen.tsx', import.meta.url), 'utf8');
   // Each confirm Row hands the sub line's speech to the shared row
   // (src/ui/DetailRow.tsx), which spreads subSpoken on the line under the

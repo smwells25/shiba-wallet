@@ -136,7 +136,7 @@ import { wcSheetText } from './wc-sheet-source.mjs';
 // The English of a string-table entry (src/i18n/en.ts read by structure), with its placeholders filled:
 // the sentences of wallet/broadcast-outcome.ts live only in the table.
 const catalogEnglish = (key, params) => appSource.catalogText(key, 'en', params);
-import { branchesIn, callSites, callsUnder, catchAround, elementsIn, functionIn, inOrder, mutantCaught, partHolding, readScreen, removed, screenParts } from './screen-parts.mjs';
+import { branchesIn, callSites, callsUnder, catchAround, elementsIn, functionIn, inOrder, mutantCaught, partHolding, partsText, readScreen, removed, screenParts } from './screen-parts.mjs';
 import { runScenario as runLendScenario, scenarios as lendScenarios } from './lend-trace.mjs';
 import { runScenario as runHandleScenario, scenarios as handleScenarios } from './handle-trace.mjs';
 
@@ -2296,7 +2296,7 @@ await (async () => {
       const j = src.indexOf(end, i + start.length);
       return i >= 0 && j > i ? src.slice(i, j) : '';
     };
-    const send = read('../src/screens/SendScreen.tsx');
+    const send = partsText(appSource, screenParts(appSource, 'Send'));
     // Send, by structure over the screen's parts: in the function that approves a send (onSend), the floor check comes
     // before the spending-limit gate, the passkey path and the device prompt; and when the check refuses, its catch
     // block sends the form back and quotes again at once (setPhase('form'), then onReview()), and returns, so nothing
@@ -2656,7 +2656,7 @@ await (async () => {
   check('quote step: "The quote could not be prepared." with the detail unchanged', retitled.title === 'The quote could not be prepared.' && QUOTE_FAILED_TITLE === retitled.title && retitled.detail === generic.detail);
   const specific = describeSendError(new Error('Amount is below the dust limit'), 'test ETH');
   check('specific titles are kept on the quote step', retitleQuoteFailure(specific).title === specific.title);
-  const sendSource = readFileSync(new URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8');
+  const sendSource = partsText(appSource, screenParts(appSource, 'Send'));
   // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('wiring: SendScreen re-titles quote failures (review and Max) through retitleQuoteFailure', (sendSource.match(/retitleQuoteFailure\(/g) ?? []).length >= 2);
 
@@ -2740,7 +2740,7 @@ await (async () => {
 
   // SendScreen: the title comes from the quote, never from the form text. Asked by structure over the screen's
   // parts: the one device check of the screen, its title argument (normalized), and the confirm's exact().
-  const sendSource = readFileSync(new URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8');
+  const sendSource = partsText(appSource, screenParts(appSource, 'Send'));
   const promptOf = (q) => {
     const sites = callSites(q, screenParts(q, 'Send'), 'requireLocalAuth');
     return { count: sites.length, title: sites.length === 1 ? (sites[0].args[0] ?? '') : '' };
@@ -3163,7 +3163,7 @@ await (async () => {
   // SendScreen wiring (source checks): a separate last-Max record for the
   // smart-account path, fromMax passed only on the plain native AA quote,
   // the sentence on the confirm.
-  const send = readFileSync(new URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8');
+  const send = partsText(appSource, screenParts(appSource, 'Send'));
   // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('wiring: SendScreen keeps a separate lastAaMax record (with the smart-account reservation), cleared on every Max tap',
     /const lastAaMax = useRef<LastAaMaxResult \| null>\(null\);/.test(send) && /lastEvmMax\.current = null;\s*\n\s*lastAaMax\.current = null;/.test(send));
@@ -4360,7 +4360,7 @@ await (async () => {
     const g = src.indexOf(gate, f);
     return h > 0 && c > h && f > c && g > f;
   };
-  const guardScreen0 = readGuardSrc(new URL("../src/screens/SendScreen.tsx", import.meta.url), 'utf8');
+  const guardScreen0 = partsText(appSource, screenParts(appSource, 'Send'));
   // Send, by structure over the screen's parts: one usePrePromptGuard, the approval tapped through guard.run with
   // onSend, and in onSend the floor check, then step('final'), then the spending-limit gate and the device prompt.
   const sendGuardOk = (q) => {

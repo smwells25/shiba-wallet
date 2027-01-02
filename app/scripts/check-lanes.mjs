@@ -76,7 +76,7 @@ import * as sessions from '../src/wallet/sessions.ts';
 import { en } from '../src/i18n/en.ts';
 import ts from 'typescript';
 import { appSource } from './source-query.mjs';
-import { callSites, elementsIn, guardsOf, mutantCaught, screenParts } from './screen-parts.mjs';
+import { callSites, elementsIn, guardsOf, mutantCaught, partsText, screenParts } from './screen-parts.mjs';
 import { checkFailuresOnStdout as check, errOf, failed, passed, writeModuleCopies } from './harness.mjs';
 import { wcSheetText } from './wc-sheet-source.mjs';
 import { es } from '../src/i18n/es.ts';
@@ -1223,7 +1223,7 @@ await runBlock("the block opening with the check: droppedPlaceTaken: only an ope
 console.log('\ncheck-lanes: 6c. slice p29-H: where it is wired (source)');
 await runBlock("the block opening with the check: the Send screen passes its lane option to exactly the owner smart-account quote and Max (f…", async () => {
   const src = (rel) => readFileSync(join(APP_ROOT, rel), 'utf8');
-  const send = src('src/screens/SendScreen.tsx');
+  const send = partsText(appSource, screenParts(appSource, 'Send'));
   // Asked of the Send screen's parts as structure, so these hold when the
   // screen is split up. The lane option carries the "Send again" pin for the
   // owner's quotes, and resendOption() carries it for the USDC-fee and passkey

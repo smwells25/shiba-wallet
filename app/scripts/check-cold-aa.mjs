@@ -959,7 +959,7 @@ console.log('check-cold-aa: the screen wiring (source)');
 {
   const screen = source('src/screens/ColdSignScreen.tsx');
   const views = source('src/screens/ColdSignViews.tsx');
-  const send = source('src/screens/SendScreen.tsx');
+  const send = partsText(appSource, screenParts(appSource, 'Send'));
   const flowText = source(COLD_FLOW);
   const hookText = source(COLD_HOOK);
   // The steps are in cold-sign-flow.ts (showSmart, submitSmart) and bound to the screen in useColdSignFlow.ts.

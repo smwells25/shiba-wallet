@@ -390,6 +390,8 @@ function loadScreen(table, world, overlay) {
       const mod = standIns[key];
       if (!mod) throw new Error(`no stand-in for the module ${key} (imported by ${rel})`);
       for (const name of imp.names) if (!(name in mod)) throw new Error(`the stand-in for ${key} has no ${name} (imported by ${rel})`);
+      // A namespace import is given only where the table names the module (its stand-in is the namespace).
+      if (imp.namespace && Array.isArray(table.namespaceModules) && table.namespaceModules.includes(key)) continue;
       if (imp.namespace) throw new Error(`${rel} imports ${imp.spec} as a namespace, which this helper does not provide`);
     }
     const out = compiled(rel, text);
@@ -472,6 +474,7 @@ async function runScenarioOf(table, scenario, { overlay = null, onView = null } 
       navigate: (r) => world.trace.push(['call', 'navigation.navigate', [r]]),
       popToTop: () => world.trace.push(['call', 'navigation.popToTop', []]),
       goBack: () => world.trace.push(['call', 'navigation.goBack', []]),
+      replace: (r, params) => world.trace.push(['call', 'navigation.replace', [r, shown(params)]]),
       isFocused: () => focused,
       addListener: (event, fn) => {
         if (!listeners[event]) throw new Error(`the navigation stand-in has no ${event} event`);
@@ -624,6 +627,10 @@ async function runScenarioOf(table, scenario, { overlay = null, onView = null } 
  *   defaults      the world's fields before a scenario's own (optional)
  *   files         texts by path that stand in for files (optional; a run's
  *                 overlay is laid over them)
+ *   namespaceModules  the modules a screen file may import as a namespace
+ *                 (`import * as X from '...'`), by the key of their stand-in
+ *                 (optional): the stand-in is the namespace; a namespace
+ *                 import of any other module is refused
  *
  * Returns { runScenario(scenario, { overlay, onView }), screenFilesLoaded(overlay), isScreenFile(rel), table }.
  */

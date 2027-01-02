@@ -741,7 +741,7 @@ console.log('check-cold-signing: pass p22b (the rehearsal note on a refused broa
     maxOk(onMax, screen));
   // The iOS pass of phase 24 (finding 11): both Max paths remember what Max reserved
   // and hand it to Review, so a lowered amount says why (send.ts maxAdjustmentReason).
-  const sendScreenSrc = readFileSync(new URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8');
+  const sendScreenSrc = partsText(appSource, screenParts(appSource, 'Send'));
   // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('Max reservation passed to Review on the off-line signer screen and on the Send screen',
     flowText.includes('...(amountIsLastMax(last, { text: amountText, from, chainId: keyChain }) && last?.reserved ? { maxReserved: last.reserved } : {}),') &&

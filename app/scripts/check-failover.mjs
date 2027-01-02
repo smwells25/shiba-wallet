@@ -72,6 +72,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { check, failed, passed } from './harness.mjs';
 import { wcSheetText } from './wc-sheet-source.mjs';
 import { en as EN_TABLE } from '../src/i18n/en.ts';
+import { partsText, screenParts } from './screen-parts.mjs';
+import { appSource } from './source-query.mjs';
 
 // The sentences these names held live only in the string table; they are read from it by key, under the names
 // their module exported them by before.
@@ -963,7 +965,7 @@ console.log('endpoint error text (F4, F9):');
     .filter((f) => f.endsWith('.ts') && f !== 'fee-read.ts')
     .filter((f) => /\.suggestFees\(\)/.test(readFileSync(new URL(f, walletDir), 'utf8')));
   check('no app module calls NodeClient.suggestFees() directly (all through suggestFeesRetryingOnce)', direct.length === 0, direct.join(', '));
-  const sendScreen = readFileSync(new URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8');
+  const sendScreen = partsText(appSource, screenParts(appSource, 'Send'));
   // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('wiring: Send: quote failures (Review and Max) go through showQuoteFailure, which keeps the technical line',
     (sendScreen.match(/showQuoteFailure\(\n\s*retitleQuoteFailure\(/g) ?? []).length === 2 &&

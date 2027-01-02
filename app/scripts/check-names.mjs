@@ -38,7 +38,7 @@ import { simulationTransport } from '../src/wallet/simulation.ts';
 import { EVM_BASE_SEPOLIA, EVM_MAINNET, EVM_SEPOLIA } from '../src/config/evm-chain.ts';
 import ts from 'typescript';
 import { appSource } from './source-query.mjs';
-import { branchesIn, callSites, callsUnder, catchAround, declarationsIn, elementsIn, functionIn, mutantCaught, removed, screenParts } from './screen-parts.mjs';
+import { branchesIn, callSites, callsUnder, catchAround, declarationsIn, elementsIn, functionIn, mutantCaught, partsText, removed, screenParts } from './screen-parts.mjs';
 
 const LIVE = process.argv.includes('--live');
 const json = (v) => JSON.stringify(v, (_k, x) => (typeof x === 'bigint' ? `${x}n` : x));
@@ -224,7 +224,7 @@ console.log('\n# Review-time re-check');
 }
 
 console.log('\n# Send screen (source checks)');
-const send = src('screens/SendScreen.tsx');
+const send = partsText(appSource, screenParts(appSource, 'Send'));
 // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
 check('wiring: names are looked up only on the EVM slot and through the endpoint failover rule',
   send.includes('route.params.chainId === EVM_CHAIN_ID && looksLikeName(recipient)') &&

@@ -2726,7 +2726,7 @@ console.log('check-i18n: the second localisation pass (phase 23 item 8)');
       nonceOut.title === catalogEnglish('broadcast.nonceUsed.title') && nonceOut.detail === `${catalogEnglish('broadcast.tx.nonceUsed', { poll: 15 })}\n\nTechnical detail: Transaction hash: 0xef. y` &&
       P31_10_NEW.every((id) => !/within \{seconds\}|60 seconds|not sent|nothing was sent/i.test(en[id]) && typeof es[id] === 'string' && es[id] !== en[id]));
   // Call sites: the shared receipt lines and the Row sinks.
-  const sendSrc = read('src/screens/SendScreen.tsx');
+  const sendSrc = partsText(appSource, screenParts(appSource, 'Send'));
   // The Staking screen's parts read as one text, wherever its prompts are written.
   const stakingSrc = partsText(appSource, screenParts(appSource, 'Staking'));
   const receipt = "{aaResult.success === true ? tx('Included on-chain — succeeded.') : tx('Included on-chain.')}";
@@ -3567,7 +3567,7 @@ function caught(name, wasCaught) {
   check('the article: "an" before a, e, i, o (Ethereum, Arbitrum Sepolia, OP Sepolia), "a" otherwise (Bitcoin, Dogecoin, Solana, Base Sepolia, Hoodi, Uniswap)',
     ['Ethereum', 'Ethereum Sepolia', 'Arbitrum Sepolia', 'OP Sepolia', ' ethereum', 'Imaginary'].every((w) => AR.englishIndefiniteArticle(w) === 'an') &&
       ['Bitcoin', 'Dogecoin', 'Solana', 'Base Sepolia', 'Hoodi', 'Uniswap', ''].every((w) => AR.englishIndefiniteArticle(w) === 'a'));
-  const sendSrc = read('src/screens/SendScreen.tsx');
+  const sendSrc = partsText(appSource, screenParts(appSource, 'Send'));
   const contactsSrc = read('src/screens/ContactsScreen.tsx');
   check('the Send scanner sentence: "an Ethereum address", "a Bitcoin address"; in Spanish one sentence for both; the Send and Contacts screens use the helper and no "camera at a ${" literal is left',
     AR.sendScanRationale('Ethereum') === 'Point the camera at an Ethereum address or payment-request QR code. The camera is only used to read the code.' &&

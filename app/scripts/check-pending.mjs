@@ -1691,7 +1691,7 @@ console.log('check-pending: the minimum-fee rehearsal (Settings → Developer, p
   // Wiring (source): only the Send screen's regular-account native and token
   // branches ask for it; the sent quote turns it off; the confirm shows the
   // warning and the exact fees; Settings renders the switch on test networks only.
-  const sendScreen = readFileSync(join(HERE_M, '../src/screens/SendScreen.tsx'), 'utf8');
+  const sendScreen = partsText(appSource, screenParts(appSource, 'Send'));
   // The Review quote's branches (the Max handler above it has the same shape, so search from the AA branch on).
   const aaAt = sendScreen.indexOf('      } else if (aaActive) {');
   const tokenAt = sendScreen.indexOf('      } else if (token) {', aaAt);
@@ -1716,8 +1716,7 @@ console.log('check-pending: the minimum-fee rehearsal (Settings → Developer, p
     (sendScreen.match(/consumeMinimumFeeRehearsal\(/g) ?? []).length === 1 && successAt > 0 && consumeAt > successAt && consumeAt < sendScreen.indexOf('    } catch (e) {', successAt));
   // The warning is asked of the Send screen's parts as structure (screen-parts.mjs), so it holds when the screen is
   // split up: two WarningBoxes with the warning, each under a rehearsal-quote condition, and the exact-fee line twice.
-  const { appSource } = await import('./source-query.mjs');
-  const { callSites, elementsIn, guardsOf, mutantCaught, removed, screenParts } = await import('./screen-parts.mjs');
+  const { callSites, elementsIn, guardsOf, mutantCaught, removed } = await import('./screen-parts.mjs');
   const rehearsalWarningOk = (q) => {
     const parts = screenParts(q, 'Send');
     const boxes = elementsIn(q, parts, 'WarningBox').filter((e) => e.childText === "{t('send.minimumFeeRehearsal.warning')}");
@@ -1997,7 +1996,7 @@ console.log('check-pending: the screens wire the gates in order (source)');
   check('the card renders the paragraph only through that rule (source)', gatedOk(view));
   const oldView = view.replace(/\{userOpShowsNoReplacementSentence\(status\) \? \(\s*(<Text[^>]*>\{SMART_ACCOUNT_NO_REPLACEMENT_SENTENCE\}<\/Text>)\s*\) : null\}/, '$1');
   check('mutant caught: the paragraph shown unconditionally (the old card)', oldView !== view && !gatedOk(oldView));
-  const sendScreen = readFileSync(join(HERE, '../src/screens/SendScreen.tsx'), 'utf8');
+  const sendScreen = partsText(appSource, screenParts(appSource, 'Send'));
   // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('wiring: Send success view offers it for the transaction just sent', sendScreen.includes('<PendingTransactionsSection from={quotedFrom} onlyHash={result.txid} />'));
   // Pass p28-emu2: the call also hands over which estimate the gas limits came from (the pin changed in place).
@@ -2089,7 +2088,7 @@ console.log('check-pending: a broadcast refused for its fee is said plainly (pas
     check(`unchanged: "${raw}"`, x.title === 'The transaction could not be sent.' && x.detail === raw, JSON.stringify(x));
   }
   check('unchanged: an insufficient-funds refusal keeps its fee title', send.describeSendError(new Error('insufficient funds for gas * price + value'), 'test ETH', 'test ETH').title === 'Not enough test ETH to pay the network fee.');
-  const sendSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/screens/SendScreen.tsx'), 'utf8');
+  const sendSrc = partsText(appSource, screenParts(appSource, 'Send'));
   // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('wiring: the Send screen passes the rehearsal flag at the broadcast catch (source)',
     sendSrc.includes('?? describeError(e, minimumFeeRehearsalOf(quote) !== null);') &&

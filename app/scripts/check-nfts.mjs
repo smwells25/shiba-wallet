@@ -592,7 +592,7 @@ console.log('quotes + sign/broadcast:');
   check('Sepolia: describeNftSendError(…, "test ETH") titles it "Not enough test ETH to pay the network fee."', describeNftSendError(sepShort, 'test ETH').title === 'Not enough test ETH to pay the network fee.', describeNftSendError(sepShort, 'test ETH').title);
   check('describeNftSendError passes the coin as the fee coin, not a hard-coded "ETH" (source)', /return describeSendError\(error, feeSymbol, feeSymbol\);/.test(readFileSync(new URL('../src/wallet/send-nft.ts', import.meta.url), 'utf8')) && !/describeSendError\(error, 'ETH'\)/.test(readFileSync(new URL('../src/wallet/send-nft.ts', import.meta.url), 'utf8')));
   // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
-  check('wiring: the Send screen passes the profile’s coin to the NFT error (source)', readFileSync(new URL('../src/screens/SendScreen.tsx', import.meta.url), 'utf8').includes('describeNftSendError(e, evmChain.displaySymbol)'));
+  check('wiring: the Send screen passes the profile’s coin to the NFT error (source)', partsText(appSource, screenParts(appSource, 'Send')).includes('describeNftSendError(e, evmChain.displaySymbol)'));
   node = { ...defaultNode(), estimateGasError: 'execution reverted', transferError: 'execution reverted: ERC721: transfer to non ERC721Receiver implementer' };
   const fb = await prepareNftSend(base);
   check('estimation revert -> documented fallback gas', fb.gasIsFallback && fb.gasLimit === NFT_TRANSFER_GAS_FALLBACK);
