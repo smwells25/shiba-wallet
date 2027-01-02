@@ -155,6 +155,39 @@ for (const [name, want] of Object.entries(RECORD)) {
   check(`as recorded: ${name}`, firstDifference(want, got) === '', firstDifference(want, got));
 }
 {
+  // The names of the exported files take their day from the clock (wallet/multisig.ts multisigExportFileName, a Date made
+  // without arguments). The table's clock answers it (multisig-trace.mjs withClock), so the record holds the day of that
+  // clock and the suite passes on every day, not only on the day the record was taken.
+  const clockDay = new Date(WORLD_CONSTANTS.NOW_MS).toISOString().slice(0, 10);
+  const named = [...readFileSync(FIXTURE_FILE, 'utf8').matchAll(/shiba-multisig-[a-z]+_[a-z0-9-]+_0x[0-9a-fA-F]{4}-[0-9a-fA-F]{4}_(\d{4}-\d{2}-\d{2})\.json/g)].map((m) => m[1]);
+  const otherDays = [...new Set(named.filter((d) => d !== clockDay))];
+  check(`the record's exported files are named for the day of the table's clock (${clockDay}) and for no other day`, named.length > 0 && otherDays.length === 0,
+    `${named.length} names, other days ${json(otherDays)}`);
+  // One scenario that exports a file, run with the machine's clock forty days on: the trace is the record's.
+  const name = Object.keys(RECORD).find((n) => json(RECORD[n]).includes(`_${clockDay}.json`));
+  const MachineDate = Date;
+  const shift = 40 * 24 * 3600 * 1000;
+  class LaterDate extends MachineDate {
+    constructor(...args) {
+      if (args.length === 0) super(MachineDate.now() + shift);
+      else super(...args);
+    }
+    static now() {
+      return MachineDate.now() + shift;
+    }
+  }
+  let later = null;
+  globalThis.Date = LaterDate;
+  try {
+    later = name === undefined ? null : await runScenario(scenarios()[name]);
+  } finally {
+    globalThis.Date = MachineDate;
+  }
+  check('a scenario that exports a file gives its recorded trace when the machine\'s clock is forty days on', later !== null && firstDifference(RECORD[name], later) === '',
+    later === null ? 'no scenario of the record exports a file' : firstDifference(RECORD[name], later));
+  check('…and the machine\'s clock is put back afterwards', Date === MachineDate && Math.abs(Date.now() - new Date().getTime()) < 5000);
+}
+{
   const unhandled = Object.entries(RECORD).filter(([, t]) => t.some((e) => e[0] === 'unhandled rejection' || e[0] === 'error')).map(([name]) => name);
   check('the record holds no unhandled rejection and no scenario that did not run', unhandled.length === 0, json(unhandled));
 }

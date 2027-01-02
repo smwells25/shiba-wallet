@@ -59,7 +59,10 @@
 //   - Alerts: Alert.alert records its arguments. A dialog with buttons waits
 //     until a step names the button to press ({ world: { alertPress: title } }),
 //     recorded as ['alert pressed', title].
-//   - Time: Date.now() answers the world's `nowMs` during a run.
+//   - Time: Date.now() answers the world's `nowMs` during a run, and so does a
+//     Date made without arguments: the names of the exported files take their
+//     day from one (wallet/multisig.ts multisigExportFileName), and the record
+//     must not hold the day it was taken.
 //   - The world's constants and defaults, the roles of its values that a step
 //     could pass in place of one another (MULTISIG_WORLD_RULE), and the
 //     scenarios.
@@ -751,14 +754,29 @@ const MULTISIG_FLOW = flowTrace({
   makeStandIns,
 });
 
-/** Runs `run` with Date.now() answering the world's clock. */
+/**
+ * Runs `run` with the clock answering the world's instant: Date.now(), and a
+ * Date made without arguments (`new Date()`, and Date() called as a function).
+ * A Date made from a value is made as ever, and every Date stays an instance
+ * of Date, because the stand-in shares the real prototype. The Date found is
+ * put back afterwards.
+ */
 async function withClock(run) {
-  const realNow = Date.now;
-  Date.now = () => CURRENT_WORLD?.nowMs ?? NOW_MS;
+  const FoundDate = Date;
+  const now = () => CURRENT_WORLD?.nowMs ?? NOW_MS;
+  function WorldDate(...args) {
+    if (!new.target) return new FoundDate(now()).toString();
+    return args.length === 0 ? new FoundDate(now()) : new FoundDate(...args);
+  }
+  WorldDate.prototype = FoundDate.prototype;
+  WorldDate.now = now;
+  WorldDate.parse = FoundDate.parse;
+  WorldDate.UTC = FoundDate.UTC;
+  globalThis.Date = WorldDate;
   try {
     return await run();
   } finally {
-    Date.now = realNow;
+    globalThis.Date = FoundDate;
     // A call still held is never answered after its run, and no dialog waits after it.
     if (CURRENT_WORLD) CURRENT_WORLD.runOver = true;
     CURRENT_WORLD = null;
