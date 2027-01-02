@@ -1082,7 +1082,8 @@ console.log('check-lending: mutation checks (each mutant must be caught)');
       // its step is written, and its call is counted over the screen's parts.
       // The Handle screen's smart-account confirm is checked by behaviour below, as the Staking and Lend screens' are.
       // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
-      ['src/screens/SendScreen.tsx', 'const onSend = async (step: PrePromptStep = () => {}) => {', 'const auth = await requireLocalAuth(', "setPhase('sending');"],
+      // The Send screen's device prompt is in its send step (send/send-flow.ts), which the screen's onSend calls.
+      ['src/screens/send/send-flow.ts', 'export async function sendStep(', 'const auth = await requireLocalAuth(', "setPhase('sending');"],
       ['src/screens/GuardiansScreen.tsx', 'const onConfirm = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('sending');"],
       ['src/screens/InheritanceScreen.tsx', 'const onConfirm = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('sending');"],
       ['src/screens/OwnerRotationScreen.tsx', 'const onConfirm = async (step: PrePromptStep) => {', 'await requireLocalAuth(', "setPhase('sending');"],
@@ -1183,8 +1184,13 @@ console.log('check-lending: mutation checks (each mutant must be caught)');
       const passkey = read('src/screens/PasskeyScreen.tsx');
       const test = passkey.slice(passkey.indexOf('const onTest = async (step: PrePromptStep) => {'), passkey.indexOf('const onRemove'));
       // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
-      const send = partsText(appSource, screenParts(appSource, 'Send'));
-      const branch = send.slice(send.indexOf("if (quote.kind === 'aa' && quote.passkey) {"), send.indexOf('const auth = await requireLocalAuth(', send.indexOf("if (quote.kind === 'aa' && quote.passkey) {")));
+      // The branch is read in the one part of the Send screen that holds its start (the send step), and ends at the
+      // device prompt in that same part.
+      const SEND_PASSKEY_AT = "if (quote.kind === 'aa' && quote.passkey) {";
+      const send = read(partHolding(appSource, screenParts(appSource, 'Send'), SEND_PASSKEY_AT));
+      const passkeyAt = send.indexOf(SEND_PASSKEY_AT);
+      const promptAt = passkeyAt < 0 ? -1 : send.indexOf('const auth = await requireLocalAuth(', passkeyAt);
+      const branch = promptAt > passkeyAt ? send.slice(passkeyAt, promptAt) : '';
       check('phase 29 item 1 (b): the passkey-signed paths (Passkey test, Send with a passkey) claim no "approved" stage',
         test.length > 0 && branch.length > 0 && !test.includes('afterDeviceApproval') && !branch.includes('afterDeviceApproval') &&
           test.includes("setPhase('sending');") && branch.includes("setPhase('sending');"));
@@ -1204,8 +1210,8 @@ console.log('check-lending: mutation checks (each mutant must be caught)');
       check(`MUTANT (${'the "approved" stage removed from the Bridge confirm'}) is caught (behaviour)`, found !== '' && !found.startsWith('the scenario did not run') && found !== 'mutant not built', found);
     }
     // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
-    const sendSrc = read('src/screens/SendScreen.tsx');
-    check(`MUTANT (${'the Send confirm\'s phase set before the "approved" line is drawn'}) is caught (source)`, sitesOk((f) => f === 'src/screens/SendScreen.tsx' ? sendSrc.replace("    if (quote.kind === 'aa') await afterDeviceApproval(step);\n    setPhase('sending');", "    setPhase('sending');\n    if (quote.kind === 'aa') await afterDeviceApproval(step);") : read(f)).length === 1);
+    const sendSrc = read('src/screens/send/send-flow.ts');
+    check(`MUTANT (${'the Send confirm\'s phase set before the "approved" line is drawn'}) is caught (source)`, sitesOk((f) => f === 'src/screens/send/send-flow.ts' ? sendSrc.replace("  if (quote.kind === 'aa') await afterDeviceApproval(step);\n  setPhase('sending');", "  setPhase('sending');\n  if (quote.kind === 'aa') await afterDeviceApproval(step);") : read(f)).length === 1);
     const swapFlowSrc = read('src/screens/swap/swap-flow.ts');
     check(`MUTANT (${'the Swap smart-account step that moves to "aa-sending" before the "approved" line is drawn'}) is caught (source)`, sitesOk((f) => f === 'src/screens/swap/swap-flow.ts' ? swapFlowSrc.replace("  await afterDeviceApproval(step);\n  progress({ kind: 'signing' });", "  progress({ kind: 'signing' });\n  await afterDeviceApproval(step);") : read(f)).length === 1);
     const wcSrc = read('src/wallet/WalletConnectContext.tsx');

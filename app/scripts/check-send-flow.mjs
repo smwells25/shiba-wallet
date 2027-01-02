@@ -34,10 +34,14 @@
 //      recorded as it is (the rows named TODAY'S BEHAVIOUR).
 //   2. The helper's own rules (what the table loads and refuses, its
 //      additions to flow-trace.mjs, the trace's keys, the signer it hands
-//      out), the world's values kept apart, and mutants of the screen's file:
-//      the key read moved before the device prompt for every family and
-//      source, the gates moved or dropped for every family and source, and
-//      mutants of the screen's steps caught by the record.
+//      out), the world's values kept apart, and mutants of the screen's parts
+//      (the screen's file and its send step, src/screens/send/send-flow.ts),
+//      each planted in the part that holds its anchor: the key read moved
+//      before the device prompt for every family and source, the gates moved
+//      or dropped for every family and source, and mutants of the screen's
+//      steps caught by the record. Last, the send step's import closure: it
+//      loads no file and no package, so it cannot open a key; the key is
+//      opened only inside the wallet's signWith, which the screen hands in.
 //
 // A mutant that cannot be built is a FAIL line, never a pass.
 //
@@ -57,7 +61,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { check, failed, passed } from './harness.mjs';
-import { APP_ROOT } from './source-query.mjs';
+import { APP_ROOT, appSource } from './source-query.mjs';
+import { WALLET_PROVIDER_FILES } from './wallet-provider-source.mjs';
 import { flowTrace, scenarioConfusableProblems } from './flow-trace.mjs';
 import * as FLOW_TRACE from './flow-trace.mjs';
 import { probeRows } from './flow-trace-probe.mjs';
@@ -439,7 +444,7 @@ const brief = (events) => json(events.map((e) => e.slice(0, 2)).slice(0, 24));
 // 2. The helper's own rules, the world's values, and mutants of the screen's file
 // ---------------------------------------------------------------------------
 
-console.log("\ncheck-send-flow: 2. the helper's rules; the world's values kept apart; mutants of the screen's file");
+console.log("\ncheck-send-flow: 2. the helper's rules; the world's values kept apart; mutants of the screen's parts");
 
 /** The scenarios of `names` run with `overlay`, as "name: first difference" for each that differs from the record. */
 async function differing(overlay, names) {
@@ -466,15 +471,36 @@ function applyPairs(rel, text, pairs) {
   }
   return { text: out, why: '' };
 }
-/** The overlay of a mutant of the screen's file: [[from, to], ...]; null with the reason when an anchor is lost. */
+// The parts of the Send screen a mutant may be planted in: the screen's file (the layout, the state and the review)
+// and the send step it calls.
+const MUTANT_PARTS = [SCREEN_FILE, FLOW_FILE];
+/**
+ * The overlay of a mutant of the screen's parts: [[from, to], ...], each pair applied in the one part that holds its
+ * anchor. Null with the reason when an anchor is found in no part, in more than one, or more than once in its part.
+ * `planted` names the part of each pair, in order.
+ */
 function overlayOf(pairs) {
-  const { text, why } = applyPairs(SCREEN_FILE, readApp(SCREEN_FILE), pairs);
-  return text === null ? { overlay: null, why } : { overlay: { [SCREEN_FILE]: text }, why: '' };
+  const texts = Object.fromEntries(MUTANT_PARTS.map((rel) => [rel, readApp(rel)]));
+  const planted = [];
+  for (const [from, to] of pairs) {
+    const holders = MUTANT_PARTS.filter((rel) => texts[rel].includes(from));
+    if (holders.length !== 1) {
+      return { overlay: null, planted, why: `mutant not built: anchor found in ${holders.length} parts (${holders.join(', ') || 'none'}): ${from.slice(0, 100)}` };
+    }
+    const { text, why } = applyPairs(holders[0], texts[holders[0]], [[from, to]]);
+    if (text === null) return { overlay: null, planted, why };
+    texts[holders[0]] = text;
+    planted.push(holders[0]);
+  }
+  const overlay = Object.fromEntries(MUTANT_PARTS.filter((rel) => texts[rel] !== readApp(rel)).map((rel) => [rel, texts[rel]]));
+  return { overlay, planted, why: '' };
 }
-/** A mutant of the screen's file, caught when a scenario of `names` differs from the record (a mutant that does not load is not a catch). */
+/** The parts a mutant was planted in, by file name, for its line. */
+const plantedText = (planted) => [...new Set(planted)].map((rel) => rel.split('/').pop()).join(' and ') || 'no part';
+/** A mutant of the screen's parts, caught when a scenario of `names` differs from the record (a mutant that does not load is not a catch). */
 async function screenMutant(what, pairs, names) {
-  const name = `MUTANT (${what}) is caught by the record`;
-  const { overlay, why } = overlayOf(pairs);
+  const { overlay, why, planted } = overlayOf(pairs);
+  const name = `MUTANT (${what}) [planted in ${plantedText(planted)}] is caught by the record`;
   if (overlay === null) {
     check(name, false, why);
     return;
@@ -490,7 +516,7 @@ async function screenMutant(what, pairs, names) {
   check(name, diffs.length > 0 && !loadError, loadError ? `the mutant did not load: ${loadError}` : diffs[0] ?? 'every scenario named ran as recorded');
 }
 
-check("the helper compiles the screen's own file and no other", json(screenFilesLoaded()) === json([SCREEN_FILE]), json(screenFilesLoaded()));
+check("the helper compiles the screen's own file and its send step, and no other", json(screenFilesLoaded()) === json([SCREEN_FILE, FLOW_FILE]), json(screenFilesLoaded()));
 {
   /** The first event of a scenario run with `line` put first in the screen's file. */
   const firstEventWith = async (line) => (await runScenario(scenarios()['evm: the form as it opens'], { overlay: { [SCREEN_FILE]: `${line}\n${readApp(SCREEN_FILE)}` } }))[0];
@@ -543,21 +569,24 @@ check("the helper compiles the screen's own file and no other", json(screenFiles
   check("the world's confusable values are distinct in every scenario (SEND_WORLD_RULE)", problems.length === 0, problems.slice(0, 5).join('; '));
 }
 
-// ---- The key read moved before the device prompt, for every family and source.
-const PROMPT_AT = '    const auth = await requireLocalAuth(';
-const EOA_SIGN_AT = '      const sent = await signWith(signChainId, quotedFrom, async (signer) => {';
-const AA_SIGN_AT = "        const { userOpHash } = await signWith(route.params.chainId, quotedFrom, (signer) =>\n          sendAa(bundle, signer, quote, { kind: 'send', resend: resendFor(quote) }),\n        );";
+// ---- The key read moved before the device prompt, for every family and source (planted in send-flow.ts).
+const PROMPT_AT = '  const auth = await requireLocalAuth(';
+const EOA_SIGN_AT = '    const sent = await signWith(signChainId, quotedFrom, async (signer) => {';
+const AA_SIGN_AT = "      const { userOpHash } = await signWith(route.params.chainId, quotedFrom, (signer) =>\n        sendAa(bundle, signer, quote, { kind: 'send', resend: resendFor(quote) }),\n      );";
 const LATE_PROMPT = "{ const late = await requireLocalAuth('moved'); if (!late.ok) throw new Error(late.message); }";
+// The chain ids a mutant's condition names, written into it as text (the flow file imports none of them).
+const BTC = json(SLOT.btc);
+const SIGNET = json(/export const BITCOIN_SIGNET_CAIP2 = '([^']+)';/.exec(readApp('src/config/defaults.ts'))?.[1] ?? 'not found');
 /** The device prompt skipped for the family of `cond` and asked inside signWith (after the key) instead. */
 const promptAfterKey = (cond, aa) => [
-  [PROMPT_AT, `    const auth = (${cond}) ? { ok: true as const, gated: true } : await requireLocalAuth(`],
+  [PROMPT_AT, `  const auth = (${cond}) ? { ok: true as const, gated: true } : await requireLocalAuth(`],
   aa
-    ? [AA_SIGN_AT, `        const { userOpHash } = await signWith(route.params.chainId, quotedFrom, async (signer) => {\n          if (${cond}) ${LATE_PROMPT}\n          return sendAa(bundle, signer, quote, { kind: 'send', resend: resendFor(quote) });\n        });`]
-    : [EOA_SIGN_AT, `${EOA_SIGN_AT}\n        if (${cond}) ${LATE_PROMPT}`],
+    ? [AA_SIGN_AT, `      const { userOpHash } = await signWith(route.params.chainId, quotedFrom, async (signer) => {\n        if (${cond}) ${LATE_PROMPT}\n        return sendAa(bundle, signer, quote, { kind: 'send', resend: resendFor(quote) });\n      });`]
+    : [EOA_SIGN_AT, `${EOA_SIGN_AT}\n      if (${cond}) ${LATE_PROMPT}`],
 ];
 async function keyMutant(what, pairs, families) {
-  const name = `MUTANT (the key read moved before the device prompt: ${what}) fails "${NO_KEY.slice(0, 40)}…"`;
-  const { overlay, why } = overlayOf(pairs);
+  const { overlay, why, planted } = overlayOf(pairs);
+  const name = `MUTANT (the key read moved before the device prompt: ${what}) [planted in ${plantedText(planted)}] fails "${NO_KEY.slice(0, 40)}…"`;
   if (overlay === null) {
     check(name, false, why);
     return;
@@ -579,25 +608,23 @@ await keyMutant('Ethereum, regular account', promptAfterKey("quote.kind === 'evm
 await keyMutant('Ethereum, imported key', promptAfterKey("quote.kind === 'evm' && activeAccount?.imported === true", false), ['Ethereum, imported key']);
 await keyMutant('token, regular account', promptAfterKey("quote.kind === 'erc20'", false), ['token, regular account']);
 await keyMutant('NFT, regular account', promptAfterKey("quote.kind === 'nft'", false), ['NFT, regular account']);
-await keyMutant('Bitcoin', promptAfterKey("quote.kind === 'utxo' && route.params.chainId === BITCOIN_CHAIN_ID && endpoint?.network.chainId !== BITCOIN_SIGNET_CAIP2", false), ['Bitcoin']);
-await keyMutant('Bitcoin signet', promptAfterKey("quote.kind === 'utxo' && endpoint?.network.chainId === BITCOIN_SIGNET_CAIP2", false), ['Bitcoin signet']);
-await keyMutant('Dogecoin', promptAfterKey("quote.kind === 'utxo' && route.params.chainId !== BITCOIN_CHAIN_ID", false), ['Dogecoin']);
+await keyMutant('Bitcoin', promptAfterKey(`quote.kind === 'utxo' && route.params.chainId === ${BTC} && endpoint?.network.chainId !== ${SIGNET}`, false), ['Bitcoin']);
+await keyMutant('Bitcoin signet', promptAfterKey(`quote.kind === 'utxo' && endpoint?.network.chainId === ${SIGNET}`, false), ['Bitcoin signet']);
+await keyMutant('Dogecoin', promptAfterKey(`quote.kind === 'utxo' && route.params.chainId !== ${BTC}`, false), ['Dogecoin']);
 await keyMutant('Solana and Solana devnet', promptAfterKey("quote.kind === 'sol'", false), ['Solana', 'Solana devnet']);
 await keyMutant('smart account, owner key', promptAfterKey("quote.kind === 'aa' && !quote.tokenGas && !quote.token", true), ['smart account, owner key']);
 await keyMutant('smart account, owner key, token', promptAfterKey("quote.kind === 'aa' && !quote.tokenGas && quote.token !== undefined", true), ['smart account, owner key, token']);
 await keyMutant('smart account, fee in USDC', promptAfterKey("quote.kind === 'aa' && quote.tokenGas !== undefined", true), ['smart account, fee in USDC', 'smart account, fee in USDC, no estimate before the prompt']);
-{
-  // The passkey's path reads no key at all: a key read put before its send (the platform prompt) is caught.
-  const PASSKEY_SEND_AT = '        const { userOpHash, gasEstimateSource } = await sendPasskeyCalls(';
-  await keyMutant('smart account, passkey (a key read on the path that reads none)',
-    [[PASSKEY_SEND_AT, `        await signWith(route.params.chainId, quotedFrom, async () => undefined);\n${PASSKEY_SEND_AT}`]],
-    ['smart account, passkey', 'smart account, passkey, token']);
-}
+const PASSKEY_SEND_AT = '      const { userOpHash, gasEstimateSource } = await sendPasskeyCalls(';
+// The passkey's path reads no key at all: a key read put before its send (the platform prompt) is caught.
+await keyMutant('smart account, passkey (a key read on the path that reads none)',
+  [[PASSKEY_SEND_AT, `      await signWith(route.params.chainId, quotedFrom, async () => undefined);\n${PASSKEY_SEND_AT}`]],
+  ['smart account, passkey', 'smart account, passkey, token']);
 
-// ---- The gates moved or dropped, for every family and source, caught by the order of the gates.
+// ---- The gates moved or dropped, for every family and source, caught by the order of the gates (planted in send-flow.ts).
 async function gateMutant(what, pairs, families) {
-  const name = `MUTANT (${what}) fails the GATE ORDER of ${families.join(', ')}`;
-  const { overlay, why } = overlayOf(pairs);
+  const { overlay, why, planted } = overlayOf(pairs);
+  const name = `MUTANT (${what}) [planted in ${plantedText(planted)}] fails the GATE ORDER of ${families.join(', ')}`;
   if (overlay === null) {
     check(name, false, why);
     return;
@@ -609,84 +636,85 @@ async function gateMutant(what, pairs, families) {
   const loadError = problems.find((p) => p.includes('did not run (["error","load:'));
   check(name, names.length > 0 && problems.length > 0 && !loadError, loadError ?? problems[0] ?? 'every send passed its gates in order');
 }
-const SPENDING_AT = "    if (quote.kind === 'evm' || quote.kind === 'erc20' || quote.kind === 'nft' || quote.kind === 'aa') {";
-const AUTH_REFUSED_AT = "    if (!auth.ok) {\n      Alert.alert(tx('Not sent'), auth.message);\n      return;\n    }";
+const SPENDING_AT = "  if (quote.kind === 'evm' || quote.kind === 'erc20' || quote.kind === 'nft' || quote.kind === 'aa') {";
+const AUTH_REFUSED_AT = "  if (!auth.ok) {\n    Alert.alert(tx('Not sent'), auth.message);\n    return;\n  }";
 const LATE_GATE = "{ const w = await spendingGateForQuote({ chain: evmChain.caip2, owner: quotedFrom, from: quotedFrom, quote, url: sendUrl, authenticateOverride: false }); if (!w) return; }";
 /** The spending gate skipped for the family of `cond` and asked after the device prompt instead. */
 const gateAfterPrompt = (cond) => [
-  [SPENDING_AT, `    if (!(${cond}) && (quote.kind === 'evm' || quote.kind === 'erc20' || quote.kind === 'nft' || quote.kind === 'aa')) {`],
-  [AUTH_REFUSED_AT, `${AUTH_REFUSED_AT}\n    if (${cond}) ${LATE_GATE}`],
+  [SPENDING_AT, `  if (!(${cond}) && (quote.kind === 'evm' || quote.kind === 'erc20' || quote.kind === 'nft' || quote.kind === 'aa')) {`],
+  [AUTH_REFUSED_AT, `${AUTH_REFUSED_AT}\n  if (${cond}) ${LATE_GATE}`],
 ];
 await gateMutant('the spending gate moved after the device prompt: Ethereum', gateAfterPrompt("quote.kind === 'evm'"), ['Ethereum, regular account', 'Ethereum, imported key']);
 await gateMutant('the spending gate moved after the device prompt: token', gateAfterPrompt("quote.kind === 'erc20'"), ['token, regular account']);
 await gateMutant('the spending gate moved after the device prompt: NFT', gateAfterPrompt("quote.kind === 'nft'"), ['NFT, regular account']);
 await gateMutant('the spending gate moved after the device prompt: smart account', gateAfterPrompt("quote.kind === 'aa'"), ['smart account, owner key', 'smart account, owner key, token', 'smart account, fee in USDC']);
-await gateMutant("the spending gate dropped on the passkey's path", [[SPENDING_AT, "    if (!(quote.kind === 'aa' && quote.passkey) && (quote.kind === 'evm' || quote.kind === 'erc20' || quote.kind === 'nft' || quote.kind === 'aa')) {"]], ['smart account, passkey', 'smart account, passkey, token']);
-await gateMutant('a spending gate given to Bitcoin, Dogecoin and Solana', [[SPENDING_AT, "    if (quote.kind === 'evm' || quote.kind === 'erc20' || quote.kind === 'nft' || quote.kind === 'aa' || quote.kind === 'utxo' || quote.kind === 'sol') {"]], ['Bitcoin', 'Bitcoin signet', 'Dogecoin', 'Solana', 'Solana devnet']);
-const PROMPT_DROPPED = (cond) => [[PROMPT_AT, `    const auth = (${cond}) ? { ok: true as const, gated: true } : await requireLocalAuth(`]];
-await gateMutant('the device prompt dropped: Bitcoin and Bitcoin signet', PROMPT_DROPPED("quote.kind === 'utxo' && route.params.chainId === BITCOIN_CHAIN_ID"), ['Bitcoin', 'Bitcoin signet']);
-await gateMutant('the device prompt dropped: Dogecoin', PROMPT_DROPPED("quote.kind === 'utxo' && route.params.chainId !== BITCOIN_CHAIN_ID"), ['Dogecoin']);
+await gateMutant("the spending gate dropped on the passkey's path", [[SPENDING_AT, "  if (!(quote.kind === 'aa' && quote.passkey) && (quote.kind === 'evm' || quote.kind === 'erc20' || quote.kind === 'nft' || quote.kind === 'aa')) {"]], ['smart account, passkey', 'smart account, passkey, token']);
+await gateMutant('a spending gate given to Bitcoin, Dogecoin and Solana', [[SPENDING_AT, "  if (quote.kind === 'evm' || quote.kind === 'erc20' || quote.kind === 'nft' || quote.kind === 'aa' || quote.kind === 'utxo' || quote.kind === 'sol') {"]], ['Bitcoin', 'Bitcoin signet', 'Dogecoin', 'Solana', 'Solana devnet']);
+const PROMPT_DROPPED = (cond) => [[PROMPT_AT, `  const auth = (${cond}) ? { ok: true as const, gated: true } : await requireLocalAuth(`]];
+await gateMutant('the device prompt dropped: Bitcoin and Bitcoin signet', PROMPT_DROPPED(`quote.kind === 'utxo' && route.params.chainId === ${BTC}`), ['Bitcoin', 'Bitcoin signet']);
+await gateMutant('the device prompt dropped: Dogecoin', PROMPT_DROPPED(`quote.kind === 'utxo' && route.params.chainId !== ${BTC}`), ['Dogecoin']);
 await gateMutant('the device prompt dropped: Solana', PROMPT_DROPPED("quote.kind === 'sol'"), ['Solana', 'Solana devnet']);
 await gateMutant('the device prompt dropped: Ethereum, token and NFT', PROMPT_DROPPED("quote.kind === 'evm' || quote.kind === 'erc20' || quote.kind === 'nft'"), ['Ethereum, regular account', 'Ethereum, imported key', 'token, regular account', 'NFT, regular account']);
 await gateMutant('the device prompt dropped: smart account', PROMPT_DROPPED("quote.kind === 'aa'"), ['smart account, owner key', 'smart account, owner key, token', 'smart account, fee in USDC', 'smart account, fee in USDC, no estimate before the prompt']);
-await gateMutant("a device prompt given to the passkey's path", [['        const { userOpHash, gasEstimateSource } = await sendPasskeyCalls(', "        await requireLocalAuth('passkey');\n        const { userOpHash, gasEstimateSource } = await sendPasskeyCalls("]], ['smart account, passkey', 'smart account, passkey, token']);
-const BUNDLER_AT = '      if (preBundle) {';
-await gateMutant("the bundler's check dropped: smart account with the owner's key", [[BUNDLER_AT, '      if (preBundle && (quote.passkey || quote.tokenGas)) {']], ['smart account, owner key', 'smart account, owner key, token']);
-await gateMutant("the bundler's check dropped: fee in USDC", [[BUNDLER_AT, '      if (preBundle && !quote.tokenGas) {']], ['smart account, fee in USDC', 'smart account, fee in USDC, no estimate before the prompt']);
-await gateMutant("the bundler's check dropped: passkey", [[BUNDLER_AT, '      if (preBundle && !quote.passkey) {']], ['smart account, passkey', 'smart account, passkey, token']);
-await gateMutant('the "approved" stage dropped: smart account', [["    if (quote.kind === 'aa') await afterDeviceApproval(step);", "    if (quote.kind === 'aa' && quote.tokenGas) await afterDeviceApproval(step);"]], ['smart account, owner key', 'smart account, owner key, token']);
-await gateMutant('the endpoint read at the send dropped: every family', [["      currentUrl = (await getEndpoint(route.params.chainId))?.url ?? null;", '      currentUrl = quotedUrl;']], Object.keys(EXPECTED_GATES));
+await gateMutant("a device prompt given to the passkey's path", [[PASSKEY_SEND_AT, `      await requireLocalAuth('passkey');\n${PASSKEY_SEND_AT}`]], ['smart account, passkey', 'smart account, passkey, token']);
+const BUNDLER_AT = '    if (preBundle) {';
+await gateMutant("the bundler's check dropped: smart account with the owner's key", [[BUNDLER_AT, '    if (preBundle && (quote.passkey || quote.tokenGas)) {']], ['smart account, owner key', 'smart account, owner key, token']);
+await gateMutant("the bundler's check dropped: fee in USDC", [[BUNDLER_AT, '    if (preBundle && !quote.tokenGas) {']], ['smart account, fee in USDC', 'smart account, fee in USDC, no estimate before the prompt']);
+await gateMutant("the bundler's check dropped: passkey", [[BUNDLER_AT, '    if (preBundle && !quote.passkey) {']], ['smart account, passkey', 'smart account, passkey, token']);
+await gateMutant('the "approved" stage dropped: smart account', [["  if (quote.kind === 'aa') await afterDeviceApproval(step);", "  if (quote.kind === 'aa' && quote.tokenGas) await afterDeviceApproval(step);"]], ['smart account, owner key', 'smart account, owner key, token']);
+await gateMutant('the endpoint read at the send dropped: every family', [['    currentUrl = (await getEndpoint(route.params.chainId))?.url ?? null;', '    currentUrl = quotedUrl;']], Object.keys(EXPECTED_GATES));
 await gateMutant("the bundler's check after the spending gate: smart account", [
-  [BUNDLER_AT, '      if (false) {'],
-  ['      if (!withinLimits) return;\n    }', '      if (!withinLimits) return;\n    }\n    if (quote.kind === \'aa\' && aaBundle.current) await checkAaQuoteBeforeApproval(aaBundle.current.bundler, quote);'],
+  [BUNDLER_AT, '    if (false) {'],
+  ['    if (!withinLimits) return;\n  }', "    if (!withinLimits) return;\n  }\n  if (quote.kind === 'aa' && aaBundle.current) await checkAaQuoteBeforeApproval(aaBundle.current.bundler, quote);"],
 ], ['smart account, owner key', 'smart account, fee in USDC', 'smart account, passkey']);
 
-// ---- A refusal not ending the send, caught by its line and by the record.
+// ---- A refusal not ending the send (planted in send-flow.ts).
 {
-  const pairs = [[AUTH_REFUSED_AT, "    if (!auth.ok) {\n      Alert.alert(tx('Not sent'), auth.message);\n    }"]];
-  const { overlay, why } = overlayOf(pairs);
+  const { overlay, why, planted } = overlayOf([[AUTH_REFUSED_AT, "  if (!auth.ok) {\n    Alert.alert(tx('Not sent'), auth.message);\n  }"]]);
   const names = Object.keys(NOW).filter((n) => NOW[n].some((e) => e[0] === 'auth' && e[1] === 'cancel'));
   const problems = overlay === null ? [why] : endProblems(await tracesOf(overlay, names));
-  check(`MUTANT (a cancelled device prompt not ending the send) fails "${ENDS.slice(0, 40)}…"`, overlay !== null && problems.length > 0, problems[0] ?? 'nothing followed the refusal');
+  check(`MUTANT (a cancelled device prompt not ending the send) [planted in ${plantedText(planted)}] fails "${ENDS.slice(0, 40)}…"`, overlay !== null && problems.length > 0, problems[0] ?? 'nothing followed the refusal');
 }
 {
-  const pairs = [['      if (!withinLimits) return;', '      void withinLimits;']];
-  const { overlay, why } = overlayOf(pairs);
+  const { overlay, why, planted } = overlayOf([['    if (!withinLimits) return;', '    void withinLimits;']]);
   const names = Object.keys(NOW).filter((n) => NOW[n].some((e) => e[0] === 'spending' && e[1] === false));
   const problems = overlay === null ? [why] : endProblems(await tracesOf(overlay, names));
-  check(`MUTANT (a refusal of the spending gate not ending the send) fails "${ENDS.slice(0, 40)}…"`, overlay !== null && problems.length > 0, problems[0] ?? 'nothing followed the refusal');
+  check(`MUTANT (a refusal of the spending gate not ending the send) [planted in ${plantedText(planted)}] fails "${ENDS.slice(0, 40)}…"`, overlay !== null && problems.length > 0, problems[0] ?? 'nothing followed the refusal');
 }
 
-// ---- Mutants of the screen's steps caught by the record.
-await screenMutant('the endpoint compared at the send dropped', [['    if (endpointChanged) {', '    if (false) {']],
+// ---- Mutants of the screen's steps caught by the record (each planted in the part that holds its anchor).
+await screenMutant('the endpoint compared at the send dropped', [['  if (endpointChanged) {', '  if (false) {']],
   ['evm: the endpoint changed between the review and the send', 'btc: the endpoint changed between the review and the send', 'aa: the endpoint changed between the review and the send', 'passkey: the endpoint changed between the review and the send']);
-await screenMutant("signWith given the active account's address instead of the review's (regular account)", [[EOA_SIGN_AT, '      const sent = await signWith(signChainId, account.address, async (signer) => {']],
+// The send step receives the address the quote was prepared for and knows no other account: the mutant that signs
+// with the active account's address is planted where the screen hands that address to the step.
+const HANDED_FROM_AT = '        quotedFrom,\n        quotedUrl,\n        route,\n';
+await screenMutant("the active account's address handed to the send step instead of the review's (regular account)", [[HANDED_FROM_AT, "        quotedFrom: quote?.kind === 'aa' ? quotedFrom : account.address,\n        quotedUrl,\n        route,\n"]],
   ['evm: the account changed between the review and the send', 'btc: the account changed between the review and the send']);
-await screenMutant("signWith given the active account's address instead of the review's (smart account)", [["        const { userOpHash } = await signWith(route.params.chainId, quotedFrom, (signer) =>", '        const { userOpHash } = await signWith(route.params.chainId, account.address, (signer) =>']],
+await screenMutant("the active account's address handed to the send step instead of the review's (smart account)", [[HANDED_FROM_AT, "        quotedFrom: quote?.kind === 'aa' ? account.address : quotedFrom,\n        quotedUrl,\n        route,\n"]],
   ['aa: the account changed between the review and the send']);
-await screenMutant('a signet send signed for the slot (Bitcoin mainnet)', [["    const signChainId = quote.kind === 'utxo' ? utxoSignChainFor(route.params.chainId, endpoint?.network.chainId) : route.params.chainId;", '    const signChainId = route.params.chainId;']],
+await screenMutant('a signet send signed for the slot (Bitcoin mainnet)', [["  const signChainId = quote.kind === 'utxo' ? utxoSignChainFor(route.params.chainId, endpoint?.network.chainId) : route.params.chainId;", '  const signChainId = route.params.chainId;']],
   ['signet: reviewed and sent with the signet key']);
 await screenMutant("Solana's send not given the network of its endpoint", [['sendSol(sendUrl, signer, quote, endpoint?.network.chainId)', 'sendSol(sendUrl, signer, quote, undefined)']],
   ['sol: reviewed and sent', 'sol: devnet: reviewed and sent']);
 await screenMutant("the quote's endpoint kept as the one asked first, not the one that answered", [['      setQuotedFrom(account.address);\n      setQuotedUrl(quoteUrl);', '      setQuotedFrom(account.address);\n      setQuotedUrl(start.url);']],
   ['evm: the quote failed over to another endpoint, chosen at the send too, sent through it', 'evm: the quote failed over to another endpoint, the first one chosen again at the send']);
-await screenMutant('the minimum-fee rehearsal not used up after its send', [['      consumeMinimumFeeRehearsal(quote);', '      void quote;']], ['evm: the minimum-fee rehearsal armed, sent and used up']);
-await screenMutant("the NFT gallery's cache not cleared after a send", [['        invalidateNftCache(activeAccount.index, evmChain.caip2);', '        void activeAccount;']], ['nft: a single NFT reviewed and sent']);
-await screenMutant('the "Send again" pin not used up by the owner\'s send', [["        // Slice p29-H: the \"Send again\" pin is used up by this send.\n        setResendPinParam(null);", '']],
+await screenMutant('the minimum-fee rehearsal not used up after its send', [['    consumeMinimumFeeRehearsal(quote);', '    void quote;']], ['evm: the minimum-fee rehearsal armed, sent and used up']);
+await screenMutant("the NFT gallery's cache not cleared after a send", [['      invalidateNftCache(activeAccount.index, evmChain.caip2);', '      void activeAccount;']], ['nft: a single NFT reviewed and sent']);
+await screenMutant('the "Send again" pin not used up by the owner\'s send', [['      // The "Send again" pin is used up by this send.\n      setResendPinParam(null);', '']],
   ['"Send again" of a dropped operation: pinned and used up']);
-await screenMutant('the charge above the approved limit treated as any failure', [['      if (quote.kind === \'aa\' && quote.tokenGas && e instanceof TokenGasChargeAboveLimitError) {', '      if (false) {']],
+await screenMutant('the charge above the approved limit treated as any failure', [["    if (quote.kind === 'aa' && quote.tokenGas && e instanceof TokenGasChargeAboveLimitError) {", '    if (false) {']],
   ['usdc fee: the charge rose above the approved limit']);
-await screenMutant('a broadcast with no answer kept on the confirm', [['      if (quote.kind === \'aa\' || isBroadcastOutcomeUnknown(e)) {', "      if (quote.kind === 'aa') {"]],
+await screenMutant('a broadcast with no answer kept on the confirm', [["    if (quote.kind === 'aa' || isBroadcastOutcomeUnknown(e)) {", "    if (quote.kind === 'aa') {"]],
   ['evm: the broadcast gets no answer in time, back to the form', 'btc: the broadcast gets no answer in time']);
-await screenMutant("the bundler's refusal not followed by a new review", [['          void onReview();\n          return;', '          return;']],
+await screenMutant("the bundler's refusal not followed by a new review", [['        void onReview();\n        return;', '        return;']],
   ['aa: the bundler check refuses before the prompt, quoted again', 'passkey: the bundler check refuses before the prompt']);
-await screenMutant("the passkey's own prompt not counted as the spending gate's authentication", [["        authenticateOverride: quote.kind === 'aa' && quote.passkey === true,", '        authenticateOverride: false,']],
+await screenMutant("the passkey's own prompt not counted as the spending gate's authentication", [["      authenticateOverride: quote.kind === 'aa' && quote.passkey === true,", '      authenticateOverride: false,']],
   ['passkey: switched on, reviewed, sent (no device prompt, no key)']);
-await screenMutant("the passkey's accepted spend not recorded", [['        void recordAcceptedSpend({', '        void ({']], ['passkey: switched on, reviewed, sent (no device prompt, no key)']);
-await screenMutant("the receipt's wait shortened", [["        void waitForAaReceipt(bundle, userOpHash, { timeoutMs: 120_000, pollMs: 3_000 }).then(\n          ({ raw, summary }) => {", "        void waitForAaReceipt(bundle, userOpHash, { timeoutMs: 60_000, pollMs: 3_000 }).then(\n          ({ raw, summary }) => {"]],
+await screenMutant("the passkey's accepted spend not recorded", [['      void recordAcceptedSpend({', '      void ({']], ['passkey: switched on, reviewed, sent (no device prompt, no key)']);
+await screenMutant("the receipt's wait shortened", [['      void waitForAaReceipt(bundle, userOpHash, { timeoutMs: 120_000, pollMs: 3_000 }).then(\n        ({ raw, summary }) => {', '      void waitForAaReceipt(bundle, userOpHash, { timeoutMs: 60_000, pollMs: 3_000 }).then(\n        ({ raw, summary }) => {']],
   ['aa: the switch, the address, reviewed, sent, the receipt found']);
-await screenMutant("the NFT's prompt not naming the item", [['          item: nftParams?.name ??', '          item: undefined ??']], ['nft: a single NFT reviewed and sent']);
-await screenMutant("the smart account's prompt in the slot's symbol", [['          ? sendApprovalPromptTitle(quote, evmChain.displaySymbol, nativeDecimals)', "          ? sendApprovalPromptTitle(quote, 'ETH', nativeDecimals)"]],
+await screenMutant("the NFT's prompt not naming the item", [['        item: nftParams?.name ??', '        item: undefined ??']], ['nft: a single NFT reviewed and sent']);
+await screenMutant("the smart account's prompt in the slot's symbol", [['        ? sendApprovalPromptTitle(quote, evmChain.displaySymbol, nativeDecimals)', "        ? sendApprovalPromptTitle(quote, 'ETH', nativeDecimals)"]],
   ['aa: the switch, the address, reviewed, sent, the receipt found']);
 await screenMutant('the network of the endpoint not compared at the review', [['    if (fresh.network.chainId !== network?.chainId) {', '    if (false) {']], ['evm: the network changed under the form, then reviewed']);
 await screenMutant("the name's answer at the review not compared", [["        if (recheck.kind !== 'same') {", '        if (false) {']], ['name: changed at the review', 'name: refused at the review']);
@@ -699,6 +727,42 @@ await screenMutant("the smart-account address of another key shown", [['  const 
   ['late: the smart-account address after a network change, the new one not yet read']);
 await screenMutant('the confirm\'s From row naming the active account instead of the quoted address', [['        <Row label="From account" value={fromName} sub={quotedFrom} theme={theme} />\n        <ImportedKeyNotice show={activeAccount?.imported === true} />\n        <Row label="To" value={quote.to} mono theme={theme} />\n        <RecipientContactNotice match={contactMatchFor(quote.to)} address={quote.to} />\n        {renderNameNote(quote.to)}\n        <Row\n          label="Amount"\n          value={`${exact(quote.amount, decimals)} ${symbol}`}', '        <Row label="From account" value={fromName} sub={account.address} theme={theme} />\n        <ImportedKeyNotice show={activeAccount?.imported === true} />\n        <Row label="To" value={quote.to} mono theme={theme} />\n        <RecipientContactNotice match={contactMatchFor(quote.to)} address={quote.to} />\n        {renderNameNote(quote.to)}\n        <Row\n          label="Amount"\n          value={`${exact(quote.amount, decimals)} ${symbol}`}']],
   ['evm: the account changed between the review and the send']);
+
+// ---- The send step opens no key: it loads nothing at run time (planted in send-flow.ts).
+{
+  const NATIVE = /^(react-native|@react-native-async-storage\/async-storage|expo-secure-store|expo-local-authentication)(\/|$)/;
+  // The files that hold or can open a key: the key vault, its keys, the device prompt's module, the imported-key
+  // code and the wallet provider (WalletContext.tsx and the hooks it is composed of, wallet-provider-source.mjs).
+  const KEY_FILES = ['src/wallet/storage.ts', 'src/wallet/store-keys.ts', 'src/wallet/biometric.ts', 'src/wallet/imported-keys.ts', ...WALLET_PROVIDER_FILES];
+  // Loading send-flow.ts loads nothing: its import closure (every file it imports at run time, and every file those
+  // import) is the file itself, with no package. Its type imports are erased; every function it calls, the wallet's
+  // signWith among them, is handed in by the screen.
+  const closureOf = (q) => q.importClosure(FLOW_FILE);
+  const loadsNothing = (c) => json(c.files) === json([FLOW_FILE]) && c.packages.length === 0 && c.dynamic.length === 0 && c.unresolved.length === 0;
+  const c = closureOf(appSource);
+  check('send-flow.ts opens no key: its import closure is the file itself, with no package, no dynamic load, and none of the key vault, its keys, the device prompt, the imported-key code or the wallet provider',
+    loadsNothing(c) && !c.files.some((f) => KEY_FILES.includes(f)), json(c));
+  /** A mutant of the closure: caught when the row above fails and the closure holds what the mutant brought in. */
+  const closureMutant = (what, overlay, brought) => {
+    const m = closureOf(appSource.withOverlay(overlay));
+    check(`MUTANT (${what}) [planted in send-flow.ts] fails the row "send-flow.ts opens no key"`, !loadsNothing(m) && brought(m), json(m));
+  };
+  closureMutant('storage.ts imported by a new file that send-flow.ts imports', {
+    'src/screens/send/moved-call-mutant.ts': "import { readPhrase } from '../../wallet/storage';\nexport const moved = readPhrase;\n",
+    [FLOW_FILE]: appSource.withCallInjected(FLOW_FILE, null, { importLine: "import { moved } from './moved-call-mutant';", statement: 'void moved;' }),
+  }, (m) => m.files.includes('src/wallet/storage.ts'));
+  closureMutant('send-flow.ts importing the imported-key code', {
+    [FLOW_FILE]: appSource.withCallInjected(FLOW_FILE, null, { importLine: "import { importedKeyBytes } from '../../wallet/imported-keys';", statement: 'void importedKeyBytes;' }),
+  }, (m) => m.files.includes('src/wallet/imported-keys.ts'));
+  closureMutant("send-flow.ts importing the wallet provider", {
+    [FLOW_FILE]: appSource.withCallInjected(FLOW_FILE, null, { importLine: "import { useWallet } from '../../wallet/WalletContext';", statement: 'void useWallet;' }),
+  }, (m) => m.files.includes('src/wallet/WalletContext.tsx'));
+  closureMutant('send-flow.ts importing the device prompt by value', {
+    [FLOW_FILE]: appSource.withCallInjected(FLOW_FILE, null, { importLine: "import { requireLocalAuth as prompt } from '../../wallet/biometric';", statement: 'void prompt;' }),
+  }, (m) => m.files.includes('src/wallet/biometric.ts'));
+  closureMutant('send-flow.ts importing react-native', { [FLOW_FILE]: `import { Alert as NativeAlert } from 'react-native';\nvoid NativeAlert;\n${readApp(FLOW_FILE)}` },
+    (m) => m.packages.some((p) => NATIVE.test(p.module)));
+}
 
 console.log(`\ncheck-send-flow: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

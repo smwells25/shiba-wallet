@@ -209,7 +209,7 @@ import { en as EN_TABLE } from '../src/i18n/en.ts';
 import { check, failed, passed, writeModuleCopies } from './harness.mjs';
 import { appSource } from './source-query.mjs';
 import { walletProviderText } from './wallet-provider-source.mjs';
-import { partsText, readScreen, screenParts } from './screen-parts.mjs';
+import { partHolding, partsText, readScreen, screenParts } from './screen-parts.mjs';
 
 // The Multisig screen's code is the route file and its parts (its views and the
 // flow and its hook under src/screens/multisig/, screen-parts.mjs): a pin on
@@ -557,8 +557,10 @@ console.log('check-multisig: honesty lines (exact text)');
   };
   check('confirm: the fee and total rows sit ABOVE the preview, whose note says "shown separately above" (source)', feeOrderOk(screen));
   {
-    const sendSrc = partsText(appSource, screenParts(appSource, 'Send'));
-    const aaFee = sendSrc.indexOf("label={quote.sponsored ? 'Network fee' : 'Max network fee (bundler estimate)'}");
+    // Both rows are read in the one part of the Send screen that holds the fee row.
+    const SEND_AA_FEE_AT = "label={quote.sponsored ? 'Network fee' : 'Max network fee (bundler estimate)'}";
+    const sendSrc = appSource.text(partHolding(appSource, screenParts(appSource, 'Send'), SEND_AA_FEE_AT));
+    const aaFee = sendSrc.indexOf(SEND_AA_FEE_AT);
     const aaPreview = sendSrc.indexOf('note={aaPreviewNote(quote)}');
     // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
     check('wiring: …the Send confirm’s order it follows: the smart-account fee row above its preview (source)', aaFee > 0 && aaPreview > aaFee);

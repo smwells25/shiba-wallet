@@ -120,7 +120,7 @@ const CONTRACT_AGE_UNKNOWN_LINE = en['risk.age.uncheckedLine'];
 const SEARCH_OLDER_ELSEWHERE_TITLE = en['approvals.searchElsewhere'];
 import { appSource } from './source-query.mjs';
 import { WC_SHEET_FILES, wcSheetText } from './wc-sheet-source.mjs';
-import { partsText, screenParts } from './screen-parts.mjs';
+import { partHolding, partsText, screenParts } from './screen-parts.mjs';
 
 async function checkRejects(name, promiseFn, pattern) {
   try {
@@ -1074,7 +1074,12 @@ console.log('own accounts on the risk card:');
   const riskSrc = (await import('node:fs')).readFileSync(new URL('../src/components/RiskWarnings.tsx', import.meta.url), 'utf8');
   check('RiskWarnings passes ownAccounts built from every account and the chain’s AA configuration', /ownWalletAddresses\(accountList, aa\)/.test(riskSrc) && /ownAccounts,/.test(riskSrc) && /getAaConfig\(evmChain\.caip2\)/.test(riskSrc));
   const sendSrc = partsText(appSource, screenParts(appSource, 'Send'));
-  const succ = sendSrc.slice(sendSrc.indexOf('const renderSuccessContact'), sendSrc.indexOf('<SaveContactInline', sendSrc.indexOf('const renderSuccessContact')));
+  // The success contact is read in the one part of the Send screen that holds its start, up to the offer in that part.
+  const SUCCESS_CONTACT_AT = 'const renderSuccessContact';
+  const successPart = appSource.text(partHolding(appSource, screenParts(appSource, 'Send'), SUCCESS_CONTACT_AT));
+  const successContactAt = successPart.indexOf(SUCCESS_CONTACT_AT);
+  const offerAt = successContactAt < 0 ? -1 : successPart.indexOf('<SaveContactInline', successContactAt);
+  const succ = offerAt > successContactAt ? successPart.slice(successContactAt, offerAt) : '';
   // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('wiring: success screen: an own address is named and returns BEFORE "Save as contact" is offered', /findOwnAddress\(address, ownAddresses\)/.test(succ) && /if \(own\) \{/.test(succ) && /one of your own accounts in this wallet/.test(succ));
   // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.

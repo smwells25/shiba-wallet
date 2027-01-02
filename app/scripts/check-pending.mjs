@@ -44,7 +44,7 @@ import { walletProviderText } from './wallet-provider-source.mjs';
 // The English of a string-table entry (src/i18n/en.ts read by structure), with its placeholders filled:
 // the sentences of wallet/broadcast-outcome.ts live only in the table.
 const catalogEnglish = (key, params) => appSource.catalogText(key, 'en', params);
-import { partsText, readScreen, screenParts } from './screen-parts.mjs';
+import { partHolding, partsText, readScreen, screenParts } from './screen-parts.mjs';
 
 const {
   MAX_PENDING_RECORDS,
@@ -1691,15 +1691,20 @@ console.log('check-pending: the minimum-fee rehearsal (Settings → Developer, p
   // Wiring (source): only the Send screen's regular-account native and token
   // branches ask for it; the sent quote turns it off; the confirm shows the
   // warning and the exact fees; Settings renders the switch on test networks only.
-  const sendScreen = partsText(appSource, screenParts(appSource, 'Send'));
+  // The counts below are over all of the Send screen's parts; the orders are read in the one part that holds their
+  // anchors.
+  const sendParts = screenParts(appSource, 'Send');
+  const sendScreen = partsText(appSource, sendParts);
   // The Review quote's branches (the Max handler above it has the same shape, so search from the AA branch on).
-  const aaAt = sendScreen.indexOf('      } else if (aaActive) {');
-  const tokenAt = sendScreen.indexOf('      } else if (token) {', aaAt);
-  const nativeAt = sendScreen.indexOf("      } else if (start.network.kind === 'evm-jsonrpc') {", tokenAt);
-  const solanaAt = sendScreen.indexOf("      } else if (start.network.kind === 'solana-jsonrpc') {", nativeAt);
-  const aaBranch = aaAt > 0 && tokenAt > aaAt ? sendScreen.slice(aaAt, tokenAt) : '';
-  const tokenBranch = nativeAt > tokenAt ? sendScreen.slice(tokenAt, nativeAt) : '';
-  const nativeBranch = solanaAt > nativeAt ? sendScreen.slice(nativeAt, solanaAt) : '';
+  const REVIEW_AA_AT = '      } else if (aaActive) {';
+  const reviewPart = appSource.text(partHolding(appSource, sendParts, REVIEW_AA_AT));
+  const aaAt = reviewPart.indexOf(REVIEW_AA_AT);
+  const tokenAt = reviewPart.indexOf('      } else if (token) {', aaAt);
+  const nativeAt = reviewPart.indexOf("      } else if (start.network.kind === 'evm-jsonrpc') {", tokenAt);
+  const solanaAt = reviewPart.indexOf("      } else if (start.network.kind === 'solana-jsonrpc') {", nativeAt);
+  const aaBranch = aaAt > 0 && tokenAt > aaAt ? reviewPart.slice(aaAt, tokenAt) : '';
+  const tokenBranch = nativeAt > tokenAt ? reviewPart.slice(tokenAt, nativeAt) : '';
+  const nativeBranch = solanaAt > nativeAt ? reviewPart.slice(nativeAt, solanaAt) : '';
   // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('wiring: Send: the native EOA quote passes minimumFee from the armed state for the active network',
     nativeBranch.includes('const minimumFee = minimumFeeRehearsalArmed(evmChain.caip2);') && nativeBranch.includes('...(minimumFee ? { minimumFee } : {}),'));
@@ -1709,11 +1714,14 @@ console.log('check-pending: the minimum-fee rehearsal (Settings → Developer, p
   // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('wiring: Send: the smart-account branch and the NFT branch never read the option',
     aaBranch.length > 0 && !/minimumFee|MinimumFee/.test(aaBranch) && (sendScreen.match(/minimumFeeRehearsalArmed\(/g) ?? []).length === 2 && (sendScreen.match(/repriceTokenQuoteAtMinimumFee\(/g) ?? []).length === 1);
-  const successAt = sendScreen.indexOf('      setResult(sent);');
-  const consumeAt = sendScreen.indexOf('      consumeMinimumFeeRehearsal(quote);');
+  // The send step (send/send-flow.ts), which the screen's onSend calls, holds the success and its catch.
+  const SEND_SUCCESS_AT = '    setResult(sent);';
+  const stepPart = appSource.text(partHolding(appSource, sendParts, SEND_SUCCESS_AT));
+  const successAt = stepPart.indexOf(SEND_SUCCESS_AT);
+  const consumeAt = stepPart.indexOf('    consumeMinimumFeeRehearsal(quote);');
   // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('wiring: Send: the option is consumed exactly once, right after a regular-account send succeeded (never on the error path)',
-    (sendScreen.match(/consumeMinimumFeeRehearsal\(/g) ?? []).length === 1 && successAt > 0 && consumeAt > successAt && consumeAt < sendScreen.indexOf('    } catch (e) {', successAt));
+    (sendScreen.match(/consumeMinimumFeeRehearsal\(/g) ?? []).length === 1 && successAt > 0 && consumeAt > successAt && consumeAt < stepPart.indexOf('\n  } catch (e) {', successAt));
   // The warning is asked of the Send screen's parts as structure (screen-parts.mjs), so it holds when the screen is
   // split up: two WarningBoxes with the warning, each under a rehearsal-quote condition, and the exact-fee line twice.
   const { callSites, elementsIn, guardsOf, mutantCaught, removed } = await import('./screen-parts.mjs');

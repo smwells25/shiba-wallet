@@ -308,20 +308,21 @@ check('…the Lend flow\'s three prompts ask the table: the approval\'s entry, l
 
 // Mutants of the scan: each is a copy of a file in memory, never the file itself.
 {
-  const SEND = 'src/screens/SendScreen.tsx';
+  // The Send screen's device prompt is in its send step, which the screen's onSend calls.
+  const SEND = 'src/screens/send/send-flow.ts';
   const sendText = readFileSync(join(APP, SEND), 'utf8');
-  const anchor = '    const auth = await requireLocalAuth(\n';
+  const anchor = '  const auth = await requireLocalAuth(\n';
   const at = sendText.split(anchor).length - 1;
-  check('the anchor of the scan\'s mutants is found once in SendScreen.tsx', at === 1, String(at));
+  check('the anchor of the scan\'s mutants is found once in send/send-flow.ts', at === 1, String(at));
   const caughtWith = (name, to, pattern) => {
     const r = problems(scan({ [SEND]: sendText.replace(anchor, to) }));
     check(`mutant caught: ${name}`, at === 1 && r.some((p) => pattern.test(p)), r.slice(0, 3).join('; '));
   };
-  caughtWith('a literal title', "    const auth0 = await requireLocalAuth('Approve sending');\n" + anchor, /an English literal: 'Approve sending'/);
-  caughtWith('a template title', '    const auth0 = await requireLocalAuth(`Approve sending ${symbol}`);\n' + anchor, /an English template/);
-  caughtWith('an English constant', '    const auth0 = await requireLocalAuth(SEND_PROMPT);\n' + anchor, /an English constant: SEND_PROMPT/);
-  caughtWith("the English entry through translateIn('en', …)", "    const auth0 = await requireLocalAuth(translateIn('en', 'prompt.send.amount', { amount: '1', symbol }));\n" + anchor, /translateIn\('en', …\)/);
-  caughtWith('one branch of a choice left English', "    const auth0 = await requireLocalAuth(quote.kind === 'nft' ? t('prompt.send.nft', { item: '' }) : 'Approve sending');\n" + anchor, /an English literal/);
+  caughtWith('a literal title', "  const auth0 = await requireLocalAuth('Approve sending');\n" + anchor, /an English literal: 'Approve sending'/);
+  caughtWith('a template title', '  const auth0 = await requireLocalAuth(`Approve sending ${symbol}`);\n' + anchor, /an English template/);
+  caughtWith('an English constant', '  const auth0 = await requireLocalAuth(SEND_PROMPT);\n' + anchor, /an English constant: SEND_PROMPT/);
+  caughtWith("the English entry through translateIn('en', …)", "  const auth0 = await requireLocalAuth(translateIn('en', 'prompt.send.amount', { amount: '1', symbol }));\n" + anchor, /translateIn\('en', …\)/);
+  caughtWith('one branch of a choice left English', "  const auth0 = await requireLocalAuth(quote.kind === 'nft' ? t('prompt.send.nft', { item: '' }) : 'Approve sending');\n" + anchor, /an English literal/);
   const lock = readFileSync(join(APP, LOCK_FILE), 'utf8');
   const lockAnchor = "  const outcome = await auth(t('prompt.lock.unlock'));";
   const r = problems(scan({ [LOCK_FILE]: lock.replace(lockAnchor, "  const outcome = await auth('Unlock Shiba Wallet');") }));
@@ -370,9 +371,6 @@ const PROMPT_USES = [
   ["src/screens/PasskeyScreen.tsx", "t('prompt.passkey.remove')"],
   ["src/screens/ProveOwnershipScreen.tsx", "t('prompt.proof.sign')"],
   ["src/screens/RecoverAccountScreen.tsx", "t('prompt.recovery.sendApprovals')"],
-  ["src/screens/SendScreen.tsx", "t(quote.standard === 'erc1155' ? 'prompt.send.nftCount' : 'prompt.send.nft', { count: quote.standard === 'erc1155' ? quote.amount.toString() : '', item: nftParams?.name ?? t('prompt.send.nftToken', { tokenId: quote.tokenId.toString(), contract: quote.contract }), })"],
-  ["src/screens/SendScreen.tsx", "t(quote.standard === 'erc1155' ? 'prompt.send.nftCount' : 'prompt.send.nft', { count: quote.standard === 'erc1155' ? quote.amount.toString() : '', item: nftParams?.name ?? t('prompt.send.nftToken', { tokenId: quote.tokenId.toString(), contract: quote.contract }), })"],
-  ["src/screens/SendScreen.tsx", "t('prompt.send.nftToken', { tokenId: quote.tokenId.toString(), contract: quote.contract })"],
   ["src/screens/SessionsScreen.tsx", "t('prompt.sessions.grant')"],
   ["src/screens/SessionsScreen.tsx", "t('prompt.recurring.approve')"],
   ["src/screens/SessionsScreen.tsx", "t('prompt.subscription.approve')"],
@@ -386,6 +384,9 @@ const PROMPT_USES = [
   ["src/screens/UpgradeAccountScreen.tsx", "t('prompt.upgrade.upgrade')"],
   ["src/screens/UpgradeAccountScreen.tsx", "t('prompt.upgrade.undo')"],
   ["src/screens/lend/useLendFlow.ts", "t('prompt.lend.fromSmart', { action: lendingActionLabel(plan) })"],
+  ["src/screens/send/send-flow.ts", "t(quote.standard === 'erc1155' ? 'prompt.send.nftCount' : 'prompt.send.nft', { count: quote.standard === 'erc1155' ? quote.amount.toString() : '', item: nftParams?.name ?? t('prompt.send.nftToken', { tokenId: quote.tokenId.toString(), contract: quote.contract }), })"],
+  ["src/screens/send/send-flow.ts", "t(quote.standard === 'erc1155' ? 'prompt.send.nftCount' : 'prompt.send.nft', { count: quote.standard === 'erc1155' ? quote.amount.toString() : '', item: nftParams?.name ?? t('prompt.send.nftToken', { tokenId: quote.tokenId.toString(), contract: quote.contract }), })"],
+  ["src/screens/send/send-flow.ts", "t('prompt.send.nftToken', { tokenId: quote.tokenId.toString(), contract: quote.contract })"],
   ["src/screens/settings/AppPinSection.tsx", "t('prompt.appLock.backup')"],
   ["src/screens/settings/AppPinSection.tsx", "t('prompt.appLock.passphraseCheck')"],
   ["src/screens/settings/CustomNetworksSection.tsx", "t('prompt.customNetwork.remove')"],

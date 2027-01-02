@@ -220,6 +220,7 @@ import { usePasskeyInfo } from '../wallet/usePasskeyInfo';
 import { NOTE_VIEW_SCROLL_PROPS, TransactionNoteField, dismissKeyboardThenClose } from '../components/TransactionNoteField';
 import { GasStandInNote, PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
 import { afterDeviceApproval, type PrePromptStep } from '../wallet/pre-prompt-guard';
+import { sendStep } from './send/send-flow';
 import { OfflineNotice, TechnicalDetail } from '../wallet/connectivity';
 import { PendingTransactionsSection } from '../components/PendingTransactions';
 import { recordPendingUserOperation, userOpResendFor } from '../wallet/pending-transactions';
@@ -1658,281 +1659,76 @@ export function SendScreen({ route, navigation }: Props) {
    * onSend directly (no bundler check, no guard, no line).
    */
   const onAaSendTap = () => void prePrompt.guard.run((step) => onSend(step));
-  const onSend = async (step: PrePromptStep = () => {}) => {
-    if (!quote || !quotedFrom || !quotedUrl) return;
-    // Quote pinning: the quote is one endpoint's answer. If the wallet would
-    // now use a different endpoint (failover elsewhere in the app, or a
-    // Settings change), refuse and ask for a fresh quote — never patch it.
-    let currentUrl: string | null = null;
-    try {
-      currentUrl = (await getEndpoint(route.params.chainId))?.url ?? null;
-    } catch {
-      currentUrl = null;
-    }
-    const endpointChanged = quoteEndpointChange(quotedUrl, currentUrl);
-    if (endpointChanged) {
-      Alert.alert(QUOTE_ENDPOINT_CHANGED_TITLE, endpointChanged);
-      setQuote(null);
-      setQuotedUrl(null);
-      setPhase('form');
-      return;
-    }
-    const sendUrl = quotedUrl;
-    if (quote.kind === 'aa') {
-      // The bundler's fee floor is re-read BEFORE any device check or
-      // passkey prompt (aa.ts checkAaQuoteBeforeApproval): when it rose
-      // above the reviewed fees, the user is told so and Review quotes
-      // again at once, without having approved anything. sendAa and
-      // sendPasskeyCalls repeat the check at send time.
-      const preBundle = aaBundle.current;
-      // The busy line names the bundler's gas estimate only when
-      // checkAaQuoteBeforeApproval really runs one: a quote prepareAaCalls
-      // made, a passkey quote (which carries that estimate) and a USDC-fee
-      // quote through ERC-7677 (phase 28). A Circle USDC-fee quote runs
-      // none, because its paymaster stub needs an owner-signed permit, so
-      // its check reads only the fee floor ('final').
-      step(preBundle && aaQuoteHasPrePromptEstimate(quote) ? 'bundler' : 'final');
-      if (preBundle) {
-        try {
-          await checkAaQuoteBeforeApproval(preBundle.bundler, quote);
-        } catch (e) {
-          const { title, detail } =
-            describeAaError(e, {
-              accountType: quote.accountType,
-              deployed: quote.deployed,
-              sender: quote.sender,
-              bundlerUrl: aaConfig?.bundlerUrl ?? null,
-            }) ?? describeError(e);
-          Alert.alert(title, detail);
-          setQuote(null);
-          setQuotedUrl(null);
-          setPhase('form');
-          void onReview();
-          return;
-        }
-      }
-    }
-    step('final');
-    // App-enforced spending limits (phase 12 item 3): after the eth_call or
-    // bundler-estimate gate (the button stays disabled until it passed or was
-    // overridden) and before the biometric gate. EVM sends only.
-    if (quote.kind === 'evm' || quote.kind === 'erc20' || quote.kind === 'nft' || quote.kind === 'aa') {
-      const withinLimits = await spendingGateForQuote({
-        chain: evmChain.caip2,
-        owner: quotedFrom,
-        from: quotedFrom,
+  // The send step (./send/send-flow.ts): the endpoint compared, the
+  // bundler's check, the spending limits, the device prompt and the send
+  // inside the wallet's signWith, for every family and source, with this
+  // screen's values at the press and its effects handed in.
+  const onSend = (step: PrePromptStep = () => {}) =>
+    sendStep(
+      {
         quote,
-        url: sendUrl,
-        authenticateOverride: quote.kind === 'aa' && quote.passkey === true,
-      });
-      if (!withinLimits) return;
-    }
-    if (quote.kind === 'aa' && quote.passkey) {
-      // Passkey-signed: no app-level biometric gate and no owner key. The
-      // platform passkey prompt that runs at submission IS the user
-      // verification, and the validator rejects assertions without the UV
-      // flag on-chain.
-      const bundle = aaBundle.current as PasskeyBundle | null;
-      if (!bundle?.passkey) {
-        Alert.alert(tx('Not sent'), tx('Passkey session expired; go back and review again.'));
-        return;
-      }
-      setPhase('sending');
-      try {
-        const { userOpHash, gasEstimateSource } = await sendPasskeyCalls(
-          bundle,
-          quote,
-          {
-            chain: evmChain.caip2,
-            sender: quote.sender,
-            owner: quotedFrom,
-            bundler: bundle.bundler,
-            kind: 'send',
-            resend: resendFor(quote),
-          },
-          // Counted before the broadcast (kept when the outcome is unknown).
-          { chain: evmChain.caip2, owner: quotedFrom, ...spendingInputForQuote(quote, quotedFrom) },
-        );
-        // Slice p33-15b: the "Send again" pin is used up by this send too
-        // (the passkey quote now holds it, as the owner path's does).
-        setResendPinParam(null);
-        // The passkey path bypasses sendAa's listeners: record the accepted
-        // operation for the spending limits here (already counted before the
-        // broadcast under the same hash, so nothing is added twice).
-        void recordAcceptedSpend({
-          scope: { chain: evmChain.caip2, owner: quotedFrom },
-          ...spendingInputForQuote(quote, quotedFrom),
-          ref: userOpHash,
-        });
-        setAaResult({ userOpHash, receiptState: 'pending', success: null, txHash: null });
-        rememberUserOperation(quote, userOpHash, gasEstimateSource);
-        setPhase('success');
-        void waitForAaReceipt(bundle, userOpHash, { timeoutMs: 120_000, pollMs: 3_000 }).then(
-          ({ summary }) =>
-            setAaResult((prev) =>
-              prev && prev.userOpHash === userOpHash
-                ? { ...prev, receiptState: 'found', success: summary.success, txHash: summary.txHash }
-                : prev,
-            ),
-          () =>
-            setAaResult((prev) =>
-              prev && prev.userOpHash === userOpHash ? { ...prev, receiptState: 'timeout' } : prev,
-            ),
-        );
-      } catch (e) {
-        const { title, detail } =
-          describeAaError(e, { accountType: 'kernel-v3.3', deployed: true }) ?? describeError(e);
-        Alert.alert(title, detail);
-        // A smart-account quote goes out at most once (aa.ts
-        // claimQuoteForSubmission): back to the form, where Review quotes
-        // again with fresh fees, instead of a confirm whose button would
-        // re-send the old figures.
-        setQuote(null);
-        setQuotedUrl(null);
-        setPhase('form');
-      }
-      return;
-    }
-    // Biometric gate (task 7): the final send confirmation requires local
-    // authentication whenever the device has enrolled biometrics. The title
-    // names the QUOTED amount, which is what gets signed: a Max amount the
-    // quote lowered (maxAdjustment) differs from the form's text.
-    const auth = await requireLocalAuth(
-      // An NFT quote exists only in NFT mode (the EOA path), where the
-      // route always carries the item's name; the token-id wording is a
-      // type-level fallback only.
-      quote.kind === 'nft'
-        ? t(quote.standard === 'erc1155' ? 'prompt.send.nftCount' : 'prompt.send.nft', {
-            count: quote.standard === 'erc1155' ? quote.amount.toString() : '',
-            item: nftParams?.name ?? t('prompt.send.nftToken', { tokenId: quote.tokenId.toString(), contract: quote.contract }),
-          })
-        : quote.kind === 'aa'
-          ? sendApprovalPromptTitle(quote, evmChain.displaySymbol, nativeDecimals)
-          : sendApprovalPromptTitle(quote, symbol, decimals),
+        quotedFrom,
+        quotedUrl,
+        route,
+        endpoint,
+        evmChain,
+        aaConfig,
+        aaBundle,
+        activeAccount,
+        nftParams,
+        symbol,
+        decimals,
+        nativeDecimals,
+        utxoOptions,
+      },
+      {
+        signWith,
+        requireLocalAuth,
+        afterDeviceApproval,
+        getEndpoint,
+        sendEvm,
+        sendErc20,
+        sendNft,
+        sendSol,
+        sendUtxo,
+        checkAaQuoteBeforeApproval,
+        sendAa,
+        sendPasskeyCalls,
+        waitForAaReceipt,
+        spendingGateForQuote,
+        spendingInputForQuote,
+        recordAcceptedSpend,
+        consumeMinimumFeeRehearsal,
+        invalidateNftCache,
+        invalidateAccountDelegation,
+        resendFor,
+        rememberUserOperation,
+        quoteEndpointChange,
+        aaQuoteHasPrePromptEstimate,
+        utxoSignChainFor,
+        minimumFeeRehearsalOf,
+        tokenGasChargeFromReceipt,
+        isBroadcastOutcomeUnknown,
+        TokenGasChargeAboveLimitError,
+        t,
+        tx,
+        sendApprovalPromptTitle,
+        QUOTE_ENDPOINT_CHANGED_TITLE,
+        describeError,
+        describeAaError,
+        describeTokenGasError,
+        Alert,
+        onReview,
+        setPhase,
+        setQuote,
+        setQuotedUrl,
+        setFormError,
+        setResult,
+        setAaResult,
+        setResendPinParam,
+      },
+      step,
     );
-    if (!auth.ok) {
-      Alert.alert(tx('Not sent'), auth.message);
-      return;
-    }
-    // Pass p28-emu5 finding 2: a smart-account confirm shows the 'approved'
-    // line while the signing key is prepared (pre-prompt-guard.ts
-    // afterDeviceApproval). A regular-account confirm has no guard or line.
-    if (quote.kind === 'aa') await afterDeviceApproval(step);
-    setPhase('sending');
-    try {
-      if (quote.kind === 'aa') {
-        const bundle = aaBundle.current;
-        if (!bundle) {
-          throw new Error('Smart-account session expired; go back and review again.');
-        }
-        const { userOpHash } = await signWith(route.params.chainId, quotedFrom, (signer) =>
-          sendAa(bundle, signer, quote, { kind: 'send', resend: resendFor(quote) }),
-        );
-        // Slice p29-H: the "Send again" pin is used up by this send.
-        setResendPinParam(null);
-        setAaResult({ userOpHash, receiptState: 'pending', success: null, txHash: null });
-        setPhase('success');
-        // Poll for the receipt in the background; the success screen shows
-        // "bundling…" until it lands (or the poll times out — the op may
-        // still be included later, the userOpHash stays the lookup key).
-        void waitForAaReceipt(bundle, userOpHash, { timeoutMs: 120_000, pollMs: 3_000 }).then(
-          ({ raw, summary }) => {
-            // The operation carried the EIP-7702 upgrade: re-read the
-            // account's status now that it is included.
-            if (quote.eip7702?.upgrade) invalidateAccountDelegation(quote.sender);
-            // USDC fee: the actual charge from the paymaster's event in the receipt.
-            const tokenGasCharge = quote.tokenGas
-              ? (tokenGasChargeFromReceipt(raw, {
-                  userOpHash,
-                  paymaster: quote.tokenGas.paymaster,
-                  token: quote.tokenGas.token,
-                  sender: quote.sender,
-                })?.actualTokenNeeded ?? null)
-              : undefined;
-            setAaResult((prev) =>
-              prev && prev.userOpHash === userOpHash
-                ? {
-                    ...prev,
-                    receiptState: 'found',
-                    success: summary.success,
-                    txHash: summary.txHash,
-                    ...(tokenGasCharge !== undefined ? { tokenGasCharge } : {}),
-                  }
-                : prev,
-            );
-          },
-          () =>
-            setAaResult((prev) =>
-              prev && prev.userOpHash === userOpHash
-                ? { ...prev, receiptState: 'timeout' }
-                : prev,
-            ),
-        );
-        return;
-      }
-      // A UTXO send quoted on Bitcoin signet is signed with the signet key
-      // (coin type 1; wallet/bitcoin-signet.ts utxoSignChainFor); the signer
-      // check refuses unless that key controls exactly the quoted address.
-      const signChainId = quote.kind === 'utxo' ? utxoSignChainFor(route.params.chainId, endpoint?.network.chainId) : route.params.chainId;
-      const sent = await signWith(signChainId, quotedFrom, async (signer) => {
-        // Token transfer: value 0, to = token contract, data = transfer
-        // calldata — through the same sendEvm signing/broadcast path.
-        if (quote.kind === 'erc20') return sendErc20(sendUrl, signer, quote);
-        // NFT transfer: value 0, to = NFT contract, data = safeTransferFrom
-        // calldata — through the same sendEvm signing/broadcast path.
-        if (quote.kind === 'nft') return sendNft(sendUrl, signer, quote, evmChain.explorerTxBase);
-        if (quote.kind === 'evm') return sendEvm(sendUrl, signer, quote, evmChain.explorerTxBase);
-        if (quote.kind === 'sol') return sendSol(sendUrl, signer, quote, endpoint?.network.chainId);
-        return sendUtxo(sendUrl, signChainId, signer, quote, utxoOptions);
-      });
-      setResult(sent);
-      // One-shot: a minimum-fee rehearsal quote that was just sent turns the
-      // Developer option off (a cancelled confirm never gets here).
-      consumeMinimumFeeRehearsal(quote);
-      // The gallery's cached list is stale once an NFT left the account.
-      if (quote.kind === 'nft' && activeAccount) {
-        invalidateNftCache(activeAccount.index, evmChain.caip2);
-      }
-      setPhase('success');
-    } catch (e) {
-      // USDC fee: the charge would now exceed the amount the user approved.
-      // Nothing was signed above that amount and nothing was sent; back to
-      // the form so Review shows the new worst case.
-      if (quote.kind === 'aa' && quote.tokenGas && e instanceof TokenGasChargeAboveLimitError) {
-        const described = describeTokenGasError(e, quote.tokenGas);
-        setQuote(null);
-        setQuotedUrl(null);
-        setFormError(described ? `${described.title}\n${described.detail}` : e.message);
-        setPhase('form');
-        return;
-      }
-      const { title, detail } =
-        (quote.kind === 'aa' && quote.tokenGas ? describeTokenGasError(e, quote.tokenGas) : null) ??
-        (quote.kind === 'aa'
-          ? describeAaError(e, {
-              accountType: quote.accountType,
-              deployed: quote.deployed,
-              sender: quote.sender,
-              bundlerUrl: aaConfig?.bundlerUrl ?? null,
-            })
-          : null) ?? describeError(e, minimumFeeRehearsalOf(quote) !== null);
-      Alert.alert(title, detail);
-      if (quote.kind === 'aa' || isBroadcastOutcomeUnknown(e)) {
-        // The smart-account quote was used up by this attempt (a bundler
-        // refusal, or the fee rose since the review): the retry must
-        // re-quote, so return to the form rather than to a confirm whose
-        // button would send the same figures again. The same for a regular
-        // transaction whose broadcast got no answer in time (phase 23 item
-        // 8): its quote is never broadcast again (send.ts broadcastRecorded)
-        // and Activity's pending list says what happened.
-        setQuote(null);
-        setQuotedUrl(null);
-        setPhase('form');
-        return;
-      }
-      setPhase('confirm');
-    }
-  };
 
   const inputStyle = [
     styles.input,
