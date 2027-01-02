@@ -272,23 +272,27 @@ export function overlayOf(pairs) {
 }
 /** The parts a mutant was planted in, by file name, for its line. */
 export const plantedText = (planted) => [...new Set(planted)].map((rel) => rel.split('/').pop()).join(' and ') || 'no part';
-/** A mutant of the screen's parts, caught when a scenario of `names` differs from the record (a mutant that does not load is not a catch). */
-export async function screenMutant(what, pairs, names) {
+/**
+ * The verdict on a mutant of the screen's parts: caught when a scenario of `names` differs from the record, and not
+ * caught when every one runs as recorded or when the mutant does not load. Returns the parts it was planted in, the
+ * verdict, the load error (when the mutant did not load) and the detail for its line.
+ */
+export async function screenVerdict(pairs, names) {
   const { overlay, why, planted } = overlayOf(pairs);
-  const name = `MUTANT (${what}) [planted in ${plantedText(planted)}] is caught by the record`;
-  if (overlay === null) {
-    check(name, false, why);
-    return;
-  }
+  if (overlay === null) return { planted, caught: false, loadError: undefined, detail: why };
   let diffs;
   try {
     diffs = await differing(overlay, names);
   } catch (e) {
-    check(name, false, `threw: ${e.message}`);
-    return;
+    return { planted, caught: false, loadError: undefined, detail: `threw: ${e.message}` };
   }
   const loadError = diffs.find((d) => d.includes('["error","load:'));
-  check(name, diffs.length > 0 && !loadError, loadError ? `the mutant did not load: ${loadError}` : diffs[0] ?? 'every scenario named ran as recorded');
+  return { planted, caught: diffs.length > 0 && !loadError, loadError, detail: loadError ? `the mutant did not load: ${loadError}` : diffs[0] ?? 'every scenario named ran as recorded' };
+}
+/** A mutant of the screen's parts, caught when a scenario of `names` differs from the record (a mutant that does not load is not a catch). */
+export async function screenMutant(what, pairs, names) {
+  const { planted, caught, detail } = await screenVerdict(pairs, names);
+  check(`MUTANT (${what}) [planted in ${plantedText(planted)}] is caught by the record`, caught, detail);
 }
 
 // ---- Anchors shared by the key mutants and the gate mutants (both planted in send-flow.ts).

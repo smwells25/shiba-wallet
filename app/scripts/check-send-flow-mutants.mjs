@@ -12,6 +12,12 @@
 // read from the record, which check-send-flow.mjs requires the current tree to
 // give event for event.
 //
+// Sections 1 to 3 each begin with the verdict they use, held on two made-up
+// mutants of the send step that it must not count as caught: a comment, which
+// changes nothing any scenario records, and a statement cut short, which does
+// not load. A verdict that counted either as caught would count a mutant as
+// caught that proves nothing.
+//
 //   0. The rules of the helper's stand-in React and loader, on which the
 //      record rests (flow-trace-probe.mjs; each is a row of check-send-flow.mjs,
 //      section 0). When one does not hold, the rest of this suite is not run.
@@ -38,7 +44,7 @@ import * as FLOW_TRACE from './flow-trace.mjs';
 import { probeRows } from './flow-trace-probe.mjs';
 import {
   BTC, ENDS, EXPECTED_GATES, PASSKEY_SEND_AT, PROMPT_AT,
-  endProblems, gateProblems, overlayOf, plantedText, scenariosSending, screenMutant, sendsByFamily, theRecord, tracesOf,
+  endProblems, gateProblems, overlayOf, plantedText, scenariosSending, screenMutant, screenVerdict, sendsByFamily, theRecord, tracesOf,
 } from './send-flow-rules.mjs';
 
 console.log("check-send-flow-mutants: 0. the rules of the helper's stand-in React and loader, on which the record rests");
@@ -60,19 +66,33 @@ const scenariosOf = (...families) => scenariosSending(BY_FAMILY, ...families);
 console.log('\ncheck-send-flow-mutants: 1. the gates moved or dropped, for every family and source');
 
 // ---- The gates moved or dropped, for every family and source, caught by the order of the gates (planted in send-flow.ts).
-async function gateMutant(what, pairs, families) {
+/**
+ * The verdict on a mutant of the gates: caught when a send of `families` does not pass its gates in order, and not
+ * caught when every send does or when the mutant does not load.
+ */
+async function gateVerdict(pairs, families) {
   const { overlay, why, planted } = overlayOf(pairs);
-  const name = `MUTANT (${what}) [planted in ${plantedText(planted)}] fails the GATE ORDER of ${families.join(', ')}`;
-  if (overlay === null) {
-    check(name, false, why);
-    return;
-  }
+  if (overlay === null) return { planted, caught: false, loadError: undefined, detail: why };
   const names = scenariosOf(...families);
   const traces = await tracesOf(overlay, names);
   const problems = gateProblems(traces, families);
   // A mutant that does not load is not a catch; a run the mutant stops (a held call it no longer makes) is one.
   const loadError = problems.find((p) => p.includes('did not run (["error","load:'));
-  check(name, names.length > 0 && problems.length > 0 && !loadError, loadError ?? problems[0] ?? 'every send passed its gates in order');
+  return { planted, caught: names.length > 0 && problems.length > 0 && !loadError, loadError, detail: loadError ?? problems[0] ?? 'every send passed its gates in order' };
+}
+async function gateMutant(what, pairs, families) {
+  const { planted, caught, detail } = await gateVerdict(pairs, families);
+  check(`MUTANT (${what}) [planted in ${plantedText(planted)}] fails the GATE ORDER of ${families.join(', ')}`, caught, detail);
+}
+// Two made-up mutants of the send step that no verdict may count as caught: a comment, which changes nothing any
+// scenario records, and a statement cut short, which does not load.
+const NOTHING_CHANGED = [[PROMPT_AT, `  // A planted comment that changes nothing.\n${PROMPT_AT}`]];
+const NOT_LOADING = [[PROMPT_AT, `  const auth = await ;\n${PROMPT_AT}`]];
+{
+  const unchanged = await gateVerdict(NOTHING_CHANGED, ['Ethereum, regular account']);
+  check("the gates' verdict: a planted change that no scenario records (a comment) is not counted as caught", !unchanged.caught && unchanged.loadError === undefined, unchanged.detail);
+  const unloaded = await gateVerdict(NOT_LOADING, ['Ethereum, regular account']);
+  check("the gates' verdict: a planted change that does not load is not counted as caught", !unloaded.caught && unloaded.loadError !== undefined, unloaded.detail);
 }
 const SPENDING_AT = "  if (quote.kind === 'evm' || quote.kind === 'erc20' || quote.kind === 'nft' || quote.kind === 'aa') {";
 const AUTH_REFUSED_AT = "  if (!auth.ok) {\n    Alert.alert(tx('Not sent'), auth.message);\n    return;\n  }";
@@ -109,20 +129,39 @@ await gateMutant("the bundler's check after the spending gate: smart account", [
 
 console.log("\ncheck-send-flow-mutants: 2. a refusal that does not end the send");
 // ---- A refusal not ending the send (planted in send-flow.ts).
-{
-  const { overlay, why, planted } = overlayOf([[AUTH_REFUSED_AT, "  if (!auth.ok) {\n    Alert.alert(tx('Not sent'), auth.message);\n  }"]]);
-  const names = Object.keys(RECORD).filter((n) => RECORD[n].some((e) => e[0] === 'auth' && e[1] === 'cancel'));
+/**
+ * The verdict on a mutant of a refusal: caught when, in a scenario of `names`, something of the send follows the
+ * refusal. A mutant that does not load is not caught either: its runs hold no event after the refusal.
+ */
+async function refusalVerdict(pairs, names) {
+  const { overlay, why, planted } = overlayOf(pairs);
   const problems = overlay === null ? [why] : endProblems(await tracesOf(overlay, names));
-  check(`MUTANT (a cancelled device prompt not ending the send) [planted in ${plantedText(planted)}] fails "${ENDS.slice(0, 40)}…"`, overlay !== null && problems.length > 0, problems[0] ?? 'nothing followed the refusal');
+  return { planted, caught: overlay !== null && problems.length > 0, detail: problems[0] ?? 'nothing followed the refusal' };
+}
+const CANCELLED = Object.keys(RECORD).filter((n) => RECORD[n].some((e) => e[0] === 'auth' && e[1] === 'cancel'));
+const LIMIT_REFUSED = Object.keys(RECORD).filter((n) => RECORD[n].some((e) => e[0] === 'spending' && e[1] === false));
+{
+  const unchanged = await refusalVerdict(NOTHING_CHANGED, CANCELLED);
+  check("the refusals' verdict: a planted change that no scenario records (a comment) is not counted as caught", !unchanged.caught, unchanged.detail);
+  const unloaded = await refusalVerdict(NOT_LOADING, CANCELLED);
+  check("the refusals' verdict: a planted change that does not load is not counted as caught", !unloaded.caught, unloaded.detail);
 }
 {
-  const { overlay, why, planted } = overlayOf([['    if (!withinLimits) return;', '    void withinLimits;']]);
-  const names = Object.keys(RECORD).filter((n) => RECORD[n].some((e) => e[0] === 'spending' && e[1] === false));
-  const problems = overlay === null ? [why] : endProblems(await tracesOf(overlay, names));
-  check(`MUTANT (a refusal of the spending gate not ending the send) [planted in ${plantedText(planted)}] fails "${ENDS.slice(0, 40)}…"`, overlay !== null && problems.length > 0, problems[0] ?? 'nothing followed the refusal');
+  const { planted, caught, detail } = await refusalVerdict([[AUTH_REFUSED_AT, "  if (!auth.ok) {\n    Alert.alert(tx('Not sent'), auth.message);\n  }"]], CANCELLED);
+  check(`MUTANT (a cancelled device prompt not ending the send) [planted in ${plantedText(planted)}] fails "${ENDS.slice(0, 40)}…"`, caught, detail);
+}
+{
+  const { planted, caught, detail } = await refusalVerdict([['    if (!withinLimits) return;', '    void withinLimits;']], LIMIT_REFUSED);
+  check(`MUTANT (a refusal of the spending gate not ending the send) [planted in ${plantedText(planted)}] fails "${ENDS.slice(0, 40)}…"`, caught, detail);
 }
 
 console.log("\ncheck-send-flow-mutants: 3. mutants of the screen's steps caught by the record");
+{
+  const unchanged = await screenVerdict(NOTHING_CHANGED, ['evm: reviewed, sent, Done']);
+  check("the record's verdict (screenMutant): a planted change that no scenario records (a comment) is not counted as caught", !unchanged.caught && unchanged.loadError === undefined, unchanged.detail);
+  const unloaded = await screenVerdict(NOT_LOADING, ['evm: reviewed, sent, Done']);
+  check("the record's verdict (screenMutant): a planted change that does not load is not counted as caught", !unloaded.caught && unloaded.loadError !== undefined, unloaded.detail);
+}
 // ---- Mutants of the screen's steps caught by the record (each planted in the part that holds its anchor).
 await screenMutant('the endpoint compared at the send dropped', [['  if (endpointChanged) {', '  if (false) {']],
   ['evm: the endpoint changed between the review and the send', 'btc: the endpoint changed between the review and the send', 'aa: the endpoint changed between the review and the send', 'passkey: the endpoint changed between the review and the send']);

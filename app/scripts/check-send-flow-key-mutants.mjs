@@ -28,6 +28,9 @@
 //   3. Why no other scenario is needed: each mutant leaves the send step's
 //      imports as they are; a send step that does not load stops every
 //      scenario; a key mutant that does not load is a FAIL line.
+//   4. The verdict's other conditions, held on two made-up mutants: a change
+//      that no scenario records is not counted as caught, and neither is a key
+//      read moved for every regular-account family when only one is named.
 //
 // A mutant that cannot be built is a FAIL line, never a pass. A mutant that
 // does not load is not a catch.
@@ -150,8 +153,19 @@ console.log('\ncheck-send-flow-key-mutants: 3. why the scenarios that send read 
   const stopped = Object.values(all).filter((t) => t.length === 1 && t[0][0] === 'error' && String(t[0][1]).startsWith('load:')).length;
   check(`a send step that does not load stops every scenario at its load, those that send and those that do not (${stopped} of ${Object.keys(all).length})`,
     MUTANT_PARTS.includes(FLOW_FILE) && notLoading[FLOW_FILE] !== readApp(FLOW_FILE) && stopped === Object.keys(RECORD).length && stopped === Object.keys(all).length, json(Object.values(all).find((t) => t.length !== 1)?.slice(0, 2)));
-  const { ok, loadError } = await keyVerdict(notLoading, ['Ethereum, regular account']);
+  // Judged for every family, so that no scenario counts as another family's and only the failed load refuses it.
+  const { ok, loadError } = await keyVerdict(notLoading, Object.keys(EXPECTED_GATES));
   check('…MUTANT caught: a key mutant that does not load is a FAIL line when run on the scenarios that send', !ok && loadError !== undefined, loadError ?? 'passed');
+}
+
+// ---- The verdict's other two conditions, held on made-up mutants: a change that no scenario records is not a catch,
+// and neither is a key read moved for other families as well as the one named.
+console.log("\ncheck-send-flow-key-mutants: 4. the key mutants' verdict on a change that catches nothing, or too much");
+{
+  const unchanged = await keyVerdict(overlayOf([[PROMPT_AT, `  // A planted comment that changes nothing.\n${PROMPT_AT}`]]).overlay, ['Ethereum, regular account']);
+  check("the key mutants' verdict: a planted change that no scenario records (a comment) is not counted as caught", !unchanged.ok && unchanged.loadError === undefined, unchanged.detail);
+  const everyRegular = await keyVerdict(overlayOf(promptAfterKey("quote.kind !== 'aa'", false)).overlay, ['Ethereum, regular account']);
+  check("the key mutants' verdict: a key read moved for other families too is not counted as caught for one of them", !everyRegular.ok && everyRegular.loadError === undefined, everyRegular.detail);
 }
 
 console.log(`\ncheck-send-flow-key-mutants: ${passed} passed, ${failed} failed`);
