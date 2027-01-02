@@ -34,14 +34,15 @@
 //      recorded as it is (the rows named TODAY'S BEHAVIOUR).
 //   2. The helper's own rules (what the table loads and refuses, its
 //      additions to flow-trace.mjs, the trace's keys, the signer it hands
-//      out), the world's values kept apart, and the send step's import
-//      closure: it loads no file and no package, so it cannot open a key; the
-//      key is opened only inside the wallet's signWith, which the screen
-//      hands in. Mutants of the helper's rules and of the closure are here,
-//      beside the rows they fail.
+//      out), the world's values kept apart, and the import closures of the
+//      send step and of the quoting: each loads no file and no package, so
+//      neither can open a key; the key is opened only inside the wallet's
+//      signWith, which the screen hands in. Mutants of the helper's rules and
+//      of the closures are here, beside the rows they fail.
 //
-// The mutants of the screen's parts (the screen's file and its send step,
-// src/screens/send/send-flow.ts), each planted in the part that holds its
+// The mutants of the screen's parts (the screen's file, its send step,
+// src/screens/send/send-flow.ts, and its quoting,
+// src/screens/send/quote-flow.ts), each planted in the part that holds its
 // anchor and held to the row above that it names, are in two suites of their
 // own, so that no one suite comes near the CI runner's time limit:
 // check-send-flow-key-mutants.mjs (the key read moved before the device
@@ -75,7 +76,7 @@ import * as FLOW_TRACE from './flow-trace.mjs';
 import { probeRows } from './flow-trace-probe.mjs';
 import { SEND_TABLE, SEND_WORLD_RULE, T, WORLD_CONSTANTS, runScenario, scenarios, screenFilesLoaded, withListIds } from './send-trace.mjs';
 import {
-  ENDS, EXPECTED_GATES, FIXTURE_FILE, FLOW_FILE, KEY_OPENINGS, KEY_SENDS, NO_KEY, SCREEN_FILE, SENDS,
+  ENDS, EXPECTED_GATES, FIXTURE_FILE, FLOW_FILE, KEY_OPENINGS, KEY_SENDS, NO_KEY, QUOTE_FILE, SCREEN_FILE, SENDS,
   endProblems, firstDifference, json, keyProblems, readApp, sendsByFamily, theRecord, tracesOf,
 } from './send-flow-rules.mjs';
 
@@ -273,12 +274,12 @@ const brief = (events) => json(events.map((e) => e.slice(0, 2)).slice(0, 24));
 }
 
 // ---------------------------------------------------------------------------
-// 2. The helper's own rules, the world's values, and the send step's import closure
+// 2. The helper's own rules, the world's values, and the import closures of the send step and the quoting
 // ---------------------------------------------------------------------------
 
-console.log("\ncheck-send-flow: 2. the helper's rules; the world's values kept apart; the send step's import closure");
+console.log("\ncheck-send-flow: 2. the helper's rules; the world's values kept apart; the import closures of the send step and the quoting");
 
-check("the helper compiles the screen's own file and its send step, and no other", json(screenFilesLoaded()) === json([SCREEN_FILE, FLOW_FILE]), json(screenFilesLoaded()));
+check("the helper compiles the screen's own file, its send step and its quoting, and no other", json(screenFilesLoaded()) === json([SCREEN_FILE, FLOW_FILE, QUOTE_FILE]), json(screenFilesLoaded()));
 {
   /** The first event of a scenario run with `line` put first in the screen's file. */
   const firstEventWith = async (line) => (await runScenario(scenarios()['evm: the form as it opens'], { overlay: { [SCREEN_FILE]: `${line}\n${readApp(SCREEN_FILE)}` } }))[0];
@@ -331,40 +332,50 @@ check("the helper compiles the screen's own file and its send step, and no other
   check("the world's confusable values are distinct in every scenario (SEND_WORLD_RULE)", problems.length === 0, problems.slice(0, 5).join('; '));
 }
 
-// ---- The send step opens no key: it loads nothing at run time (planted in send-flow.ts).
+// ---- The send step and the quoting open no key: each loads nothing at run time (planted in the file named).
 {
   const NATIVE = /^(react-native|@react-native-async-storage\/async-storage|expo-secure-store|expo-local-authentication)(\/|$)/;
   // The files that hold or can open a key: the key vault, its keys, the device prompt's module, the imported-key
   // code and the wallet provider (WalletContext.tsx and the hooks it is composed of, wallet-provider-source.mjs).
   const KEY_FILES = ['src/wallet/storage.ts', 'src/wallet/store-keys.ts', 'src/wallet/biometric.ts', 'src/wallet/imported-keys.ts', ...WALLET_PROVIDER_FILES];
-  // Loading send-flow.ts loads nothing: its import closure (every file it imports at run time, and every file those
-  // import) is the file itself, with no package. Its type imports are erased; every function it calls, the wallet's
-  // signWith among them, is handed in by the screen.
-  const closureOf = (q) => q.importClosure(FLOW_FILE);
-  const loadsNothing = (c) => json(c.files) === json([FLOW_FILE]) && c.packages.length === 0 && c.dynamic.length === 0 && c.unresolved.length === 0;
-  const c = closureOf(appSource);
-  check('send-flow.ts opens no key: its import closure is the file itself, with no package, no dynamic load, and none of the key vault, its keys, the device prompt, the imported-key code or the wallet provider',
-    loadsNothing(c) && !c.files.some((f) => KEY_FILES.includes(f)), json(c));
-  /** A mutant of the closure: caught when the row above fails and the closure holds what the mutant brought in. */
-  const closureMutant = (what, overlay, brought) => {
-    const m = closureOf(appSource.withOverlay(overlay));
-    check(`MUTANT (${what}) [planted in send-flow.ts] fails the row "send-flow.ts opens no key"`, !loadsNothing(m) && brought(m), json(m));
-  };
-  closureMutant('storage.ts imported by a new file that send-flow.ts imports', {
-    'src/screens/send/moved-call-mutant.ts': "import { readPhrase } from '../../wallet/storage';\nexport const moved = readPhrase;\n",
-    [FLOW_FILE]: appSource.withCallInjected(FLOW_FILE, null, { importLine: "import { moved } from './moved-call-mutant';", statement: 'void moved;' }),
-  }, (m) => m.files.includes('src/wallet/storage.ts'));
-  closureMutant('send-flow.ts importing the imported-key code', {
-    [FLOW_FILE]: appSource.withCallInjected(FLOW_FILE, null, { importLine: "import { importedKeyBytes } from '../../wallet/imported-keys';", statement: 'void importedKeyBytes;' }),
-  }, (m) => m.files.includes('src/wallet/imported-keys.ts'));
-  closureMutant("send-flow.ts importing the wallet provider", {
-    [FLOW_FILE]: appSource.withCallInjected(FLOW_FILE, null, { importLine: "import { useWallet } from '../../wallet/WalletContext';", statement: 'void useWallet;' }),
-  }, (m) => m.files.includes('src/wallet/WalletContext.tsx'));
-  closureMutant('send-flow.ts importing the device prompt by value', {
-    [FLOW_FILE]: appSource.withCallInjected(FLOW_FILE, null, { importLine: "import { requireLocalAuth as prompt } from '../../wallet/biometric';", statement: 'void prompt;' }),
-  }, (m) => m.files.includes('src/wallet/biometric.ts'));
-  closureMutant('send-flow.ts importing react-native', { [FLOW_FILE]: `import { Alert as NativeAlert } from 'react-native';\nvoid NativeAlert;\n${readApp(FLOW_FILE)}` },
-    (m) => m.packages.some((p) => NATIVE.test(p.module)));
+  // Loading send-flow.ts or quote-flow.ts loads nothing: the import closure of each (every file it imports at run
+  // time, and every file those import) is the file itself, with no package. Their type imports are erased; every
+  // function they call, the wallet's signWith among them, is handed in by the screen.
+  for (const FILE of [FLOW_FILE, QUOTE_FILE]) {
+    const base = FILE.split('/').pop();
+    const closureOf = (q) => q.importClosure(FILE);
+    const loadsNothing = (c) => json(c.files) === json([FILE]) && c.packages.length === 0 && c.dynamic.length === 0 && c.unresolved.length === 0;
+    const c = closureOf(appSource);
+    check(`${base} opens no key: its import closure is the file itself, with no package, no dynamic load, and none of the key vault, its keys, the device prompt, the imported-key code or the wallet provider`,
+      loadsNothing(c) && !c.files.some((f) => KEY_FILES.includes(f)), json(c));
+    /** A mutant of the closure: caught when the row above fails and the closure holds what the mutant brought in. */
+    const closureMutant = (what, overlay, brought) => {
+      const m = closureOf(appSource.withOverlay(overlay));
+      check(`MUTANT (${what}) [planted in ${base}] fails the row "${base} opens no key"`, !loadsNothing(m) && brought(m), json(m));
+    };
+    closureMutant(`storage.ts imported by a new file that ${base} imports`, {
+      'src/screens/send/moved-call-mutant.ts': "import { readPhrase } from '../../wallet/storage';\nexport const moved = readPhrase;\n",
+      [FILE]: appSource.withCallInjected(FILE, null, { importLine: "import { moved } from './moved-call-mutant';", statement: 'void moved;' }),
+    }, (m) => m.files.includes('src/wallet/storage.ts'));
+    closureMutant(`${base} importing the imported-key code`, {
+      [FILE]: appSource.withCallInjected(FILE, null, { importLine: "import { importedKeyBytes } from '../../wallet/imported-keys';", statement: 'void importedKeyBytes;' }),
+    }, (m) => m.files.includes('src/wallet/imported-keys.ts'));
+    closureMutant(`${base} importing the wallet provider`, {
+      [FILE]: appSource.withCallInjected(FILE, null, { importLine: "import { useWallet } from '../../wallet/WalletContext';", statement: 'void useWallet;' }),
+    }, (m) => m.files.includes('src/wallet/WalletContext.tsx'));
+    closureMutant(`${base} importing the device prompt by value`, {
+      [FILE]: appSource.withCallInjected(FILE, null, { importLine: "import { requireLocalAuth as prompt } from '../../wallet/biometric';", statement: 'void prompt;' }),
+    }, (m) => m.files.includes('src/wallet/biometric.ts'));
+    closureMutant(`${base} importing react-native`, { [FILE]: `import { Alert as NativeAlert } from 'react-native';\nvoid NativeAlert;\n${readApp(FILE)}` },
+      (m) => m.packages.some((p) => NATIVE.test(p.module)));
+    if (FILE === QUOTE_FILE) {
+      // A quote function imported by value, in place of the one the screen hands in, brings the wallet's send module
+      // and the storage it reads with it.
+      closureMutant(`${base} importing a quote function by value`, {
+        [FILE]: appSource.withCallInjected(FILE, null, { importLine: "import { prepareEvmSend as quoteNow } from '../../wallet/send';", statement: 'void quoteNow;' }),
+      }, (m) => m.files.includes('src/wallet/send.ts') && m.files.includes('src/wallet/store-keys.ts'));
+    }
+  }
 }
 
 console.log(`\ncheck-send-flow: ${passed} passed, ${failed} failed`);

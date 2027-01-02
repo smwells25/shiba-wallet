@@ -149,6 +149,7 @@ import { runScenario as runHandleScenario, scenarios as handleScenarios } from '
 const SEND_ROUTE = 'src/screens/SendScreen.tsx';
 // The Send screen's send step (the gates, the device check, the signatures), which the screen's onSend calls.
 const SEND_STEP = 'src/screens/send/send-flow.ts';
+const SEND_QUOTE = 'src/screens/send/quote-flow.ts';
 
 // Smart accounts and paymasters are 'testnet-only' in the mainnet readiness
 // table (src/config/readiness.ts, phase 9 item 6), so the configuration
@@ -2765,7 +2766,7 @@ await (async () => {
   check('SendScreen: the other coin and token titles are sendApprovalPromptTitle', promptRules.otherTitle(prompt));
   check('SendScreen: the confirm\'s exact() is exactAmountText (same text as the prompt)', exactOk(appSource));
   check('…mutant caught: a second device check in the screen (in Max)',
-    ...mutantCaught(appSource, [[SEND_ROUTE, '  const onMax = async () => {\n', "  const onMax = async () => {\n    const auth = await requireLocalAuth('x');\n"]], (t) => !promptRules.one(promptOf(t))));
+    ...mutantCaught(appSource, [[SEND_QUOTE, 'export async function maxStep(input: QuoteStepValues, effects: MaxStepEffects): Promise<void> {\n', "export async function maxStep(input: QuoteStepValues, effects: MaxStepEffects): Promise<void> {\n  const auth = await requireLocalAuth('x');\n"]], (t) => !promptRules.one(promptOf(t))));
   check('…mutant caught: a title built from the amount field',
     ...mutantCaught(appSource, [[SEND_STEP, '        : sendApprovalPromptTitle(quote, symbol, decimals),', '        : `Approve sending ${amountText} ${symbol}`,']], (t) => !promptRules.noAmountText(promptOf(t))));
   check('…mutant caught: the smart-account title with the token\'s symbol and decimals',
@@ -3178,7 +3179,7 @@ await (async () => {
   // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('wiring: …and passed as fromMax only to prepareAaSend',
     // Slice p29-H: the Send screen's lane option comes first (with its comment).
-    /prepareAaSend\(bundle, account\.address, validation\.normalized, amount, \{\s*\/\/ Slice p29-H[^\n]*\n\s*lanes: sendScreenLanes\(\),\s*fromMax: amountIsLastMax\(lastAaMax\.current,/.test(send));
+    /prepareAaSend\(bundle, account\.address, validation\.normalized, amount, \{\s*\/\/ The Send screen's own send[^\n]*\n\s*lanes: sendScreenLanes\(\),\s*fromMax: amountIsLastMax\(lastAaMax\.current,/.test(send));
   // wiring pin (SendScreen.tsx): a rebuild of the screen may drop or move this on purpose.
   check('wiring: the confirm shows aaMaxAdjustmentSentence for a lowered smart-account Max', /quote\.kind === 'aa' && quote\.maxAdjustment[\s\S]{0,200}aaMaxAdjustmentSentence\(quote,/.test(send));
 })();

@@ -32,6 +32,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 export const FIXTURE_FILE = join(HERE, 'fixtures', 'send-trace-before.json');
 export const SCREEN_FILE = 'src/screens/SendScreen.tsx';
 export const FLOW_FILE = 'src/screens/send/send-flow.ts';
+// The screen's quoting (the Review and Max), beside the send step.
+export const QUOTE_FILE = 'src/screens/send/quote-flow.ts';
 export const json = (v) => JSON.stringify(v);
 export const readApp = (rel) => readFileSync(join(APP_ROOT, rel), 'utf8');
 
@@ -244,9 +246,9 @@ function applyPairs(rel, text, pairs) {
   }
   return { text: out, why: '' };
 }
-// The parts of the Send screen a mutant may be planted in: the screen's file (the layout, the state and the review)
-// and the send step it calls.
-export const MUTANT_PARTS = [SCREEN_FILE, FLOW_FILE];
+// The parts of the Send screen a mutant may be planted in: the screen's file (the layout, the state and the calls
+// of the steps), the send step and the quoting (the Review and Max).
+export const MUTANT_PARTS = [SCREEN_FILE, FLOW_FILE, QUOTE_FILE];
 /**
  * The overlay of a mutant of the screen's parts: [[from, to], ...], each pair applied in the one part that holds its
  * anchor. Null with the reason when an anchor is found in no part, in more than one, or more than once in its part.

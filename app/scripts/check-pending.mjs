@@ -1696,12 +1696,12 @@ console.log('check-pending: the minimum-fee rehearsal (Settings → Developer, p
   const sendParts = screenParts(appSource, 'Send');
   const sendScreen = partsText(appSource, sendParts);
   // The Review quote's branches (the Max handler above it has the same shape, so search from the AA branch on).
-  const REVIEW_AA_AT = '      } else if (aaActive) {';
+  const REVIEW_AA_AT = '    } else if (aaActive) {';
   const reviewPart = appSource.text(partHolding(appSource, sendParts, REVIEW_AA_AT));
   const aaAt = reviewPart.indexOf(REVIEW_AA_AT);
-  const tokenAt = reviewPart.indexOf('      } else if (token) {', aaAt);
-  const nativeAt = reviewPart.indexOf("      } else if (start.network.kind === 'evm-jsonrpc') {", tokenAt);
-  const solanaAt = reviewPart.indexOf("      } else if (start.network.kind === 'solana-jsonrpc') {", nativeAt);
+  const tokenAt = reviewPart.indexOf('    } else if (token) {', aaAt);
+  const nativeAt = reviewPart.indexOf("    } else if (start.network.kind === 'evm-jsonrpc') {", tokenAt);
+  const solanaAt = reviewPart.indexOf("    } else if (start.network.kind === 'solana-jsonrpc') {", nativeAt);
   const aaBranch = aaAt > 0 && tokenAt > aaAt ? reviewPart.slice(aaAt, tokenAt) : '';
   const tokenBranch = nativeAt > tokenAt ? reviewPart.slice(tokenAt, nativeAt) : '';
   const nativeBranch = solanaAt > nativeAt ? reviewPart.slice(nativeAt, solanaAt) : '';

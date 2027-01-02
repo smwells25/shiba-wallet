@@ -1,6 +1,7 @@
-// Entirely OFFLINE: mutants of the Send screen's parts (the screen's file and
-// its send step, src/screens/send/send-flow.ts), each planted in the part that
-// holds its anchor (send-flow-rules.mjs overlayOf) and held to the row of
+// Entirely OFFLINE: mutants of the Send screen's parts (the screen's file, its
+// send step, src/screens/send/send-flow.ts, and its quoting,
+// src/screens/send/quote-flow.ts), each planted in the part that holds its
+// anchor (send-flow-rules.mjs overlayOf) and held to the row of
 // check-send-flow.mjs that it names.
 //
 // check-send-flow.mjs holds every scenario of the current tree to the record
@@ -20,6 +21,10 @@
 //      end the send, each failing A REFUSAL ENDS THE SEND.
 //   3. Mutants of the screen's steps, each caught by the record in the
 //      scenarios it names.
+//   4. A wrong value or effect handed by the screen to the Review or to Max
+//      (planted in the screen's calls of the steps, where it hands them over;
+//      the type of the hand-off alone does not refuse these), each caught by
+//      the record in the scenarios it names.
 //
 // The key read moved before the device prompt is planted by
 // check-send-flow-key-mutants.mjs. A mutant that cannot be built is a FAIL
@@ -132,7 +137,7 @@ await screenMutant('a signet send signed for the slot (Bitcoin mainnet)', [["  c
   ['signet: reviewed and sent with the signet key']);
 await screenMutant("Solana's send not given the network of its endpoint", [['sendSol(sendUrl, signer, quote, endpoint?.network.chainId)', 'sendSol(sendUrl, signer, quote, undefined)']],
   ['sol: reviewed and sent', 'sol: devnet: reviewed and sent']);
-await screenMutant("the quote's endpoint kept as the one asked first, not the one that answered", [['      setQuotedFrom(account.address);\n      setQuotedUrl(quoteUrl);', '      setQuotedFrom(account.address);\n      setQuotedUrl(start.url);']],
+await screenMutant("the quote's endpoint kept as the one asked first, not the one that answered", [['    setQuotedFrom(account.address);\n    setQuotedUrl(quoteUrl);', '    setQuotedFrom(account.address);\n    setQuotedUrl(start.url);']],
   ['evm: the quote failed over to another endpoint, chosen at the send too, sent through it', 'evm: the quote failed over to another endpoint, the first one chosen again at the send']);
 await screenMutant('the minimum-fee rehearsal not used up after its send', [['    consumeMinimumFeeRehearsal(quote);', '    void quote;']], ['evm: the minimum-fee rehearsal armed, sent and used up']);
 await screenMutant("the NFT gallery's cache not cleared after a send", [['      invalidateNftCache(activeAccount.index, evmChain.caip2);', '      void activeAccount;']], ['nft: a single NFT reviewed and sent']);
@@ -153,16 +158,36 @@ await screenMutant("the NFT's prompt not naming the item", [['        item: nftP
 await screenMutant("the smart account's prompt in the slot's symbol", [['        ? sendApprovalPromptTitle(quote, evmChain.displaySymbol, nativeDecimals)', "        ? sendApprovalPromptTitle(quote, 'ETH', nativeDecimals)"]],
   ['aa: the switch, the address, reviewed, sent, the receipt found']);
 await screenMutant('the network of the endpoint not compared at the review', [['    if (fresh.network.chainId !== network?.chainId) {', '    if (false) {']], ['evm: the network changed under the form, then reviewed']);
-await screenMutant("the name's answer at the review not compared", [["        if (recheck.kind !== 'same') {", '        if (false) {']], ['name: changed at the review', 'name: refused at the review']);
+await screenMutant("the name's answer at the review not compared", [["      if (recheck.kind !== 'same') {", '      if (false) {']], ['name: changed at the review', 'name: refused at the review']);
 await screenMutant("a payment request for a token kept on the coin's screen", [['    if (wantedToken !== (tokenId ?? null)) {', '    if (false) {']], ["request: pasted for a token replaces the screen with the token's"]);
 await screenMutant('the recipient validated for the slot instead of Bitcoin signet', [['  const recipientChainId = bitcoinSignetNetworkFor(route.params.chainId, bitcoinSignet)?.chainId ?? route.params.chainId;', '  const recipientChainId = route.params.chainId;']],
   ['signet: refused: a mainnet address', 'signet: reviewed and sent with the signet key']);
-await screenMutant('a Max figure not passed to the quote', [['            fromMax,\n            // What Max reserved', '            fromMax: false,\n            // What Max reserved']], ['evm: Max, lowered at the review']);
+await screenMutant('a Max figure not passed to the quote', [['          fromMax,\n          // What Max reserved', '          fromMax: false,\n          // What Max reserved']], ['evm: Max, lowered at the review']);
 await screenMutant("the endpoint's late answer applied after a network change", [['        if (!cancelled) setEndpoint(e ?? null);', '        setEndpoint(e ?? null);']], ['late: the endpoint of the old network after a network change']);
 await screenMutant("the smart-account address of another key shown", [['  const aaAddressView = aaAddressState && aaAddressState.key === aaAddressKey ? aaAddressState : null;', '  const aaAddressView = aaAddressState;']],
   ['late: the smart-account address after a network change, the new one not yet read']);
 await screenMutant('the confirm\'s From row naming the active account instead of the quoted address', [['        <Row label="From account" value={fromName} sub={quotedFrom} theme={theme} />\n        <ImportedKeyNotice show={activeAccount?.imported === true} />\n        <Row label="To" value={quote.to} mono theme={theme} />\n        <RecipientContactNotice match={contactMatchFor(quote.to)} address={quote.to} />\n        {renderNameNote(quote.to)}\n        <Row\n          label="Amount"\n          value={`${exact(quote.amount, decimals)} ${symbol}`}', '        <Row label="From account" value={fromName} sub={account.address} theme={theme} />\n        <ImportedKeyNotice show={activeAccount?.imported === true} />\n        <Row label="To" value={quote.to} mono theme={theme} />\n        <RecipientContactNotice match={contactMatchFor(quote.to)} address={quote.to} />\n        {renderNameNote(quote.to)}\n        <Row\n          label="Amount"\n          value={`${exact(quote.amount, decimals)} ${symbol}`}']],
   ['evm: the account changed between the review and the send']);
+
+console.log("\ncheck-send-flow-mutants: 4. a wrong value or effect handed to the Review or to Max");
+// ---- A wrong value or effect handed to the Review or to Max by the screen (planted in the screen's calls of the
+// steps, where the screen hands them over; the type of the hand-off alone does not refuse these).
+await screenMutant("Max's record of the regular path handed to Max as a record nobody reads", [['        aaConfig,\n        lastEvmMax,\n        lastAaMax,\n        lastTokenGasMax,\n      },\n      {\n        currentEndpoint,', '        aaConfig,\n        lastEvmMax: { current: null },\n        lastAaMax,\n        lastTokenGasMax,\n      },\n      {\n        currentEndpoint,']],
+  ['evm: Max, lowered at the review']);
+await screenMutant("the native coin's decimals handed to Max in place of the amount's", [['    maxStep(\n      {\n        url,\n        route,\n        account,\n        validation,\n        decimals,\n', '    maxStep(\n      {\n        url,\n        route,\n        account,\n        validation,\n        decimals: nativeDecimals,\n']],
+  ['token: Max, then reviewed']);
+await screenMutant('the smart account left out of the choices handed to Max', [['    maxStep(\n      {\n        url,\n        route,\n        account,\n        validation,\n        decimals,\n        token,\n        nft,\n        aaActive,\n', '    maxStep(\n      {\n        url,\n        route,\n        account,\n        validation,\n        decimals,\n        token,\n        nft,\n        aaActive: false,\n']],
+  ['aa: Max, then reviewed']);
+await screenMutant("the form error's setter handed to Max in place of the amount's", [['        setMaxBusy,\n        setAmountText,\n      },\n    );', '        setMaxBusy,\n        setAmountText: setFormError,\n      },\n    );']],
+  ['evm: Max, then reviewed and sent']);
+await screenMutant("Max's record of the regular path handed to the Review as a record nobody wrote", [['        lastEvmMax,\n        lastAaMax,\n        lastTokenGasMax,\n        amountText,\n', '        lastEvmMax: { current: null },\n        lastAaMax,\n        lastTokenGasMax,\n        amountText,\n']],
+  ['evm: Max, lowered at the review']);
+await screenMutant('the smart-account bundle handed to the Review as a ref the send step never reads', [['        evmChain,\n        aaBundle,\n        EVM_CHAIN_ID,\n', '        evmChain,\n        aaBundle: { current: null },\n        EVM_CHAIN_ID,\n']],
+  ['aa: the switch, the address, reviewed, sent, the receipt found']);
+await screenMutant("the name's lookup handed to the Review as none", [['        nameKey,\n        nameView,\n        nameState,\n', '        nameKey,\n        nameView: null,\n        nameState,\n']],
+  ['name: changed at the review']);
+await screenMutant("the endpoint's setter handed to the Review in place of the address's", [['        setQuote,\n        setQuotedFrom,\n        setQuotedUrl,\n', '        setQuote,\n        setQuotedFrom: setQuotedUrl,\n        setQuotedUrl,\n']],
+  ['evm: reviewed, sent, Done']);
 
 console.log(`\ncheck-send-flow-mutants: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

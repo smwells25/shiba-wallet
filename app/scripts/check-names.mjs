@@ -231,7 +231,7 @@ check('wiring: names are looked up only on the EVM slot and through the endpoint
   send.includes('withEndpoint(EVM_CHAIN_ID, (ep) => lookUpRecipientName(simulationTransport(ep.url), input, evmChain))'));
 // The safety rules below are asked of the Send screen's parts as structure
 // (screen-parts.mjs), so they hold when the screen is split up.
-const SEND_ROUTE = 'src/screens/SendScreen.tsx';
+const SEND_QUOTE = 'src/screens/send/quote-flow.ts';
 const endsInReturn = (block) => {
   const list = block && block.statements ? block.statements : [];
   return list.length > 0 && ts.isReturnStatement(list[list.length - 1]);
@@ -251,12 +251,13 @@ const nameNeverFilledOk = (q) => {
   const calls = callSites(q, screenParts(q, 'Send'), 'setRecipient');
   return calls.length > 0 && calls.every((c) => !NAME_VALUES.test(c.args.join(', ')));
 };
-// onReview: under `if (nameKey)`, a name not shown as resolved stops the
+// The Review (reviewStep in send/quote-flow.ts, which the screen's onReview
+// calls): under `if (nameKey)`, a name not shown as resolved stops the
 // Review; the name is resolved again, and a different answer or a failure
 // stops it too; all of that comes before any quote is asked for.
 // The branches the rule reads, located once for the rule and for its mutants.
 const reviewNameParts = (q) => {
-  const fn = functionIn(q, screenParts(q, 'Send'), 'onReview');
+  const fn = functionIn(q, screenParts(q, 'Send'), 'reviewStep');
   const named = branchesIn(q, fn, 'nameKey');
   const body = named.length === 1 ? named[0].then : null;
   return {
@@ -288,13 +289,13 @@ check('…mutant caught: validation of the typed name instead of its resolved ad
   }], (t) => !nameValidationOk(t)));
 check('the name is never written into the recipient field as an address', nameNeverFilledOk(appSource));
 check('…mutant caught: the resolved address written into the recipient field',
-  ...mutantCaught(appSource, [[SEND_ROUTE, '      const shown = nameView;\n', '      setRecipient(nameView.address);\n      const shown = nameView;\n']], (t) => !nameNeverFilledOk(t)));
+  ...mutantCaught(appSource, [[SEND_QUOTE, '    const shown = nameView;\n', '    setRecipient(nameView.address);\n    const shown = nameView;\n']], (t) => !nameNeverFilledOk(t)));
 check('Review requires a shown, resolved address and re-checks it before quoting', reviewNameOk(appSource));
 check('…mutant caught: Review going on with a name whose registry is not supported',
-  ...mutantCaught(appSource, [{ node: (q) => reviewNameParts(q).unresolved.map((b) => b.node.expression), to: (text) => text.replace(/\s*\|\|\s*!nameRegistry\.ok$/, ''), what: "onReview's unresolved-name condition in Send" }],
+  ...mutantCaught(appSource, [{ node: (q) => reviewNameParts(q).unresolved.map((b) => b.node.expression), to: (text) => text.replace(/\s*\|\|\s*!nameRegistry\.ok$/, ''), what: "reviewStep's unresolved-name condition in Send" }],
     (t) => !reviewNameOk(t)));
 check('…mutant caught: Review going on after the name now points elsewhere',
-  ...mutantCaught(appSource, [{ node: (q) => reviewNameParts(q).differs.map((b) => b.then.statements?.at(-1)), to: removed, what: "the last statement of onReview's changed-name branch in Send" }],
+  ...mutantCaught(appSource, [{ node: (q) => reviewNameParts(q).differs.map((b) => b.then.statements?.at(-1)), to: removed, what: "the last statement of reviewStep's changed-name branch in Send" }],
     (t) => !reviewNameOk(t)));
 check('every confirm variant shows the name line next to the recipient (4)', nameNoteCount(appSource) === 4);
 check('…mutant caught: one confirm variant without the name line',

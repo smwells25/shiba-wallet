@@ -68,7 +68,6 @@ import {
   amountIsLastMax,
   maxAdjustmentSentence,
   maxEvmSendDetails,
-  type MaxEvmReservation,
   maxSolSend,
   maxUtxoSend,
   prepareEvmSend,
@@ -221,6 +220,7 @@ import { NOTE_VIEW_SCROLL_PROPS, TransactionNoteField, dismissKeyboardThenClose 
 import { GasStandInNote, PrePromptCheckNote, usePrePromptGuard } from '../components/PrePromptCheckNote';
 import { afterDeviceApproval, type PrePromptStep } from '../wallet/pre-prompt-guard';
 import { sendStep } from './send/send-flow';
+import { maxStep, reviewStep } from './send/quote-flow';
 import { OfflineNotice, TechnicalDetail } from '../wallet/connectivity';
 import { PendingTransactionsSection } from '../components/PendingTransactions';
 import { recordPendingUserOperation, userOpResendFor } from '../wallet/pending-transactions';
@@ -1067,191 +1067,60 @@ export function SendScreen({ route, navigation }: Props) {
     return amount;
   };
 
-  const onMax = async () => {
-    if (!url) return;
-    setMaxBusy(true);
-    setFormError(null);
-    lastEvmMax.current = null;
-    lastAaMax.current = null;
-    lastTokenGasMax.current = null;
-    try {
-      const start = await currentEndpoint();
-      let max: bigint;
-      // What the native EOA Max reserved for the fee (send.ts maxEvmSendDetails).
-      let evmReserved: MaxEvmReservation | null = null;
-      if (nft) {
-        // ERC-1155 Max = the on-chain balance (gas is paid in ETH, so it
-        // never reduces the number of copies). ERC-721 has no amount field.
-        const { value: held } = await viaFailover(start, (ep) =>
-          maxNft1155Send(ep.url, account.address, nft.contract, nft.tokenId),
-        );
-        if (held <= 0n) throw new Error('This account holds none of this item on-chain.');
-        setAmountText(held.toString());
-        return;
-      }
-      if (aaActive) {
-        // AA Max (phase 5): full smart-account balance under sponsorship,
-        // else balance minus the worst-case fee of a 1-wei probe. In
-        // token mode: the smart account's full token balance, refused when
-        // its ETH cannot cover the fee.
-        if (!validation?.ok) {
-          throw new Error('Enter a valid recipient first — the max depends on it.');
-        }
-        if (tokenGasActive) {
-          // Network fee in USDC: native Max = the smart account's full ETH
-          // balance (no ETH pays for gas); USDC Max = its USDC balance minus
-          // the worst-case fee; another token's Max = its full balance.
-          // Slice p33-15b: a USDC-fee send goes out on lane 0 only.
-          const sameWay = aaResendNeedsSameWay(aaResendPin(), 0n);
-          if (sameWay) throw sameWay;
-          const tbundle = buildAaBundle(start.url);
-          if (token) {
-            max = await maxAaTokenGasErc20Send(
-              tbundle,
-              account.address,
-              {
-                contract: token.assetId.reference,
-                recipient: validation.normalized,
-                symbol: token.symbol,
-                decimals: token.decimals,
-                chainCaip2: token.assetId.chainId,
-              },
-              { acceptsErc7677: true },
-            );
-            if (max <= 0n) {
-              throw new Error(`The smart account's ${token.symbol} balance cannot cover the amount and the network fee.`);
-            }
-          } else {
-            // The recipient is passed so the USDC-fee check prices the
-            // transfer to it (token-gas.ts maxAaTokenGasSend); the amount is
-            // still the whole ETH balance.
-            max = await maxAaTokenGasSend(tbundle, account.address, { acceptsErc7677: true, to: validation.normalized });
-            if (max <= 0n) throw new Error('The smart account holds no ETH to send.');
-          }
-          const tgText = exact(max, decimals);
-          lastTokenGasMax.current = { text: tgText, from: account.address, chainId: route.params.chainId };
-          setAmountText(tgText);
-          return;
-        }
-        if (passkeyActive) {
-          // Passkey path: the passkey's own quote (nonce key, stub, padding)
-          // prices the fee; tokens use the full token balance.
-          // Slice p33-15b: a passkey send goes out on the passkey's own key only.
-          const pbundle = await buildPasskeyBundle(start.url);
-          const sameWay = aaResendNeedsSameWay(aaResendPin(), passkeyLaneKey(pbundle));
-          if (sameWay) throw sameWay;
-          const pkAccount = pbundle.passkey.record.account;
-          if (token) {
-            max = await maxAaErc20Send(pbundle, pkAccount, {
-              contract: token.assetId.reference,
-              recipient: validation.normalized,
-              symbol: token.symbol,
-              decimals: token.decimals,
-              chainCaip2: token.assetId.chainId,
-            });
-            if (max <= 0n) throw new Error(`The smart account's ${token.symbol} balance is zero.`);
-          } else {
-            // A 1-wei probe to the real recipient, falling back to value 0
-            // only when that fails (passkeys.ts maxPasskeySendDetails). The
-            // passkey quote has no Max trim, so the reservation is not kept.
-            max = (await maxPasskeySendDetails(pbundle, validation.normalized)).amount;
-            if (max <= 0n) throw new Error('The smart account balance cannot cover the network fee.');
-          }
-          setAmountText(exact(max, decimals));
-          return;
-        }
-        const bundle = buildAaBundle(start.url);
-        if (token) {
-          max = await maxAaErc20Send(
-            bundle,
-            account.address,
-            {
-              contract: token.assetId.reference,
-              recipient: validation.normalized,
-              symbol: token.symbol,
-              decimals: token.decimals,
-              chainCaip2: token.assetId.chainId,
-            },
-            { lanes: sendScreenLanes() },
-          );
-          if (max <= 0n) throw new Error(`The smart account's ${token.symbol} balance is zero.`);
-        } else {
-          const details = await maxAaSendDetails(bundle, account.address, validation.normalized, { lanes: sendScreenLanes() });
-          max = details.amount;
-          if (max <= 0n) throw new Error('The smart account balance cannot cover the network fee.');
-          // What the smart-account Max reserved for the fee (aa.ts
-          // maxAaSendDetails), so a lowered amount at Review says why.
-          lastAaMax.current = {
-            text: exact(max, decimals),
-            from: account.address,
-            chainId: route.params.chainId,
-            reserved: details.reserved,
-          };
-        }
-      } else if (token) {
-        // Token max = the full token balance: the fee is paid in ETH, so
-        // it never reduces the token amount. maxErc20Send refuses (with a
-        // plain "Not enough ETH" error) when the ETH balance cannot cover
-        // the worst-case fee for transferring that balance.
-        max = (
-          await viaFailover(start, (ep) =>
-            maxErc20Send(
-              ep.url,
-              account.address,
-              token.assetId.reference,
-              validation?.ok ? validation.normalized : undefined,
-              token.assetId.chainId,
-            ),
-          )
-        ).value;
-        if (max <= 0n) throw new Error(`Your ${token.symbol} balance is zero.`);
-      } else if (start.network.kind === 'evm-jsonrpc') {
-        const details = (
-          await viaFailover(start, (ep) =>
-            maxEvmSendDetails(ep.url, account.address, validation?.ok ? validation.normalized : undefined),
-          )
-        ).value;
-        max = details.amount;
-        evmReserved = details.reserved;
-      } else if (start.network.kind === 'solana-jsonrpc') {
-        max = (await viaFailover(start, (ep) => maxSolSend(ep.url, account.address))).value;
-      } else {
-        // UTXO max depends on the recipient's output size, so it needs a
-        // valid recipient first.
-        if (!validation?.ok) {
-          throw new Error('Enter a valid recipient first — the max depends on it.');
-        }
-        const normalized = validation.normalized;
-        const { value: swept } = await viaFailover(start, (ep) =>
-          maxUtxoSend(ep.url, utxoNetworkFor(ep), account.address, normalized, utxoOptionsFor(ep)),
-        );
-        max = swept.amount;
-      }
-      if (max <= 0n) throw new Error('Balance is too small to cover the network fee.');
-      const maxText = exact(max, decimals);
-      if (!aaActive && !token && start.network.kind === 'evm-jsonrpc') {
-        lastEvmMax.current = {
-          text: maxText,
-          from: account.address,
-          chainId: route.params.chainId,
-          ...(evmReserved ? { reserved: evmReserved } : {}),
-        };
-      }
-      setAmountText(maxText);
-    } catch (e) {
-      showQuoteFailure(
-        retitleQuoteFailure(
-          (tokenGasActive ? describeTokenGasError(e) : null) ??
-            (aaActive && aaType
-              ? describeAaError(e, { accountType: aaType, deployed: null, bundlerUrl: aaConfig?.bundlerUrl ?? null })
-              : null) ??
-            describeError(e),
-        ),
-      );
-    } finally {
-      setMaxBusy(false);
-    }
-  };
+  // Max (./send/quote-flow.ts): the largest amount the form can send for
+  // every family and source, with this screen's values at the press and its
+  // effects handed in.
+  const onMax = () =>
+    maxStep(
+      {
+        url,
+        route,
+        account,
+        validation,
+        decimals,
+        token,
+        nft,
+        aaActive,
+        tokenGasActive,
+        passkeyActive,
+        aaType,
+        aaConfig,
+        lastEvmMax,
+        lastAaMax,
+        lastTokenGasMax,
+      },
+      {
+        currentEndpoint,
+        viaFailover,
+        utxoNetworkFor,
+        utxoOptionsFor,
+        buildAaBundle,
+        buildPasskeyBundle,
+        aaResendPin,
+        aaResendNeedsSameWay,
+        passkeyLaneKey,
+        sendScreenLanes,
+        showQuoteFailure,
+        retitleQuoteFailure,
+        describeError,
+        describeAaError,
+        describeTokenGasError,
+        setFormError,
+        exact,
+        maxNft1155Send,
+        maxAaTokenGasErc20Send,
+        maxAaTokenGasSend,
+        maxAaErc20Send,
+        maxPasskeySendDetails,
+        maxAaSendDetails,
+        maxErc20Send,
+        maxEvmSendDetails,
+        maxSolSend,
+        maxUtxoSend,
+        setMaxBusy,
+        setAmountText,
+      },
+    );
 
   /**
    * A scanned or pasted payload that starts with THIS slot's payment-URI
@@ -1312,315 +1181,85 @@ export function SendScreen({ route, navigation }: Props) {
     return true;
   };
 
-  const onReview = async () => {
-    if (!url || !network) return;
-    setFormError(null);
-    setQuotedName(null);
-    // A name: it must have resolved (the full address is on screen), and it
-    // is resolved again now; a different answer stops the review and shows
-    // the new address instead (ens-names.ts recheckRecipientName).
-    let reviewedName: { name: string; address: string; registryLabel: string } | null = null;
-    if (nameKey) {
-      if (!nameView || nameView.status !== 'resolved' || !nameRegistry.ok) {
-        // The refusal itself is already under the recipient field; repeating
-        // it here would show the same sentence twice.
-        setFormError(
-          nameView?.status === 'refused'
-            ? NAME_NOT_USABLE_SENTENCE
-            : tx('Wait until the name has been looked up and its address is shown.'),
-        );
-        return;
-      }
-      const shown = nameView;
-      const registryChainId = nameRegistry.chainId;
-      setPhase('quoting');
-      try {
-        const { value: recheck } = await withEndpoint(EVM_CHAIN_ID, (ep) =>
-          recheckRecipientName(
-            simulationTransport(ep.url),
-            { name: shown.name, address: shown.address, chainId: registryChainId },
-            shown.registryLabel,
-          ),
-        );
-        if (recheck.kind !== 'same') {
-          setNameState({
-            key: nameKey,
-            url: nameState?.url ?? null,
-            view:
-              recheck.kind === 'changed'
-                ? {
-                    status: 'resolved',
-                    name: recheck.resolution.name,
-                    address: recheck.resolution.address,
-                    registryLabel: shown.registryLabel,
-                  }
-                : { status: 'refused', name: shown.name, message: recheck.message },
-          });
-          setFormError(recheck.message);
-          setPhase('form');
-          return;
-        }
-      } catch (e) {
-        setFormError(describeNameError(e, shown.name, shown.registryLabel));
-        setPhase('form');
-        return;
-      }
-      // Back to the form state; the quote below sets 'quoting' again.
-      setPhase('form');
-      reviewedName = { name: shown.name, address: shown.address, registryLabel: shown.registryLabel };
-    }
-    if (!validation?.ok) {
-      setFormError(validation ? validation.error : tx('Enter a recipient address.'));
-      return;
-    }
-    let amount: bigint;
-    try {
-      amount = nft
-        ? parseNftAmount(amountText, nft.standard, nft.indexedBalance)
-        : parseAmount();
-    } catch (e) {
-      setFormError(e instanceof Error ? e.message : tx('Invalid amount.'));
-      return;
-    }
-    setPhase('quoting');
-    try {
-      const start = await currentEndpoint();
-      const recipientAddress = validation.normalized;
-      let next: SendQuote | AaSendQuote | Erc20SendQuote | NftSendQuote;
-      // The URL the quote comes from; the send must go out through it.
-      let quoteUrl = start.url;
-      if (nft) {
-        // NFT mode: EOA path only, ACTIVE chain. The quote re-checks
-        // ownership on-chain, checks the ETH balance against the fee, and
-        // pre-flights the exact safeTransferFrom calldata via eth_call.
-        const quoted = await viaFailover(start, (ep) =>
-          prepareNftSend({
-            url: ep.url,
-            from: account.address,
-            to: recipientAddress,
-            contract: nft.contract,
-            tokenId: nft.tokenId,
-            standard: nft.standard,
-            amount,
-            expectedCaip2: evmChain.caip2,
-            nftCaip2: nft.chainId,
-          }),
-        );
-        next = quoted.value;
-        quoteUrl = quoted.used.url;
-      } else if (aaActive) {
-        // Experimental ERC-4337 path: quote from the smart account through
-        // the bundler estimate (see ../wallet/aa.ts) — a native transfer,
-        // or in token mode ONE transfer call executed by the smart account
-        // (no approve: the account moves its own tokens). The bundle is kept
-        // for the send + receipt poll so all three use the same transports.
-        // The smart-account paths are not failed over: their errors can come
-        // from the bundler as well as the node, and charging a bundler
-        // refusal to the node endpoint would be wrong. They quote through
-        // the endpoint resolved just now and are pinned to it like the rest.
-        // Slice p29-H: "Send again" of an operation that went out beside a
-        // waiting one cannot take its place with a fee paid in USDC or with
-        // the passkey signer (they never go out beside another), so it is
-        // refused before any quote rather than risking both being included.
-        // Slice p33-15b: refused whenever the earlier operation's key is not
-        // the one this route signs on (a USDC fee: lane 0; the passkey: its
-        // own key, checked once its bundle is built below), and the quote
-        // functions hold the pin themselves (its key and its nonce).
-        const sameWay = tokenGasActive ? aaResendNeedsSameWay(aaResendPin(), 0n) : null;
-        if (sameWay) throw sameWay;
-        if (tokenGasActive) {
-          // Network fee in USDC. Circle's paymaster is quoted WITHOUT a
-          // bundler estimate (the estimation stub needs a permit signed by
-          // the account, so estimation runs after the biometric gate); the
-          // ERC-7677 source (Pimlico's paymaster) needs no permit, so its
-          // quote runs the stub and the bundler estimate now. Either way the
-          // confirm shows the worst case, which caps what can be charged.
-          const tbundle = buildAaBundle(start.url);
-          aaBundle.current = tbundle;
-          const tgFromMax = amountIsLastMax(lastTokenGasMax.current, {
-            text: amountText,
-            from: account.address,
-            chainId: route.params.chainId,
-          });
-          next = token
-            ? await prepareAaTokenGasErc20Send(
-                tbundle,
-                account.address,
-                {
-                  contract: token.assetId.reference,
-                  recipient: validation.normalized,
-                  amount,
-                  symbol: token.symbol,
-                  decimals: token.decimals,
-                  chainCaip2: token.assetId.chainId,
-                },
-                { fromMax: tgFromMax, acceptsErc7677: true, ...resendOption() },
-              )
-            : await prepareAaTokenGasSend(tbundle, account.address, validation.normalized, amount, {
-                fromMax: tgFromMax,
-                acceptsErc7677: true,
-                ...resendOption(),
-              });
-          setQuotedName(reviewedName);
-          setQuote(next);
-          setQuotedFrom(account.address);
-          setQuotedUrl(quoteUrl);
-          setOverrideSimulation(false);
-          setPhase('confirm');
-          return;
-        }
-        if (passkeyActive) {
-          // Passkey-signed operation from the SAME smart account: quoted with
-          // the passkey nonce key and stub signature (passkeys.ts).
-          const pbundle = await buildPasskeyBundle(start.url);
-          const passkeySameWay = aaResendNeedsSameWay(aaResendPin(), passkeyLaneKey(pbundle));
-          if (passkeySameWay) throw passkeySameWay;
-          aaBundle.current = pbundle;
-          next = token
-            ? await preparePasskeyCalls(
-                pbundle,
-                aaErc20TransferCalls(token.assetId.reference, validation.normalized, amount),
-                {
-                  tokenSpend: { contract: token.assetId.reference, amount, symbol: token.symbol },
-                  displayTo: validation.normalized,
-                  token: {
-                    contract: token.assetId.reference,
-                    recipient: validation.normalized,
-                    amount,
-                    symbol: token.symbol,
-                    decimals: token.decimals,
-                  },
-                  ...resendOption(),
-                },
-              )
-            : await preparePasskeyCalls(
-                pbundle,
-                [{ to: validation.normalized, value: amount, data: new Uint8Array(0) }],
-                resendOption(),
-              );
-          setQuotedName(reviewedName);
-          setQuote(next);
-          setQuotedFrom(account.address);
-          setQuotedUrl(quoteUrl);
-          setOverrideSimulation(false);
-          setPhase('confirm');
-          return;
-        }
-        const bundle = buildAaBundle(start.url);
-        aaBundle.current = bundle;
-        next = token
-          ? await prepareAaErc20Send(
-              bundle,
-              account.address,
-              {
-                contract: token.assetId.reference,
-                recipient: validation.normalized,
-                amount,
-                symbol: token.symbol,
-                decimals: token.decimals,
-                chainCaip2: token.assetId.chainId,
-              },
-              { lanes: sendScreenLanes() },
-            )
-          : await prepareAaSend(bundle, account.address, validation.normalized, amount, {
-              // Slice p29-H: the Send screen's own send may go out beside a waiting one.
-              lanes: sendScreenLanes(),
-              fromMax: amountIsLastMax(lastAaMax.current, {
-                text: amountText,
-                from: account.address,
-                chainId: route.params.chainId,
-              }),
-              // What Max reserved, so a lowered amount says why (aa.ts
-              // prepareAaCalls option maxReserved, send.ts maxAdjustmentReason).
-              ...(amountIsLastMax(lastAaMax.current, {
-                text: amountText,
-                from: account.address,
-                chainId: route.params.chainId,
-              }) && lastAaMax.current?.reserved
-                ? { maxReserved: lastAaMax.current.reserved }
-                : {}),
-            });
-      } else if (token) {
-        // ERC-20 token mode, EOA path. Quote checks the token balance,
-        // checks the ETH balance against the fee, and pre-flights the
-        // transfer calldata through eth_call.
-        // Settings → Developer's minimum-fee rehearsal (test networks only,
-        // one-shot): the token quote is re-priced at a max fee and a priority
-        // fee of 1 wei, below the base fee (send.ts repriceTokenQuoteAtMinimumFee,
-        // which returns the quote unchanged on any other network).
-        const rehearse = minimumFeeRehearsalArmed(evmChain.caip2);
-        const quoted = await viaFailover(start, async (ep) => {
-          const tokenQuote = await prepareErc20Send({
-            url: ep.url,
-            from: account.address,
-            to: recipientAddress,
-            contract: token.assetId.reference,
-            amount,
-            symbol: token.symbol,
-            decimals: token.decimals,
-            chainCaip2: token.assetId.chainId,
-          });
-          return rehearse
-            ? repriceTokenQuoteAtMinimumFee(ep.url, tokenQuote, { to: tokenQuote.contract, value: 0n, data: tokenQuote.data })
-            : tokenQuote;
-        });
-        next = quoted.value;
-        quoteUrl = quoted.used.url;
-      } else if (start.network.kind === 'evm-jsonrpc') {
-        // The endpoint's eth_chainId must match the ACTIVE EVM chain
-        // (mainnet 1 / Sepolia 11155111) — the modes can never mix.
-        const fromMax = amountIsLastMax(lastEvmMax.current, {
-          text: amountText,
-          from: account.address,
-          chainId: route.params.chainId,
-        });
-        // minimumFee: Settings → Developer's one-shot rehearsal (prepareEvmSend
-        // honours it only on a verified test network).
-        const minimumFee = minimumFeeRehearsalArmed(evmChain.caip2);
-        const quoted = await viaFailover(start, (ep) =>
-          prepareEvmSend(ep.url, account.address, recipientAddress, amount, undefined, evmChain.caip2, {
-            fromMax,
-            // What Max reserved, so a lowered amount says why (send.ts maxAdjustmentReason).
-            ...(fromMax && lastEvmMax.current?.reserved ? { maxReserved: lastEvmMax.current.reserved } : {}),
-            ...(minimumFee ? { minimumFee } : {}),
-          }),
-        );
-        next = quoted.value;
-        quoteUrl = quoted.used.url;
-      } else if (start.network.kind === 'solana-jsonrpc') {
-        const quoted = await viaFailover(start, (ep) =>
-          prepareSolSend(ep.url, account.address, recipientAddress, amount),
-        );
-        next = quoted.value;
-        quoteUrl = quoted.used.url;
-      } else {
-        const quoted = await viaFailover(start, (ep) =>
-          prepareUtxoSend(ep.url, utxoNetworkFor(ep), account.address, recipientAddress, amount, utxoOptionsFor(ep)),
-        );
-        next = quoted.value;
-        quoteUrl = quoted.used.url;
-      }
-      setQuotedName(reviewedName);
-      setQuote(next);
-      setQuotedFrom(account.address);
-      setQuotedUrl(quoteUrl);
-      setOverrideSimulation(false);
-      setPhase('confirm');
-    } catch (e) {
-      // Nothing has been signed or sent while a quote is prepared: the
-      // generic failure title says so (retitleQuoteFailure).
-      showQuoteFailure(
-        retitleQuoteFailure(
-          (tokenGasActive ? describeTokenGasError(e) : null) ??
-            (aaActive && aaType
-              ? describeAaError(e, { accountType: aaType, deployed: null, bundlerUrl: aaConfig?.bundlerUrl ?? null })
-              : null) ??
-            describeError(e),
-        ),
-      );
-      setPhase('form');
-    }
-  };
+  // The Review (./send/quote-flow.ts): the name checked again, the amount
+  // read and the quote prepared for every family and source, with this
+  // screen's values at the press and its effects handed in.
+  const onReview = () =>
+    reviewStep(
+      {
+        url,
+        route,
+        account,
+        validation,
+        token,
+        nft,
+        aaActive,
+        tokenGasActive,
+        passkeyActive,
+        aaType,
+        aaConfig,
+        lastEvmMax,
+        lastAaMax,
+        lastTokenGasMax,
+        amountText,
+        network,
+        nameKey,
+        nameView,
+        nameState,
+        nameRegistry,
+        evmChain,
+        aaBundle,
+        EVM_CHAIN_ID,
+      },
+      {
+        currentEndpoint,
+        viaFailover,
+        utxoNetworkFor,
+        utxoOptionsFor,
+        buildAaBundle,
+        buildPasskeyBundle,
+        aaResendPin,
+        aaResendNeedsSameWay,
+        passkeyLaneKey,
+        sendScreenLanes,
+        showQuoteFailure,
+        retitleQuoteFailure,
+        describeError,
+        describeAaError,
+        describeTokenGasError,
+        setFormError,
+        resendOption,
+        withEndpoint,
+        simulationTransport,
+        recheckRecipientName,
+        describeNameError,
+        NAME_NOT_USABLE_SENTENCE,
+        parseAmount,
+        parseNftAmount,
+        amountIsLastMax,
+        prepareNftSend,
+        prepareAaTokenGasErc20Send,
+        prepareAaTokenGasSend,
+        preparePasskeyCalls,
+        aaErc20TransferCalls,
+        prepareAaErc20Send,
+        prepareAaSend,
+        prepareErc20Send,
+        minimumFeeRehearsalArmed,
+        repriceTokenQuoteAtMinimumFee,
+        prepareEvmSend,
+        prepareSolSend,
+        prepareUtxoSend,
+        tx,
+        setQuotedName,
+        setPhase,
+        setNameState,
+        setQuote,
+        setQuotedFrom,
+        setQuotedUrl,
+        setOverrideSimulation,
+      },
+    );
 
   // Smart-account operations accepted by the bundler are remembered on this
   // phone (feature 95, wallet/pending-transactions.ts) so Activity can show
