@@ -43,7 +43,9 @@
 //   (a) The steps. Scenario by scenario, the trace without its 'drawn' events
 //       and without the headers of each 'view' is the same in both runs.
 //   (b) The facts of each review step (a view whose Screen key is one of the
-//       screen's review keys). Every element is written as a fact:
+//       screen's review keys, or, for a screen that names `reviewView`, a view
+//       it picks on either side: the Bridge's views that draw the fee of a
+//       delivery or mint panel). Every element is written as a fact:
 //         - a Text: its text, its accessibility props and `selectable`;
 //           a <T> inside it is part of its text, not a fact of its own;
 //         - a Row: its label, value and sub line as it shows them (through
@@ -103,6 +105,15 @@ export const SCREENS = Object.freeze({
     table: './handle-trace.mjs', fixture: 'scripts/fixtures/handle-trace-before.json', reviewKeys: ['handle-tx-confirm', 'handle-aa-confirm'],
     // The flow table draws these as stand-ins; the facts take what the real components draw.
     drawn: { file: 'src/screens/HandleViews.tsx', components: ['CallLines', 'Note'], packages: ['@shiba-wallet/chains-evm'] },
+  },
+  bridge: {
+    table: './bridge-trace.mjs', fixture: 'scripts/fixtures/bridge-trace-before.json', reviewKeys: ['bridge-approve', 'bridge-confirm', 'bridge-aa-confirm'],
+    // The delivery and mint panels confirm a transaction inside the transfer cards of another view (the form, or the
+    // result): such a view is compared by its facts too, on both sides, when it draws a panel's fee.
+    reviewView: (els, t) => {
+      const labels = ['bridge.row.maxFeeDelivery', 'bridge.row.maxFeeMint'].map((k) => new RegExp(`^${t(k, { symbol: '\u0000' }).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace('\u0000', '.+')}$`));
+      return els.some((e) => (e.type === 'Row' || e.type === 'FeeTotalRow') && labels.some((re) => re.test(String(e.props?.label))));
+    },
   },
 });
 
@@ -390,7 +401,8 @@ async function main() {
       }
       const drawnB = b.trace.filter((e) => e[0] === 'drawn')[i];
       const drawnT = t.trace.filter((e) => e[0] === 'drawn')[i];
-      if (!screen.reviewKeys.includes(keyB)) {
+      const isReview = screen.reviewKeys.includes(keyB) || (screen.reviewView !== undefined && (screen.reviewView(bv, I18N.t) || screen.reviewView(tv, I18N.t)));
+      if (!isReview) {
         otherViews += 1;
         if (json(drawnB) !== json(drawnT)) failures.push(`(c) "${scenarioName}" view ${i} (${keyB}) is not a review step and is drawn differently`);
         return;

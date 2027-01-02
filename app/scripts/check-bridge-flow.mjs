@@ -29,7 +29,11 @@
 //      in order and with its arguments; every state set, in order and with
 //      its value; the timers; the headers and buttons of the view the person
 //      lands on after each step, the renders it took, and what the view draws
-//      (every element and the props it is given).
+//      (every element and the props it is given). Then today's behaviour
+//      where the active network changes in Settings while a confirm is
+//      open and its button is pressed, with the new network's endpoint at
+//      the quote's address or at another one, recorded as it is (the rows
+//      named TODAY'S BEHAVIOUR).
 //   2. The helper's own rules (its refusal of an import it has no stand-in
 //      for), the world's values kept apart, and mutants of the screen's files
 //      caught by the record: among them the paying account handed the other
@@ -56,9 +60,24 @@
 //
 //   node scripts/check-bridge-flow.mjs --record
 //
-// which refuses a tree that has src/screens/bridge/bridge-flow.ts. It is not
-// brought up to date from a later tree: a change of what the screen does is a
-// change of the record, made and reviewed on its own.
+// which refuses a tree that has src/screens/bridge/bridge-flow.ts. A later
+// tree brings it up to date in two cases only, by the modes of
+// flow-rerecord.mjs (whose header says each condition):
+//
+//   node scripts/check-bridge-flow.mjs --re-record
+//
+// when only what the screen draws changed: it refuses, and writes nothing,
+// unless the scenarios are the same and every event other than the drawing
+// (and a view's headers) is the record's; it prints each view drawn
+// differently. And
+//
+//   node scripts/check-bridge-flow.mjs --add-scenarios
+//
+// for a scenario new in bridge-trace.mjs, run on the screen code the record
+// was taken from: it refuses unless every recorded scenario gives its
+// recorded trace in full. A change of what the screen does (a step, an
+// argument, a button, an alert) is refused by both: it is a change of the
+// record, made and reviewed on its own.
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -69,16 +88,21 @@ import { WALLET_PROVIDER_FILES } from './wallet-provider-source.mjs';
 import { scenarioConfusableProblems } from './flow-trace.mjs';
 import * as FLOW_TRACE from './flow-trace.mjs';
 import { probeRows } from './flow-trace-probe.mjs';
-import { BRIDGE_WORLD_RULE, runScenario, scenarios, screenFilesLoaded } from './bridge-trace.mjs';
+import { reRecordCommand } from './flow-rerecord.mjs';
+import { BRIDGE_WORLD_RULE, WORLD_CONSTANTS, runScenario, scenarios, screenFilesLoaded } from './bridge-trace.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FIXTURE_FILE = join(HERE, 'fixtures', 'bridge-trace-before.json');
 const FLOW_FILE = 'src/screens/bridge/bridge-flow.ts';
 const HOOK_FILE = 'src/screens/bridge/useBridgeFlow.ts';
 const SCREEN_FILE = 'src/screens/BridgeScreen.tsx';
+const SUMMARY_FILE = 'src/screens/bridge/bridge-summary.ts';
 const readApp = (rel) => readFileSync(join(APP_ROOT, rel), 'utf8');
 const json = (v) => JSON.stringify(v);
 const jsonBig = (v) => JSON.stringify(v ?? null, (_k, x) => (typeof x === 'bigint' ? `${x}n` : x));
+/** The app's network profiles (OP Sepolia's explorer) and its send module (the title of the endpoint-changed alert). */
+const EVM_CHAIN_PROFILES = await import(pathToFileURL(join(APP_ROOT, 'src/config/evm-chain.ts')).href);
+const SEND_MODULE = await import(pathToFileURL(join(APP_ROOT, 'src/wallet/send.ts')).href);
 
 /** The traces of every scenario of a tree (with `overlay` texts in place of files). */
 async function tracesOf(overlay = null) {
@@ -112,6 +136,9 @@ if (process.argv.includes('--record')) {
   console.log(`recorded ${Object.keys(traces).length} scenarios to ${FIXTURE_FILE}`);
   process.exit(0);
 }
+
+// --re-record and --add-scenarios (flow-rerecord.mjs): each exits when asked for, and returns otherwise.
+await reRecordCommand({ argv: process.argv, who: 'check-bridge-flow', fixtureFile: FIXTURE_FILE, flowFile: FLOW_FILE, appRoot: APP_ROOT, tracesOf: () => tracesOf() });
 
 /** The first difference between two traces, as text; '' when they are the same. */
 function firstDifference(want, got) {
@@ -153,6 +180,68 @@ for (const [name, want] of Object.entries(RECORD)) {
   const unhandled = Object.entries(RECORD).filter(([, t]) => t.some((e) => e[0] === 'unhandled rejection')).map(([name]) => name);
   check(`the record holds an unhandled rejection in exactly the ${EXPECTED_UNHANDLED.size} scenarios where the device prompt throws`,
     json(unhandled.sort()) === json([...EXPECTED_UNHANDLED].sort()), json(unhandled));
+}
+{
+  // A press on a confirm left open while the active network changed in Settings. The press compares only the
+  // address the quote came from with the current endpoint's (quoteEndpointChange), never the quote's network, so what
+  // it does depends on whether the new network's endpoint has the quote's address (see bridge-trace.mjs's header: in
+  // the table's world every network answers at one address unless a step gives another). What each press does today
+  // is recorded here by name and not changed: a later repair that compares the network changes these rows.
+  const { OP_SEPOLIA, NODE_URL, MOVED_URL } = WORLD_CONSTANTS;
+  const OP_EXPLORER = EVM_CHAIN_PROFILES.EVM_OP_SEPOLIA.explorerTxBase;
+  const afterPress = (name) => {
+    const t = NOW[name] ?? [];
+    const i = t.map((e) => e[0]).lastIndexOf('press');
+    return i < 0 ? [] : t.slice(i + 1);
+  };
+  const callsOf = (after, fn) => after.filter((e) => e[0] === 'call' && e[1] === fn).map((e) => e[2]);
+  const setsOf = (after, key) => after.filter((e) => e[0] === 'set' && e[1] === key).map((e) => e[2]);
+  const lastView = (after) => after.filter((e) => e[0] === 'view').at(-1)?.[1] ?? { headers: [], buttons: [] };
+  const brief = (after) => json(after.filter((e) => e[0] !== 'drawn')).slice(0, 700);
+  const SIGNING = ['requireLocalAuth', 'signWith', 'broadcastStamped', 'sendEvm', 'sendAa', 'recordBridgeTransfer'];
+  const signsNothing = (after) => !after.some((e) => e[0] === 'call' && SIGNING.includes(e[1]));
+  const noAlert = (after) => callsOf(after, 'Alert.alert').length === 0;
+  const SAME = '(the active network changed from Ethereum Sepolia to OP Sepolia on an open confirm, the new network\'s endpoint at the quote\'s address; recorded, not changed)';
+  const OTHER = '(the active network changed from Ethereum Sepolia to OP Sepolia on an open confirm, the new network\'s endpoint at another address; recorded, not changed)';
+
+  const send = 'regular: the active network changed on the confirm, then Send (the same URL)';
+  {
+    const after = afterPress(send);
+    const ok = json(callsOf(after, 'quoteEndpointChange')) === json([[NODE_URL, NODE_URL]])
+      && json(callsOf(after, 'spendingGateForQuote').map((a) => a[0]?.chain)) === json([OP_SEPOLIA])
+      && callsOf(after, 'signWith').length === 1
+      && json(callsOf(after, 'sendEvm').map((a) => a[3])) === json([OP_EXPLORER])
+      && callsOf(after, 'recordBridgeTransfer').length === 1
+      && json(setsOf(after, 'sentNetwork')) === json([OP_SEPOLIA])
+      && setsOf(after, 'phase').at(-1) === 'success' && noAlert(after);
+    check(`TODAY'S BEHAVIOUR ${SAME}: "${send}" passes the endpoint compare and signs and sends the quote made on Ethereum Sepolia; the spending check is asked for OP Sepolia, the explorer link is OP Sepolia's, and the screen's network of the sent transfer is OP Sepolia (the stored record keeps the plan's Ethereum Sepolia)`, ok, brief(after));
+  }
+  const approve = 'approve: the active network changed on the approval step, then Approve (the same URL)';
+  {
+    const after = afterPress(approve);
+    const ok = json(callsOf(after, 'quoteEndpointChange')) === json([[NODE_URL, NODE_URL]])
+      && callsOf(after, 'signWith').length === 1
+      && json(callsOf(after, 'sendEvm').map((a) => a[3])) === json([OP_EXPLORER])
+      && callsOf(after, 'prepareBridgeSend').length === 1
+      && setsOf(after, 'phase').at(-1) === 'confirm' && noAlert(after);
+    check(`TODAY'S BEHAVIOUR ${SAME}: "${approve}" passes the endpoint compare, signs and sends the approval with OP Sepolia's explorer link, then quotes the burn and shows its confirm`, ok, brief(after));
+  }
+  for (const name of [send, approve].map((n) => n.replace('(the same URL)', '(another URL)'))) {
+    const after = afterPress(name);
+    const ok = json(callsOf(after, 'quoteEndpointChange')) === json([[NODE_URL, MOVED_URL]])
+      && json(callsOf(after, 'Alert.alert').map((a) => a[0])) === json([SEND_MODULE.QUOTE_ENDPOINT_CHANGED_TITLE])
+      && signsNothing(after)
+      && json(setsOf(after, 'formError')) === json(['Please review again.'])
+      && setsOf(after, 'phase').at(-1) === 'form' && lastView(after).headers.includes('Asset to bridge');
+    check(`TODAY'S BEHAVIOUR ${OTHER}: "${name}" is refused by the endpoint compare before any prompt, with the alert "${SEND_MODULE.QUOTE_ENDPOINT_CHANGED_TITLE}", and goes back to the form`, ok, brief(after));
+  }
+  for (const name of ['(approval and burn; the same URL)', '(approval and burn; another URL)'].map((tail) => `smart: the active network changed on the confirm, then the operation ${tail}`)) {
+    const after = afterPress(name);
+    const ok = json(after.filter((e) => e[0] === 'call').map((e) => e[1])) === json(['guard.run'])
+      && !after.some((e) => e[0] === 'set' || e[0] === 'unhandled rejection')
+      && lastView(after).buttons.some((b) => b.endsWith('from your smart account'));
+    check(`TODAY'S BEHAVIOUR ${name.endsWith('another URL)') ? OTHER : SAME}: "${name}" does nothing and says nothing: the change switched the smart account off, so the press finds no smart-account session and returns before the endpoint compare; the confirm stays on view`, ok, brief(after));
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -211,8 +300,8 @@ async function screenMutant(what, rel, pairs, names) {
   check(name, diffs.length > 0 && !loadError, loadError ? `the mutant did not load: ${loadError}` : diffs[0] ?? 'every scenario named ran as recorded');
 }
 
-check("the helper compiles the screen's own files and no other: the screen, its hook and its flow",
-  json(screenFilesLoaded().sort()) === json([SCREEN_FILE, FLOW_FILE, HOOK_FILE].sort()), json(screenFilesLoaded()));
+check("the helper compiles the screen's own files and no other: the screen, its hook, its flow and its summary sentences",
+  json(screenFilesLoaded().sort()) === json([SCREEN_FILE, FLOW_FILE, HOOK_FILE, SUMMARY_FILE].sort()), json(screenFilesLoaded()));
 {
   /** The first event of a scenario run with `line` put first in the hook's file. */
   const firstEventWith = async (line) => (await runScenario(scenarios()['form: Ethereum Sepolia, mounted (test ETH)'], { overlay: { [HOOK_FILE]: `${line}\n${readApp(HOOK_FILE)}` } }))[0];

@@ -7,11 +7,13 @@
 // shared parts (the phrase for the paying account, a row folded under
 // "Details", the re-record mode of the flow suites), and each screen has a
 // suite of its own (check-confirm-layout-lend.mjs, -staking.mjs and
-// -handle.mjs), or more than one when its mutants take long. Almost all of a
-// suite's time is spent running the screen's flow table, once for the tree
-// on disk and once more for each mutant that changes one of the screen's own
-// files, so a screen whose table is slow or whose mutants are many divides
-// its mutants among several suites by how many such runs each makes.
+// -handle.mjs), or more than one when its mutants take long (the Bridge's
+// check-confirm-layout-bridge.mjs, -bridge-2.mjs, -bridge-3.mjs and
+// -bridge-4.mjs). Almost all of a suite's time is spent running the screen's
+// flow table, once for the tree on disk and once more for each mutant that
+// changes one of the screen's own files, so a screen whose table is slow or
+// whose mutants are many divides its mutants among several suites by how many
+// such runs each makes.
 //
 // What is here:
 //
@@ -40,6 +42,13 @@
 // definition, whether it runs the rules on the tree on disk, and the ids of
 // the mutants it plants. Every mutant is planted by exactly one suite, which
 // the suite that runs the rules checks.
+//
+// A screen ({ id, name, table, worldRule, keys, aaKey, record, approvalKey })
+// may also name the slot of a piece of its own (`slot(piece, at)`, a slot or
+// undefined, given where the order stands: { seenSummary, seenDetails, last
+// }), the sentences that stay at the head of its warnings (`warningLines`),
+// the views on which nothing is left to fold (`foldMayBeEmpty`), and the
+// network its summary names when that is not the badge's (`summaryNetwork`).
 
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -146,8 +155,8 @@ export function treeOf(overlay) {
 
 const FRAGMENT = String(Symbol.for('flow-trace.fragment'));
 const CONTAINERS = new Set(['Screen', 'View', 'T', FRAGMENT]);
-export const WARNS = new Set(['LendReserveCard', 'ImportedKeyNotice', 'BalanceChangePreview', 'RiskWarnings', 'SpendingPolicyNotice', 'WarningBox']);
-const SLOTS = ['the badge and title', 'the summary and the rows', 'the fee', 'what warns or asks', '"Details"', 'the buttons'];
+export const WARNS = new Set(['LendReserveCard', 'ImportedKeyNotice', 'BalanceChangePreview', 'RiskWarnings', 'SpendingPolicyNotice', 'WarningBox', 'TrustStatementCard']);
+export const SLOTS = ['the badge and title', 'the summary and the rows', 'the fee', 'what warns or asks', '"Details"', 'the buttons'];
 export const SPONSORED_LABEL = 'Network fee';
 
 export const textOf = (n) => {
@@ -158,7 +167,7 @@ export const textOf = (n) => {
 };
 
 /** The elements of a view a person meets in order: neither containers nor the inside of a Text. */
-function piecesOfView(els) {
+export function piecesOfView(els) {
   const inner = new Set();
   const mark = (n) => {
     if (n === null || n === undefined || typeof n !== 'object') return;
@@ -228,7 +237,7 @@ export async function ruleOrder(tree, screen) {
     let seenDetails = false;
     const { texts } = warningLines(screen, v);
     for (const p of v.pieces) {
-      const own = screen.slot?.(p);
+      const own = screen.slot?.(p, { seenSummary, seenDetails, last });
       const slot = own !== undefined ? own : slotOf(p, seenSummary, seenDetails, v.pieces[v.pieces.indexOf(p) - 1], words, texts);
       if (typeof slot === 'string') {
         problems.push(`"${v.name}" (${v.key}): ${slot}`);
@@ -290,15 +299,24 @@ export async function ruleFold(tree, screen) {
   return problems;
 }
 
-/** One summary sentence naming the network of the badge and the paying account as the folded account row names it; the problems, and the sentence. */
+/**
+ * One summary sentence naming the network of the badge (or, for a screen with
+ * its own `summaryNetwork`, the network that names) and the paying account as
+ * the folded account row names it; the problems, and the sentence.
+ */
 export async function summaryProblems(v, screen) {
   const { sourcePhrase } = await import(pathToFileURL(join(APP_ROOT, SOURCE_PHRASE_REL)).href);
   const summaries = v.pieces.filter((p) => p.type === 'ConfirmSummary');
   if (summaries.length !== 1) return { problems: [`"${v.name}" (${v.key}): ${summaries.length} summary sentences, not one`], text: null };
   const problems = [];
   const text = summaries[0].props.text;
-  const badge = v.pieces.find((p) => p.type === 'NetworkBadge');
-  if (!badge || !text.includes(badge.props.label)) problems.push(`"${v.name}" (${v.key}): the summary does not name the network of the badge (${badge?.props.label}): ${json(text)}`);
+  if (screen.summaryNetwork) {
+    const network = screen.summaryNetwork(v);
+    if (!network || !text.includes(network)) problems.push(`"${v.name}" (${v.key}): the summary does not name the sending network of the route (${network}): ${json(text)}`);
+  } else {
+    const badge = v.pieces.find((p) => p.type === 'NetworkBadge');
+    if (!badge || !text.includes(badge.props.label)) problems.push(`"${v.name}" (${v.key}): the summary does not name the network of the badge (${badge?.props.label}): ${json(text)}`);
+  }
   // The paying account, as the folded account row names it ("—" when it has no name).
   const accountRow = (v.pieces.find((p) => p.type === 'ConfirmDetails')?.props.items ?? []).find((i) => i.kind === 'row' && /^(From account|Owner account \(signs\))$/.test(i.label));
   const name = accountRow && accountRow.value !== '—' ? accountRow.value : null;

@@ -182,6 +182,7 @@ import { spokenShortAddress, withShortAddresses } from '../src/a11y.ts';
 // stands in the string table; the pins read it there (scripts/check-i18n.mjs
 // proves each entry is the English the screen showed before).
 import { en as EN_TABLE } from '../src/i18n/en.ts';
+import { formatUnits } from '../src/wallet/balances.ts';
 import { check, failed, memoryStore, passed } from './harness.mjs';
 import { appSource } from './source-query.mjs';
 import { walletProviderText } from './wallet-provider-source.mjs';
@@ -231,6 +232,24 @@ const MUTANT_DIR = join(HERE, `.mutants-bridge-${process.pid}`);
 let mutantCount = 0;
 process.on('exit', () => rmSync(MUTANT_DIR, { recursive: true, force: true }));
 const BRIDGE_SOURCE = source('src/wallet/bridge.ts');
+
+/**
+ * The fee figures the one confirm layout hands its fee rows (BridgeFeeFigure):
+ * for every fee line or source-fee row, the problems found, '' when none. A
+ * figure is exactly the value text the line shows (formatUnits of its amount
+ * with its decimals, then its symbol); a line whose value is "not known before
+ * sending" has no figure.
+ */
+function feeFigureProblems(lines) {
+  const unknown = EN_TABLE['bridge.fee.unknown'];
+  return lines.map((l) => {
+    if (l.figure === null) return l.value === unknown ? '' : `"${l.label}" has no figure but shows ${JSON.stringify(l.value)}`;
+    if (typeof l.figure?.amount !== 'bigint' || !Number.isInteger(l.figure.decimals)) return `"${l.label}" has a figure that is not base units with whole decimals`;
+    const text = `${formatUnits(l.figure.amount, l.figure.decimals, l.figure.decimals)} ${l.figure.symbol}`;
+    return text === l.value ? '' : `"${l.label}": its figure is ${JSON.stringify(text)}, its value ${JSON.stringify(l.value)}`;
+  }).filter(Boolean).join('; ');
+}
+
 async function bridgeMutant(from, to, ...more) {
   let mutated = BRIDGE_SOURCE;
   const pairs = [[from, to]];
@@ -825,7 +844,7 @@ console.log('check-bridge: the confirm, the prompt title, the regular-account se
       m.minimum === 'Least that may arrive (written into the call): 0.0002 test ETH', `${m.youSend} | ${m.arrives} | ${m.minimum}`);
   check('the fee line in the network’s symbol, exact to the wei',
     m.feeLines.length === 1 && m.feeLines[0].label === 'LayerZero messaging fee (paid in test ETH)' && m.feeLines[0].value === '0.000102050140082558 test ETH' &&
-      m.feeLines[0].note === 'LayerZero messaging fee (verifiers, executor and destination gas), paid in test ETH; any excess is refunded to your address.', JSON.stringify(m.feeLines));
+      m.feeLines[0].note === 'LayerZero messaging fee (verifiers, executor and destination gas), paid in test ETH; any excess is refunded to your address.', JSON.stringify(m.feeLines, (_k, v) => (typeof v === 'bigint' ? v.toString() : v)));
   check('the total = amount + fee (exact)',
     m.total === '0.000302050140082558 test ETH (amount 0.0002 + messaging fee 0.000102050140082558), before this network’s own transaction fee', m.total);
   check('time lines: the measured line, then the engine’s sentence (which already says "Not a promise"), no duplicate',
@@ -883,8 +902,19 @@ console.log('check-bridge: the confirm, the prompt title, the regular-account se
     qOp.opStack && opFees.worstCase.endsWith('gas, plus the layer 1 data fee below; the actual fee is usually lower.') &&
       opFees.rows.length === 1 && opFees.rows[0].label === 'Layer 1 data fee (estimate)' && opFees.rows[0].value === '0.000000000000000402 test ETH' &&
       opFees.note === 'This is a layer-2 network: every transaction also pays for publishing its data on Ethereum. The network’s fee oracle estimates 0.000000000000000268 test ETH for this transaction; 50% more is reserved because this fee follows Ethereum’s fees and cannot be capped. It is included in the max network fee and the total.',
-    `${opFees.worstCase} | ${JSON.stringify(opFees.rows)} | ${opFees.note}`);
+    `${opFees.worstCase} | ${JSON.stringify(opFees.rows, (_k, v) => (typeof v === 'bigint' ? v.toString() : v))} | ${opFees.note}`);
   check('OP Sepolia → Arbitrum Sepolia: prompt title (exact)', bridgePromptTitle(planOp) === 'Bridge 0.0002 test ETH to Arbitrum Sepolia through LayerZero (Stargate)');
+
+  // The figures the fee rows of the one confirm layout are handed: each is the line's value text exactly.
+  const unknownFee = bridgeConfirmModel({ ...planA, quote: { ...planA.quote, fees: planA.quote.fees.map((f) => ({ ...f, amount: null })) } });
+  const lzFigures = feeFigureProblems([...m.feeLines, ...opFees.rows, ...unknownFee.feeLines]);
+  check('the fee figures: the messaging fee and the layer 1 data fee are handed in base units whose exact text is the line\'s value, and a fee not known before sending has none',
+    lzFigures === '' && m.feeLines[0].figure?.amount === NATIVE_FEE && m.feeLines[0].figure?.decimals === 18 && opFees.rows[0].figure?.amount === qOp.opStack.l1DataFee &&
+      unknownFee.feeLines.length === 1 && unknownFee.feeLines[0].figure === null && unknownFee.feeLines[0].value === EN_TABLE['bridge.fee.unknown'], lzFigures);
+  const mFigure = await bridgeMutant('figure: f.amount === null ? null : { amount: f.amount, decimals: 18, symbol },', 'figure: f.amount === null ? null : { amount: f.amount, decimals: 6, symbol },');
+  check('MUTANT (the messaging fee\'s figure handed with 6 decimals) is caught', feeFigureProblems(mFigure.bridgeConfirmModel(planA).feeLines) !== '');
+  const mL1Figure = await bridgeMutant('figure: { amount: op.l1DataFee, decimals: 18, symbol } }];', 'figure: { amount: op.l1DataFeeEstimate, decimals: 18, symbol } }];');
+  check('MUTANT (the layer 1 row\'s figure handed the estimate instead of the reserve) is caught', feeFigureProblems(mL1Figure.bridgeSourceFeeLines(qOp, 'test ETH').rows) !== '');
 }
 
 // ---------------------------------------------------------------------------
@@ -1566,7 +1596,18 @@ console.log('check-bridge: the screen, the route gates, Home and the navigator (
   check('the retry panel sends retryReceiveToken through prepareBridgeRetry with its own prompt (behaviour)',
     retryPrep[1] === BW.NODE_URL && same(retryPrep[2], BW.OWNER) && retryPrep[3]?.id === RECORD_ID && retryAuth[1] === bridgeRetryPromptTitle({ destinationLabel: 'Arbitrum Sepolia' }),
     JSON.stringify([retryPrep.slice(0, 3), retryAuth]));
-  check('the OP-stack fee rows come from bridgeSourceFeeLines', screen.includes('bridgeSourceFeeLines(eoaQuote, symbol)'));
+  // Since the one confirm layout, both regular-account steps take the rows through sourceFeeParts(eoaQuote), which calls bridgeSourceFeeLines.
+  check('the OP-stack fee rows come from bridgeSourceFeeLines', screen.includes('const sourceFees = bridgeSourceFeeLines(q, symbol);') &&
+    (screen.match(/const sourceFees = sourceFeeParts\(eoaQuote\);/g) ?? []).length === 2);
+  // The worst-case sentence of a layer-2 network says "plus the layer 1 data fee below": it stays above "Details", just above that row,
+  // as it is drawn today; on any other network it is folded. The flow table never quotes a layer-2 fee, so the source holds this.
+  const L2_WORST_CASE = "{q.opStack ? <Text style={[styles.hint, { color: theme.textMuted }]}>{sourceFees.worstCase}</Text> : null}\n          {sourceFees.rows.map((r) => feeFigureRow(theme, r.label, r.value, r.figure))}";
+  const FOLDED_WORST_CASE = "worstCase: q.opStack ? [] : [{ kind: 'line', text: sourceFees.worstCase } as const],";
+  const worstCasePlaced = (src) => src.includes(L2_WORST_CASE) && src.includes(FOLDED_WORST_CASE) && (src.match(/\.\.\.sourceFees\.worstCase,/g) ?? []).length === 2;
+  check('on a layer-2 network the worst-case sentence is drawn above "Details", just above the layer 1 row it points at; on any other network it is folded', worstCasePlaced(screen));
+  check('MUTANT (the layer-2 worst-case sentence folded with the others) is caught',
+    !worstCasePlaced(screen.replace(L2_WORST_CASE, L2_WORST_CASE.split('\n')[1].trim()).replace(FOLDED_WORST_CASE, "worstCase: [{ kind: 'line', text: sourceFees.worstCase } as const],")));
+  mutantCount += 1;
   check('App.tsx registers Bridge with the title "Bridge (test networks)"; navigation.ts lists it',
     app.includes("<Stack.Screen name=\"Bridge\" component={BridgeScreen} options={{ title: 'Bridge (test networks)' }} />") && /\n  Bridge: undefined;/.test(nav));
   // wiring pin (HomeScreen.tsx): a rebuild of the screen may drop or move this on purpose.
@@ -2027,6 +2068,9 @@ let planU;
       `2. depositForBurn on Circle’s TokenMessengerV2 (${TM}): burns 1 USDC on Base Sepolia for minting on Arbitrum Sepolia.`,
       'Two transactions, each with its own device prompt: first the approval, then, once it is confirmed, the burn.',
     ].join('\n'), m.callLines.join('\n'));
+  const cctpFigures = feeFigureProblems(m.feeLines);
+  check('the fee figure: Circle\'s fee is handed in base units of USDC (6 decimals) whose exact text is the line\'s value',
+    cctpFigures === '' && m.feeLines[0].figure?.decimals === 6 && m.feeLines[0].figure?.symbol === 'USDC' && m.feeLines[0].figure?.amount === 0n, cctpFigures);
   check('the exact-approval line (exact)',
     m.approvalLine === `Exact approval only: this allows Circle’s TokenMessengerV2 (${TM}) to take exactly 1 USDC (1000000 base units) of USDC (${CCTP_V2_TESTNET_USDC[BASE]}), nothing more; the burn uses all of it, so nothing stays approved.`, m.approvalLine);
   check('the seven pinned words in plain words (exact)',
@@ -3052,29 +3096,30 @@ console.log('check-bridge: pass p23-cctp-recheck — usedNonces decides the mint
   const mRecip = await bridgeMutant('  if (!mint || mint.recipient.toLowerCase() === sendingAccount.toLowerCase()) return null;', '  if (!mint) return null;');
   check('MUTANT (the same-account rule dropped: the line shows on every mint) is caught', mRecip.bridgeMintRecipientLine(attestedRec, A1, OWN) !== null);
   // Pass p28-emu1 finding 4: the CCTP smart-account burn confirm has a "Total (worst case)" row, in Send's wording.
-  const AA_TOTAL_ROW = "label={plan.asset === 'usdc' ? t('send.aa.row.totalOfWorst', { symbol }) : 'Total (worst case)'}";
+  // Since the one confirm layout, the row goes through the fee rule (feeRowOf, src/ui/FeeTotalRow.tsx), handed aaQuote.total in base units.
+  const AA_TOTAL_ROW = "{feeRowOf(theme, plan.asset === 'usdc' ? t('send.aa.row.totalOfWorst', { symbol }) : tx('Total (worst case)'), aaQuote.total, symbol)}";
   const aaTotal = (src) => {
     const dep = src.indexOf('<AaDepositNote fee={aaQuote.fee}');
     const row = src.indexOf(AA_TOTAL_ROW);
     const prev = src.indexOf('<BalanceChangePreview', row);
-    return dep > 0 && row > dep && prev > row && src.slice(row, prev).includes('value={`${exact18(aaQuote.total)} ${symbol}`}');
+    return dep > 0 && row > dep && prev > row;
   };
   check('p28-emu1 finding 4: the smart-account bridge confirm shows "Total USDC (worst case)" / "Total (worst case)" after the deposit note, valued aaQuote.total in the network\'s coin (source)',
     aaTotal(screenSrc28) && EN_TABLE['send.aa.row.totalOfWorst'] === 'Total {symbol} (worst case)');
-  check('MUTANT (the smart-account total row removed) is caught', !aaTotal(screenSrc28.replace(AA_TOTAL_ROW, "label=\"Spare\"")));
+  check('MUTANT (the smart-account total row removed) is caught', !aaTotal(screenSrc28.replace(AA_TOTAL_ROW, '')));
   mutantCount += 1;
   const mintQuote = await prepareBridgeMint(ACTIVE_URL(BASE), A1, attestedRec);
   const mintFees = bridgeSourceFeeLines(mintQuote, 'test ETH');
   check('…on Base Sepolia (an OP-stack network, l1DataFee) the mint quote carries the layer 1 data fee and the confirm gets the separate "Layer 1 data fee (estimate)" row',
     evmProfileByCaip2(caip(BASE))?.l1DataFee === true && mintQuote.opStack !== undefined && mintFees.rows[0]?.label === 'Layer 1 data fee (estimate)' && mintFees.note !== null,
-    JSON.stringify(mintFees.rows));
+    JSON.stringify(mintFees.rows, (_k, v) => (typeof v === 'bigint' ? v.toString() : v)));
   check('…and on a network without a layer 1 data fee (Arbitrum Sepolia’s profile; a quote with no opStack) no such row',
     evmProfileByCaip2(caip(ARB))?.l1DataFee === false && bridgeSourceFeeLines({ ...mintQuote, opStack: undefined }, 'test ETH').rows.length === 0);
   const screenAll = source('src/screens/BridgeScreen.tsx');
   const mintPanelSrc = (src) => src.slice(src.indexOf('function MintPanel('), src.indexOf('function BlockerWithSwitch('));
   const MINT_PIECES = [
     'accessibilityLabel={bridgeMintCallSpoken(mintCallLine)}',
-    "<Row label={t('bridge.row.maxFeeMint', { symbol })} value={`${exact18(quote.q.fee)} ${symbol}`} theme={theme} />",
+    "{feeRowOf(theme, t('bridge.row.maxFeeMint', { symbol }), quote.q.fee, symbol)}",
     'const mintFees = bridgeSourceFeeLines(quote.q, symbol);',
     '<BalanceChangePreview url={quote.url} request={{ from: fromAddress, to: quote.q.to, value: 0n, ...(quote.q.data ? { data: quote.q.data } : {}) }} />',
     '<RiskWarnings url={quote.url} wallet={fromAddress} to={quote.q.to} data={quote.q.data} transfersSubmittedByOthers={false} />',
@@ -3088,7 +3133,7 @@ console.log('check-bridge: pass p23-cctp-recheck — usedNonces decides the mint
     const at = MINT_PIECES.map((p) => panel.indexOf(p));
     return panel.includes('const mintCallLine = bridgeMintCallLine(record);') && at.every((i, k) => i >= 0 && (k === 0 || i > at[k - 1]));
   };
-  check('…the mint confirm (MintPanel), in this order: the call line spoken short, the fee row (text unchanged), the fee lines with the L1 row, the balance-change preview from the recipient’s regular account, the risk card, the pre-flight line, the button ("Mint on <network>", as the panel), then Back',
+  check('…the mint confirm (MintPanel), in this order: the call line spoken short, the fee row (the quote\'s fee through the fee rule), the fee lines with the L1 row, the balance-change preview from the recipient’s regular account, the risk card, the pre-flight line, the button ("Mint on <network>", as the panel), then Back',
     mintPanelOk(screenAll));
   {
     // Pass p23-bridge-recheck finding 3: the confirm's button reads like the panel's ("Mint on <network>"), the
@@ -3114,16 +3159,17 @@ console.log('check-bridge: pass p23-cctp-recheck — usedNonces decides the mint
   {
     // Pass p23-bridge-recheck finding 4: the approval step shows "Total (worst case)" like the burn step. The
     // approval moves no coin (prepareBridgeApprove refuses any amount but 0), so its total is the fee; the note says so.
-    const APPROVE_TOTAL = "<Row label=\"Total (worst case)\" value={`${exact18(eoaQuote.total)} ${symbol}`} sub={t('bridge.approve.totalNote', { symbol })} theme={theme} />";
+    // Since the one confirm layout, the fee and the total go through the fee rule (feeRowOf, src/ui/FeeTotalRow.tsx), handed eoaQuote.fee and eoaQuote.total in base units.
+    const APPROVE_TOTAL = "{feeRowOf(theme, tx('Total (worst case)'), eoaQuote.total, symbol, t('bridge.approve.totalNote', { symbol }))}";
     const approveView = (src) => src.slice(src.indexOf('// ------------------------------------------- approve (USDC'), src.indexOf("if ((phase === 'confirm' || phase === 'sending') && plan && eoaQuote)"));
     const approveTotalOk = (src) => {
       const v = approveView(src);
-      const fee = v.indexOf("<Row label={t('bridge.row.maxFeeApproval', { symbol })}");
+      const fee = v.indexOf("{feeRowOf(theme, t('bridge.row.maxFeeApproval', { symbol }), eoaQuote.fee, symbol)}");
       const total = v.indexOf(APPROVE_TOTAL);
       const preview = v.indexOf('<BalanceChangePreview');
       return fee > 0 && total > fee && preview > total;
     };
-    check('p23-bridge-recheck finding 4: the approval view has a "Total (worst case)" row after the fee rows and before the preview, exact18 like the burn view, with the note (exact)',
+    check('p23-bridge-recheck finding 4: the approval view has a "Total (worst case)" row after the fee rows and before the preview, eoaQuote.total through the fee rule like the burn view, with the note (exact)',
       approveTotalOk(screenAll) && EN_TABLE['bridge.approve.totalNote'] === 'The approval moves no {symbol}, so its total is the network fee alone.' &&
         source('src/wallet/bridge.ts').includes("const quote = await prepareEvmSend(url, from, approve.to, 0n, approve.data, plan.sourceCaip2);") &&
         source('src/wallet/bridge.ts').includes('if (quote.amount !== 0n ||'));

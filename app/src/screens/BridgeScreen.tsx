@@ -68,12 +68,21 @@ import {
   subscribeBridgeTransfers,
   upgradedAccountRecipientNote,
   type BridgeAssetChoice,
+  type BridgeFeeFigure,
   type BridgeOffer,
   type BridgePlan,
   type BridgeTransferRecord,
 } from '../wallet/bridge';
 import { NetworkBadge, Row, exact18 } from './StakingViews';
 import { confirmStyles as styles, confirmContent } from '../ui/confirm-styles';
+import { bridgeSummary } from './bridge/bridge-summary';
+import { ConfirmSummary } from '../ui/ConfirmSummary';
+import { ConfirmDetails, type ConfirmDetailItem } from '../ui/ConfirmDetails';
+import { FeeTotalRow } from '../ui/FeeTotalRow';
+import { detailRowLooks } from '../ui/detail-row-looks';
+import { rowDetailItem } from '../ui/row-detail-item';
+import { smartAccountSource } from '../wallet/source-phrase';
+import type { Theme } from '../theme';
 import { BridgeWarning, ProviderRadioRow, TransferStatusCard, TrustStatementCard } from './BridgeViews';
 import { Screen } from '../ui/Screen';
 import { screenContentStyle } from '../ui/screen-style';
@@ -441,88 +450,143 @@ export function BridgeScreen({ navigation }: Props) {
   }
 
   // ----------------------------------------------- confirm (both accounts)
-  const confirmBody = (p: BridgePlan) => {
+  // The confirms below follow the one confirm layout: the badge and the
+  // titles; the summary sentence and the lines a person checks; the fees and
+  // the totals; everything that warns or asks, as it is; "Details", closed;
+  // the buttons. confirmParts splits the plan's lines among those places.
+  const accountName = activeAccount?.name ?? null;
+  const confirmParts = (p: BridgePlan) => {
     const model = bridgeConfirmModel(p);
-    return (
-      <>
+    const [recipientLine, ...recipientWarnings] = model.recipientLines;
+    const details: ConfirmDetailItem[] = [
+      ...(model.callLines.length > 0
+        ? [
+            { kind: 'heading', text: t('bridge.confirm.whatIsSigned', { source: p.sourceLabel }) } as const,
+            ...model.callLines.map((line) => ({ kind: 'line', text: line, tone: 'text' }) as const),
+          ]
+        : []),
+      ...model.feeLines.map((f) => ({ kind: 'line', text: f.note }) as const),
+      { kind: 'heading', text: tx('Written into the call and checked by this wallet') },
+      ...model.pinnedSummary.map((line) => ({ kind: 'line', text: `• ${line}`, tone: 'text' }) as const),
+      { kind: 'line', text: model.pinnedPool, tone: 'text' },
+    ];
+    return {
+      /** The route, under the step's own title. */
+      header: (
         <Text accessibilityRole="header" style={[styles.stepTitle, { color: theme.text }]}>
           {t('bridge.confirm.header', { source: p.sourceLabel, destination: p.destinationLabel, provider: p.providerLabel })}
         </Text>
-        <Text style={[styles.notice, { color: theme.text }]}>{model.youSend}</Text>
-        <Text style={[styles.notice, { color: theme.text }]}>{model.arrives}</Text>
-        <Text style={[styles.hint, { color: theme.textMuted }]}>{model.minimum}</Text>
-        {model.callLines.length > 0 ? (
-          <>
-            <Text accessibilityRole="header" style={[styles.label, { color: theme.textMuted }]}>{t('bridge.confirm.whatIsSigned', { source: p.sourceLabel })}</Text>
-            {model.callLines.map((line) => (
-              <Text key={line} style={[styles.hint, { color: theme.text }]}>{line}</Text>
-            ))}
-          </>
-        ) : null}
-        {model.recipientLines.map((line, i) => (i === 0 ? <Text key={line} style={[styles.hint, { color: theme.text }]}>{line}</Text> : <WarningBox key={line}>{line}</WarningBox>))}
-        {model.feeLines.map((f) => (
-          <View key={f.label}>
-            <Row label={f.label} value={f.value} theme={theme} />
-            <Text style={[styles.hint, { color: theme.textMuted }]}>{f.note}</Text>
-          </View>
-        ))}
-        <Row
-          label={p.asset === 'usdc' ? 'Leaving your account for the bridge (amount + Circle fee)' : 'Leaving your account for the bridge (amount + fee)'}
-          value={model.total}
-          theme={theme}
-        />
-
-        {model.timeLines.map((line) => (
-          <Text key={line} style={[styles.hint, { color: theme.textMuted }]}>{line}</Text>
-        ))}
-        <TrustStatementCard trust={model.trust} theme={theme} title={t('bridge.confirm.trustTitle', { provider: p.providerLabel })} />
-        <Text style={[styles.hint, { color: theme.text }]}>{model.destinationStep}</Text>
-        <Text style={[styles.hint, { color: theme.text }]}>{model.approvalLine}</Text>
-        <Text accessibilityRole="header" style={[styles.label, { color: theme.textMuted }]}><T>Written into the call and checked by this wallet</T></Text>
-        {model.pinnedSummary.map((line) => (
-          <Text key={line} style={[styles.hint, { color: theme.text }]}>• {line}</Text>
-        ))}
-        <Text style={[styles.hint, { color: theme.text }]}>{model.pinnedPool}</Text>
-        {model.notes.map((n) => (
-          <Text key={n} style={[styles.hint, { color: theme.textMuted }]}>{n}</Text>
-        ))}
-      </>
-    );
+      ),
+      /**
+       * Under the summary: what is sent, what is expected to arrive and the
+       * least that may, where it arrives, the step on the receiving network,
+       * the approval, and the time lines. The time lines stay above "Details"
+       * because a CCTP one says that the mint on the receiving network is a
+       * transaction someone has to send, which asks for an action.
+       */
+      checked: (
+        <>
+          <Text style={[styles.notice, { color: theme.text }]}>{model.youSend}</Text>
+          <Text style={[styles.notice, { color: theme.text }]}>{model.arrives}</Text>
+          <Text style={[styles.hint, { color: theme.textMuted }]}>{model.minimum}</Text>
+          {recipientLine !== undefined ? <Text style={[styles.hint, { color: theme.text }]}>{recipientLine}</Text> : null}
+          <Text style={[styles.hint, { color: theme.text }]}>{model.destinationStep}</Text>
+          <Text style={[styles.hint, { color: theme.text }]}>{model.approvalLine}</Text>
+          {model.timeLines.map((line) => (
+            <Text key={line} style={[styles.hint, { color: theme.textMuted }]}>{line}</Text>
+          ))}
+        </>
+      ),
+      /**
+       * The provider's fees, each through the fee rule when the plan knows its
+       * figure, and what leaves the account for the bridge: the amount and the
+       * provider's fee as one text, which holds the amount that leaves and so
+       * is never shortened.
+       */
+      fees: (
+        <>
+          {model.feeLines.map((f) => feeFigureRow(theme, f.label, f.value, f.figure))}
+          <Row
+            label={p.asset === 'usdc' ? 'Leaving your account for the bridge (amount + Circle fee)' : 'Leaving your account for the bridge (amount + fee)'}
+            value={model.total}
+            theme={theme}
+          />
+        </>
+      ),
+      /** The adapter's notes can name a risk of the transfer: they stay above "Details", at the head of the warnings. */
+      notes: model.notes.map((n) => (
+        <Text key={n} style={[styles.hint, { color: theme.textMuted }]}>{n}</Text>
+      )),
+      /** The recipient's warnings and the provider's trust statement ("Who controls" names a risk to funds): above "Details". */
+      cautions: (
+        <>
+          {recipientWarnings.map((line) => (
+            <WarningBox key={line}>{line}</WarningBox>
+          ))}
+          <TrustStatementCard trust={model.trust} theme={theme} title={t('bridge.confirm.trustTitle', { provider: p.providerLabel })} />
+        </>
+      ),
+      details,
+    };
   };
+  /**
+   * The sending network's own fee lines for a regular account's quote: the
+   * rows above, and the worst-case sentence for "Details", except on a
+   * layer-2 network, where that sentence points at the layer 1 data fee row
+   * "below" it and so stays above that row, as it is drawn today.
+   */
+  const sourceFeeParts = (q: Parameters<typeof bridgeSourceFeeLines>[0]) => {
+    const sourceFees = bridgeSourceFeeLines(q, symbol);
+    return {
+      rows: (
+        <>
+          {q.opStack ? <Text style={[styles.hint, { color: theme.textMuted }]}>{sourceFees.worstCase}</Text> : null}
+          {sourceFees.rows.map((r) => feeFigureRow(theme, r.label, r.value, r.figure))}
+          {/* The layer 1 data fee cannot be capped: the sentence that says so stays with the fee rows. */}
+          {sourceFees.note ? <Text style={[styles.hint, { color: theme.textMuted }]}>{sourceFees.note}</Text> : null}
+        </>
+      ),
+      worstCase: q.opStack ? [] : [{ kind: 'line', text: sourceFees.worstCase } as const],
+    };
+  };
+  const preflightPassed = (ok: boolean) => (ok ? [{ kind: 'line', text: tx('Pre-flight simulation passed (eth_call).') } as const] : []);
 
   // ------------------------------------------- approve (USDC, the regular account, step 1 of 2)
   if ((phase === 'approve' || phase === 'approving') && plan?.approval && eoaQuote) {
+    const parts = confirmParts(plan);
+    const sourceFees = sourceFeeParts(eoaQuote);
     return (
       <Screen key="bridge-approve" style={screenStyle(theme)} layout={confirmContent}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.stepTitle, { color: theme.text }]}><T>Step 1 of 2 — Approve exactly the amount</T></Text>
-        <Row label="From account" value={activeAccount?.name ?? '—'} sub={account.address} spoken={`${t('send.row.from')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`} theme={theme} />
-        <ImportedKeyNotice show={activeAccount?.imported === true} />
-        {confirmBody(plan)}
-        <Row label={t('bridge.row.maxFeeApproval', { symbol })} value={`${exact18(eoaQuote.fee)} ${symbol}`} theme={theme} />
-        {(() => {
-          const sourceFees = bridgeSourceFeeLines(eoaQuote, symbol);
-          return (
-            <>
-              <Text style={[styles.hint, { color: theme.textMuted }]}>{sourceFees.worstCase}</Text>
-              {sourceFees.rows.map((r) => (
-                <Row key={r.label} label={r.label} value={r.value} theme={theme} />
-              ))}
-              {sourceFees.note ? <Text style={[styles.hint, { color: theme.textMuted }]}>{sourceFees.note}</Text> : null}
-            </>
-          );
-        })()}
+        {parts.header}
+        <ConfirmSummary theme={theme} text={bridgeSummary({ step: 'approve', plan, source: { kind: 'regular', account: accountName } })} />
+        {parts.checked}
+        {parts.fees}
+        {feeRowOf(theme, t('bridge.row.maxFeeApproval', { symbol }), eoaQuote.fee, symbol)}
+        {sourceFees.rows}
         {/* The same total row as the burn step (pass p23-bridge-recheck
             finding 4). prepareBridgeApprove refuses any amount but 0, so the
             total is the worst-case network fee; the note says so. */}
-        <Row label="Total (worst case)" value={`${exact18(eoaQuote.total)} ${symbol}`} sub={t('bridge.approve.totalNote', { symbol })} theme={theme} />
+        {feeRowOf(theme, tx('Total (worst case)'), eoaQuote.total, symbol, t('bridge.approve.totalNote', { symbol }))}
+        {parts.notes}
+        <ImportedKeyNotice show={activeAccount?.imported === true} />
+        {parts.cautions}
         <BalanceChangePreview url={quotedUrl} request={{ from: account.address, to: eoaQuote.to, value: 0n, ...(eoaQuote.data ? { data: eoaQuote.data } : {}) }} />
         <RiskWarnings url={quotedUrl} wallet={account.address} to={eoaQuote.to} data={eoaQuote.data} transfersSubmittedByOthers={false} />
-        {eoaQuote.simulation.ok ? (
-          <Text style={[styles.simulationOk, { color: theme.success }]}><T>Pre-flight simulation passed (eth_call).</T></Text>
-        ) : (
+        {eoaQuote.simulation.ok ? null : (
           <WarningBox>{t('staking.simulation.failed', { reason: eoaQuote.simulation.reason })}</WarningBox>
         )}
+        <ConfirmDetails
+          theme={theme}
+          look={detailRowLooks.strong}
+          items={[
+            rowDetailItem({ label: tx('From account'), value: activeAccount?.name ?? '—', sub: account.address, spoken: `${t('send.row.from')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}` }, localize),
+            ...parts.details,
+            ...sourceFees.worstCase,
+            ...preflightPassed(eoaQuote.simulation.ok),
+          ]}
+        />
         {phase === 'approving' ? (
           sendingView(tx('Approving, then waiting for the approval to take effect…'))
         ) : (
@@ -536,36 +600,39 @@ export function BridgeScreen({ navigation }: Props) {
   }
 
   if ((phase === 'confirm' || phase === 'sending') && plan && eoaQuote) {
+    const parts = confirmParts(plan);
+    const sourceFees = sourceFeeParts(eoaQuote);
     return (
       <Screen key="bridge-confirm" style={screenStyle(theme)} layout={confirmContent}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         {notice ? <Text style={[styles.hint, { color: theme.success }]}>{localize(notice)}</Text> : null}
-        {approveTxid ? <Text style={[styles.hint, { color: theme.textMuted }]}>{t('staking.success.approvalTx', { hash: approveTxid })}</Text> : null}
-        <Row label="From account" value={activeAccount?.name ?? '—'} sub={account.address} spoken={`${t('send.row.from')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`} theme={theme} />
+        {parts.header}
+        <ConfirmSummary theme={theme} text={bridgeSummary({ step: 'send', plan, source: { kind: 'regular', account: accountName } })} />
+        {parts.checked}
+        {parts.fees}
+        {feeRowOf(theme, t('bridge.row.maxFeeOn', { source: plan.sourceLabel, symbol }), eoaQuote.fee, symbol)}
+        {sourceFees.rows}
+        {feeRowOf(theme, tx('Total (worst case)'), eoaQuote.total, symbol)}
+        {parts.notes}
         <ImportedKeyNotice show={activeAccount?.imported === true} />
-        {confirmBody(plan)}
-        <Row label={t('bridge.row.maxFeeOn', { source: plan.sourceLabel, symbol })} value={`${exact18(eoaQuote.fee)} ${symbol}`} theme={theme} />
-        {(() => {
-          const sourceFees = bridgeSourceFeeLines(eoaQuote, symbol);
-          return (
-            <>
-              <Text style={[styles.hint, { color: theme.textMuted }]}>{sourceFees.worstCase}</Text>
-              {sourceFees.rows.map((r) => (
-                <Row key={r.label} label={r.label} value={r.value} theme={theme} />
-              ))}
-              {sourceFees.note ? <Text style={[styles.hint, { color: theme.textMuted }]}>{sourceFees.note}</Text> : null}
-            </>
-          );
-        })()}
-        <Row label="Total (worst case)" value={`${exact18(eoaQuote.total)} ${symbol}`} theme={theme} />
+        {parts.cautions}
         <BalanceChangePreview url={quotedUrl} request={{ from: account.address, to: eoaQuote.to, value: eoaQuote.amount, ...(eoaQuote.data ? { data: eoaQuote.data } : {}) }} />
         <RiskWarnings url={quotedUrl} wallet={account.address} to={eoaQuote.to} data={eoaQuote.data} transfersSubmittedByOthers={false} />
         <SpendingPolicyNotice owner={account.address} quote={eoaQuote} from={account.address} />
-        {eoaQuote.simulation.ok ? (
-          <Text style={[styles.simulationOk, { color: theme.success }]}><T>Pre-flight simulation passed (eth_call).</T></Text>
-        ) : (
+        {eoaQuote.simulation.ok ? null : (
           <WarningBox>{t('staking.simulation.failed', { reason: eoaQuote.simulation.reason })}</WarningBox>
         )}
+        <ConfirmDetails
+          theme={theme}
+          look={detailRowLooks.strong}
+          items={[
+            ...(approveTxid ? [{ kind: 'line', text: t('staking.success.approvalTx', { hash: approveTxid }) } as const] : []),
+            rowDetailItem({ label: tx('From account'), value: activeAccount?.name ?? '—', sub: account.address, spoken: `${t('send.row.from')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}` }, localize),
+            ...parts.details,
+            ...sourceFees.worstCase,
+            ...preflightPassed(eoaQuote.simulation.ok),
+          ]}
+        />
         {phase === 'sending' ? (
           sendingView(tx('Signing and broadcasting…'))
         ) : (
@@ -580,22 +647,18 @@ export function BridgeScreen({ navigation }: Props) {
 
   if ((phase === 'aa-confirm' || phase === 'aa-sending') && plan && aaQuote) {
     const first = aaQuote.calls[0]!;
+    const parts = confirmParts(plan);
     return (
       <Screen key="bridge-aa-confirm" style={screenStyle(theme)} layout={confirmContent}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.stepTitle, { color: theme.text }]}>{t('staking.aa.title', { type: localize(aaAccountTypeLabel(aaQuote.accountType)) })}</Text>
-        <Row label="Owner account (signs)" value={activeAccount?.name ?? '—'} sub={account.address} spoken={`${t('send.aa.row.owner')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`} theme={theme} />
-        <ImportedKeyNotice show={activeAccount?.imported === true} />
-        <Row label={aaSenderLabel(aaQuote)} value={aaQuote.sender} mono theme={theme} />
-        {confirmBody(plan)}
-        <Row label={t('send.aa.row.smartBalance', { symbol })} value={`${exact18(aaQuote.senderBalance)} ${symbol}`} theme={theme} />
-        <Row label="Deployment" value={aaQuote.deployed ? 'Already deployed' : 'Will deploy with this operation'} theme={theme} />
-        {!aaQuote.deployed && aaQuote.accountType === 'kernel-v3.3' ? <Text style={[styles.hint, { color: theme.textMuted }]}>{t('aa.kernelNote.alchemy')}</Text> : null}
-        <Row
-          label={aaQuote.sponsored ? 'Network fee' : 'Max network fee (bundler estimate)'}
-          value={aaQuote.sponsored ? 'Sponsored — you pay 0' : `${exact18(aaQuote.fee)} ${symbol}`}
-          theme={theme}
-        />
+        {parts.header}
+        <ConfirmSummary theme={theme} text={bridgeSummary({ step: 'send', plan, source: smartAccountSource(aaQuote, accountName) })} />
+        {parts.checked}
+        {parts.fees}
+        {/* A sponsored operation costs this account nothing: the row says so in words, as before, and is not a figure. */}
+        {aaQuote.sponsored ? <Row label="Network fee" value="Sponsored — you pay 0" theme={theme} /> : feeRowOf(theme, tx('Max network fee (bundler estimate)'), aaQuote.fee, symbol)}
+        {/* The deposit already held for fees, directly under the fee it explains. */}
         <AaDepositNote fee={aaQuote.fee} deposit={aaQuote.deposit} sponsored={aaQuote.sponsored} symbol={symbol} />
         {/* Pass p28-emu1 finding 4: the total row the regular path's burn and
             approval views have, worded as the Send screen's smart-account
@@ -606,11 +669,12 @@ export function BridgeScreen({ navigation }: Props) {
             in that coin, which for a CCTP burn (value 0) is the fee alone;
             for test ETH both are the same coin and the row is "Total (worst
             case)". No row adds the two assets together. */}
-        <Row
-          label={plan.asset === 'usdc' ? t('send.aa.row.totalOfWorst', { symbol }) : 'Total (worst case)'}
-          value={`${exact18(aaQuote.total)} ${symbol}`}
-          theme={theme}
-        />
+        {feeRowOf(theme, plan.asset === 'usdc' ? t('send.aa.row.totalOfWorst', { symbol }) : tx('Total (worst case)'), aaQuote.total, symbol)}
+        {parts.notes}
+        {/* The bundler note says the first operation of a new account may fail: it stays above "Details", with the warnings. */}
+        {!aaQuote.deployed && aaQuote.accountType === 'kernel-v3.3' ? <Text style={[styles.hint, { color: theme.textMuted }]}>{t('aa.kernelNote.alchemy')}</Text> : null}
+        <ImportedKeyNotice show={activeAccount?.imported === true} />
+        {parts.cautions}
         <BalanceChangePreview
           url={url}
           request={{ from: aaQuote.sender, to: first.to, value: first.value, data: first.data }}
@@ -619,7 +683,18 @@ export function BridgeScreen({ navigation }: Props) {
         />
         <RiskWarnings url={url} wallet={aaQuote.sender} to={plan.call.to} data={plan.call.data} transfersSubmittedByOthers={true} />
         <SpendingPolicyNotice owner={account.address} quote={aaQuote} from={account.address} />
-        <Text style={[styles.simulationOk, { color: theme.success }]}><T>Bundler gas estimate passed (eth_estimateUserOperationGas simulated the operation).</T></Text>
+        <ConfirmDetails
+          theme={theme}
+          look={detailRowLooks.strong}
+          items={[
+            rowDetailItem({ label: tx('Owner account (signs)'), value: activeAccount?.name ?? '—', sub: account.address, spoken: `${t('send.aa.row.owner')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}` }, localize),
+            rowDetailItem({ label: aaSenderLabel(aaQuote), value: aaQuote.sender, mono: true }, localize),
+            ...parts.details,
+            rowDetailItem({ label: t('send.aa.row.smartBalance', { symbol }), value: `${exact18(aaQuote.senderBalance)} ${symbol}` }, localize),
+            rowDetailItem({ label: tx('Deployment'), value: aaQuote.deployed ? tx('Already deployed') : tx('Will deploy with this operation') }, localize),
+            { kind: 'line', text: tx('Bundler gas estimate passed (eth_estimateUserOperationGas simulated the operation).') },
+          ]}
+        />
         {phase === 'aa-sending' ? (
           sendingView(tx('Signing and submitting to the bundler…'))
         ) : (
@@ -828,6 +903,52 @@ export function BridgeScreen({ navigation }: Props) {
 }
 
 /**
+ * A fee or a total of the Bridge's confirms and panels, given in base units
+ * with 18 decimals, through the fee rule of the one confirm layout
+ * (src/ui/FeeTotalRow.tsx): shown exactly up to six significant digits, and
+ * rounded up beyond, with the exact figure a press away. `sub` is a line under
+ * the figure, shown as given. Never the amount that leaves.
+ */
+function feeRowOf(theme: Theme, label: string, feeOrTotal: bigint, symbol: string, sub?: string) {
+  const shown = localize(label);
+  return (
+    <FeeTotalRow
+      look={detailRowLooks.strong}
+      theme={theme}
+      label={shown}
+      labelSpoken={{ accessibilityLabel: shown }}
+      feeOrTotal={feeOrTotal}
+      decimals={18}
+      symbol={symbol}
+      {...(sub ? { sub } : {})}
+    />
+  );
+}
+
+/**
+ * A fee line of the Bridge's model (a provider's fee, or the sending network's
+ * layer 1 data fee and operator fee): through the fee rule with the figure the
+ * model gives, whose exact text is the line's value; a fee not known before
+ * sending has no figure and is drawn as the Row it was, its text as it is.
+ */
+function feeFigureRow(theme: Theme, label: string, value: string, figure: BridgeFeeFigure) {
+  if (figure === null) return <Row key={label} label={label} value={value} theme={theme} />;
+  const shown = localize(label);
+  return (
+    <FeeTotalRow
+      key={label}
+      look={detailRowLooks.strong}
+      theme={theme}
+      label={shown}
+      labelSpoken={{ accessibilityLabel: shown }}
+      feeOrTotal={figure.amount}
+      decimals={figure.decimals}
+      symbol={figure.symbol}
+    />
+  );
+}
+
+/**
  * The delivery transaction for a transfer whose ETH waits in Stargate's
  * pool (UnreceivedTokenCached): retryReceiveToken on the RECEIVING network,
  * value 0, sent from the regular account while that network is the active
@@ -866,7 +987,7 @@ function RetryPanel({
     <View style={screenContentStyle(confirmContent)}>
       {quote ? (
         <>
-          <Row label={t('bridge.row.maxFeeDelivery', { symbol })} value={`${exact18(quote.q.fee)} ${symbol}`} theme={theme} />
+          {feeRowOf(theme, t('bridge.row.maxFeeDelivery', { symbol }), quote.q.fee, symbol)}
           {quote.q.simulation.ok ? (
             <Text style={[styles.simulationOk, { color: theme.success }]}><T>Pre-flight simulation passed (eth_call).</T></Text>
           ) : (
@@ -952,15 +1073,13 @@ function MintPanel({
               {mintRecipientLine}
             </Text>
           ) : null}
-          <Row label={t('bridge.row.maxFeeMint', { symbol })} value={`${exact18(quote.q.fee)} ${symbol}`} theme={theme} />
+          {feeRowOf(theme, t('bridge.row.maxFeeMint', { symbol }), quote.q.fee, symbol)}
           {(() => {
             const mintFees = bridgeSourceFeeLines(quote.q, symbol);
             return (
               <>
                 <Text style={[styles.hint, { color: theme.textMuted }]}>{mintFees.worstCase}</Text>
-                {mintFees.rows.map((r) => (
-                  <Row key={r.label} label={r.label} value={r.value} theme={theme} />
-                ))}
+                {mintFees.rows.map((r) => feeFigureRow(theme, r.label, r.value, r.figure))}
                 {mintFees.note ? <Text style={[styles.hint, { color: theme.textMuted }]}>{mintFees.note}</Text> : null}
               </>
             );

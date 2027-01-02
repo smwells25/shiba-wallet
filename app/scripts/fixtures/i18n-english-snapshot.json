@@ -2748,6 +2748,14 @@
     "en": "at most {amount}"
   },
   {
+    "id": "confirm.summary.bridge.approve",
+    "en": "You allow Circle’s TokenMessengerV2 to take exactly {amount} from {source} on {network}. Nothing is bridged yet."
+  },
+  {
+    "id": "confirm.summary.bridge.send",
+    "en": "You send {amount} from {source} on {network} to {destination}, through {provider}."
+  },
+  {
     "id": "confirm.summary.handle.prepare",
     "en": "You prepare {name}: transaction {index} of {count}, from {source}."
   },

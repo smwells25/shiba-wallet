@@ -1,4 +1,684 @@
 {
+ "bridge": {
+  "base": "69f1e0b",
+  "views": {
+   "regular: review, send, then the explorer and Done": {
+    "3": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000200052 test ETH"]
+    ]
+   },
+   "regular: the failover moved the quote to another endpoint": {
+    "3": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000200052 test ETH"]
+    ]
+   },
+   "regular: the endpoint moved before the review": {
+    "3": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000200052 test ETH"]
+    ]
+   },
+   "regular: Back": {
+    "3": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000200052 test ETH"]
+    ]
+   },
+   "regular: the adapter's note and a recipient warning, then Back": {
+    "3": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000200052 test ETH"]
+    ]
+   },
+   "regular: the endpoint changed before the send": {
+    "3": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000200052 test ETH"]
+    ]
+   },
+   "regular: the endpoint serves another network at the send (the same URL)": {
+    "3": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000200052 test ETH"]
+    ]
+   },
+   "regular: the pre-flight simulation fails, the button is disabled": {
+    "3": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000200052 test ETH"]
+    ],
+    "4": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000200052 test ETH"]
+    ]
+   },
+   "regular: the spending limit refuses": {
+    "3": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000200052 test ETH"]
+    ],
+    "4": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000200052 test ETH"]
+    ]
+   },
+   "regular: the prompt refused": {
+    "3": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000200052 test ETH"]
+    ],
+    "4": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000200052 test ETH"]
+    ]
+   },
+   "regular: the prompt cancelled": {
+    "3": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000200052 test ETH"]
+    ],
+    "4": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000200052 test ETH"]
+    ]
+   },
+   "regular: the prompt throws": {
+    "3": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000200052 test ETH"]
+    ],
+    "4": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000200052 test ETH"]
+    ]
+   },
+   "regular: the signature fails": {
+    "3": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000200052 test ETH"]
+    ],
+    "4": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000200052 test ETH"]
+    ]
+   },
+   "regular: the send fails": {
+    "3": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000200052 test ETH"]
+    ],
+    "4": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000200052 test ETH"]
+    ]
+   },
+   "regular: the account changed between the review and the send": {
+    "3": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000200052 test ETH"]
+    ],
+    "4": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000200052 test ETH"]
+    ]
+   },
+   "regular: the account changed before the review": {
+    "4": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000200052 test ETH"]
+    ]
+   },
+   "regular: the active network changed on the confirm": {
+    "3": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000200052 test ETH"]
+    ],
+    "4": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000200052 test ETH"]
+    ]
+   },
+   "regular: the active network changed on the confirm, then Send (the same URL)": {
+    "3": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000200052 test ETH"]
+    ],
+    "4": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000200052 test ETH"]
+    ]
+   },
+   "regular: the active network changed on the confirm, then Send (another URL)": {
+    "3": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000200052 test ETH"]
+    ],
+    "4": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000200052 test ETH"]
+    ]
+   },
+   "regular: sent from OP Sepolia to Ethereum Sepolia": {
+    "4": [
+     ["Max network fee on OP Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000200052 test ETH"]
+    ]
+   },
+   "approve: approve, the burn quoted after it, send, then Done": {
+    "4": [
+     ["Max network fee for the approval (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ],
+    "5": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ]
+   },
+   "approve: an approval already in place, the burn at once": {
+    "4": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ]
+   },
+   "approve: Back": {
+    "4": [
+     ["Max network fee for the approval (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ]
+   },
+   "approve: the active network changed on the approval step, then Approve (the same URL)": {
+    "4": [
+     ["Max network fee for the approval (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ],
+    "5": [
+     ["Max network fee for the approval (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ],
+    "6": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ]
+   },
+   "approve: the active network changed on the approval step, then Approve (another URL)": {
+    "4": [
+     ["Max network fee for the approval (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ],
+    "5": [
+     ["Max network fee for the approval (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ]
+   },
+   "approve: a fee of more than six significant digits on both steps, then Back": {
+    "4": [
+     ["Messaging fee (stand-in)", "0.000123456789012345 test ETH"],
+     ["Max network fee for the approval (paid in test ETH)", "0.000123456789012345 test ETH"],
+     ["Total (worst case)", "0.000123456789012345 test ETH"]
+    ],
+    "5": [
+     ["Messaging fee (stand-in)", "0.000123456789012345 test ETH"],
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000123456789012345 test ETH"],
+     ["Total (worst case)", "0.000123456789012345 test ETH"]
+    ]
+   },
+   "approve: from OP Sepolia, with its layer 1 data fee and Circle's fee in USDC, on both steps, then Back": {
+    "4": [
+     ["Circle fee (stand-in)", "0.001234 USDC"],
+     ["Max network fee for the approval (paid in test ETH)", "0.0000060217 test ETH"],
+     ["Layer 1 data fee (estimate)", "0.000006 test ETH"],
+     ["Operator fee (worst case)", "0.0000000007 test ETH"],
+     ["Total (worst case)", "0.0000060217 test ETH"]
+    ],
+    "5": [
+     ["Circle fee (stand-in)", "0.001234 USDC"],
+     ["Max network fee on OP Sepolia (paid in test ETH)", "0.0000060217 test ETH"],
+     ["Layer 1 data fee (estimate)", "0.000006 test ETH"],
+     ["Operator fee (worst case)", "0.0000000007 test ETH"],
+     ["Total (worst case)", "0.0000060217 test ETH"]
+    ]
+   },
+   "approve: the endpoint changed": {
+    "4": [
+     ["Max network fee for the approval (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ]
+   },
+   "approve: the pre-flight simulation fails, the button is disabled": {
+    "4": [
+     ["Max network fee for the approval (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ],
+    "5": [
+     ["Max network fee for the approval (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ]
+   },
+   "approve: the prompt refused": {
+    "4": [
+     ["Max network fee for the approval (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ],
+    "5": [
+     ["Max network fee for the approval (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ]
+   },
+   "approve: the prompt throws": {
+    "4": [
+     ["Max network fee for the approval (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ],
+    "5": [
+     ["Max network fee for the approval (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ]
+   },
+   "approve: the signature fails": {
+    "4": [
+     ["Max network fee for the approval (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ],
+    "5": [
+     ["Max network fee for the approval (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ]
+   },
+   "approve: the send fails": {
+    "4": [
+     ["Max network fee for the approval (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ],
+    "5": [
+     ["Max network fee for the approval (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ]
+   },
+   "approve: the allowance not confirmed in time": {
+    "4": [
+     ["Max network fee for the approval (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ]
+   },
+   "approve: the wait fails": {
+    "4": [
+     ["Max network fee for the approval (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ],
+    "5": [
+     ["Max network fee for the approval (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ]
+   },
+   "approve: the burn cannot be quoted after the approval": {
+    "4": [
+     ["Max network fee for the approval (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ],
+    "5": [
+     ["Max network fee for the approval (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ]
+   },
+   "approve: the account changed before the approval": {
+    "4": [
+     ["Max network fee for the approval (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ],
+    "5": [
+     ["Max network fee for the approval (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ],
+    "6": [
+     ["Max network fee for the approval (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ]
+   },
+   "approve: the network changed behind the endpoint before the approval (the same URL)": {
+    "4": [
+     ["Max network fee for the approval (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ],
+    "5": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ]
+   },
+   "approve: USDC to the smart account, from the regular account": {
+    "5": [
+     ["Max network fee for the approval (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ],
+    "6": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ]
+   },
+   "smart: test ETH, one operation, the receipt found, then Done": {
+    "4": [
+     ["Max network fee (bundler estimate)", "0.000000005 test ETH"],
+     ["Total (worst case)", "0.000200036 test ETH"]
+    ]
+   },
+   "smart: USDC, the approval and the burn in one operation": {
+    "5": [
+     ["Max network fee (bundler estimate)", "0.000000005 test ETH"],
+     ["Total test ETH (worst case)", "0.000000005 test ETH"]
+    ]
+   },
+   "smart: the operation reverted on-chain": {
+    "4": [
+     ["Max network fee (bundler estimate)", "0.000000005 test ETH"],
+     ["Total (worst case)", "0.000200036 test ETH"]
+    ]
+   },
+   "smart: no receipt in time": {
+    "4": [
+     ["Max network fee (bundler estimate)", "0.000000005 test ETH"],
+     ["Total (worst case)", "0.000200036 test ETH"]
+    ]
+   },
+   "smart: a receipt without a transaction hash": {
+    "4": [
+     ["Max network fee (bundler estimate)", "0.000000005 test ETH"],
+     ["Total (worst case)", "0.000200036 test ETH"]
+    ]
+   },
+   "smart: the session is gone at the review": {
+    "5": [
+     ["Max network fee (bundler estimate)", "0.000000005 test ETH"],
+     ["Total (worst case)", "0.000200036 test ETH"]
+    ]
+   },
+   "smart: Back": {
+    "4": [
+     ["Max network fee (bundler estimate)", "0.000000005 test ETH"],
+     ["Total (worst case)", "0.000200036 test ETH"]
+    ]
+   },
+   "smart: a sponsored operation from an account not deployed yet, then Back": {
+    "4": [
+     ["Total (worst case)", "0.000200031 test ETH"]
+    ]
+   },
+   "smart: the active network changed on the confirm, then the operation (approval and burn; the same URL)": {
+    "5": [
+     ["Max network fee (bundler estimate)", "0.000000005 test ETH"],
+     ["Total test ETH (worst case)", "0.000000005 test ETH"]
+    ],
+    "6": [
+     ["Max network fee (bundler estimate)", "0.000000005 test ETH"],
+     ["Total test ETH (worst case)", "0.000000005 test ETH"]
+    ],
+    "7": [
+     ["Max network fee (bundler estimate)", "0.000000005 test ETH"],
+     ["Total test ETH (worst case)", "0.000000005 test ETH"]
+    ]
+   },
+   "smart: the active network changed on the confirm, then the operation (approval and burn; another URL)": {
+    "5": [
+     ["Max network fee (bundler estimate)", "0.000000005 test ETH"],
+     ["Total test ETH (worst case)", "0.000000005 test ETH"]
+    ],
+    "6": [
+     ["Max network fee (bundler estimate)", "0.000000005 test ETH"],
+     ["Total test ETH (worst case)", "0.000000005 test ETH"]
+    ],
+    "7": [
+     ["Max network fee (bundler estimate)", "0.000000005 test ETH"],
+     ["Total test ETH (worst case)", "0.000000005 test ETH"]
+    ]
+   },
+   "smart: the endpoint changed before the send": {
+    "4": [
+     ["Max network fee (bundler estimate)", "0.000000005 test ETH"],
+     ["Total (worst case)", "0.000200036 test ETH"]
+    ]
+   },
+   "smart: the bundler's fee floor rose": {
+    "4": [
+     ["Max network fee (bundler estimate)", "0.000000005 test ETH"],
+     ["Total (worst case)", "0.000200036 test ETH"]
+    ]
+   },
+   "smart: the bundler's fee floor rose, a smart-account reason": {
+    "4": [
+     ["Max network fee (bundler estimate)", "0.000000005 test ETH"],
+     ["Total (worst case)", "0.000200036 test ETH"]
+    ]
+   },
+   "smart: the spending limit refuses": {
+    "4": [
+     ["Max network fee (bundler estimate)", "0.000000005 test ETH"],
+     ["Total (worst case)", "0.000200036 test ETH"]
+    ],
+    "5": [
+     ["Max network fee (bundler estimate)", "0.000000005 test ETH"],
+     ["Total (worst case)", "0.000200036 test ETH"]
+    ]
+   },
+   "smart: the prompt refused": {
+    "4": [
+     ["Max network fee (bundler estimate)", "0.000000005 test ETH"],
+     ["Total (worst case)", "0.000200036 test ETH"]
+    ],
+    "5": [
+     ["Max network fee (bundler estimate)", "0.000000005 test ETH"],
+     ["Total (worst case)", "0.000200036 test ETH"]
+    ]
+   },
+   "smart: the prompt throws": {
+    "4": [
+     ["Max network fee (bundler estimate)", "0.000000005 test ETH"],
+     ["Total (worst case)", "0.000200036 test ETH"]
+    ],
+    "5": [
+     ["Max network fee (bundler estimate)", "0.000000005 test ETH"],
+     ["Total (worst case)", "0.000200036 test ETH"]
+    ]
+   },
+   "smart: the signature fails": {
+    "4": [
+     ["Max network fee (bundler estimate)", "0.000000005 test ETH"],
+     ["Total (worst case)", "0.000200036 test ETH"]
+    ]
+   },
+   "smart: the submission fails": {
+    "4": [
+     ["Max network fee (bundler estimate)", "0.000000005 test ETH"],
+     ["Total (worst case)", "0.000200036 test ETH"]
+    ]
+   },
+   "smart: the submission fails with a smart-account reason": {
+    "4": [
+     ["Max network fee (bundler estimate)", "0.000000005 test ETH"],
+     ["Total (worst case)", "0.000200036 test ETH"]
+    ]
+   },
+   "smart: the account changed between the review and the operation": {
+    "4": [
+     ["Max network fee (bundler estimate)", "0.000000005 test ETH"],
+     ["Total (worst case)", "0.000200036 test ETH"]
+    ],
+    "5": [
+     ["Max network fee (bundler estimate)", "0.000000005 test ETH"],
+     ["Total (worst case)", "0.000200036 test ETH"]
+    ]
+   },
+   "mint: from a stored record, switch to the receiving network, prepare, mint": {
+    "2": [
+     ["Max network fee for the mint (paid in test ETH)", "0.000000021 test ETH"]
+    ]
+   },
+   "mint: on the receiving network at mount, prepared, then Back": {
+    "1": [
+     ["Max network fee for the mint (paid in test ETH)", "0.000000021 test ETH"]
+    ]
+   },
+   "mint: the balance cannot be read": {
+    "1": [
+     ["Max network fee for the mint (paid in test ETH)", "0.000000021 test ETH"]
+    ]
+   },
+   "mint: the pre-flight simulation fails, the button is disabled": {
+    "1": [
+     ["Max network fee for the mint (paid in test ETH)", "0.000000021 test ETH"]
+    ],
+    "2": [
+     ["Max network fee for the mint (paid in test ETH)", "0.000000021 test ETH"]
+    ]
+   },
+   "mint: the prompt refused": {
+    "1": [
+     ["Max network fee for the mint (paid in test ETH)", "0.000000021 test ETH"]
+    ],
+    "2": [
+     ["Max network fee for the mint (paid in test ETH)", "0.000000021 test ETH"]
+    ]
+   },
+   "mint: the prompt throws": {
+    "1": [
+     ["Max network fee for the mint (paid in test ETH)", "0.000000021 test ETH"]
+    ],
+    "2": [
+     ["Max network fee for the mint (paid in test ETH)", "0.000000021 test ETH"]
+    ]
+   },
+   "mint: the signature fails": {
+    "1": [
+     ["Max network fee for the mint (paid in test ETH)", "0.000000021 test ETH"]
+    ],
+    "2": [
+     ["Max network fee for the mint (paid in test ETH)", "0.000000021 test ETH"]
+    ]
+   },
+   "mint: the send fails": {
+    "1": [
+     ["Max network fee for the mint (paid in test ETH)", "0.000000021 test ETH"]
+    ],
+    "2": [
+     ["Max network fee for the mint (paid in test ETH)", "0.000000021 test ETH"]
+    ]
+   },
+   "mint: a transfer the smart account sent to itself, minted by the regular account": {
+    "1": [
+     ["Max network fee for the mint (paid in test ETH)", "0.000000021 test ETH"]
+    ]
+   },
+   "mint: the account changed between the prepare and the mint": {
+    "1": [
+     ["Max network fee for the mint (paid in test ETH)", "0.000000021 test ETH"]
+    ],
+    "2": [
+     ["Max network fee for the mint (paid in test ETH)", "0.000000021 test ETH"]
+    ]
+   },
+   "mint: the account changed before the prepare": {
+    "2": [
+     ["Max network fee for the mint (paid in test ETH)", "0.000000021 test ETH"]
+    ]
+   },
+   "mint: the active network changed between the prepare and the mint": {
+    "1": [
+     ["Max network fee for the mint (paid in test ETH)", "0.000000021 test ETH"]
+    ]
+   },
+   "mint: the endpoint moved between the prepare and the mint": {
+    "1": [
+     ["Max network fee for the mint (paid in test ETH)", "0.000000021 test ETH"]
+    ]
+   },
+   "mint: the network behind the endpoint changed between the prepare and the mint (the same URL)": {
+    "1": [
+     ["Max network fee for the mint (paid in test ETH)", "0.000000021 test ETH"]
+    ]
+   },
+   "retry: from a stored record, switch to the receiving network, prepare, send": {
+    "2": [
+     ["Max network fee for the delivery (paid in test ETH)", "0.000000021 test ETH"]
+    ]
+   },
+   "retry: the pre-flight simulation fails, the button is disabled": {
+    "1": [
+     ["Max network fee for the delivery (paid in test ETH)", "0.000000021 test ETH"]
+    ],
+    "2": [
+     ["Max network fee for the delivery (paid in test ETH)", "0.000000021 test ETH"]
+    ]
+   },
+   "retry: the prompt refused": {
+    "1": [
+     ["Max network fee for the delivery (paid in test ETH)", "0.000000021 test ETH"]
+    ],
+    "2": [
+     ["Max network fee for the delivery (paid in test ETH)", "0.000000021 test ETH"]
+    ]
+   },
+   "retry: the send fails": {
+    "1": [
+     ["Max network fee for the delivery (paid in test ETH)", "0.000000021 test ETH"]
+    ],
+    "2": [
+     ["Max network fee for the delivery (paid in test ETH)", "0.000000021 test ETH"]
+    ]
+   },
+   "retry: the account changed between the prepare and the send": {
+    "1": [
+     ["Max network fee for the delivery (paid in test ETH)", "0.000000021 test ETH"]
+    ],
+    "2": [
+     ["Max network fee for the delivery (paid in test ETH)", "0.000000021 test ETH"]
+    ]
+   },
+   "retry: the endpoint moved between the prepare and the send": {
+    "1": [
+     ["Max network fee for the delivery (paid in test ETH)", "0.000000021 test ETH"]
+    ]
+   },
+   "retry: a transfer the smart account sent, delivered by the regular account": {
+    "1": [
+     ["Max network fee for the delivery (paid in test ETH)", "0.000000021 test ETH"]
+    ]
+   },
+   "sent now: a USDC transfer, tracked to attested, then minted from its record": {
+    "4": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ],
+    "9": [
+     ["Max network fee for the mint (paid in test ETH)", "0.000000021 test ETH"]
+    ]
+   },
+   "smart: two operations, the first receipt arrives while the second is shown": {
+    "4": [
+     ["Max network fee (bundler estimate)", "0.000000005 test ETH"],
+     ["Total (worst case)", "0.000200036 test ETH"]
+    ],
+    "9": [
+     ["Max network fee (bundler estimate)", "0.000000005 test ETH"],
+     ["Total (worst case)", "0.000200036 test ETH"]
+    ]
+   },
+   "smart: the endpoint moved after the session was made, then Get quotes, review and send": {
+    "5": [
+     ["Max network fee (bundler estimate)", "0.000000005 test ETH"],
+     ["Total (worst case)", "0.000200036 test ETH"]
+    ]
+   },
+   "approve: USDC to the smart account after the endpoint moved": {
+    "5": [
+     ["Max network fee for the approval (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ],
+    "6": [
+     ["Max network fee on Ethereum Sepolia (paid in test ETH)", "0.000000021 test ETH"],
+     ["Total (worst case)", "0.000000021 test ETH"]
+    ]
+   }
+  }
+ },
  "handle": {
   "base": "69f1e0b",
   "views": {

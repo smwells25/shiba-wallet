@@ -974,6 +974,8 @@ const CONFIRM_LAYOUT_WORDS = {
   'confirm.summary.handle.subname': ['You point {name} to your smart account.', 'Haces que {name} apunte a tu cuenta inteligente.'],
   'confirm.summary.handle.targetReverse': ['You show {name} for your smart account.', 'Haces que se muestre {name} para tu cuenta inteligente.'],
   'confirm.summary.handle.revoke': ['You remove the USDC approval for the ENS registrar.', 'Eliminas la aprobación de USDC para el registrador ENS.'],
+  'confirm.summary.bridge.send': ['You send {amount} from {source} on {network} to {destination}, through {provider}.', 'Envías {amount} desde {source} en {network} a {destination}, a través de {provider}.'],
+  'confirm.summary.bridge.approve': ['You allow Circle’s TokenMessengerV2 to take exactly {amount} from {source} on {network}. Nothing is bridged yet.', 'Permites que el TokenMessengerV2 de Circle tome exactamente {amount} de {source} en {network}. Todavía no se transfiere nada.'],
 };
 const CONFIRM_LAYOUT_NEW = Object.keys(CONFIRM_LAYOUT_WORDS);
 const NETWORK_SCOPE_NEW = ['banner.scope.evm', 'banner.scope.othersMain', 'banner.scope.bitcoinTest', 'banner.scope.solanaTest',

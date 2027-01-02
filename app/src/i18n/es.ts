@@ -4280,5 +4280,7 @@ export const es: Readonly<Partial<Record<StringId, string>>> = {
   'confirm.summary.handle.subname': 'Haces que {name} apunte a tu cuenta inteligente.',
   'confirm.summary.handle.targetReverse': 'Haces que se muestre {name} para tu cuenta inteligente.',
   'confirm.summary.handle.revoke': 'Eliminas la aprobación de USDC para el registrador ENS.',
+  'confirm.summary.bridge.send': 'Envías {amount} desde {source} en {network} a {destination}, a través de {provider}.',
+  'confirm.summary.bridge.approve': 'Permites que el TokenMessengerV2 de Circle tome exactamente {amount} de {source} en {network}. Todavía no se transfiere nada.',
   // ---- END the summary sentences of the one confirm layout ----
 };

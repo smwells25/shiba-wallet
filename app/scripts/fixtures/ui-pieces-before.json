@@ -2873,18 +2873,7 @@
   "src/screens/BridgeScreen.tsx": [
    {
     "component": "src/screens/StakingViews.tsx#Row",
-    "within": "BridgeScreen/confirmBody",
-    "attributes": {
-     "label": "{f.label}",
-     "value": "{f.value}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "BridgeScreen/confirmBody",
+    "within": "BridgeScreen/confirmParts",
     "attributes": {
      "label": "{p.asset === 'usdc' ? 'Leaving your account for the bridge (amount + Circle fee)' : 'Leaving your account for the bridge (amount + fee)'}",
      "value": "{model.total}",
@@ -2897,10 +2886,8 @@
     "component": "src/screens/StakingViews.tsx#Row",
     "within": "BridgeScreen",
     "attributes": {
-     "label": "\"From account\"",
-     "value": "{activeAccount?.name ?? '—'}",
-     "sub": "{account.address}",
-     "spoken": "{`${t('send.row.from')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`}",
+     "label": "\"Network fee\"",
+     "value": "\"Sponsored — you pay 0\"",
      "theme": "{theme}"
     },
     "spreads": [],
@@ -2908,184 +2895,11 @@
    },
    {
     "component": "src/screens/StakingViews.tsx#Row",
-    "within": "BridgeScreen",
+    "within": "feeFigureRow",
     "attributes": {
-     "label": "{t('bridge.row.maxFeeApproval', { symbol })}",
-     "value": "{`${exact18(eoaQuote.fee)} ${symbol}`}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "BridgeScreen",
-    "attributes": {
-     "key": "{r.label}",
-     "label": "{r.label}",
-     "value": "{r.value}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "BridgeScreen",
-    "attributes": {
-     "label": "\"Total (worst case)\"",
-     "value": "{`${exact18(eoaQuote.total)} ${symbol}`}",
-     "sub": "{t('bridge.approve.totalNote', { symbol })}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "BridgeScreen",
-    "attributes": {
-     "label": "\"From account\"",
-     "value": "{activeAccount?.name ?? '—'}",
-     "sub": "{account.address}",
-     "spoken": "{`${t('send.row.from')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "BridgeScreen",
-    "attributes": {
-     "label": "{t('bridge.row.maxFeeOn', { source: plan.sourceLabel, symbol })}",
-     "value": "{`${exact18(eoaQuote.fee)} ${symbol}`}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "BridgeScreen",
-    "attributes": {
-     "key": "{r.label}",
-     "label": "{r.label}",
-     "value": "{r.value}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "BridgeScreen",
-    "attributes": {
-     "label": "\"Total (worst case)\"",
-     "value": "{`${exact18(eoaQuote.total)} ${symbol}`}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "BridgeScreen",
-    "attributes": {
-     "label": "\"Owner account (signs)\"",
-     "value": "{activeAccount?.name ?? '—'}",
-     "sub": "{account.address}",
-     "spoken": "{`${t('send.aa.row.owner')}: ${activeAccount?.name ?? t('settings.unknown')}, ${spokenShortAddress(account.address)}`}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "BridgeScreen",
-    "attributes": {
-     "label": "{aaSenderLabel(aaQuote)}",
-     "value": "{aaQuote.sender}",
-     "mono": "true",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "BridgeScreen",
-    "attributes": {
-     "label": "{t('send.aa.row.smartBalance', { symbol })}",
-     "value": "{`${exact18(aaQuote.senderBalance)} ${symbol}`}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "BridgeScreen",
-    "attributes": {
-     "label": "\"Deployment\"",
-     "value": "{aaQuote.deployed ? 'Already deployed' : 'Will deploy with this operation'}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "BridgeScreen",
-    "attributes": {
-     "label": "{aaQuote.sponsored ? 'Network fee' : 'Max network fee (bundler estimate)'}",
-     "value": "{aaQuote.sponsored ? 'Sponsored — you pay 0' : `${exact18(aaQuote.fee)} ${symbol}`}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "BridgeScreen",
-    "attributes": {
-     "label": "{plan.asset === 'usdc' ? t('send.aa.row.totalOfWorst', { symbol }) : 'Total (worst case)'}",
-     "value": "{`${exact18(aaQuote.total)} ${symbol}`}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "RetryPanel",
-    "attributes": {
-     "label": "{t('bridge.row.maxFeeDelivery', { symbol })}",
-     "value": "{`${exact18(quote.q.fee)} ${symbol}`}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "MintPanel",
-    "attributes": {
-     "label": "{t('bridge.row.maxFeeMint', { symbol })}",
-     "value": "{`${exact18(quote.q.fee)} ${symbol}`}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "MintPanel",
-    "attributes": {
-     "key": "{r.label}",
-     "label": "{r.label}",
-     "value": "{r.value}",
+     "key": "{label}",
+     "label": "{label}",
+     "value": "{value}",
      "theme": "{theme}"
     },
     "spreads": [],

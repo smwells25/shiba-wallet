@@ -551,21 +551,42 @@ export const APP_SCRIPTS = {
   // Handle's own CallLines and Note drawn for real, the batch sentence, the
   // secret note and the revoke; with mutants of every rule (no network).
   'check-confirm-layout-handle.mjs': { kind: 'offline', summary: 'counts' },
+  // The Bridge's review steps, held as Lend's are, with the adapter's notes,
+  // the recipient's warnings and the provider's trust statement above the
+  // fold, the summary naming both networks of the route, and the delivery and
+  // mint panels' fees through the fee rule with the decimals and symbol of
+  // each figure, a sponsored operation's row in words, and the layer 1 fees
+  // of an OP-stack sending network above the fold; with the first seven of
+  // its mutants (no network). Its flow table is the slowest of the layout's,
+  // so its other mutants are planted by the three suites after it.
+  'check-confirm-layout-bridge.mjs': { kind: 'offline', summary: 'counts' },
+  // The eighth to the fourteenth of the Bridge's mutants of the one confirm
+  // layout, each caught by the rules it names (no network).
+  'check-confirm-layout-bridge-2.mjs': { kind: 'offline', summary: 'counts' },
+  // The fifteenth to the twenty-first of the Bridge's mutants of the one
+  // confirm layout, each caught by the rules it names (no network).
+  'check-confirm-layout-bridge-3.mjs': { kind: 'offline', summary: 'counts' },
+  // The twenty-second to the twenty-sixth of the Bridge's mutants of the one
+  // confirm layout, which hold the layer 1 fees of an OP-stack network, a
+  // sponsored operation, the note of an account not deployed yet and a fee
+  // figure of other decimals, each caught by the rules it names (no network).
+  'check-confirm-layout-bridge-4.mjs': { kind: 'offline', summary: 'counts' },
   // What every suite of the one confirm layout shares: the tree a run reads
   // (with a mutant's texts in place), the review views of a screen, the
   // rules every screen is held to, the planting of mutants and the run of a
   // suite.
   'confirm-layout-kit.mjs': { kind: 'helper' },
-  // The layout definitions of Lend, Staking and Handle (each screen's rules,
-  // mutants and suites), imported by the screens' suites.
+  // The layout definitions of Lend, Staking, Handle and the Bridge (each
+  // screen's rules, mutants and suites), imported by the screens' suites.
   'confirm-layout-lend.mjs': { kind: 'helper' },
   'confirm-layout-staking.mjs': { kind: 'helper' },
   'confirm-layout-handle.mjs': { kind: 'helper' },
+  'confirm-layout-bridge.mjs': { kind: 'helper' },
   // The re-record mode a flow suite offers beside --record: a record brought
   // up to date from a later tree when only the drawing changed, and new
   // scenarios added on the code the record was taken from (used by
-  // check-lend-flow.mjs, check-staking-flow.mjs and check-handle-flow.mjs; held by
-  // check-confirm-layout.mjs).
+  // check-lend-flow.mjs, check-staking-flow.mjs, check-handle-flow.mjs and
+  // check-bridge-flow.mjs; held by check-confirm-layout.mjs).
   'flow-rerecord.mjs': { kind: 'helper' },
   // A review helper, run by hand: the facts a screen's review steps tell a
   // person on a base commit and on the tree, compared without their order

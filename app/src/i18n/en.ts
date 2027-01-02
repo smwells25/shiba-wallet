@@ -4287,5 +4287,7 @@ export const en = {
   'confirm.summary.handle.subname': 'You point {name} to your smart account.',
   'confirm.summary.handle.targetReverse': 'You show {name} for your smart account.',
   'confirm.summary.handle.revoke': 'You remove the USDC approval for the ENS registrar.',
+  'confirm.summary.bridge.send': 'You send {amount} from {source} on {network} to {destination}, through {provider}.',
+  'confirm.summary.bridge.approve': 'You allow Circle’s TokenMessengerV2 to take exactly {amount} from {source} on {network}. Nothing is bridged yet.',
   // ---- END the summary sentences of the one confirm layout ----
 } as const;

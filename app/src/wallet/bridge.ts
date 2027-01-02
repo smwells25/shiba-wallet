@@ -1680,18 +1680,28 @@ export function bridgePromptTitle(
 export function bridgeSourceFeeLines(
   quote: Pick<EvmSendQuote, 'maxFeePerGas' | 'gasLimit' | 'opStack'>,
   symbol: string,
-): { worstCase: string; rows: { label: string; value: string }[]; note: string | null } {
+): { worstCase: string; rows: { label: string; value: string; figure: BridgeFeeFigure }[]; note: string | null } {
   const op = quote.opStack;
   const gwei = formatUnits(quote.maxFeePerGas, 9, 9);
   const gas = quote.gasLimit.toString();
   // The same sentence as the Staking screen's (its entry), or with the layer 1 clause.
   const worstCase = op ? t('bridge.worstCase.l1', { gwei, gas }) : t('staking.worstCase', { gwei, gas });
   if (!op) return { worstCase, rows: [], note: null };
-  const rows = [{ label: 'Layer 1 data fee (estimate)', value: `${exactNative(op.l1DataFee)} ${symbol}` }];
-  if (op.operatorFee > 0n) rows.push({ label: 'Operator fee (worst case)', value: `${exactNative(op.operatorFee)} ${symbol}` });
+  const rows = [{ label: 'Layer 1 data fee (estimate)', value: `${exactNative(op.l1DataFee)} ${symbol}`, figure: { amount: op.l1DataFee, decimals: 18, symbol } }];
+  if (op.operatorFee > 0n) rows.push({ label: 'Operator fee (worst case)', value: `${exactNative(op.operatorFee)} ${symbol}`, figure: { amount: op.operatorFee, decimals: 18, symbol } });
   const note = t('bridge.l1.note', { estimate: exactNative(op.l1DataFeeEstimate), symbol, percent: L1_DATA_FEE_HEADROOM_PERCENT.toString() });
   return { worstCase, rows, note };
 }
+
+/**
+ * A fee of the confirm in base units, for the fee row of the one confirm
+ * layout (src/ui/FeeTotalRow.tsx): the amount with the decimals and the
+ * symbol its value text is written with, so that the exact figure of the row
+ * (formatUnits(amount, decimals, decimals), then the symbol) is that text.
+ * Null where the amount is not known before sending; the value text then says
+ * so and is drawn as it is.
+ */
+export type BridgeFeeFigure = { amount: bigint; decimals: number; symbol: string } | null;
 
 export interface BridgeConfirmModel {
   title: string;
@@ -1700,7 +1710,7 @@ export interface BridgeConfirmModel {
   youSend: string;
   arrives: string;
   minimum: string;
-  feeLines: { label: string; value: string; note: string }[];
+  feeLines: { label: string; value: string; note: string; figure: BridgeFeeFigure }[];
   /** "amount + fee" leaving the account, before the network fee. */
   total: string;
   timeLines: string[];
@@ -1724,11 +1734,16 @@ export function bridgeConfirmModel(plan: BridgePlan): BridgeConfirmModel {
   if (plan.providerId === CCTP_V2_PROVIDER_ID) return cctpConfirmModel(plan);
   const q = plan.quote;
   const sym = plan.nativeSymbol;
-  const feeLines = q.fees.map((f) => ({
-    label: f.kind === 'messaging' ? t('bridge.fee.messaging', { symbol: sym }) : f.kind === 'pool' ? t('bridge.fee.pool') : t('bridge.fee.other', { kind: f.kind }),
-    value: f.amount === null ? t('bridge.fee.unknown') : `${exactNative(f.amount)} ${f.asset.kind === 'native' ? sym : f.asset.symbol}`,
-    note: f.description,
-  }));
+  const feeLines = q.fees.map((f) => {
+    const symbol = f.asset.kind === 'native' ? sym : f.asset.symbol;
+    return {
+      label: f.kind === 'messaging' ? t('bridge.fee.messaging', { symbol: sym }) : f.kind === 'pool' ? t('bridge.fee.pool') : t('bridge.fee.other', { kind: f.kind }),
+      value: f.amount === null ? t('bridge.fee.unknown') : `${exactNative(f.amount)} ${symbol}`,
+      note: f.description,
+      // The value text writes every fee with 18 decimals (exactNative), so its figure does too.
+      figure: f.amount === null ? null : { amount: f.amount, decimals: 18, symbol },
+    };
+  });
   const timeLines: string[] = [];
   const measured = measuredTimeLine(q.time);
   if (measured) timeLines.push(measured);
@@ -1847,6 +1862,7 @@ function cctpConfirmModel(plan: BridgePlan): BridgeConfirmModel {
     label: t('bridge.cctp.feeLabel'),
     value: f.amount === null ? t('bridge.fee.unknown') : `${exactAsset(f.amount, 'usdc')} USDC`,
     note: f.description,
+    figure: f.amount === null ? null : { amount: f.amount, decimals: bridgeAssetDecimals('usdc'), symbol: 'USDC' },
   }));
   const timeLines: string[] = [];
   const measured = measuredTimeLine(q.time);

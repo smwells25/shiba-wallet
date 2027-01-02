@@ -56,6 +56,21 @@
 //   - The network switch the mint and delivery panels offer: setTestNetwork
 //     records its target, then (unless the world says it fails) makes it the
 //     active network, as the preference Settings writes does.
+//   - One endpoint address for every network. The endpoint stand-in answers
+//     the world's one `url` for whichever network is active, so when a step
+//     changes the active network the new network's endpoint has the same
+//     address as the old one's, unless the step also sets `url`. In the app
+//     an endpoint chosen in Settings is stored under its own network's chain
+//     id (src/config/networks.ts, resolveSlot) and its address is checked
+//     only for https, not for the network it serves (setEndpointOverride), so
+//     two networks answer at one address only when the person saved the same
+//     address for both. This matters because a confirm's press compares only
+//     the address the quote came from with the current one
+//     (quoteEndpointChange in src/wallet/send.ts), not the quote's network:
+//     with one address the compare passes, and a scenario shows what the
+//     press does after it; a scenario named "(another URL)" gives the new
+//     network MOVED_URL and shows the compare refusing. What each such press
+//     does today is named in check-bridge-flow's TODAY'S BEHAVIOUR rows.
 //   - The world's constants and defaults, and the roles of its values that a
 //     step could pass in place of one another (BRIDGE_WORLD_RULE).
 //   - The scenarios.
@@ -134,6 +149,29 @@ const USDC_TYPED = '1.5';
 const USDC_AMOUNT = 1_500_000n;
 const MESSAGING_FEE = 31_000_000_000n;
 const EOA_FEE = 21_000_000_000n;
+/**
+ * The regular account's fee in a world with `longFee`, and the provider's fee
+ * the confirm model's fee line then carries: more than six significant digits,
+ * so a confirm shortens it.
+ */
+const LONG_FEE = 123_456_789_012_345n;
+/**
+ * The fees of an OP-stack sending network in a world with `opStack`, as
+ * wallet/send.ts quotes them (OpStackFees): the oracle's estimate of the
+ * layer 1 data fee, what the quote reserves for it (the estimate and half
+ * again, L1_DATA_FEE_HEADROOM_PERCENT), and the worst-case operator fee. The
+ * regular account's fee then includes the reserve and the operator fee.
+ */
+const L1_DATA_FEE_ESTIMATE = 4_000_000_000_000n;
+const L1_DATA_FEE = 6_000_000_000_000n;
+const OPERATOR_FEE = 700_000_000n;
+/** Circle's fee in USDC (6 decimals) that the confirm model's fee line carries in a world with `usdcFee`, with its figure. */
+const USDC_FEE = 1_234n;
+/** What the confirm model says in a world with `modelNotes`: one note of the provider's adapter and a second recipient line, a warning. */
+const MODEL_NOTE = 'The pool may hold the coin until someone sends a second transaction (stand-in note).';
+const MODEL_RECIPIENT_WARNING = 'The recipient has contract code on the receiving network (stand-in warning).';
+/** The confirm model's time line in every world. */
+const TIME_LINE = 'About two minutes (stand-in).';
 const MAX_FEE_PER_GAS = 1_000_000_000n;
 const GAS_LIMIT = 21_000n;
 const AA_FEE = 5_000_000_000n;
@@ -154,7 +192,8 @@ const DATA = Object.freeze({
 export const WORLD_CONSTANTS = Object.freeze({
   SEPOLIA, ARBITRUM_SEPOLIA, BASE_SEPOLIA, OP_SEPOLIA, MAINNET, OWNER, OTHER_OWNER, SMART, OTHER_SMART, POOL, DESTINATION_POOL, USDC, TOKEN_MESSENGER,
   MESSAGE_TRANSMITTER, NODE_URL, MOVED_URL, FAILOVER_URL, BUNDLER_URL, USER_OP_HASH, BUNDLE_TX_HASH, SOURCE_TX_HASH, MINTED_TX_HASH, NATIVE_AMOUNT, USDC_AMOUNT,
-  MESSAGING_FEE, DATA, SENT_AT, NOW_MS, SECOND_USER_OP_HASH, NOT_ALLOWED_SENTENCE,
+  MESSAGING_FEE, DATA, SENT_AT, NOW_MS, SECOND_USER_OP_HASH, NOT_ALLOWED_SENTENCE, LONG_FEE, MODEL_NOTE, MODEL_RECIPIENT_WARNING, TIME_LINE,
+  EOA_FEE, L1_DATA_FEE_ESTIMATE, L1_DATA_FEE, OPERATOR_FEE, USDC_FEE, AA_FEE,
 });
 
 /** A transaction id per send, numbered in the order of the run. */
@@ -218,6 +257,18 @@ function recordOf({ usdc = true, source = SEPOLIA, destination = usdc ? BASE_SEP
  *   needsApproval  whether the USDC approval is still needed (true unless given)
  *   balance      what the node answers for the regular account's balance (DESTINATION_BALANCE unless given)
  *   simulationFails  a regular account's pre-flight simulation fails
+ *   longFee      the regular account's quotes carry LONG_FEE as their fee instead of EOA_FEE, and the
+ *                confirm model's fee line is LONG_FEE in the network's coin, with its figure (otherwise
+ *                the stand-in's fee line is the plan's messaging fee as a bare number, with no figure)
+ *   modelNotes   the confirm model carries MODEL_NOTE as the adapter's note and MODEL_RECIPIENT_WARNING
+ *                as a second recipient line (otherwise no note and one recipient line)
+ *   opStack      the regular account's quotes are those of an OP-stack sending network: they carry the
+ *                layer 1 data fee (L1_DATA_FEE_ESTIMATE, reserved as L1_DATA_FEE) and the operator fee
+ *                (OPERATOR_FEE), and their fee includes both (otherwise no OP-stack fees)
+ *   usdcFee      the confirm model's fee line is Circle's fee, USDC_FEE in USDC with 6 decimals, with its
+ *                figure (in place of the fee line of `longFee` or the stand-in's bare number)
+ *   sponsored    a smart-account quote is sponsored: no fee and no deposit, its total the amount alone
+ *   notDeployed  a smart-account quote is for an account not deployed yet
  *   refuse       { function name: [messages] }: the next call throws a BridgeRefusal
  *   silent       { function name: calls }: that many of the next calls are recorded and never
  *                answered (a node that does not answer), so that a deadline's timer can end the wait
@@ -328,16 +379,18 @@ function makeStandIns(world, env) {
     nodeUrl: options.nodeUrl,
     bundler: { __tag: 'bundler' },
   });
+  /** The regular account's worst-case fee: with the OP-stack fees included in a world with `opStack`. */
+  const regularFee = () => (world.longFee ? LONG_FEE : EOA_FEE) + (world.opStack ? L1_DATA_FEE + OPERATOR_FEE : 0n);
   const sourceFeeQuote = (to, value, data) => ({
     __tag: next('eoaQuote'),
     to,
     amount: value,
     data,
-    fee: EOA_FEE,
+    fee: regularFee(),
     maxFeePerGas: MAX_FEE_PER_GAS,
     gasLimit: GAS_LIMIT,
-    opStack: null,
-    total: EOA_FEE + value,
+    opStack: world.opStack ? { l1DataFeeEstimate: L1_DATA_FEE_ESTIMATE, l1DataFee: L1_DATA_FEE, operatorFee: OPERATOR_FEE, unsignedTxBytes: 120 } : null,
+    total: regularFee() + value,
     simulation: world.simulationFails ? { ok: false, reason: 'execution reverted (stand-in)' } : { ok: true },
   });
   const refuseOtherAccount = (from, plan) => {
@@ -504,16 +557,22 @@ function makeStandIns(world, env) {
         youSend: `You send ${plan.quote.amountIn} ${plan.asset} from ${plan.sourceLabel} (stand-in line).`,
         arrives: `It arrives on ${plan.destinationLabel} (stand-in line).`,
         minimum: `At least ${plan.quote.amountIn} (stand-in line).`,
-        feeLines: [{ label: 'Messaging fee (stand-in)', value: `${plan.messagingFee}`, note: 'The provider’s fee (stand-in).' }],
+        feeLines: [
+          world.usdcFee
+            ? { label: 'Circle fee (stand-in)', value: `${BALANCES.formatUnits(USDC_FEE, 6, 6)} USDC`, note: 'The provider’s fee (stand-in).', figure: { amount: USDC_FEE, decimals: 6, symbol: 'USDC' } }
+            : world.longFee
+              ? { label: 'Messaging fee (stand-in)', value: `${BALANCES.formatUnits(LONG_FEE, 18, 18)} ${plan.nativeSymbol}`, note: 'The provider’s fee (stand-in).', figure: { amount: LONG_FEE, decimals: 18, symbol: plan.nativeSymbol } }
+              : { label: 'Messaging fee (stand-in)', value: `${plan.messagingFee}`, note: 'The provider’s fee (stand-in).', figure: null },
+        ],
         total: `${plan.call.value + plan.messagingFee} (stand-in total)`,
-        timeLines: ['About two minutes (stand-in).'],
+        timeLines: [TIME_LINE],
         trust: plan.trust,
         destinationStep: `Delivered on ${plan.destinationLabel} (stand-in).`,
         approvalLine: plan.approval ? `Exact approval of ${plan.approval.amount} (stand-in).` : 'No approval (stand-in).',
         pinnedSummary: [`recipient ${plan.recipient}`, `sender ${plan.sender}`],
         pinnedPool: `pinned contract ${plan.call.to}`,
-        recipientLines: [`to ${plan.recipient} on ${plan.destinationLabel} (stand-in line)`],
-        notes: [],
+        recipientLines: [`to ${plan.recipient} on ${plan.destinationLabel} (stand-in line)`, ...(world.modelNotes ? [MODEL_RECIPIENT_WARNING] : [])],
+        notes: world.modelNotes ? [MODEL_NOTE] : [],
       }),
       bridgeMintCall: (r) => (r.providerId === 'cctp-v2' && r.status?.state === 'awaiting-destination-action' && r.status?.onChain?.status === 'attested' ? MINT_CALL : null),
       bridgeRetryCall: (r) => (r.providerId === 'layerzero-oft' && r.status?.state === 'awaiting-destination-action' && r.status?.onChain?.status !== 'attested' ? RETRY_CALL : null),
@@ -587,13 +646,14 @@ function makeStandIns(world, env) {
           sender,
           calls: plan.calls,
           amount,
-          fee: AA_FEE,
-          deposit: AA_DEPOSIT,
-          total: amount + AA_FEE,
+          // A sponsored operation costs the account nothing (wallet/aa.ts: fee 0, no deposit read).
+          fee: world.sponsored ? 0n : AA_FEE,
+          deposit: world.sponsored ? null : AA_DEPOSIT,
+          total: amount + (world.sponsored ? 0n : AA_FEE),
           senderBalance: SMART_BALANCE,
-          sponsored: false,
+          sponsored: world.sponsored === true,
           accountType: b.accountType,
-          deployed: true,
+          deployed: world.notDeployed !== true,
         };
       }),
       prepareBridgeMint: refusing('prepareBridgeMint', () => sourceFeeQuote(MESSAGE_TRANSMITTER, 0n, DATA.mint)),
@@ -822,8 +882,13 @@ const usdcReview = () => [...usdcForm(), { press: T.review }];
 const smartOn = { toggle: T.smartSwitch, value: true };
 /** The wallet's account changed to another address (the wallet's accounts read again). */
 const ACCOUNT_CHANGED = { wallet: { accounts: [{ chainId: SEND.EVM_CHAIN_ID, address: OTHER_OWNER }] } };
-/** The active network changed in Settings (the preference), as a new value of that context. */
-const networkChanged = (chain) => ({ world: { chain }, wallet: { prefs: { chain } } });
+/**
+ * The active network changed in Settings (the preference), as a new value of
+ * that context. Without `url` the new network's endpoint keeps the world's
+ * address (see the header: one address for every network); with `url` it
+ * answers at that address instead.
+ */
+const networkChanged = (chain, url) => ({ world: url === undefined ? { chain } : { chain, url }, wallet: { prefs: { chain } } });
 
 /** A stored USDC transfer, attested by Circle and waiting for its mint on Base Sepolia (sent before the app was closed). */
 const ATTESTED = (opts = {}) => recordOf({ usdc: true, status: STATUS.attested, ...opts });
@@ -874,6 +939,7 @@ export function scenarios() {
     'regular: the endpoint moved before the review': { steps: [...nativeForm(), { world: { url: MOVED_URL }, press: T.review }, { press: T.sendNative }] },
     'regular: the deadline passes at the review': { world: { timers: { 60000: 1 }, silent: { quoteBridge: 1 } }, steps: nativeReview() },
     'regular: Back': { steps: [...nativeReview(), { press: T.back }] },
+    'regular: the adapter\'s note and a recipient warning, then Back': { world: { modelNotes: true }, steps: [...nativeReview(), { press: T.back }] },
     'regular: the endpoint changed before the send': { steps: [...nativeReview(), { world: { url: MOVED_URL }, press: T.sendNative }] },
     'regular: the endpoint serves another network at the send (the same URL)': { steps: [...nativeReview(), { world: { network: OP_SEPOLIA }, press: T.sendNative }] },
     'regular: the pre-flight simulation fails, the button is disabled': { world: { simulationFails: true }, steps: [...nativeReview(), { press: T.sendNative }] },
@@ -886,6 +952,11 @@ export function scenarios() {
     'regular: the account changed between the review and the send': { steps: [...nativeReview(), ACCOUNT_CHANGED, { press: T.sendNative }] },
     'regular: the account changed before the review': { steps: [...nativeForm(), ACCOUNT_CHANGED, { press: T.review }] },
     'regular: the active network changed on the confirm': { steps: [...nativeReview(), networkChanged(OP_SEPOLIA)] },
+    // A press on a confirm left open while the active network changed in Settings, the new network's endpoint at the
+    // quote's address or at another one: what the press does today is held here and named in check-bridge-flow's
+    // TODAY'S BEHAVIOUR rows (the same for the approval step and the smart account below).
+    'regular: the active network changed on the confirm, then Send (the same URL)': { steps: [...nativeReview(), networkChanged(OP_SEPOLIA), { press: T.sendNative }] },
+    'regular: the active network changed on the confirm, then Send (another URL)': { steps: [...nativeReview(), networkChanged(OP_SEPOLIA, MOVED_URL), { press: T.sendNative }] },
     'regular: sent from OP Sepolia to Ethereum Sepolia': { world: { chain: OP_SEPOLIA }, steps: [{ press: T.destination(SEPOLIA) }, ...nativeReview(), { press: T.sendNative.replace(label(ARBITRUM_SEPOLIA), label(SEPOLIA)) }] },
 
     // USDC from the regular account: the exact approval, then the burn.
@@ -893,6 +964,14 @@ export function scenarios() {
     'approve: an approval already in place, the burn at once': { world: { needsApproval: false }, steps: [...usdcReview(), { press: T.sendUsdc }] },
     'approve: the approval cannot be prepared': { world: { fails: { prepareBridgeApprove: ['nonce read failed'] } }, steps: usdcReview() },
     'approve: Back': { steps: [...usdcReview(), { press: T.back }] },
+    'approve: the active network changed on the approval step, then Approve (the same URL)': { steps: [...usdcReview(), networkChanged(OP_SEPOLIA), { press: T.approve }] },
+    'approve: the active network changed on the approval step, then Approve (another URL)': { steps: [...usdcReview(), networkChanged(OP_SEPOLIA, MOVED_URL), { press: T.approve }] },
+    'approve: a fee of more than six significant digits on both steps, then Back': { world: { longFee: true }, steps: [...usdcReview(), { press: T.approve }, { press: T.back }] },
+    // An OP-stack sending network (its layer 1 data fee and operator fee) and Circle's fee in USDC (6 decimals), on
+    // the approval step and on the confirm.
+    'approve: from OP Sepolia, with its layer 1 data fee and Circle\'s fee in USDC, on both steps, then Back': {
+      world: { chain: OP_SEPOLIA, opStack: true, usdcFee: true }, steps: [...usdcReview(), { press: T.approve }, { press: T.back }],
+    },
     'approve: the endpoint changed': { steps: [...usdcReview(), { world: { url: MOVED_URL }, press: T.approve }] },
     'approve: the pre-flight simulation fails, the button is disabled': { world: { simulationFails: true }, steps: [...usdcReview(), { press: T.approve }] },
     'approve: the prompt refused': { world: { returns: { requireLocalAuth: [REFUSED] } }, steps: [...usdcReview(), { press: T.approve }] },
@@ -925,6 +1004,10 @@ export function scenarios() {
     'smart: the operation read for another sender is refused': { world: { aa: true, aaSender: OTHER_SMART }, steps: [smartOn, ...nativeReview()] },
     'smart: the deadline passes at the review': { world: { aa: true, timers: { 60000: 1 }, silent: { quoteBridge: 1 } }, steps: [smartOn, ...nativeReview()] },
     'smart: Back': { world: { aa: true }, steps: [smartOn, ...nativeReview(), { press: T.back }] },
+    // A sponsored operation (the row "Network fee", no figure) from a Kernel account not deployed yet (the bundler note).
+    'smart: a sponsored operation from an account not deployed yet, then Back': { world: { aa: true, sponsored: true, notDeployed: true }, steps: [smartOn, ...nativeReview(), { press: T.back }] },
+    'smart: the active network changed on the confirm, then the operation (approval and burn; the same URL)': { world: { aa: true }, steps: [smartOn, ...usdcReview(), networkChanged(OP_SEPOLIA), { press: T.sendUsdcSmart }] },
+    'smart: the active network changed on the confirm, then the operation (approval and burn; another URL)': { world: { aa: true }, steps: [smartOn, ...usdcReview(), networkChanged(OP_SEPOLIA, MOVED_URL), { press: T.sendUsdcSmart }] },
     'smart: the endpoint changed before the send': { world: { aa: true }, steps: [smartOn, ...nativeReview(), { world: { url: MOVED_URL }, press: T.sendNativeSmart }] },
     'smart: the bundler\'s fee floor rose': { world: { aa: true, fails: { checkAaQuoteBeforeApproval: ['fee floor rose'] } }, steps: [smartOn, ...nativeReview(), { press: T.sendNativeSmart }] },
     'smart: the bundler\'s fee floor rose, a smart-account reason': {
@@ -1091,6 +1174,12 @@ export const BRIDGE_WORLD_RULE = Object.freeze({
         usdcAmount: USDC_AMOUNT,
         messagingFee: MESSAGING_FEE,
         eoaFee: EOA_FEE,
+        longFee: world.longFee ? LONG_FEE : null,
+        l1DataFeeEstimate: world.opStack ? L1_DATA_FEE_ESTIMATE : null,
+        l1DataFee: world.opStack ? L1_DATA_FEE : null,
+        operatorFee: world.opStack ? OPERATOR_FEE : null,
+        opStackFee: world.opStack ? (world.longFee ? LONG_FEE : EOA_FEE) + L1_DATA_FEE + OPERATOR_FEE : null,
+        usdcFee: world.usdcFee ? USDC_FEE : null,
         smartAccountFee: AA_FEE,
         smartAccountDeposit: AA_DEPOSIT,
         smartBalance: SMART_BALANCE,
