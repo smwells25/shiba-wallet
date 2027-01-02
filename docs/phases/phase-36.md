@@ -8887,3 +8887,424 @@ sheet) fix Date.now() alone as well, and the tables of Lend, Staking,
 Send and Swap fix no clock; none of their records holds a day of the
 machine today, but a later scenario could draw one. One clock for every
 table is C-139.
+
+### The sixteenth push of phase 36 (2027-01-02)
+
+Under the same answer (H-05), the CTO pushed `9f3cd98..6868ca0` at 03:02
+UTC on 2027-01-02: eight commits, 81dd425 (slice 36-27c), 505f998 and
+d111a50 (Lend and Staking of slice 36-32), bfb0992 (the first patch of
+slice 36-29), a85e94a (part 1 of slice 36-30), eb20494 (the records of
+the fifteenth push and of the five), 41977a9 (the repair 36-48) and
+6868ca0 (its records). A FIRST RUN BEFORE THE PUSH, on eb20494, WAS NOT
+GREEN and nothing was pushed on it: check-multisig-flow failed for the
+day its record held, which the repair 36-48 closed (p36-s48). The checks
+before the push, all on 6868ca0: the whole offline runner in the main
+checkout, read before the push, ALL GREEN in one run (02:50:34 to
+03:02:12 UTC; engine 1,833; app 22,371 across 116 suites, 2 live-only
+skipped; repository suites 3,693 across 21; engine types 0 errors across
+5 packages; 151 steps passed, 2 skipped; 697.5 s), the checkout clean
+and at 6868ca0 before and after, nothing else of the CTO's running
+beside it; the secret scan of each of the eight trees, clean (988, 995,
+996, 998, 1,001, 1,001, 1,001 and 1,001 files, 7 binary files skipped in
+each); the CTO's own search of the 25,835 added lines and the 597
+message lines, with nothing found but lines looked at by kind: 356 lines
+with a value of 64 hexadecimal digits, of which 183 are in the Send
+record (the stand-in hashes of its table, 0x0e…, 0xe1…, 0x7a… and the
+like, and call data), 163 in the Multisig record (lines of the record
+already pushed, changed in the day of a file name alone), six SHA-256
+values of children in the containers' record, one line each in the Lend
+record and in the record of the test mode's states, two SHA-256 values
+in this record, and one in a commit message (the Send record's); 356
+lines with an address that has a long path: 324 in the record of the
+test mode's states, all of the stand-in host node.example.org with a
+chain's id as the path, and 32 in the Send record, all block-explorer
+links to the table's stand-in transaction hashes (sepolia.etherscan.io,
+sepolia.basescan.org and the stand-in explorer.example); two lines of
+docs/DEMO.md that name the secrets folder's file and two of its key
+names and no value; the search for the private matter of H-04, nothing;
+no commit from before the rebuild of phase 34 reachable from main; one
+stash entry, the held one (Q-13). The helper that makes these checks had
+been lost with the temporary folder during the pause; its text was taken
+again from the session's transcript and is kept under .local/helpers/
+now. CI on 6868ca0: "completed, success", read at 03:20 UTC through the
+public API (.local/helpers/ci-check.sh).
+
+### p36-s30b (2027-01-02): the Send screen's send step in a file of its own (slice 36-30, part 2, first patch; commit ab257fe)
+
+Built by the builder of the flows on a85e94a, as p36-cto-41 (point 6)
+orders it: the first of three patches by layer. What the screen does is
+unchanged, and the record of part 1 shows it.
+
+THE MOVE. The body of the Send screen's onSend (the compare of the
+quote's endpoint, the bundler's check of a smart-account quote, the
+spending limits, the passkey's send, the device prompt, the "approved"
+stage, the send inside the wallet's signWith, and the handler's error
+handling; 273 lines) is now `sendStep(input, effects, step)` in the new
+app/src/screens/send/send-flow.ts, one step for every family and source.
+The screen's onSend is one call of it, handing in the screen's values at
+the press (the quote, the address and the endpoint it was prepared for,
+the route, the network profile, the smart-account bundle's ref and eight
+more) and 44 effects (the wallet's signWith, the device prompt, the
+senders, the spending gate, the state setters, the alert, the texts).
+The layout, the review, Max, the state and the effects of the screen did
+not move. THE CTO COMPARED THE TWO BODIES LINE FOR LINE: 273 lines
+before and 273 after the two statements that unpack the input and the
+effects, each line two columns to the left; 32 lines differ and every
+one is a comment (ids of phases, slices and passes reworded). No line of
+code differs.
+
+NO KEY. send-flow.ts imports types only. A new row of check-send-flow
+holds its import closure to the file itself (no package, no dynamic
+load, none of the key vault's, the storage's, the device prompt's, the
+imported keys' or the wallet provider's files), with five mutants. The
+key is opened only inside the wallet's signWith, which the screen hands
+in, after the device prompt, as before: the rows NO KEY BEFORE THE
+DEVICE PROMPT of part 1 hold it on all 194 scenarios.
+
+THE RECORD. fixtures/send-trace-before.json is not re-recorded and not
+edited (the patch does not touch it); all 194 scenarios give their
+recorded trace event for event. Nothing recorded under C-138 is
+repaired: its rows TODAY'S BEHAVIOUR pass unchanged.
+
+THE CHECKS THAT MOVED WITH IT. check-send-flow: 379 passed (373 and the
+new row with its five mutants); each mutant's anchor must now be found
+once in exactly one part of the screen, and a lost anchor stays a FAIL
+line; 51 of its 66 mutants are planted in send-flow.ts, 11 in
+SendScreen.tsx, 4 are rules of the helper or the table. Two mutants
+could not be planted as before ("signWith given the active account's
+address": the step knows no active address) and are planted where the
+screen hands the quoted address to the step; the same scenarios catch
+them. SIX OLDER SUITES read text or a function that moved (check-aa,
+check-lending, check-pending, check-multisig, check-approvals,
+check-device-prompts): each pin is pointed at the part that now holds
+its anchor, the "order in one text" pins read the one part that holds
+both anchors, and one row of check-aa is stricter (the screen's onSend
+calls the step exactly once). Every suite keeps its count. The builder
+planted one edit per changed pin, 19 in all, each caught.
+
+CHECKED BY THE CTO. The private search of the patch: nothing. The patch
+(stable id 7f6d4899d7123e1091a0e89e25d9a5d3d4c5ef92, 9 files) applies on
+6868ca0 unchanged. The CTO read the screen's new call, the new file's
+head and the changes of the six older suites. Singly on the tree to be
+committed: check-send-flow 379, check-aa 578, check-lending 173,
+check-pending 491, check-multisig 455, check-approvals 410,
+check-device-prompts 41, all passed. OWN MUTANTS: 27 of 27 caught by
+named lines, the 16 of part 1 planted where their lines now are and 11
+new ones in the screen's call of the step (a device prompt handed in
+that always approves, spending limits that always allow, the two result
+setters in place of one another, the stage function not handed on, the
+endpoint of the moment handed as the quote's, the coin sender handed as
+the token sender, an endpoint read that answers nothing, an accepted
+spend not recorded, a sent operation not remembered, the NFT cache not
+invalidated, the minimum-fee rehearsal not consumed). THE WHOLE OFFLINE
+RUNNER on the tree (37da18a2912659345b7494a8c5c4a2324b065e14) in an
+isolated worktree on 2027-01-02: 03:38:07 to 03:49:04 UTC, ALL GREEN
+(engine 1,833; app 22,377 across 116 suites, 2 live-only skipped; repo
+3,693 across 21; 151 steps passed, 2 skipped; 656.6 s), the tree the
+same before and after, no stray file. The app count grows by the six
+checks of check-send-flow; the tree committed on main is the same tree.
+The secret scan of the staged change: clean (9 files).
+
+NOT ESTABLISHED. Nothing was run on a device (C-106): what the screen
+does is held by the Node record of 194 scenarios with stand-ins. The 44
+effects are handed in by name; a wrong one handed in is caught where a
+scenario reaches it (the CTO's eleven hand-off mutants were), not by a
+type alone. The two other patches of the split (the quoting of the
+review and of Max; the state, the effects and the payment-request
+handlers) are not ordered with this entry.
+
+### p36-s32-handle (2027-01-02): Handle's reviews on the one confirm layout (slice 36-32, fourth patch; commit a3e7e74)
+
+Built by the builder of the confirm pieces on 6868ca0. The two review
+steps of the Wallet handle screen (a transaction of the regular account,
+and the smart account's operation) are laid out as the one confirm
+layout of H-28, as Lend's and Staking's were. What the screen does is
+unchanged: every step, argument, button and alert of the 128 scenarios
+recorded before is the record's, and two scenarios are added (a fee of
+more than six significant digits; the pre-flight simulation of a
+renewal's approval failing).
+
+ABOVE THE FOLD. The network badge and the title; the new summary
+sentence, one per kind of step (in the record, for example, "You
+register shibatrace.eth for 28 days and pay exactly 0.613701 USDC, from
+your regular account (Main account)."; a USDC amount is written with all
+six decimal places); directly under it EVERY CALL LINE THAT GIVES THE
+ENS REGISTRAR AN ALLOWANCE, numbered as among all the step's lines,
+naming the spender and the exact amount; the sentence of a renewal batch
+that says the operation also approves the registrar; the row of the
+name's owner; the fee, by the fee row of slice 36-31 (six significant
+digits, rounded up only, the exact figure one press away; a sponsored
+operation's row says 0, as before); a smart account's deposit note
+directly under its fee; the imported-key notice; the note about the
+secret of a commitment; the balance-change preview, the risk warnings,
+the spending-limit notice and the warning of a failed simulation.
+
+FOLDED UNDER "DETAILS", each as it was drawn: the note that says how
+many transactions or calls a preparation has, the other call lines
+(selectable and spoken as before) and the sentence that a pre-flight or
+a simulation passed. Nothing that asks for an action or names a risk is
+folded, and no line that was a warning. A step with nothing to fold
+draws no empty "Details".
+
+NEW IN app/src. screens/handle/handle-summary.ts (the summary sentence,
+and the positions of the approval lines among a step's call lines, which
+follow the fixed order of handleCallLines in wallet/handle.ts), an
+`only` option of CallLines in HandleViews.tsx, nine entries in each
+string table ('confirm.summary.handle.*'; the Spanish ones are
+unreviewed drafts, H-02).
+
+THE CHECKS. check-confirm-layout: 93 checks (59 before), its rules of
+order, warnings, fold, summary and record now run over Handle too;
+Handle adds the approval lines above the fold FOUND BY THEIR CALLDATA,
+not by their position, the secret note and the batch sentence above
+"Details", the fee handed to the fee row in base units, and every fee
+equal to the figure the record held before. Two of its rules DRAW THE
+SCREEN'S REAL CallLines AND Note from HandleViews.tsx with the props of
+every review view, because the flow table records those components by
+their props only. Its mutants are now 55 (35 before). check-handle-flow:
+401 passed (399 before), 130 scenarios, and the --re-record and
+--add-scenarios modes of flow-rerecord.mjs. Fixtures re-made by their
+own commands: handle-trace-before.json (two scenarios added on the
+screen before the patch, then 101 views drawn differently and no step
+changed), confirm-figures-before.json, i18n-english-snapshot.json
+(additions only), ui-pieces-before.json, ui-containers-before.json.
+check-handle (265) and check-i18n (512) keep their counts with their
+pins pointed at the new places.
+
+THE FIRST HAND-BACK WENT BACK. The CTO's own mutants on the first
+version (stable patch id 9f0d795c…) left one uncaught: CallLines drawing
+every line but the ones it is told to draw. The flow table sees that
+component's props, not what it draws, so the rule "the approval line is
+above the fold" passed while the screen would have shown the wrong
+lines. The builder added the two rules that draw the real components,
+with five mutants; the patch that is committed (stable patch id
+e4181ae659e3173f7451144522562420e154fd7a) differs from the first in
+check-confirm-layout.mjs alone.
+
+CHECKED BY THE CTO. The private search of the patch: nothing. Read: the
+changes of HandleScreen.tsx, HandleViews.tsx, handle-summary.ts and the
+string tables, every Handle rule of the layout suite, and the order of
+handleCallLines in wallet/handle.ts that the positions rest on. The five
+fixtures re-made by the CTO with their commands: byte for byte the
+patch's. No record holds the day it was made (the dates in them are
+fixed times of the table's world; searched). Singly:
+check-confirm-layout 93, check-handle-flow 401, check-handle 265,
+check-i18n 512, check-confirm-pieces 84, check-sheet-a11y 105, all
+passed; check-ui-pieces and check-ui-containers pass. OWN MUTANTS: 26 of
+26 caught by named lines, among them the one above and two more of its
+kind (the line after each one drawn; a drawn line no longer selectable).
+Two are held by a source pin or by check-ui-pieces and not by the
+layout's rules (the sentence of a passed pre-flight; the sponsored row's
+0): accepted as they are. The patch applies on ab257fe, with which it
+shares no file. THE WHOLE OFFLINE RUNNER on the tree
+(d104d0c13952f4d99a26836a1b435c559b5f5e69) in an isolated worktree on
+2027-01-02, 04:15:53 to 04:32:42 UTC, with three jobs: ALL GREEN (engine
+1,833; app 22,413 across 116 suites, 2 live-only skipped; repo 3,693
+across 21; 151 steps passed, 2 skipped; 1,008.2 s), the tree the same
+before and after, no stray file; the tree committed on main is the same
+tree. The app count grows by the 34 checks of check-confirm-layout and
+the two of check-handle-flow. A FIRST WHOLE RUN ON THE SAME TREE WAS NOT
+GREEN (03:57:59 to 04:13:45 UTC, four jobs, beside two builders' suites
+and a type check): check-send-flow, which the patch does not touch, was
+killed at the runner's limit of 300 s; no check failed; nothing was
+committed on it. In the green run check-send-flow took 259.0 s and
+check-confirm-layout 296.5 s, 3.5 s from the limit (alone on the machine
+it takes 90 s): C-141, and the orders of p36-cto-42. The secret scan of
+the staged change: clean (17 files).
+
+NOT ESTABLISHED. Nothing was run on a device, and no reviewer has read
+the new layout or the nine sentences on a screen (C-106). The positions
+of the approval lines rest on the order of handleCallLines; a change of
+that order is caught by the rule that finds the approvals by calldata,
+which was shown by mutants and not on a changed wallet/handle.ts.
+
+### p36-cto-42 (2027-01-02): a finding on the network at the press, and the CTO's decisions between the sixteenth push and the next
+
+1. A FINDING, NOT REPAIRED AND PUT TO THE CHAIRPERSON: THE NETWORK A
+   QUOTE WAS MADE FOR IS NOT COMPARED AT THE PRESS (C-140, Q-74). It is
+   today's behaviour on main and was made by no slice of this phase. HOW
+   IT WAS FOUND: the builder of the confirm pieces, finishing the
+   Bridge's patch of slice 36-32, added to the Bridge's table a scenario
+   in which the active EVM network changes while a confirm is open, ran
+   it on the screen before its patch, saw that the regular account's
+   Send and Approve are not refused when both networks answer at one
+   endpoint address, stopped and reported. THE CTO READ
+   app/src/config/networks.ts (an override is stored under the active
+   network's own chain id and saved after a check of its form alone),
+   quoteEndpointChange in app/src/wallet/send.ts (two addresses
+   compared, nothing else) and the Bridge's flow, and found the same
+   shape as C-138, point 2, on Send.
+
+2. WHAT THE CTO DID WITH IT. (i) The builder was told to keep its
+   scenarios as rows named TODAY'S BEHAVIOUR and to repair nothing: a
+   layout slice does not change what a press does. (ii) Under H-32 an
+   expert reviewer (a fresh agent, read-only) surveyed every screen that
+   signs on an EVM network, from the source and the recorded fixtures,
+   with file and line for each statement; its report is kept outside the
+   repository (.local/p36/survey-network-at-press.md). (iii) The
+   survey's gravest result was an inference, so a second agent was asked
+   to show it or refute it under Node with stand-ins, in a review
+   worktree, changing no tracked file; its two scripts, their logs and
+   its account are kept outside the repository
+   (.local/p36/network-at-press-demo/), and the CTO read the logs and
+   checked that the worktree was left as it was. (iv) The CTO itself
+   read sendAa (app/src/wallet/aa.ts) and the Guardians screen's setup
+   and press. (v) Nothing is repaired: each repair changes a flow that
+   moves funds or handles keys, so it is asked first (Q-74, with the
+   CTO's recommendation).
+
+3. WHAT THE SURVEY FOUND, by the source. REFUSED WHENEVER THE NETWORK
+   DIFFERS: the connected-app sheet alone (the request's chain is
+   compared with the active one after the device prompt, and the quote
+   is made again on a change). THE CONFIRM CANNOT OUTLIVE A CHANGE: Lend
+   and the wallet handle (one network each, a guard replaces the
+   screen), Approvals (reset to the list), Multisig's submit (the
+   selected record is listed per network), Send with a token or an NFT,
+   the Bridge's mint and delivery panels; in most of them the quote is
+   kept and returns when the user switches back. REFUSED ONLY WHEN THE
+   ENDPOINT'S ADDRESS DIFFERS: Send with the network's coin or a smart
+   account, the Bridge's regular Approve and Send, Swap and Staking from
+   a regular account, a session's direct revoke, Upgrade account (which
+   also reads the node's chain id again at its send), Cold sign. There
+   the signed transaction is the reviewed one, because it carries the
+   quote's chain id, and the spending-limit chain, the explorer link and
+   the note are the new network's; no two built-in networks share a
+   default address (six networks, 18 addresses, all distinct), so it
+   needs one override saved for two networks. SOMETHING ELSE: the smart
+   account's press on the Bridge and on Staking does nothing and says
+   nothing; a session's install goes out as reviewed and its record and
+   key entry are stored under the new network; Upgrade account writes
+   the account type into the new network's configuration; Pending's
+   speed-up and cancel match a draft by nonce alone, which leaves a
+   short window; and, the gravest, on Swap's smart-account path and on
+   Guardians, Inheritance, Owner rotation and the passkey's add and
+   remove the bundle follows the live network while the quote carries no
+   chain id. Every quote, when it is PREPARED, reads the node's chain id
+   and refuses a mismatch; at the SEND only the upgrade reads it again.
+
+4. WHAT THE DEMONSTRATION SHOWED, under Node with stand-ins and no
+   further. THE WALLET LAYER: two bundles made by the function the
+   screens call, for Ethereum Sepolia and for Base Sepolia, the same
+   owner; a quote from prepareAaCalls on Sepolia for one plain call; the
+   quote handed to the real sendAa with the Base Sepolia bundle. Both
+   bundles give the same account address for the Kernel factory account
+   (the engine's CREATE2 prediction takes no chain id) and for the
+   EIP-7702 account (the owner's own address), so the one sender check
+   passes. For the Kernel account, with different node addresses and
+   with one: sendAa resolved, only the Base Sepolia bundler stand-in
+   received the operation, its call data decodes to the call quoted on
+   Sepolia, its signature recovers the owner over the hash for chain
+   84532 and not over the one for 11155111, and the pending record is
+   under eip155:84532. For the EIP-7702 account the same in three runs,
+   and in the run where the account was delegated on neither network an
+   authorization for Base Sepolia was signed as well, the quote that
+   announced the upgrade having been prepared on Sepolia. TWO REFUSALS,
+   both EIP-7702: delegated on the first network and not on the second
+   ("the upgrade was not shown when it was reviewed",
+   app/src/wallet/aa-client.ts), and one node address for both networks
+   with an authorization to sign ("Node chain id 11155111 does not match
+   the configured chain id 84532", the engine's kernel-account.ts). The
+   controls, sent with the bundle they were quoted with, signed for
+   11155111. THE SWAP SCREEN, in a scratch copy of its table with the
+   real smart-account functions: a swap quoted on Sepolia, the
+   preference changed to Base Sepolia, the session rebuilt by the
+   screen's effect, the confirm still open with the same button; at the
+   press the one compare was the live bundle's address against the live
+   endpoint's; the fee-floor check went to the new bundler and the
+   estimate before the prompt to the old network (it is bound to the
+   quote's own bundle); the spending limits were asked for eip155:84532;
+   the device prompt was asked; sendAa was handed the rebuilt bundle and
+   the old quote; the Base Sepolia bundler stand-in received the
+   operation, signed for 84532, with the 0x call quoted on Sepolia. The
+   same with different endpoint addresses and with one.
+
+5. WHAT IS NOT ESTABLISHED ABOUT IT. What a real bundler and a real node
+   of the second network do with such an operation: the stand-in bundler
+   gives fixed gas limits for anything and accepts everything, so the
+   estimate at the send and the submission passed by construction, and
+   that is the demonstration's chief limit. The Guardians, Inheritance,
+   Owner rotation and passkey screens on a run: they have no flow table,
+   only the send function they share was run, and their recovery and
+   passkey lookups by chain were not. SimpleAccount, a recovered Kernel
+   account, the passkey signer, sponsored and USDC-fee operations,
+   multi-signature. Whether the interim session the Swap screen builds
+   during the change could be the one in use at a press. Anything on a
+   device. Nothing of this is known to have happened; the user must
+   change the network themselves with a confirm open; the app is on test
+   networks only.
+
+6. THE CTO'S RECOMMENDATION (Q-74): yes to comparing the quote's network
+   at every press, and first of all for smart accounts, at the one place
+   every screen shares (the quote keeps its chain; the send refuses a
+   session of another chain before anything is signed), as a repair
+   slice of its own, shown by a check that fails today and by mutants,
+   before phase 37 installs anything on a smart account. The CTO's
+   reason: an operation signed for a network other than the one reviewed
+   is a fault of the kind the confirm exists to prevent, whatever a
+   bundler would do with it. The regular-account compare, the screens
+   without any check and what is stored after a send follow as a second
+   slice, with Q-73.
+
+7. HANDLE WENT BACK ONCE, and two of the CTO's mutants are accepted as
+   held outside the layout's rules (p36-s32-handle): the sentence of a
+   passed pre-flight by a source pin of check-handle, the sponsored
+   row's 0 by check-ui-pieces.
+
+8. THE SECOND PATCH OF THE SPLIT OF SEND IS ORDERED from the builder of
+   the flows, on ab257fe (working name p36-s30c): the quoting of the
+   review and of Max, under the first patch's conditions, and with
+   mutants of the hand-off, since the first patch showed that a type
+   alone does not catch a wrong effect handed in. The third patch is not
+   ordered.
+
+9. THE REPAIR 36-48 WAS BUILT BY THE CTO ITSELF and read by nobody else
+   (p36-s48). It changes checks only, and its entry holds the evidence a
+   reviewer would have asked for (the record taken again on the screen
+   before slice 36-13, two mutants, the whole run). It is said here
+   because the phase's habit is a builder and a reviewer apart.
+
+10. TWO THINGS SAID WRONGLY IN CHAT AND CORRECTED THERE: "about sixty
+    effects" for the send step's hand-off (counted: 44 effects and 14
+    values), and the first wording of the finding above, which named
+    only the Bridge and the case of one endpoint address before the
+    survey widened it.
+
+11. A WHOLE RUN THAT WAS NOT GREEN, AND WHAT IT SHOWED (C-141). The CTO
+    started the whole run on the wallet handle's tree while two builders
+    were running suites one at a time and a type check in their own
+    worktrees, which the CTO had allowed. check-send-flow was killed at
+    the runner's limit of 300 s and the run was not green; no check
+    failed. Nothing was committed on it. The suite takes 216 s to 244 s
+    in a quiet whole run, which is too near the limit whoever else is
+    running: the builder of the flows is ordered to bring it under about
+    120 s a suite, with no check lost, before the second patch of Send's
+    split (working name p36-s30t), and was asked to start no suite while
+    the run was made again. The limit is not raised. THE RUN MADE AGAIN,
+    with three jobs, was all green (p36-s32-handle), and showed a second
+    suite at the edge: check-confirm-layout at 296.5 s, 3.5 s from being
+    killed, with Handle's 34 checks and 20 mutants in it (90 s alone).
+    So: Handle is committed, since its run is green and its tree is the
+    run's; the builder of the confirm pieces is ordered to split
+    check-confirm-layout by screen, at most about 60 s a suite alone,
+    with no check lost (working name p36-s32t), BEFORE the Bridge's
+    patch, which it rebases on the split; and THE CTO PUSHES NOTHING
+    until both splits are in, because CI sets no scale and a suite this
+    near its limit could turn main red there. Why the machine was slower
+    on this day than on the day before (whole runs of 656 s to 1,008 s)
+    the CTO did not establish; a language server of the editor was
+    holding one core throughout, which is the Chairperson's program and
+    was not touched.
+
+12. THE BRIDGE'S PATCH IS HANDED BACK AND READ, NOT YET REVIEWED (the
+    last patch of slice 36-32). The CTO read the whole change of
+    BridgeScreen.tsx, the new bridge-summary.ts and the change of
+    app/src/wallet/bridge.ts (additive: a fee's figure in base units
+    beside its text; no quote or send function touched) and found
+    nothing to send back: nothing that warns or asks is folded, the
+    amount that leaves is not shortened, no flow file is in the patch.
+    Its table holds six scenarios of a network changed on an open
+    confirm as rows named TODAY'S BEHAVIOUR (C-140), the refused branch
+    with another endpoint address among them, and the builder showed by
+    a probe that the smart account's silent press is a missing session.
+    The fixtures re-made, the CTO's own mutants (34 are written) and the
+    whole run wait for the rebased patch.

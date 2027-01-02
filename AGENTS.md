@@ -273,7 +273,7 @@ sources, are in docs/OPEN_ITEMS.md, part 3. These must not be missed:
 - PUSHING: the verified commits of phases 32 to 36 may be pushed after
   the pre-push checks recorded with every push (phase 36: "approved for
   phase 36 assuming all pre-push checks are complete", 2026-12-28;
-  pushed up to 9f3cd98). No answer names a later phase: a later
+  pushed up to 6868ca0). No answer names a later phase: a later
   phase's commits stay local until the Chairperson says they may be
   pushed.
 - The mandate feature is APPROVED FOR ETHEREUM SEPOLIA, a test
@@ -342,14 +342,14 @@ restructured (H-24); no dependency upgrade; nothing cited as evidence is
 removed. THE CUT IS C (H-27): Home, "Pay from" and the first run and
 backup go to a phase 38 after the mandate; the rest of the amended plan
 is the phase. DONE (commits: phase-36.md): 36-1 to 36-23, 36-26, 36-27
-and 36-27c (Settings as an index), 36-31, Lend and Staking of 36-32, the
-first patch of 36-29 (the test mode's store, nothing visible), part 1 of
-36-30 (Send's checks), 36-45, the repairs 36-43, 36-44 and 36-46 to
-36-48, the passes p36-emu1 to p36-emu3, the reviewers' answers (C-130).
-IN WORK: 36-32 (Handle and the Bridge in review) and the split of Send
-(its first patch ordered). NEXT: the second patch of 36-29, then the
-tones (C-105). OWED: a third emulator pass (C-106). WAITING FOR THE
-CHAIRPERSON, none blocking: Q-02 and Q-61 to Q-73, of which Q-67, Q-70,
-Q-72 and Q-73 ask for a repair. No agent uses `git stash`. For new code:
-docs/CONTRIBUTING.md. Counts: engine 1,833; app 22,371 across 116
+and 36-27c, 36-31, Lend, Staking and Handle of 36-32, the first patch of
+36-29, part 1 and the send step of 36-30, 36-45, the repairs 36-43,
+36-44 and 36-46 to 36-48, the passes p36-emu1 to p36-emu3, the
+reviewers' answers. IN WORK: the Bridge of 36-32, Send's split. NEXT:
+the second patch of 36-29, then the tones (C-105). OWED: a third
+emulator pass (C-106). FOUND, NOT REPAIRED: the network at the press
+(C-140, Q-74). NO PUSH before C-141's splits. WAITING FOR THE
+CHAIRPERSON, none blocking: Q-02 and Q-61 to Q-74, of which Q-67, Q-70
+and Q-72 to Q-74 ask for a repair. No agent uses `git stash`. For new
+code: docs/CONTRIBUTING.md. Counts: engine 1,833; app 22,413 across 116
 suites; repo suites 3,693 across 21. What is open: docs/OPEN_ITEMS.md.
