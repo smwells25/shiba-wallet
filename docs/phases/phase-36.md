@@ -8795,3 +8795,95 @@ is not begun; its cut is in p36-cto-41.
    listening on port 8081). The builder was told to make scratch commits
    and to keep its logs under .local/. Nothing on the emulator was
    touched.
+
+### p36-s48 (2027-01-02): the Multisig record no longer holds the day it was taken (slice 36-48, a repair of slice 36-13's checks; commit 41977a9)
+
+FOUND BY THE PRE-PUSH RUN. The whole offline runner in the main checkout
+on eb20494, the run before the sixteenth push, was NOT GREEN
+(2027-01-02, 02:03:06 to 02:16:46 UTC; engine 1,833 passed; app 22,256
+passed and 112 failed across 116 suites; repo suites 3,693 across 21;
+150 steps passed, 1 failed, 2 skipped; 819.0 s): check-multisig-flow
+gave 346 passed and 112 failed. Nothing was pushed. Run alone in a
+worktree that held the same tree, the suite gave the same 112 failures,
+each a row "as recorded" whose drawn view differed from the record in
+one place.
+
+THE CAUSE. The Multisig screen's export buttons name their files with
+the day: multisigExportFileName (app/src/wallet/multisig.ts) takes
+`date: Date = new Date()` and writes its first ten characters as the
+name's last part
+("shiba-multisig-account_sepolia_0xca93-b33c_2026-12-29.json"). The
+screen's table (app/scripts/multisig-trace.mjs) fixed the clock by
+replacing Date.now() alone, which a Date made without arguments does not
+read. The record of slice 36-13 (a65bf99) therefore held the day it was
+taken, 2026-12-29, in 290 file names of 107 scenarios, and the suite
+passed on that day only. The CI's run on 9f3cd98 was on that day and
+green; every run from 2026-12-30 UTC on would have failed, on any
+commit. The app is as it should be: a file exported today is named for
+today. The fault was in the check.
+
+WHY THE REVIEW MISSED IT. The CTO re-made the record of slice 36-13 on
+the same day as its builder and found it byte for byte the same, which
+shows that a record is reproducible on that day and nothing about
+another day. The first whole run that was lost on 2026-12-29
+(check-multisig-flow stopped at its 300 seconds while the CTO's mutants
+ran beside it) was a different failure: on that day the suite passed
+alone.
+
+THE REPAIR, in the checks only (3 files; nothing under app/src). (1) THE
+TABLE'S CLOCK (multisig-trace.mjs, withClock): during a run the global
+Date is a stand-in that answers the world's instant for Date.now(), for
+a Date made without arguments and for Date() called as a function; a
+Date made from a value is made as ever, and the stand-in shares the real
+prototype, so every Date stays an instance of Date; the Date found is
+put back afterwards. (2) THE RECORD
+(fixtures/multisig-trace-before.json): the 290 file names carry the day
+of the table's clock, 2026-11-18 (NOW_MS = 1,795,000,000,000), in place
+of 2026-12-29; 580 lines change and nothing else in them. (3) THREE NEW
+CHECKS of check-multisig-flow: every exported file of the record is
+named for the day of the table's clock and for no other; one scenario
+that exports a file, run with the machine's clock forty days on, gives
+its recorded trace; the machine's clock is put back afterwards.
+
+THAT THE RECORD IS STILL THE UNSPLIT SCREEN'S. On a tree with the screen
+as it was before slice 36-13 (a65bf99 with app/src of its parent and
+without the two files the split added) and the repaired table, the CTO
+took the record again with the suite's own `--record`: 196 scenarios,
+and the file is byte for byte the record of a65bf99 with
+`_2026-12-29.json` replaced by `_2026-11-18.json` (sha256
+9b35d00785a9d2d53779261e4f7179b1377141fa8f9b22762d6b48d7c4279fb2). The
+record of the tip is that of a65bf99 with the nine lines slice 36-27
+changed, and is changed by the same replacement.
+
+CHECKED BY THE CTO, who also built it (no second reading: three files of
+checks, and the evidence below is of the kind a reviewer would ask for).
+The suite: 461 passed, 0 failed (458 and the three new checks). Two
+mutants, each restored: the clock leaving a Date made without arguments
+to the machine, 113 FAIL lines, among them the forty-days row; the
+record holding 2026-12-29 again, both new rows by name. The four other
+suites that run this table or read its record (check-wallet-words 222,
+check-lending 173, check-multisig 455, check-flow-trace 155): all
+passed. Every other fixture was searched for a day near its recording:
+the Wallet handle's record holds days its table's block times give, the
+fourth-pass golden file holds days of its own inputs, and the seed of
+the network-removal check holds stored timestamps that are input, not
+compared with a clock; and every other suite passed in the run of
+2027-01-02, on another day, month and year than its record was taken.
+The whole offline runner on the tree to be committed
+(81ffcadf6b6c75ef84aa76959298e73e7eb358e6), in an isolated worktree, on
+2027-01-02: 02:26:41 to 02:39:25 UTC, ALL GREEN (engine 1,833 passed;
+app 22,371 passed across 116 suites, 2 live-only skipped; repo suites
+3,693 across 21; engine types 0 errors; 151 steps passed, 0 failed, 2
+skipped; 764.2 s). The tree was the same before and after the run, with
+no stray file. The app count grows by the three new checks. The secret
+scan of the staged change: clean (3 files).
+
+WHAT CHANGES IN THE REVIEW OF A RECORD. A record taken from a run is
+searched for the day it was taken, and for the year, before it is
+accepted; and a record is not called reproducible on the strength of a
+second take on the same day alone. Six other tables (Bridge, Cold sign,
+Wallet handle, network removal, the wallet provider, the connected-app
+sheet) fix Date.now() alone as well, and the tables of Lend, Staking,
+Send and Swap fix no clock; none of their records holds a day of the
+machine today, but a later scenario could draw one. One clock for every
+table is C-139.

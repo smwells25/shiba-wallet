@@ -344,12 +344,12 @@ backup go to a phase 38 after the mandate; the rest of the amended plan
 is the phase. DONE (commits: phase-36.md): 36-1 to 36-23, 36-26, 36-27
 and 36-27c (Settings as an index), 36-31, Lend and Staking of 36-32, the
 first patch of 36-29 (the test mode's store, nothing visible), part 1 of
-36-30 (Send's checks), 36-45, the repairs 36-43, 36-44, 36-46 and 36-47,
-the passes p36-emu1 to p36-emu3, the reviewers' answers (C-130). IN
-WORK: 36-32 (Handle in review, the Bridge being built) and the split of
-Send (its first patch ordered). NEXT: the second patch of 36-29, then
-the tones (C-105). OWED: a third emulator pass (C-106). WAITING FOR THE
+36-30 (Send's checks), 36-45, the repairs 36-43, 36-44 and 36-46 to
+36-48, the passes p36-emu1 to p36-emu3, the reviewers' answers (C-130).
+IN WORK: 36-32 (Handle and the Bridge in review) and the split of Send
+(its first patch ordered). NEXT: the second patch of 36-29, then the
+tones (C-105). OWED: a third emulator pass (C-106). WAITING FOR THE
 CHAIRPERSON, none blocking: Q-02 and Q-61 to Q-73, of which Q-67, Q-70,
 Q-72 and Q-73 ask for a repair. No agent uses `git stash`. For new code:
-docs/CONTRIBUTING.md. Counts: engine 1,833; app 22,368 across 116
+docs/CONTRIBUTING.md. Counts: engine 1,833; app 22,371 across 116
 suites; repo suites 3,693 across 21. What is open: docs/OPEN_ITEMS.md.
