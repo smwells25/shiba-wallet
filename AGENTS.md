@@ -343,13 +343,13 @@ removed. THE CUT IS C (H-27): Home, "Pay from" and the first run and
 backup go to a phase 38 after the mandate; the rest of the amended plan
 is the phase. DONE (commits: phase-36.md): 36-1 to 36-23, 36-26, 36-27
 and 36-27c, 36-31, Lend, Staking and Handle of 36-32, the first patch of
-36-29, part 1 and the send step of 36-30, 36-45, the repairs 36-43,
-36-44 and 36-46 to 36-48, the passes p36-emu1 to p36-emu3, the
-reviewers' answers. IN WORK: the Bridge of 36-32, Send's split. NEXT:
-the second patch of 36-29, then the tones (C-105). OWED: a third
-emulator pass (C-106). FOUND, NOT REPAIRED: the network at the press
-(C-140, Q-74). NO PUSH before C-141's splits. WAITING FOR THE
-CHAIRPERSON, none blocking: Q-02 and Q-61 to Q-74, of which Q-67, Q-70
-and Q-72 to Q-74 ask for a repair. No agent uses `git stash`. For new
-code: docs/CONTRIBUTING.md. Counts: engine 1,833; app 22,413 across 116
-suites; repo suites 3,693 across 21. What is open: docs/OPEN_ITEMS.md.
+36-29, 36-30 but its last patch, 36-45, the repairs 36-43, 36-44 and
+36-46 to 36-48, the splits of C-141, the passes p36-emu1 to p36-emu3,
+the reviewers' answers. IN WORK: the Bridge of 36-32, two follow-ups of
+checks. NEXT: the second patch of 36-29, then the tones (C-105). OWED: a
+third emulator pass (C-106). FOUND, NOT REPAIRED: the network at the
+press (C-140, Q-74). WAITING FOR THE CHAIRPERSON, none blocking: Q-02
+and Q-61 to Q-74, of which Q-67, Q-70 and Q-72 to Q-74 ask for a repair.
+No agent uses `git stash`. For new code: docs/CONTRIBUTING.md. Counts:
+engine 1,833; app 22,445 across 121 suites; repo suites 3,693 across 21.
+What is open: docs/OPEN_ITEMS.md.

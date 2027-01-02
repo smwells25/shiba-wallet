@@ -9308,3 +9308,278 @@ which was shown by mutants and not on a changed wallet/handle.ts.
     a probe that the smart account's silent press is a missing session.
     The fixtures re-made, the CTO's own mutants (34 are written) and the
     whole run wait for the rebased patch.
+
+### p36-s32t (2027-01-02): the confirm layout's checks divided by screen (slice 36-32t, checks only; commit 02dba3d)
+
+Built by the builder of the confirm pieces on a3e7e74, as C-141 orders
+it. Nothing under app/src changes. check-confirm-layout.mjs had grown to
+93 checks and 55 mutants and took 296.5 s inside the whole run of 04:15
+UTC, against the runner's limit of 300 s.
+
+THE SPLIT. confirm-layout-kit.mjs (a helper) holds what every screen of
+the layout shares: the tree a run reads with a mutant's texts in place,
+the review views, the rules of order, warnings, fold, summary, approval
+line, record and figures, the planting of a mutant, and the run of one
+suite. confirm-layout-lend.mjs, confirm-layout-staking.mjs and
+confirm-layout-handle.mjs (helpers) each hold one screen's definition:
+its rules, its mutants and the suites that plant them. A definition may
+name several suites, so that a screen whose flow table is slow can
+spread its mutants; the Bridge's patch uses that.
+check-confirm-layout.mjs keeps the shared parts (the phrase for the
+paying account, a row folded under "Details", the re-record mode) with
+their 7 mutants: 12 checks. check-confirm-layout-lend.mjs (27 checks, 15
+mutants), check-confirm-layout-staking.mjs (25, 13) and
+check-confirm-layout-handle.mjs (36, 20) are new.
+
+NO CHECK LOST. 100 checks against 93. THE CTO COMPARED THE ROWS BY NAME:
+every one of the 93 is printed under the same name by exactly one suite,
+except "every rule is named by at least one mutant, and every mutant
+names rules that exist", which each of the four suites now makes for its
+own rules; the four new checks hold that every mutant of a definition is
+planted by exactly one of its suites, each a file that exists. The 55
+mutants are the same 55; the builder ran each one alone before and
+after, and each fails the same rules.
+
+ONE CHANGE OF HOW THE SUITES WORK. A tree whose mutant changes none of a
+screen's own files is given the flow-table runs of the tree on disk
+instead of running the table again. The CTO read the suite before: it
+handed the table only the screen's files of a tree, and for such a tree
+it ran the unchanged table, so the runs are the same. The rules read the
+runs and do not change them.
+
+TIMES. Alone, without the runner's offline guard, measured by the CTO:
+87.9 s before; 0.9 s, 19.6 s, 15.9 s and 41.7 s after. Inside the whole
+run below: 1.2 s, 76.1 s, 59.3 s and 109.6 s.
+
+CHECKED BY THE CTO. The private search of the patch: nothing; no date
+added. The patch (stable id 4656537226e7654c8b36842e64fa75ce78ab81ce, 10
+files) applies on 3d6900a unchanged. The CTO read the kit and the shared
+suite whole. OWN MUTANTS: 24, planted in the kit and in the definitions;
+17 caught by named lines. Of the 7 not caught, one is without effect
+while each suite runs one screen (the runs on disk kept under one key
+for every screen). The other six each blind ONE CONDITION inside a
+shared rule (a warning folded under "Details"; more or fewer than one
+"Details"; "Details" handed more than its items; the summary naming the
+network of the badge; the approval line folded; a view of the record
+before left without its fee row), and no suite fails, because another
+condition of the same rule or a neighbouring rule catches every mutant
+of today. THE SAME SIX ARE NOT CAUGHT ON THE UNSPLIT SUITE OF 3d6900a
+EITHER (planted there by the CTO: 0 of 6), so the split lost nothing;
+the gap is older. A follow-up is ordered (p36-cto-43). THE WHOLE OFFLINE
+RUNNER on the tree (f94ea77dbdd6824b119a7f03990b82ae5fedd368) in an
+isolated worktree on 2027-01-02: 06:12:41 to 06:26:02 UTC, three jobs,
+ALL GREEN (engine 1,833; app 22,420 across 119 suites, 2 live-only
+skipped; repo 3,693 across 21; 154 steps passed, 2 skipped; 800.6 s),
+the tree the same before and after, no stray file. The tree committed on
+main is the same tree. The secret scan of the staged change was clean
+(10 files).
+
+NOT ESTABLISHED. Whether each condition of each shared rule is held by
+itself: six are shown above not to be. What CI's machines take for these
+suites.
+
+### p36-s30t (2027-01-02): the Send flow's checks divided in three suites (slice 36-30t, checks only; commit e9b1528)
+
+Built by the builder of the flows on ab257fe, as C-141 orders it.
+Nothing under app/src, no fixture and no record changes.
+check-send-flow.mjs (379 checks) took 216 s to 259 s inside whole runs
+and was killed at 300 s in the run of 03:57 UTC.
+
+THE SPLIT. check-send-flow.mjs (322 checks) keeps the rules of the
+helper, every scenario as recorded, NO KEY BEFORE THE DEVICE PROMPT, A
+REFUSAL ENDS THE SEND, the order of the gates for every family, the
+TODAY'S BEHAVIOUR rows, the world's values and the send step's import
+closure, with their own mutants; its --record mode is unchanged.
+check-send-flow-mutants.mjs (47 checks, new) plants the 18 gate mutants,
+the 2 refusal mutants and the 25 mutants the record catches.
+check-send-flow-key-mutants.mjs (20 checks, new) plants the 12 key
+mutants. send-flow-rules.mjs (a helper, new) holds what the three share.
+
+NO CHECK LOST. 389 checks against 379. THE CTO COMPARED THE ROWS BY
+NAME: 379 before, none lost, none doubled, none failing, ten new. The
+CTO looked for every removed line of the suite among the added lines: of
+359 removed lines of code, the 39 not found are definitions that became
+exports and the lines of the three changes the builder named.
+
+ONE CHANGE OF METHOD. A key mutant was run on all 194 scenarios and is
+now run on the 62 that send. The verdict before read the other 132 only
+for a send step that does not load. The new suite holds as checks, with
+mutants of their own, why the 62 show that as well: every key mutant is
+planted in send-flow.ts only and leaves its imports as they are; a send
+step that does not load stops every one of the 194 scenarios at its
+load; a key mutant that does not load is a FAIL line; the 62 are exactly
+the record's scenarios that call a send. The builder ran the 12 key
+mutants both ways: the same verdict, the same first hit and the same
+problem lines. The CTO read the verdict and the rows.
+
+TIMES. Alone, without the runner's offline guard, measured by the CTO:
+71.6 s before; 8.1 s, 12.4 s and 28.1 s after. Inside the whole run
+below: 19.0 s, 27.4 s and 77.4 s.
+
+CHECKED BY THE CTO. The private search of the patch: nothing; no date
+added. The patch (stable id 85fe278b493072043b8d4be8455d90341a05f4aa, 6
+files) applies on 02dba3d by a three-way merge of scripts/ci/suites.mjs.
+OWN MUTANTS: the 27 of the screen and the send step, all 27 caught by
+named lines on the split; 7 planted in the shared rules, 5 caught. THE 2
+NOT CAUGHT blind the verdict of screenMutant itself: with one, a mutant
+whose scenarios all ran as recorded counts as caught; with the other, a
+mutant that does not load counts as caught. That line is unchanged since
+part 1 (a85e94a), so the gap is older than the split. A follow-up is
+ordered (p36-cto-43). THE WHOLE OFFLINE RUNNER on the tree
+(267b6307eec2301201e9998a2968805aa2f0cafb) in an isolated worktree on
+2027-01-02: 06:26:36 to 06:40:22 UTC, three jobs, ALL GREEN (engine
+1,833; app 22,430 across 121 suites, 2 live-only skipped; repo 3,693
+across 21; 156 steps passed, 2 skipped; 825.5 s), the tree the same
+before and after, no stray file. The tree committed on main is the same
+tree. The secret scan of the staged change was clean (6 files).
+
+NOT ESTABLISHED. That the verdict of a gate mutant, a refusal mutant or
+a record mutant refuses a mutant that changes nothing or does not load:
+the two own mutants show it does not. What CI's machines take for these
+suites.
+
+### p36-s30c (2027-01-02): Max and Review of the Send screen in a file of their own (slice 36-30, part 2, second patch; commit 9e7b463)
+
+Built by the builder of the flows on the tree of p36-s30t, as p36-cto-42
+orders it: the second of three patches by layer. What the screen does is
+unchanged, and the record of part 1 shows it.
+
+THE MOVE. The bodies of the Send screen's onMax (183 lines) and onReview
+(307 lines) are now `maxStep(input, effects)` and `reviewStep(input,
+effects)` in the new app/src/screens/send/quote-flow.ts. The screen's
+two handlers each call their step with the screen's values at the press
+and its effects, named as the step names them. The layout, the state,
+the effects and the payment-request handlers stay in the screen. THE CTO
+COMPARED THE TWO BODIES LINE FOR LINE with an own script: 183 lines
+against 183 and 307 against 307, each line two columns to the left; no
+line of code differs; six comment lines differ, each the same sentence
+without the phase or slice id it carried. The import of the type
+MaxEvmReservation goes with the body that used it, and the Review is not
+handed `decimals`, which its body never read.
+
+NO KEY AND NO PROMPT. quote-flow.ts imports types only; it never signs
+and never asks the device, which stay in send-flow.ts. A new row of
+check-send-flow holds its import closure to the file itself, with six
+mutants. The device prompt and the wallet's signWith are not handed to
+it at all.
+
+THE RECORD. fixtures/send-trace-before.json is not re-recorded and not
+edited; all 194 scenarios give their recorded trace event for event.
+Nothing recorded under C-138 is repaired.
+
+THE CHECKS. check-send-flow 329 (7 more), check-send-flow-mutants 55 (8
+more: mutants of the hand-off, each a wrong value of the right type
+handed to a step and caught by the record), check-send-flow-key-mutants
+20. check-aa (578), check-pending (491) and check-names (67) read the
+moved lines where they are now; their counts are unchanged.
+
+CHECKED BY THE CTO. The private search of the patch: nothing; no date
+added. The patch (stable id fa9b6cbe9810dc2cf96e060cc503a4cb4467e6b5, 8
+files) applies on e9b1528. The CTO read the screen's two calls. The six
+suites singly, all passed with the counts above. OWN MUTANTS: 41 of 41
+caught by named lines: the 27 of the first patch planted where their
+lines now are, and 14 new ones in the screen's calls of the two steps (a
+value or an effect handed wrongly, two handed in place of one another,
+one left without effect). Two of the 41 were at first not planted, by a
+fault of the CTO's own script (an anchor of one line was looked for
+twice in the same file); the script was repaired and both are caught.
+THE WHOLE OFFLINE RUNNER on the tree
+(0654d787056f1706029420c2636640ca8ef470b1) in an isolated worktree on
+2027-01-02: 06:40:46 to 06:53:41 UTC, three jobs, ALL GREEN (engine
+1,833; app 22,445 across 121 suites, 2 live-only skipped; repo 3,693
+across 21; 156 steps passed, 2 skipped; 773.9 s), the tree the same
+before and after, no stray file. The tree committed on main is the same
+tree. The secret scan of the staged change was clean (8 files).
+
+NOT ESTABLISHED. Nothing was run on a device (C-106). The values and
+effects are handed in by name; a wrong one handed in is caught where a
+scenario reaches it, not by a type alone. The third patch of the split
+(the state, the effects and the payment-request handlers) is not
+ordered.
+
+### p36-cto-43 (2027-01-02): the CTO's decisions after the two splits: the order of the commits, the offline guard, the Bridge returned once, two follow-ups ordered
+
+1. THE ORDER OF THE COMMITS WAS CHANGED. The plan was the split of
+   check-send-flow first. The unsplit check-confirm-layout had taken
+   296.5 s of 300 s in the last whole run, and the whole run of the Send
+   split's tree would have held it. The split of check-confirm-layout
+   was therefore reviewed and committed first (02dba3d), in a run whose
+   slowest suite was the unsplit check-send-flow at 208.3 s, then the
+   split of check-send-flow (e9b1528), then the second patch of Send's
+   split (9e7b463). Each of the three has a whole run of its own tree,
+   all green in one run each.
+
+2. BOTH SPLITS OF C-141 ARE IN, AND THE PUSH IS NO LONGER HELD BY THEM.
+   The slowest suites inside the whole run of 9e7b463's tree:
+   check-ui-containers 133.7 s, check-confirm-layout-handle 113.0 s,
+   check-multisig-flow 92.1 s, check-wallet-words 86.1 s,
+   check-confirm-layout-lend 74.0 s, check-send-flow-key-mutants 70.3 s.
+   None is near 300 s.
+
+3. WHY A SUITE IS SLOWER INSIDE THE RUNNER: THE OFFLINE GUARD, MOSTLY.
+   C-141 said the CTO had not got to the bottom of it. The builder of
+   the confirm pieces measured check-ui-containers alone: 40.4 s plain
+   and 101.4 s with the runner's offline guard loaded
+   (scripts/ci/offline-guard.mjs, preloaded for every app suite), the
+   extra time almost all system time; it counted 550,928 calls of
+   existsSync and 329,545 of statSync in one plain run, and read that
+   the guard checks the real place of the path of every such call. THE
+   CTO MEASURED ONE SUITE ITSELF, back to back on the same tree:
+   check-confirm-layout-handle 94.7 s through the runner with that one
+   suite, 46 s by node alone (two builders' suites were running beside
+   both). So the guard about doubles such a suite; the rest of the
+   difference inside a whole run is the other jobs. NOT ESTABLISHED BY
+   THE CTO: the builder's count of calls and its reading of where they
+   are made (app/scripts/source-query.mjs, a file-exists question with
+   no cache; an overlay query not handing it to its base). The builder's
+   estimate, not measured: answering each path's question once per run
+   would bring the guarded time near the plain time. That would be a
+   change to a helper every source-reading suite shares, so it is a
+   slice of its own with its own mutants, NOT BEGUN and not ordered; the
+   guard itself is not to be weakened.
+
+4. THE BRIDGE'S PATCH WAS RETURNED TO ITS BUILDER ONCE. Rebased on the
+   split, it applies on 9e7b463; the CTO re-made its five fixtures by
+   their own commands (each byte for byte the patch's), ran ten suites
+   singly (all passed) and read the Bridge's rules and the kit's change
+   whole: nothing in the screen, the wallet module, the strings or the
+   rules needs changing. THE CTO'S 34 OWN MUTANTS: 27 caught by the
+   Bridge's layout suite, 3 more by check-bridge. FOUR PATHS OF THE
+   SCREEN ARE REACHED BY NO SCENARIO OF ITS TABLE: (i) a provider's fee
+   whose figure has decimals other than 18 (Circle's fee in USDC has 6):
+   a mutant that draws every such fee with 18 decimals is caught by no
+   suite, and on a device it would show that fee a million million times
+   too small; (ii) the sentence that the layer 1 data fee cannot be
+   capped, on an OP-stack sending network: a mutant that does not draw
+   it is caught by no suite; (iii) a sponsored operation's row and (iv)
+   the bundler note of a smart account not deployed yet: mutants of them
+   are caught only by the source record of check-ui-containers, which
+   holds a container's text and not what is drawn. None of the four
+   lines is wrong as written; two only moved, one was reshaped, one is
+   new. The phase's rule is that a change meant to leave behaviour as it
+   is shows it by the record and by mutants, and these are fee figures
+   and sentences that name a risk on a screen that moves funds. ORDERED:
+   scenarios added on the screen before the patch that reach the four
+   paths, the rules widened to hold them, and a mutant for each. If a
+   path turns out to be drawn differently by the patch, the builder
+   stops and reports.
+
+5. TWO FOLLOW-UPS, CHECKS ONLY, ARE ORDERED. (i) p36-s32u, by the
+   builder of the confirm pieces, on top of the Bridge: each of the six
+   conditions of the shared layout rules that no mutant shows by itself
+   (p36-s32t) is given a mutant or rows of its own, and so is what the
+   Bridge adds to the kit. (ii) p36-s30d, by the builder of the flows:
+   rows that hold the verdict of a screen mutant (a mutant that changes
+   nothing recorded, and one that does not load, are not counted as
+   caught; p36-s30t). Both gaps are older than the splits and were found
+   by the CTO's own mutants of the rules; they do not block the push,
+   because no check of today is weaker than it was.
+
+6. ONE MEASUREMENT OF THE BUILDER DIFFERED FROM THE CTO'S FIGURE AND WAS
+   ACCEPTED AS GIVEN: check-confirm-layout alone took the builder 113.3
+   s on a busier machine (the CTO measured 87.9 s and 90 s).
+
+7. THE THIRD PATCH OF SEND'S SPLIT (the state, the effects and the
+   payment-request handlers) IS NOT ORDERED YET. The Bridge's return and
+   the two follow-ups come first, and after them the second patch of
+   36-29 and the tones, as C-105 orders them.
