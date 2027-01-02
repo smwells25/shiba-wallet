@@ -124,6 +124,8 @@ const OPEN_ALLOWANCE = 5_000n;
 const SMART_ALLOWANCE = 7_000n;
 const RENEW_ALLOWANCE = 1_000_000n;
 const EOA_FEE = 21n;
+/** The regular account's fee in a world with `longFee`: more than six significant digits, so a confirm shortens it. */
+const LONG_FEE = 123_456_789_012_345n;
 const AA_FEE = 5n;
 const AA_DEPOSIT = 9n;
 const DURATION = 2_419_200n;
@@ -223,6 +225,7 @@ function ownedOf({ label = OWNED_LABEL, kind = 'regular', state = 'registered' }
  *   subState     where the sub-name points (readSubnameState; none otherwise)
  *   renewAllowance  what the registrar may take from a renewal's payer
  *   simulationFails  the regular account's pre-flight simulation fails
+ *   longFee      the regular account's quotes carry LONG_FEE as their fee instead of EOA_FEE
  *   refuse       { function name: [messages] }: the next call throws a HandleRefusal
  *   ensError     { function name: [reasons] }: the next call throws the engine's EnsRegisterError
  *   receipt      what the receipt of a UserOperation says: { success, txHash }
@@ -357,7 +360,7 @@ function makeStandIns(world, env) {
         to,
         amount: value,
         data,
-        fee: EOA_FEE,
+        fee: world.longFee ? LONG_FEE : EOA_FEE,
         simulation: world.simulationFails ? { ok: false, reason: 'execution reverted: CommitmentTooNew' } : { ok: true },
       })),
       // The real comparison of the URL a quote was prepared through with the one the wallet would use now.
@@ -401,6 +404,7 @@ function makeStandIns(world, env) {
       HANDLE_USDC: H.HANDLE_USDC,
       HANDLE_WAIT_POLL_MS: H.HANDLE_WAIT_POLL_MS,
       HandleRefusal: H.HandleRefusal,
+      callLineTexts: H.callLineTexts,
       checkHandleLabel: H.checkHandleLabel,
       checkHandleSubLabel: H.checkHandleSubLabel,
       describeHandleError: sync('describeHandleError', H.describeHandleError),
@@ -429,6 +433,7 @@ function makeStandIns(world, env) {
       revokeRegistrarApprovalCall: () => call(USDC, DATA.revoke),
       smartOwnerRefusal: H.smartOwnerRefusal,
       spokenApprovalTx: H.spokenApprovalTx,
+      spokenCallLine: H.spokenCallLine,
       spokenTxId: H.spokenTxId,
       spokenUserOpHash: H.spokenUserOpHash,
       spokenWithShortAddresses: H.spokenWithShortAddresses,
@@ -813,6 +818,7 @@ export function scenarios() {
     'register (regular): the prompt cancelled': { world: withRecord(PROGRESS.ready), steps: [{ press: T.register }, { world: { progress: PROGRESS.ready, returns: { requireLocalAuth: [CANCELLED] } }, press: T.send }] },
     'register (regular): the prompt throws': { world: withRecord(PROGRESS.ready), steps: [{ press: T.register }, { world: { progress: PROGRESS.ready, fails: { requireLocalAuth: ['prompt unavailable'] } }, press: T.send }] },
     'register (regular): included, the endpoint has not caught up': { world: withRecord(PROGRESS.ready), steps: [{ press: T.register }, sendThen(PROGRESS.ready, [PROGRESS.ready])] },
+    'register (regular): a fee of more than six significant digits, then Back': { world: { ...withRecord(PROGRESS.ready), longFee: true }, steps: [{ press: T.register }, { press: T.back }] },
     'register (regular): the network changed before Register is quoted': { world: withRecord(PROGRESS.ready), steps: [{ world: { network: OTHER_NETWORK }, press: T.register }] },
     'register (smart): one operation with the reverse record, then Done': {
       world: withSmartRecord(PROGRESS.ready), steps: [{ press: T.register }, sendThen(PROGRESS.done, [PROGRESS.ready]), { press: T.done }],
@@ -838,6 +844,9 @@ export function scenarios() {
     // Renewing a name this wallet holds.
     'renew (regular): the review, the approval, the renewal, then Done': {
       world: withOwned(), steps: [{ press: T.renew }, { press: T.renewContinue }, { press: T.send }, { press: T.send }, { press: T.done }],
+    },
+    'renew (regular): the approval\'s pre-flight simulation fails, the button is disabled': {
+      world: { ...withOwned(), simulationFails: true }, steps: [{ press: T.renew }, { press: T.renewContinue }, { press: T.send }],
     },
     'renew (regular): in the grace period, with an allowance already in place': { world: { ...withOwned('grace'), renewAllowance: RENEW_ALLOWANCE }, steps: [{ press: T.renew }] },
     'renew (regular): the quote is refused': { world: { ...withOwned(), refuse: { quoteHandleRenewal: ['Not enough USDC for the renewal (stand-in).'] } }, steps: [{ press: T.renew }] },
@@ -930,6 +939,7 @@ export const HANDLE_WORLD_RULE = Object.freeze({
       smartAllowance: SMART_ALLOWANCE,
       renewAllowance: RENEW_ALLOWANCE,
       eoaFee: EOA_FEE,
+      longFee: world.longFee ? LONG_FEE : null,
       smartAccountFee: AA_FEE,
       smartAccountDeposit: AA_DEPOSIT,
     },

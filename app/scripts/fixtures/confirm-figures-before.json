@@ -1,4 +1,452 @@
 {
+ "handle": {
+  "base": "69f1e0b",
+  "views": {
+   "prepare (regular): the record stored first, then transactions 1, 2 and 3 of 3, then the wait": {
+    "3": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ],
+    "4": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ],
+    "5": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "prepare (regular): a new resolver (no hash kept with the record), transaction 1 of 3": {
+    "3": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ],
+    "4": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "prepare (regular): the hash of transaction 1 cannot be kept, the next step still opens": {
+    "3": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ],
+    "4": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "prepare (regular): Back from transaction 1": {
+    "3": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "prepare (regular): the endpoint moved before transaction 1": {
+    "3": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "prepare (regular): the endpoint cannot be read at the send": {
+    "3": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "prepare (regular): the endpoint serves another network at the send (the same URL)": {
+    "3": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "prepare (regular): the pre-flight simulation fails, the button is disabled": {
+    "3": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ],
+    "4": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "prepare (regular): the spending limit refuses": {
+    "3": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ],
+    "4": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "prepare (regular): the prompt refused": {
+    "3": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ],
+    "4": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "prepare (regular): the prompt cancelled": {
+    "3": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ],
+    "4": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "prepare (regular): the prompt throws": {
+    "3": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ],
+    "4": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "prepare (regular): the signature fails": {
+    "3": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "prepare (regular): the send fails": {
+    "3": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "prepare (regular): included, but the endpoint has not caught up": {
+    "3": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "prepare (regular): included, then every read of the progress fails": {
+    "3": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "prepare (regular): listed in a block with no receipt": {
+    "3": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "prepare (regular): reverted": {
+    "3": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "prepare (regular): not included in time": {
+    "3": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "prepare (regular): the network changed before the next step is quoted": {
+    "3": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "prepare (regular): the account changed between the confirm and the send": {
+    "3": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ],
+    "4": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "prepare (regular): Continue preparing from the card (transaction 2 of 3)": {
+    "1": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ],
+    "2": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "prepare (smart): one operation, then the wait": {
+    "4": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ]
+   },
+   "prepare (smart): Back": {
+    "4": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ]
+   },
+   "prepare (smart): the bundler's fee floor rose": {
+    "4": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ]
+   },
+   "prepare (smart): the bundler's fee floor rose, a smart-account reason": {
+    "4": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ]
+   },
+   "prepare (smart): the spending limit refuses": {
+    "4": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ],
+    "5": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ]
+   },
+   "prepare (smart): the prompt refused": {
+    "4": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ],
+    "5": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ]
+   },
+   "prepare (smart): the prompt cancelled": {
+    "4": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ],
+    "5": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ]
+   },
+   "prepare (smart): the prompt throws": {
+    "4": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ],
+    "5": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ]
+   },
+   "prepare (smart): the signature fails": {
+    "4": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ]
+   },
+   "prepare (smart): the submission fails": {
+    "4": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ]
+   },
+   "prepare (smart): the submission fails with a smart-account reason": {
+    "4": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ]
+   },
+   "prepare (smart): included, then every read of the progress fails": {
+    "4": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ]
+   },
+   "prepare (smart): no receipt in time": {
+    "4": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ]
+   },
+   "prepare (smart): the operation reverted on-chain": {
+    "4": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ]
+   },
+   "prepare (smart): a receipt without a transaction hash": {
+    "4": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ]
+   },
+   "prepare (smart): the account changed between the confirm and the operation": {
+    "4": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ],
+    "5": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ]
+   },
+   "register (regular): register, then the reverse record, then Done": {
+    "1": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ],
+    "2": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "register (regular): the reverse record from the card": {
+    "1": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "register (regular): the gate reads the wait again, no prompt": {
+    "1": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "register (regular): the gate reads it taken, no prompt": {
+    "1": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "register (regular): the gate's pre-flight says too new, no prompt": {
+    "1": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "register (regular): the gate's pre-flight fails, no prompt": {
+    "1": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "register (regular): the spending limit refuses": {
+    "1": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ],
+    "2": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "register (regular): the prompt cancelled": {
+    "1": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ],
+    "2": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "register (regular): the prompt throws": {
+    "1": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ],
+    "2": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "register (regular): included, the endpoint has not caught up": {
+    "1": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "register (regular): a fee of more than six significant digits, then Back": {
+    "1": [
+     ["Max network fee (paid in test ETH)", "0.000123456789012345 test ETH"]
+    ]
+   },
+   "register (smart): one operation with the reverse record, then Done": {
+    "1": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ]
+   },
+   "register (smart): the gate reads the wait again, no prompt": {
+    "1": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ]
+   },
+   "register (smart): the prompt refused": {
+    "1": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ],
+    "2": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ]
+   },
+   "revoke (regular): the open approval set to 0, then Done": {
+    "1": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "revoke (regular): the prompt refused": {
+    "1": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ],
+    "2": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "revoke (smart): the smart account's open approval set to 0": {
+    "1": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ]
+   },
+   "sub-name: added, then Done": {
+    "1": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "sub-name: shown for the smart account (its own reverse record)": {
+    "1": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ]
+   },
+   "sub-name: the reverse record's prompt refused": {
+    "1": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ],
+    "2": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ]
+   },
+   "renew (regular): the review, the approval, the renewal, then Done": {
+    "2": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ],
+    "3": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "renew (regular): the approval's pre-flight simulation fails, the button is disabled": {
+    "2": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ],
+    "3": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "renew (regular): after the approval the renewal never passes its pre-flight": {
+    "2": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "renew (regular): after the approval the pre-flight cannot be read": {
+    "2": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "renew (regular): the renewal's gate stops it, no prompt": {
+    "2": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ],
+    "3": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "renew (regular): the renewal prompt refused": {
+    "2": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ],
+    "3": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ],
+    "4": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "renew (regular): the new expiry not read back in time": {
+    "2": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ],
+    "3": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "renew (regular): the read-back fails": {
+    "2": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ],
+    "3": [
+     ["Max network fee (paid in test ETH)", "0.000000000000000021 test ETH"]
+    ]
+   },
+   "renew (smart): the review, one batch, then Done": {
+    "2": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ]
+   },
+   "renew (smart): the new expiry not read back in time": {
+    "2": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ]
+   },
+   "renew (smart): the gate stops it, no prompt": {
+    "2": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ]
+   },
+   "renew (smart): the prompt cancelled": {
+    "2": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ],
+    "3": [
+     ["Max network fee (bundler estimate)", "0.000000000000000005 test ETH"]
+    ]
+   }
+  }
+ },
  "lend": {
   "base": "69f1e0b",
   "views": {

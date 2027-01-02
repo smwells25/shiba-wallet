@@ -4278,5 +4278,14 @@ export const en = {
   'confirm.summary.lend.withdrawAll': 'You withdraw all your {symbol} from Aave on {network} (now {amount}, plus interest until it is included), to {source}.',
   'confirm.summary.staking.approve': 'You allow {contract} to take exactly {amount} {symbol} from {source} on {network}. The next step uses all of it.',
   'confirm.summary.staking.action': '{action} on {network}, from {source}.',
+  'confirm.summary.handle.prepare': 'You prepare {name}: transaction {index} of {count}, from {source}.',
+  'confirm.summary.handle.prepareSmart': 'You prepare {name} in one operation, from {source}.',
+  'confirm.summary.handle.register': 'You register {name} for {days} days and pay exactly {amount} USDC, from {source}.',
+  'confirm.summary.handle.renewApprove': 'You allow the ENS registrar to take exactly {amount} USDC from {source}. Nothing is renewed yet.',
+  'confirm.summary.handle.renew': 'You renew {name} for {days} days and pay exactly {amount} USDC, from {source}.',
+  'confirm.summary.handle.reverse': 'You show {name} for this address.',
+  'confirm.summary.handle.subname': 'You point {name} to your smart account.',
+  'confirm.summary.handle.targetReverse': 'You show {name} for your smart account.',
+  'confirm.summary.handle.revoke': 'You remove the USDC approval for the ENS registrar.',
   // ---- END the summary sentences of the one confirm layout ----
 } as const;

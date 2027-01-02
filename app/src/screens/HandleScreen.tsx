@@ -67,7 +67,9 @@ import {
   renewalRiskCall,
   reviewRowSpoken,
   smartOwnerRefusal,
+  callLineTexts,
   spokenApprovalTx,
+  spokenCallLine,
   spokenTxId,
   spokenUserOpHash,
   spokenWithShortAddresses,
@@ -79,7 +81,7 @@ import {
   type SubnameState,
 } from '../wallet/handle';
 import { CallLines, Note, handleCard, handleStyles, primaryNames, usePrimaryName } from './HandleViews';
-import { NetworkBadge, Row, exact18 } from './StakingViews';
+import { NetworkBadge, Row } from './StakingViews';
 import { confirmStyles as styles, confirmContent } from '../ui/confirm-styles';
 import { Screen } from '../ui/Screen';
 import { Card } from '../ui/Card';
@@ -87,6 +89,12 @@ import { TextField } from '../ui/TextField';
 import { confirmFieldLook } from '../ui/text-field-looks';
 import { jobUsdcOutflow, type Job, type ScrollAnchor } from './handle/handle-flow';
 import { bindHandleActions, useHandleFlow } from './handle/useHandleFlow';
+import { approvalLineIndexes, handleSummary } from './handle/handle-summary';
+import { ConfirmSummary } from '../ui/ConfirmSummary';
+import { ConfirmDetails, type ConfirmDetailItem } from '../ui/ConfirmDetails';
+import { FeeTotalRow } from '../ui/FeeTotalRow';
+import { detailRowLooks } from '../ui/detail-row-looks';
+import { smartAccountSource } from '../wallet/source-phrase';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Handle'>;
 
@@ -440,6 +448,19 @@ export function HandleScreen({ navigation }: Props) {
     : j.kind === 'register' || j.kind === 'reverse' ? t('handle.register.title')
     : j.kind === 'renewApprove' || j.kind === 'renew' ? t('handle.renew.stepTitle')
     : t('handle.title');
+  // The confirms below follow the one confirm layout: the badge and the title;
+  // the summary sentence and the lines a person checks (a call line that gives
+  // the registrar an allowance among them); the fee; everything that warns or
+  // asks, as it is; "Details", closed; the buttons.
+  const accountName = activeAccount?.name ?? null;
+  const feeRow = (label: string, fee: bigint) => (
+    <FeeTotalRow look={detailRowLooks.strong} theme={theme} label={label} labelSpoken={{ accessibilityLabel: label }} feeOrTotal={fee} decimals={18} symbol={symbol} />
+  );
+  /** A job's call lines for "Details": each as CallLines draws it (numbered among all the job's lines, spoken with short addresses), the approval lines left out. */
+  const callItems = (j: Job, approval: readonly number[]): ConfirmDetailItem[] =>
+    callLineTexts(j.lines)
+      .map((line): ConfirmDetailItem => ({ kind: 'line', text: line, tone: 'text', selectable: true, spoken: { accessibilityLabel: spokenCallLine(line, jobResolver(j)) } }))
+      .filter((_item, i) => !approval.includes(i));
 
   // ------------------------------------------------------------- success
   if (phase === 'success' && result) {
@@ -487,6 +508,13 @@ export function HandleScreen({ navigation }: Props) {
 
   // ------------------------------------------- confirm (regular account)
   if ((phase === 'tx-confirm' || phase === 'tx-sending') && job && eoaQuote) {
+    const txDetails: ConfirmDetailItem[] = [
+      ...(job.kind === 'prepare' ? [{ kind: 'line', text: t('handle.prepare.regularNote', { count: 3 }) } as const] : []),
+      ...callItems(job, approvalLineIndexes(job)),
+      ...(eoaQuote.simulation.ok
+        ? [{ kind: 'line', text: job.kind === 'register' ? t('handle.preflight.ok') : job.kind === 'renew' && job.preflightVia === 'eth_call' ? t('handle.renew.preflight.okCall') : t('send.simulation.passed') } as const]
+        : []),
+    ];
     return (
       <Screen key="handle-tx-confirm" style={screenStyle(theme)} layout={confirmContent}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
@@ -496,16 +524,18 @@ export function HandleScreen({ navigation }: Props) {
             {t('handle.tx.heading', { index: job.position.index, count: job.position.count })}
           </Text>
         ) : null}
+        <ConfirmSummary theme={theme} text={handleSummary({ job, source: { kind: 'regular', account: accountName } })} />
+        {/* A call line that gives the registrar an allowance names the spender and the exact amount: it stays above "Details", directly under the summary. */}
+        {approvalLineIndexes(job).length > 0 ? <CallLines lines={job.lines} only={approvalLineIndexes(job)} theme={theme} resolver={jobResolver(job)} /> : null}
         {/* Pass p26-emu2 finding 8: the approval this renew step follows. */}
         {job.kind === 'renew' && renewApproveTxid ? (
           <Text accessibilityLabel={spokenApprovalTx(renewApproveTxid)} style={[styles.hint, { color: theme.textMuted }]}>{t('staking.success.approvalTx', { hash: renewApproveTxid })}</Text>
         ) : null}
         <Row label={t('handle.row.owner')} value={activeAccount?.name ?? '—'} sub={address} spoken={`${t('handle.row.owner')}: ${activeAccount?.name ?? ''}, ${spokenShortAddress(address)}`} theme={theme} />
+        {feeRow(t('send.row.maxFeePaidIn', { symbol }), eoaQuote.fee)}
         <ImportedKeyNotice show={activeAccount?.imported === true} />
-        {job.kind === 'prepare' ? <Note text={t('handle.prepare.regularNote', { count: 3 })} theme={theme} /> : null}
-        <CallLines lines={job.lines} theme={theme} resolver={jobResolver(job)} />
+        {/* The secret note says someone who learned the secret could take the name first: it stays above "Details" in its own look. */}
         {job.kind === 'prepare' && job.prepareIndex === 2 ? <Note text={t('handle.secretNote')} theme={theme} /> : null}
-        <Row label={t('send.row.maxFeePaidIn', { symbol })} value={`${exact18(eoaQuote.fee)} ${symbol}`} theme={theme} />
         <BalanceChangePreview
           url={quotedUrl}
           request={{ from: address, to: eoaQuote.to, value: eoaQuote.amount, ...(eoaQuote.data ? { data: eoaQuote.data } : {}) }}
@@ -517,13 +547,11 @@ export function HandleScreen({ navigation }: Props) {
           from={address}
           {...(jobUsdcOutflow(job) !== null ? { quoteOutflows: [{ token: HANDLE_USDC.address, amount: jobUsdcOutflow(job)! }] } : {})}
         />
-        {eoaQuote.simulation.ok ? (
-          <Text style={[styles.simulationOk, { color: theme.success }]}>
-            {job.kind === 'register' ? t('handle.preflight.ok') : job.kind === 'renew' && job.preflightVia === 'eth_call' ? t('handle.renew.preflight.okCall') : t('send.simulation.passed')}
-          </Text>
-        ) : (
+        {eoaQuote.simulation.ok ? null : (
           <WarningBox>{t('send.simulation.failed', { reason: eoaQuote.simulation.reason })}</WarningBox>
         )}
+        {/* The renewal's approval alone, with a failed simulation, has nothing to fold (its call line is above, the failure is said above): no empty "Details" is drawn. */}
+        {txDetails.length > 0 ? <ConfirmDetails theme={theme} look={detailRowLooks.strong} items={txDetails} /> : null}
         {phase === 'tx-sending' ? (
           busy(t('handle.tx.waiting'))
         ) : (
@@ -542,18 +570,22 @@ export function HandleScreen({ navigation }: Props) {
       <Screen key="handle-aa-confirm" style={screenStyle(theme)} layout={confirmContent}>
         <NetworkBadge label={evmChain.label} testnet={evmChain.testnet} theme={theme} />
         <Text accessibilityRole="header" style={[styles.stepTitle, { color: theme.text }]}>{stepTitle(job)}</Text>
-        {/* Phase 27 item 2 (pass p27-emu1 finding 4): the smart account's label with its short address, one spoken stop. */}
-        <Row label={t('handle.row.owner')} {...handleAccountRowParts('smart', activeAccount?.name, aaQuote.sender)} spoken={handleOwnerRowSpoken('smart', activeAccount?.name, aaQuote.sender)} theme={theme} />
-        <ImportedKeyNotice show={activeAccount?.imported === true} />
-        {job.kind === 'prepare' ? <Note text={t('handle.prepare.smartNote', { count: job.calls.length })} theme={theme} /> : null}
-        {/* Pass p26-emu2 finding 3: the renewal batch's one-operation heading, as the Lend confirm has. */}
+        <ConfirmSummary theme={theme} text={handleSummary({ job, source: smartAccountSource(aaQuote, accountName) })} />
+        {/* Pass p26-emu2 finding 3: the renewal batch's one-operation heading, as the Lend confirm has. It says the operation also approves the registrar: it stays above "Details", directly under the summary. */}
         {job.kind === 'renew' && job.renewal && job.calls.length > 1 ? (
           <Text style={[styles.hint, { color: theme.textMuted }]}>{renewalBatchHeading(job.renewal.plan)}</Text>
         ) : null}
-        <CallLines lines={job.lines} theme={theme} resolver={jobResolver(job)} />
-        {job.kind === 'prepare' ? <Note text={t('handle.secretNote')} theme={theme} /> : null}
-        <Row label={t('handle.row.feeSmart')} value={aaQuote.sponsored ? '0' : `${exact18(aaQuote.fee)} ${symbol}`} theme={theme} />
+        {/* A call line that gives the registrar an allowance names the spender and the exact amount: it stays above "Details", under the summary (and the batch sentence). */}
+        {approvalLineIndexes(job).length > 0 ? <CallLines lines={job.lines} only={approvalLineIndexes(job)} theme={theme} resolver={jobResolver(job)} /> : null}
+        {/* Phase 27 item 2 (pass p27-emu1 finding 4): the smart account's label with its short address, one spoken stop. */}
+        <Row label={t('handle.row.owner')} {...handleAccountRowParts('smart', activeAccount?.name, aaQuote.sender)} spoken={handleOwnerRowSpoken('smart', activeAccount?.name, aaQuote.sender)} theme={theme} />
+        {/* A sponsored operation costs this account nothing: the row says 0, as before, and is not a figure. */}
+        {aaQuote.sponsored ? <Row label={t('handle.row.feeSmart')} value="0" theme={theme} /> : feeRow(t('handle.row.feeSmart'), aaQuote.fee)}
+        {/* The deposit already held for fees, directly under the fee it explains. */}
         <AaDepositNote fee={aaQuote.fee} deposit={aaQuote.deposit} sponsored={aaQuote.sponsored} symbol={symbol} />
+        <ImportedKeyNotice show={activeAccount?.imported === true} />
+        {/* The secret note says someone who learned the secret could take the name first: it stays above "Details" in its own look. */}
+        {job.kind === 'prepare' ? <Note text={t('handle.secretNote')} theme={theme} /> : null}
         <BalanceChangePreview
           url={url}
           request={{ from: aaQuote.sender, to: aaQuote.calls[0]!.to, value: aaQuote.calls[0]!.value, data: aaQuote.calls[0]!.data }}
@@ -567,16 +599,20 @@ export function HandleScreen({ navigation }: Props) {
           from={address}
           {...(jobUsdcOutflow(job) !== null ? { quoteOutflows: [{ token: HANDLE_USDC.address, amount: jobUsdcOutflow(job)! }] } : {})}
         />
-        {/* The register pre-flight ran from the smart account's address before this review opened (finding 7). */}
-        {job.kind === 'register' && job.preflightOk ? (
-          <Text style={[styles.simulationOk, { color: theme.success }]}>{t('handle.preflight.ok')}</Text>
-        ) : null}
-        {/* The renewal's batch was pre-flighted from the smart account before this review opened, and is again before the prompt (phase 26 item 1). */}
-        {job.kind === 'renew' && job.preflightVia ? (
-          <Text style={[styles.simulationOk, { color: theme.success }]}>
-            {job.preflightVia === 'eth_call' ? t('handle.renew.preflight.okCall') : t('handle.renew.preflight.okSim')}
-          </Text>
-        ) : null}
+        <ConfirmDetails
+          theme={theme}
+          look={detailRowLooks.strong}
+          items={[
+            ...(job.kind === 'prepare' ? [{ kind: 'line', text: t('handle.prepare.smartNote', { count: job.calls.length }) } as const] : []),
+            ...callItems(job, approvalLineIndexes(job)),
+            // The register pre-flight ran from the smart account's address before this review opened (finding 7).
+            ...(job.kind === 'register' && job.preflightOk ? [{ kind: 'line', text: t('handle.preflight.ok') } as const] : []),
+            // The renewal's batch was pre-flighted from the smart account before this review opened, and is again before the prompt (phase 26 item 1).
+            ...(job.kind === 'renew' && job.preflightVia
+              ? [{ kind: 'line', text: job.preflightVia === 'eth_call' ? t('handle.renew.preflight.okCall') : t('handle.renew.preflight.okSim') } as const]
+              : []),
+          ]}
+        />
         {phase === 'aa-sending' ? (
           busy(t('handle.tx.waiting'))
         ) : (

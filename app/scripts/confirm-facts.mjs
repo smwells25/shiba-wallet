@@ -53,6 +53,13 @@
 //           old Row was given), so a fee that moved from a Row to a
 //           FeeTotalRow is the same fact; the fees the FeeTotalRow shortens
 //           are listed apart, with the figure it shows;
+//         - an element of the screen's own components that SCREENS names
+//           under `drawn` (Handle: CallLines and Note of
+//           src/screens/HandleViews.tsx): drawn by that component itself,
+//           taken by ui-pieces-eval.mjs from the side's own tree (the base's
+//           file for the base's views, the tree's for the tree's), with the
+//           props the screen handed it; each Text it draws is a text fact,
+//           as a Text of the screen is;
 //         - each item of a ConfirmDetails: a row item as a row fact, a line
 //           item as a text fact, a heading item as a text fact with the
 //           header role; each is marked as folded;
@@ -91,6 +98,11 @@ const appModule = (rel) => import(pathToFileURL(join(APP_ROOT, rel)).href);
 export const SCREENS = Object.freeze({
   lend: { table: './lend-trace.mjs', fixture: 'scripts/fixtures/lend-trace-before.json', reviewKeys: ['lend-approve', 'lend-confirm', 'lend-aa-confirm'] },
   staking: { table: './staking-trace.mjs', fixture: 'scripts/fixtures/staking-trace-before.json', reviewKeys: ['staking-approve', 'staking-confirm', 'staking-aa-confirm'] },
+  handle: {
+    table: './handle-trace.mjs', fixture: 'scripts/fixtures/handle-trace-before.json', reviewKeys: ['handle-tx-confirm', 'handle-aa-confirm'],
+    // The flow table draws these as stand-ins; the facts take what the real components draw.
+    drawn: { file: 'src/screens/HandleViews.tsx', components: ['CallLines', 'Note'], packages: ['@shiba-wallet/chains-evm'] },
+  },
 });
 
 /** The figures of the base that the FeeTotalRows of the tree stand for (see --write-figures). */
@@ -179,6 +191,17 @@ export function factsOfView(els, units) {
       if (figure.exact !== exact) problems.push(`a FeeTotalRow "${p.label}": its exact figure ${figure.exact} is not formatUnits' ${exact}`);
       if (figure.shortened) shortened.push({ label: p.label, units: `${p.feeOrTotal}n`, decimals: p.decimals, shown: `${figure.shown} ${p.symbol}`, exact: `${exact} ${p.symbol}` });
       facts.push(rowFact({ label: p.label, value: `${exact} ${p.symbol}`, sub: p.sub, mono: false, spoken: p.rowSpoken?.accessibilityLabel }, false));
+    } else if (units.drawn?.components[type]) {
+      // Drawn by the component itself (see (b) above): each Text it draws is a text fact; a View only holds them.
+      const walk = (n) => {
+        if (typeof n === 'string') return;
+        if (n.el === 'Text') {
+          const text = (n.children ?? []).filter((c) => typeof c === 'string').join('');
+          facts.push(tidy({ kind: 'text', text, ...Object.fromEntries(TEXT_FACT_PROPS.map((k) => [k, plain(n.props?.[k])])) }));
+        } else if (n.el !== 'View') problems.push(`${type} draws a ${n.el}, which the facts do not write`);
+        if (n.el !== 'Text') (n.children ?? []).forEach(walk);
+      };
+      units.drawn.draw(units.drawn.components[type]({ ...p, theme: units.drawn.THEME })).forEach(walk);
     } else if (type === 'ConfirmDetails') {
       const extra = Object.keys(p).filter((k) => !['theme', 'look', 'items'].includes(k));
       if (extra.length > 0) problems.push(`a ConfirmDetails is handed ${extra.join(', ')} besides its theme, look and items`);
@@ -297,6 +320,24 @@ async function main() {
   const files = git('ls-tree', '-r', '--name-only', base, '--', table.SCREEN_FILE, table.SCREEN_FOLDER).split('\n').filter(Boolean);
   const overlay = Object.fromEntries(files.map((rel) => [rel, git('show', `${base}:app/${rel}`)]));
   const baseRecord = JSON.parse(git('show', `${base}:app/${screen.fixture}`)).scenarios;
+  // The units of each side: for a screen with components of its own to draw, those components taken from that side.
+  const scratchDirs = [];
+  const unitsOf = async (side) => {
+    if (!screen.drawn) return units;
+    const { createEvaluator, draw, THEME } = await import('./ui-pieces-eval.mjs');
+    const { createSourceQuery } = await import('./source-query.mjs');
+    const { createRequire } = await import('node:module');
+    const appRequire = createRequire(join(APP_ROOT, 'package.json'));
+    const packages = Object.fromEntries(await Promise.all(screen.drawn.packages.map(async (pkg) => [pkg, await import(pathToFileURL(appRequire.resolve(pkg)).href)])));
+    const sideOverlay = side === 'base' ? { [screen.drawn.file]: git('show', `${base}:app/${screen.drawn.file}`) } : {};
+    const dir = join(APP_ROOT, 'scripts', `.mutants-confirm-facts-${process.pid}-${side}`);
+    scratchDirs.push(dir);
+    const ev = createEvaluator(createSourceQuery({ overlay: sideOverlay }), dir, { packages });
+    const components = Object.fromEntries(await Promise.all(screen.drawn.components.map(async (c) => [c, await ev.component(screen.drawn.file, c)])));
+    return { ...units, drawn: { components, draw, THEME } };
+  };
+  const unitsBase = await unitsOf('base');
+  const unitsTree = await unitsOf('tree');
   const treeRecord = JSON.parse(readFileSync(join(APP_ROOT, screen.fixture), 'utf8')).scenarios;
 
   const failures = [];
@@ -354,8 +395,9 @@ async function main() {
         return;
       }
       reviewViews += 1;
-      const fb = factsOfView(bv, units);
-      const ft = factsOfView(tv, units);
+      const fb = factsOfView(bv, unitsBase);
+      const ft = factsOfView(tv, unitsTree);
+      for (const p of fb.problems) failures.push(`(d) "${scenarioName}" view ${i} (${keyB}), on the base: ${p}`);
       for (const p of ft.problems) failures.push(`(d) "${scenarioName}" view ${i} (${keyT}): ${p}`);
       // The base Row each FeeTotalRow of the tree stands for: the one with its label as the Row shows it (through
       // localize, as the Row of StakingViews does), each Row used once.
@@ -401,6 +443,10 @@ async function main() {
     });
   }
 
+  if (scratchDirs.length > 0) {
+    const { removeScratch } = await import('./ui-pieces-eval.mjs');
+    scratchDirs.forEach(removeScratch);
+  }
   console.log(`  ${Object.keys(scenarios).length} scenarios; ${reviewViews} review views compared by their facts; ${otherViews} other views compared as drawn`);
   const byKey = [...groups.entries()].map(([k, g]) => [k.split('\u0000'), g]).sort((x, y) => (x[0][0] + x[0][1] + x[0][2]).localeCompare(y[0][0] + y[0][1] + y[0][2]));
   let lastKey = null;

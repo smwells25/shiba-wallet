@@ -62,15 +62,20 @@ export function usePrimaryName(address: string | null, caip2: string): EnsPrimar
  * in the order they run (handle.ts callLineTexts; pass p23-handle finding
  * 4). Spoken, each line keeps the pinned contracts and the owner's resolver
  * in full and says every other address short (spokenCallLine; finding 12).
+ * `only`, when given, draws only the lines at those indexes, each numbered as
+ * it is among all the step's lines (a confirm draws its approval lines above
+ * "Details" and folds the others).
  */
-export function CallLines({ lines, theme, resolver = null }: { lines: string[]; theme: Theme; resolver?: string | null }) {
+export function CallLines({ lines, theme, resolver = null, only }: { lines: string[]; theme: Theme; resolver?: string | null; only?: readonly number[] }) {
   return (
     <View style={styles.lines}>
-      {callLineTexts(lines).map((line, i) => (
-        <Text key={`${i}-${line.slice(0, 24)}`} selectable accessibilityLabel={spokenCallLine(line, resolver)} style={[styles.line, { color: theme.text }]}>
-          {line}
-        </Text>
-      ))}
+      {callLineTexts(lines).map((line, i) =>
+        only === undefined || only.includes(i) ? (
+          <Text key={`${i}-${line.slice(0, 24)}`} selectable accessibilityLabel={spokenCallLine(line, resolver)} style={[styles.line, { color: theme.text }]}>
+            {line}
+          </Text>
+        ) : null,
+      )}
     </View>
   );
 }

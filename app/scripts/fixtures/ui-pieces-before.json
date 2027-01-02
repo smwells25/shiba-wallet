@@ -3488,17 +3488,6 @@
     "component": "src/screens/StakingViews.tsx#Row",
     "within": "HandleScreen",
     "attributes": {
-     "label": "{t('send.row.maxFeePaidIn', { symbol })}",
-     "value": "{`${exact18(eoaQuote.fee)} ${symbol}`}",
-     "theme": "{theme}"
-    },
-    "spreads": [],
-    "children": ""
-   },
-   {
-    "component": "src/screens/StakingViews.tsx#Row",
-    "within": "HandleScreen",
-    "attributes": {
      "label": "{t('handle.row.owner')}",
      "spoken": "{handleOwnerRowSpoken('smart', activeAccount?.name, aaQuote.sender)}",
      "theme": "{theme}"
@@ -3513,7 +3502,7 @@
     "within": "HandleScreen",
     "attributes": {
      "label": "{t('handle.row.feeSmart')}",
-     "value": "{aaQuote.sponsored ? '0' : `${exact18(aaQuote.fee)} ${symbol}`}",
+     "value": "\"0\"",
      "theme": "{theme}"
     },
     "spreads": [],

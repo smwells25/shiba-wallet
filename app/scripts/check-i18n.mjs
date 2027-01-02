@@ -965,6 +965,15 @@ const CONFIRM_LAYOUT_WORDS = {
     'Retiras todos tus {symbol} de Aave en {network} (ahora {amount}, más los intereses hasta que se incluya), a {source}.'],
   'confirm.summary.staking.approve': ['You allow {contract} to take exactly {amount} {symbol} from {source} on {network}. The next step uses all of it.', 'Permites que {contract} tome exactamente {amount} {symbol} de {source} en {network}. El paso siguiente lo usa todo.'],
   'confirm.summary.staking.action': ['{action} on {network}, from {source}.', '{action} en {network}, desde {source}.'],
+  'confirm.summary.handle.prepare': ['You prepare {name}: transaction {index} of {count}, from {source}.', 'Preparas {name}: transacción {index} de {count}, desde {source}.'],
+  'confirm.summary.handle.prepareSmart': ['You prepare {name} in one operation, from {source}.', 'Preparas {name} en una sola operación, desde {source}.'],
+  'confirm.summary.handle.register': ['You register {name} for {days} days and pay exactly {amount} USDC, from {source}.', 'Registras {name} por {days} días y pagas exactamente {amount} USDC, desde {source}.'],
+  'confirm.summary.handle.renewApprove': ['You allow the ENS registrar to take exactly {amount} USDC from {source}. Nothing is renewed yet.', 'Permites que el registrador ENS tome exactamente {amount} USDC de {source}. Todavía no se renueva nada.'],
+  'confirm.summary.handle.renew': ['You renew {name} for {days} days and pay exactly {amount} USDC, from {source}.', 'Renuevas {name} por {days} días y pagas exactamente {amount} USDC, desde {source}.'],
+  'confirm.summary.handle.reverse': ['You show {name} for this address.', 'Haces que se muestre {name} para esta dirección.'],
+  'confirm.summary.handle.subname': ['You point {name} to your smart account.', 'Haces que {name} apunte a tu cuenta inteligente.'],
+  'confirm.summary.handle.targetReverse': ['You show {name} for your smart account.', 'Haces que se muestre {name} para tu cuenta inteligente.'],
+  'confirm.summary.handle.revoke': ['You remove the USDC approval for the ENS registrar.', 'Eliminas la aprobación de USDC para el registrador ENS.'],
 };
 const CONFIRM_LAYOUT_NEW = Object.keys(CONFIRM_LAYOUT_WORDS);
 const NETWORK_SCOPE_NEW = ['banner.scope.evm', 'banner.scope.othersMain', 'banner.scope.bitcoinTest', 'banner.scope.solanaTest',

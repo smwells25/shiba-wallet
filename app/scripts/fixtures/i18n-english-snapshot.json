@@ -2748,6 +2748,42 @@
     "en": "at most {amount}"
   },
   {
+    "id": "confirm.summary.handle.prepare",
+    "en": "You prepare {name}: transaction {index} of {count}, from {source}."
+  },
+  {
+    "id": "confirm.summary.handle.prepareSmart",
+    "en": "You prepare {name} in one operation, from {source}."
+  },
+  {
+    "id": "confirm.summary.handle.register",
+    "en": "You register {name} for {days} days and pay exactly {amount} USDC, from {source}."
+  },
+  {
+    "id": "confirm.summary.handle.renew",
+    "en": "You renew {name} for {days} days and pay exactly {amount} USDC, from {source}."
+  },
+  {
+    "id": "confirm.summary.handle.renewApprove",
+    "en": "You allow the ENS registrar to take exactly {amount} USDC from {source}. Nothing is renewed yet."
+  },
+  {
+    "id": "confirm.summary.handle.reverse",
+    "en": "You show {name} for this address."
+  },
+  {
+    "id": "confirm.summary.handle.revoke",
+    "en": "You remove the USDC approval for the ENS registrar."
+  },
+  {
+    "id": "confirm.summary.handle.subname",
+    "en": "You point {name} to your smart account."
+  },
+  {
+    "id": "confirm.summary.handle.targetReverse",
+    "en": "You show {name} for your smart account."
+  },
+  {
     "id": "confirm.summary.lend.approve",
     "en": "You allow Aave’s Pool to take exactly {amount} {symbol} from {source} on {network}. Nothing is supplied yet."
   },

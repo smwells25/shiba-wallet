@@ -1054,7 +1054,9 @@ console.log('check-handle: the fourteen findings of emulator pass p23-handle');
     check('(4) a step with one call shows its line without a number (transaction 2 of 3 no longer reads "1.")',
       H.callLineTexts([prep[1]]).join() === prep[1] && H.callLineTexts([prep[2]])[0] === prep[2]);
     check('(4) a batch of several calls is numbered 1, 2, 3 in the order they run', H.callLineTexts(prep).map((l) => l.slice(0, 3)).join() === '1. ,2. ,3. ');
-    check('(4) the confirm screens render the lines through callLineTexts', views.includes('{callLineTexts(lines).map((line, i) => (') && !views.includes('`${i + 1}. ${line}`'));
+    // CallLines draws the lines above the fold, and the screen's folded call lines go through the same callLineTexts.
+    check('(4) the confirm screens render the lines through callLineTexts',
+      views.includes('{callLineTexts(lines).map((line, i) =>') && screen.includes('callLineTexts(j.lines)') && !views.includes('`${i + 1}. ${line}`') && !screen.includes('`${i + 1}. ${line}`'));
     const m = await handleMutant('  return lines.length === 1 ? [...lines] : lines.map((line, i) => `${i + 1}. ${line}`);', '  return lines.map((line, i) => `${i + 1}. ${line}`);');
     caught('(4) every line numbered "1." again', m.callLineTexts(['only']).join() !== 'only');
   }
@@ -1092,7 +1094,7 @@ console.log('check-handle: the fourteen findings of emulator pass p23-handle');
     const markedFound = await markedProblem();
     check('(7) a register job opened after a passing pre-flight is marked (behaviour), and the smart-account review shows "Pre-flight passed…" (the regular one already did)',
       markedFound === '' &&
-        /\{job\.kind === 'register' && job\.preflightOk \? \(\s*<Text style=\{\[styles\.simulationOk, \{ color: theme\.success \}\]\}>\{t\('handle\.preflight\.ok'\)\}<\/Text>/.test(screen), markedFound);
+        /\.\.\.\(job\.kind === 'register' && job\.preflightOk \? \[\{ kind: 'line', text: t\('handle\.preflight\.ok'\) \} as const\] : \[\]\)/.test(screen), markedFound);
     await caughtByBehaviour('(7) a register job not marked after its pre-flight passed', markedProblem, ['{ ...next, preflightOk: true }', '{ ...next }']);
   }
 

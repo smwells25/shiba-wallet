@@ -4271,5 +4271,14 @@ export const es: Readonly<Partial<Record<StringId, string>>> = {
   'confirm.summary.lend.withdrawAll': 'Retiras todos tus {symbol} de Aave en {network} (ahora {amount}, más los intereses hasta que se incluya), a {source}.',
   'confirm.summary.staking.approve': 'Permites que {contract} tome exactamente {amount} {symbol} de {source} en {network}. El paso siguiente lo usa todo.',
   'confirm.summary.staking.action': '{action} en {network}, desde {source}.',
+  'confirm.summary.handle.prepare': 'Preparas {name}: transacción {index} de {count}, desde {source}.',
+  'confirm.summary.handle.prepareSmart': 'Preparas {name} en una sola operación, desde {source}.',
+  'confirm.summary.handle.register': 'Registras {name} por {days} días y pagas exactamente {amount} USDC, desde {source}.',
+  'confirm.summary.handle.renewApprove': 'Permites que el registrador ENS tome exactamente {amount} USDC de {source}. Todavía no se renueva nada.',
+  'confirm.summary.handle.renew': 'Renuevas {name} por {days} días y pagas exactamente {amount} USDC, desde {source}.',
+  'confirm.summary.handle.reverse': 'Haces que se muestre {name} para esta dirección.',
+  'confirm.summary.handle.subname': 'Haces que {name} apunte a tu cuenta inteligente.',
+  'confirm.summary.handle.targetReverse': 'Haces que se muestre {name} para tu cuenta inteligente.',
+  'confirm.summary.handle.revoke': 'Eliminas la aprobación de USDC para el registrador ENS.',
   // ---- END the summary sentences of the one confirm layout ----
 };
