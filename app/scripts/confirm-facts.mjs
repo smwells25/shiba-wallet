@@ -24,8 +24,9 @@
 // and the value of the Row of the base that each FeeTotalRow stands for (the
 // base's Row with the same label in the same view), as the base drew it. That
 // is the exact figure the record of the screen held before the layout; the
-// layout's suite (check-confirm-layout.mjs) holds every FeeTotalRow of the tree
-// to it. The other parts of the file are left as they are.
+// screen's suite of the layout (check-confirm-layout-<screen>.mjs, through
+// figuresProblems in confirm-layout-kit.mjs) holds every FeeTotalRow of the
+// tree to it. The other parts of the file are left as they are.
 //
 // <screen> is one of the screens in SCREENS below. The helper runs every
 // scenario of the screen's flow table twice, live: once with the screen's own

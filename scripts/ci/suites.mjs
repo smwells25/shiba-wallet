@@ -514,17 +514,38 @@ export const APP_SCRIPTS = {
   // and the Details fold to taking data only; with mutants of every rule
   // (no network).
   'check-confirm-pieces.mjs': { kind: 'offline', summary: 'counts' },
-  // The one confirm layout as the screens' review steps use it: the phrase
-  // for the paying account, a row folded under "Details" held to the Row it
-  // stands for, the re-record mode of the flow suites, and the review steps
-  // of Lend, Staking and Handle run in every scenario of their flow tables
-  // (the order of the layout, nothing that warns folded, the summary, the fee
-  // in base units, the amount that leaves exact where a fee or total is
-  // shortened, every fee and total the exact figure of the record before,
-  // fixtures/confirm-figures-before.json; on Handle, the line that names the
-  // spender and the exact amount of an allowance kept above the fold); with
-  // mutants of every rule (no network).
+  // The shared parts of the one confirm layout: the phrase for the paying
+  // account, a row folded under "Details" held to the Row it stands for, and
+  // the re-record mode of the flow suites; with mutants of every rule (no
+  // network). The review steps of each screen are held by the suites below.
   'check-confirm-layout.mjs': { kind: 'offline', summary: 'counts' },
+  // Lend's review steps in the one confirm layout, run in every scenario of
+  // its flow table: the order of the layout, nothing that warns folded, one
+  // "Details", the summary, the approval line, the fee in base units, the
+  // amount that leaves exact where the fee is shortened, every fee the exact
+  // figure of the record before (fixtures/confirm-figures-before.json), and
+  // the flow record; with mutants of every rule (no network).
+  'check-confirm-layout-lend.mjs': { kind: 'offline', summary: 'counts' },
+  // Staking's review steps, held as Lend's are, with the plan's notes and the
+  // bundler note above "Details", the approval's Token and Spender rows above
+  // the fee, and the outcome card saying exactly what leaves; with mutants of
+  // every rule (no network).
+  'check-confirm-layout-staking.mjs': { kind: 'offline', summary: 'counts' },
+  // Handle's review steps, held as Lend's are, with the line that names the
+  // spender and the exact amount of an allowance kept above the fold,
+  // Handle's own CallLines and Note drawn for real, the batch sentence, the
+  // secret note and the revoke; with mutants of every rule (no network).
+  'check-confirm-layout-handle.mjs': { kind: 'offline', summary: 'counts' },
+  // What every suite of the one confirm layout shares: the tree a run reads
+  // (with a mutant's texts in place), the review views of a screen, the
+  // rules every screen is held to, the planting of mutants and the run of a
+  // suite.
+  'confirm-layout-kit.mjs': { kind: 'helper' },
+  // The layout definitions of Lend, Staking and Handle (each screen's rules,
+  // mutants and suites), imported by the screens' suites.
+  'confirm-layout-lend.mjs': { kind: 'helper' },
+  'confirm-layout-staking.mjs': { kind: 'helper' },
+  'confirm-layout-handle.mjs': { kind: 'helper' },
   // The re-record mode a flow suite offers beside --record: a record brought
   // up to date from a later tree when only the drawing changed, and new
   // scenarios added on the code the record was taken from (used by
